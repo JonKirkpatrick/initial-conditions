@@ -11,7 +11,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'ICEngine Docs',
-  tagline: 'A 3D Game Engine to get the hang of OpenGL and C++',
+  tagline: 'A C++23 game engine exploring real-time rendering, terrain, and simulation.',
   favicon: 'img/favicon.ico',
 
   // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
@@ -83,24 +83,28 @@ const config = {
       navbar: {
         title: 'ICEngine Docs',
         logo: {
-          alt: 'ICEngine Docs Logo',
-          src: 'img/logo.svg',
+          alt: 'Initial Conditions Engine',
+          src: 'img/Mohawk_Character.png',
         },
         items: [
-        {
-          type: 'docSidebar',
-          sidebarId: 'apiSidebar', // Matches the key in sidebars.js
-          position: 'left',
-          label: 'API Reference',  // This will show in your top nav!
-        },
-        {
-          type: 'docSidebar',
-          sidebarId: 'tutorialSidebar',
-          position: 'left',
-          label: 'Tutorial',
-        },
-        { to: '/blog', label: 'Blog', position: 'left' },
-      ],
+          {
+            type: 'docSidebar',
+            sidebarId: 'apiSidebar',
+            position: 'left',
+            label: 'API Reference',
+          },
+          {
+            type: 'docSidebar',
+            sidebarId: 'tutorialSidebar',
+            position: 'left',
+            label: 'Docs',
+          },
+          {
+            href: 'https://github.com/JonKirkpatrick/initial-conditions',
+            label: 'GitHub',
+            position: 'right',
+          },
+        ],
       },
       footer: {
         style: 'dark',
@@ -109,21 +113,12 @@ const config = {
             title: 'Docs',
             items: [
               {
-                label: 'Tutorial',
+                label: 'Project overview',
                 to: '/docs/intro',
               },
-            ],
-          },
-          {
-            title: 'More',
-            items: [
               {
-                label: 'Blog',
-                to: '/blog',
-              },
-              {
-                label: 'GitHub',
-                href: 'https://github.com/JonKirkpatrick/initial-conditions',
+                label: 'API Reference',
+                to: '/docs/api/index_classes',
               },
             ],
           },

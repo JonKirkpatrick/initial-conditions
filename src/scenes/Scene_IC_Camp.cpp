@@ -31,6 +31,7 @@ constexpr bool enableImGui = true;
 // =========================================================================
 // File-Local Static Helper Utilities
 // =========================================================================
+
 static glm::vec3 toGLMVec3(const sf::Vector3f& v) 
 {
     return glm::vec3(v.x, v.y, v.z);

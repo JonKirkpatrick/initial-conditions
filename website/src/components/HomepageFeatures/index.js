@@ -1,51 +1,56 @@
-import clsx from 'clsx';
+import Link from '@docusaurus/Link';
 import Heading from '@theme/Heading';
 import styles from './styles.module.css';
 
 const FeatureList = [
   {
-    title: 'Easy to Use',
-    Svg: require('@site/static/img/undraw_docusaurus_mountain.svg').default,
-    description: (
-      <>
-        Docusaurus was designed from the ground up to be easily installed and
-        used to get your website up and running quickly.
-      </>
-    ),
+    number: '01',
+    title: 'Project overview',
+    description: 'Get oriented with the engine, its major systems, and the documentation.',
+    to: '/docs/intro',
   },
   {
-    title: 'Focus on What Matters',
-    Svg: require('@site/static/img/undraw_docusaurus_tree.svg').default,
-    description: (
-      <>
-        Docusaurus lets you focus on your docs, and we&apos;ll do the chores. Go
-        ahead and move your docs into the <code>docs</code> directory.
-      </>
-    ),
+    number: '02',
+    title: 'ECS architecture',
+    description: 'Explore the entity pool, sparse-dense component storage, and query model.',
+    to: '/docs/CoreModules/ECS',
   },
   {
-    title: 'Powered by React',
-    Svg: require('@site/static/img/undraw_docusaurus_react.svg').default,
-    description: (
-      <>
-        Extend or customize your website layout by reusing React. Docusaurus can
-        be extended while reusing the same header and footer.
-      </>
-    ),
+    number: '03',
+    title: 'Terrain streaming',
+    description: 'See how terrain tiles move from background disk reads to GPU textures.',
+    to: '/docs/EnvironmentalSystems/TerrainStreamer',
+  },
+  {
+    number: '04',
+    title: 'World coordinates',
+    description: 'Read about the coordinate conventions behind terrain and world-space systems.',
+    to: '/docs/EnvironmentalSystems/WorldCoords',
+  },
+  {
+    number: '05',
+    title: 'Renderer design',
+    description: 'Review the backend-boundary decision and the OpenGL-to-Vulkan roadmap.',
+    to: '/docs/loose-documents/ADR-001-renderer-backend-boundary',
+  },
+  {
+    number: '06',
+    title: 'C++ API reference',
+    description: 'Browse generated class, namespace, and source-file documentation.',
+    to: '/docs/api/index_classes',
   },
 ];
 
-function Feature({Svg, title, description}) {
+function Feature({number, title, description, to}) {
   return (
-    <div className={clsx('col col--4')}>
-      <div className="text--center">
-        <Svg className={styles.featureSvg} role="img" />
-      </div>
-      <div className="text--center padding-horiz--md">
-        <Heading as="h3">{title}</Heading>
-        <p>{description}</p>
-      </div>
-    </div>
+    <Link className={styles.featureCard} to={to}>
+      <span className={styles.featureNumber} aria-hidden="true">{number}</span>
+      <Heading as="h3" className={styles.featureTitle}>{title}</Heading>
+      <p className={styles.featureDescription}>{description}</p>
+      <span className={styles.featureAction}>
+        Explore <span aria-hidden="true">→</span>
+      </span>
+    </Link>
   );
 }
 
@@ -53,9 +58,14 @@ export default function HomepageFeatures() {
   return (
     <section className={styles.features}>
       <div className="container">
-        <div className="row">
-          {FeatureList.map((props, idx) => (
-            <Feature key={idx} {...props} />
+        <div className={styles.sectionHeading}>
+          <p className={styles.sectionEyebrow}>DOCUMENTATION</p>
+          <Heading as="h2">Explore the engine</Heading>
+          <p>Start with the project overview or jump straight into a system.</p>
+        </div>
+        <div className={styles.featureGrid}>
+          {FeatureList.map((feature) => (
+            <Feature key={feature.number} {...feature} />
           ))}
         </div>
       </div>
