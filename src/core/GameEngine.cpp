@@ -4,6 +4,8 @@
 #include "scenes/Scene_Menu.h"
 #include "core/InputBindings.h"
 #include <iostream>
+#include <chrono>
+#include <thread>
 
 #include "thirdparty/imgui/imgui.h"
 #include "thirdparty/imgui/imgui-SFML.h"
@@ -47,20 +49,38 @@ void GameEngine::init(const std::string & path)
     settings.attributeFlags = sf::ContextSettings::Attribute::Default;
 
     m_window.create(desktop, "Initial Conditions", sf::Style::None,
-                sf::State::Windowed, settings);
+                sf::State::Fullscreen, settings);
     m_window.setPosition({0, 0});
     m_window.setVerticalSyncEnabled(true);
     m_window.setKeyRepeatEnabled(false);
 
-    // Let the WM finish placing the window; SFML updates its size
-    // and the GL viewport when it processes the resize event.
-    while (auto ev = m_window.pollEvent()) {
-        if (ev->is<sf::Event::Resized>()) {
-            // size is now authoritative
+    // Give the window manager / compositor a brief window to apply fullscreen
+    // geometry and emit any initial Resized event before locking in glViewport.
+    using clock = std::chrono::steady_clock;
+    const auto deadline = clock::now() + std::chrono::milliseconds(250);
+
+    while (clock::now() < deadline)
+    {
+        while (auto ev = m_window.pollEvent())
+        {
+            // Process any events that need handling.
         }
+
+        if (m_window.getSize() == desktop.size)
+            break;
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
     sf::Vector2u fb = m_window.getSize();
+
+    if (fb != desktop.size)
+    {
+        std::cerr << "Warning: Fullscreen dimensions differ from desktop mode. "
+                << "Expected " << desktop.size.x << "x" << desktop.size.y
+                << ", received " << fb.x << "x" << fb.y << '\n';
+    }
+
     glViewport(0, 0, fb.x, fb.y);
 
     glewExperimental = GL_TRUE;
@@ -264,6 +284,13 @@ void GameEngine::sUserInput()
         {
             const sf::Vector2i mpos(mm->position.x, mm->position.y);
             currentScene()->doAction(Action(InputAction::MouseWheelScroll, "START", mm->delta, mpos));
+        }
+        if (const auto* resized = event->getIf<sf::Event::Resized>())
+        {
+            m_window.setActive(true);
+            glViewport(0, 0,
+                        static_cast<GLsizei>(resized->size.x),
+                        static_cast<GLsizei>(resized->size.y));
         }
     }
     if (currentScene() && currentScene()->getHUD())
