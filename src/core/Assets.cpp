@@ -515,8 +515,8 @@ void Assets::loadFromMaterialJSON(const std::string& path)
         std::cout << "Loaded material: " << name << " (index " << materials.size() - 1 << ")" << std::endl;
     }
 
-    // 1. Upload packed struct array to GPU SSBO
-    m_materialSSBO.upload(materials);
+    // 1. Upload packed struct array to GPU UBO
+    m_materialUBO.upload(materials);
 
     // 2. Build GPU sampler2DArray textures (Layer i corresponds directly to Material Index i)
     buildTerrainTextureArrays();
@@ -901,8 +901,8 @@ void Assets::finalizeSpeciesBuffer()
 {
     if (!m_speciesRegistry.empty())
     {
-        m_speciesSSBO.upload(m_speciesRegistry);
-        std::cout << "Successfully generated Species SSBO with " 
+        m_speciesUBO.upload(m_speciesRegistry);
+        std::cout << "Successfully generated Species UBO with " 
                   << m_speciesRegistry.size() << " entries.\n";
     }
 }

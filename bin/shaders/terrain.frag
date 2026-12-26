@@ -210,7 +210,7 @@ vec3 calculateTerrainColour(
         outNormal = normalize(mix(outNormal, perturbedNormal, normIntensity));
     }
 
-    // --- 5. Determine Dual Material Indices & Blend Weight for G-Buffer SSBO Lookup ---
+    // --- 5. Determine Dual Material Indices & Blend Weight for G-Buffer Material Lookup ---
     // Default Base: Grass
     primaryMatID   = MAT_GRASS; 
     secondaryMatID = MAT_GRASS;

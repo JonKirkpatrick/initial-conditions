@@ -5,8 +5,8 @@
 #include <SFML/Audio.hpp>
 #include <SFML/OpenGL.hpp>
 #include "audio/AudioManager.h"
-#include "renderer/SpeciesSSBO.h"
-#include "renderer/MaterialSSBO.h"
+#include "renderer/SpeciesUBO.h"
+#include "renderer/MaterialUBO.h"
            
 #include <map>
 #include <cassert>
@@ -88,11 +88,11 @@ struct HeightArray
 };
 
 /**
- * @brief Centralized resource manager singleton for textures, sounds, shaders, and SSBOs.
+ * @brief Centralized resource manager singleton for textures, sounds, shaders, and UBOs.
  * 
  * The Assets class owns and manages all static and runtime resources including 
  * SFML media objects, OpenGL shaders, 2D texture arrays, skybox cubemaps, 
- * species registries, and SSBO buffers for rendering systems.
+ * species registries, and UBO buffers for rendering systems.
  */
 class Assets
 {
@@ -108,8 +108,8 @@ class Assets
     std::vector<TerrainTexturePaths>                    m_terrainTexturePaths; ///< File path registry for terrain texture arrays.
     GLuint                                              m_terrainDiffuseArray = 0; ///< GL handle for terrain diffuse 2D texture array.
     GLuint                                              m_terrainNormalArray = 0;  ///< GL handle for terrain normal 2D texture array.
-    SpeciesSSBO                                         m_speciesSSBO;         ///< Shader Storage Buffer Object for species data.
-    MaterialSSBO                                        m_materialSSBO;        ///< Shader Storage Buffer Object for material data.
+    SpeciesUBO                                          m_speciesUBO;          ///< Uniform Buffer Object for species data.
+    MaterialUBO                                         m_materialUBO;         ///< Uniform Buffer Object for material data.
     GLuint                                              m_speciesDiffuseArray = 0; ///< GL handle for species diffuse 2D texture array.
     GLuint                                              m_speciesNormalArray = 0;  ///< GL handle for species normal 2D texture array.
     std::map<std::string, int>                          m_speciesIdMap;        ///< Maps species string identifiers to numeric IDs.
@@ -197,7 +197,7 @@ public:
     void loadFromMaterialJSON(const std::string& path);
 
     /**
-     * @brief Flushes pending species registrations into GPU SSBO structures and builds texture arrays.
+     * @brief Flushes pending species registrations into GPU UBO structures and builds texture arrays.
      */
     void finalizeSpeciesBuffer();
 
@@ -312,19 +312,19 @@ public:
     int getSpeciesId(const std::string& speciesName) const;
 
     /**
-     * @brief Accesses the species SSBO wrapper.
-     * @return Const reference to `SpeciesSSBO`.
+     * @brief Accesses the species UBO wrapper.
+     * @return Const reference to `SpeciesUBO`.
      */
-    const SpeciesSSBO& getSpeciesSSBO() const {
-        return m_speciesSSBO;
+    const SpeciesUBO& getSpeciesUBO() const {
+        return m_speciesUBO;
     };
 
     /**
-     * @brief Accesses the material SSBO wrapper.
-     * @return Const reference to `MaterialSSBO`.
+     * @brief Accesses the material UBO wrapper.
+     * @return Const reference to `MaterialUBO`.
      */
-    const MaterialSSBO& getMaterialSSBO() const {
-        return m_materialSSBO;
+    const MaterialUBO& getMaterialUBO() const {
+        return m_materialUBO;
     };
 
     /// @}

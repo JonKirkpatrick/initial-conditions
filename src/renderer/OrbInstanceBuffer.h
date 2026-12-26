@@ -1,22 +1,26 @@
 /**
- * @file OrbSSBO.h
- * @brief GPU Shader Storage Buffer Object (SSBO) layout and streaming manager for ocular orb instances.
+ * @file OrbInstanceBuffer.h
+ * @brief GPU per-instance vertex buffer layout and streaming manager for ocular orb instances.
  * 
  * Manages streaming instance data for dynamic eyes/orbs (gaze directions, pupil dilations, eyelid closures,
  * coordinate orientation basis vectors, and species indexing) passed to procedural eye rendering shaders.
+ * 
+ * Instances are read as divisor-1 vertex attributes rather than from a shader storage buffer, which
+ * keeps the orb instance path within OpenGL 4.1 (the newest version available on macOS).
  */
 
 #pragma once
 #include <vector>
 #include <algorithm>
+#include <cstddef>
 #include <GL/glew.h>
 #include <glm/glm.hpp>
 
 /**
- * @brief Packed 80-byte ocular orb instance payload for GPU storage shaders.
+ * @brief Packed 80-byte ocular orb instance payload, read by shaders as five vec4 attributes.
  * 
- * Standardized std430 memory layout packing coordinate frame transforms, species metadata, 
- * pupil dilation, and procedural eyelid dynamics.
+ * Member order must match the a_orb* attribute locations in shader_locations.json and the
+ * OrbData struct in shaders/orb/orbData.glsl.
  */
 struct OrbData {
     glm::vec4 centreAndSpeciesIdx;             ///< XYZ orb center position + W species index identifier.
@@ -28,47 +32,51 @@ struct OrbData {
 static_assert(sizeof(OrbData) == 80, "OrbData must be exactly 80 bytes");
 
 /**
- * @brief Dynamic OpenGL SSBO manager with streaming buffer-orphaning strategy for orb render batches.
+ * @brief Dynamic OpenGL instance buffer with streaming buffer-orphaning strategy for orb render batches.
  */
-class OrbSSBO {
+class OrbInstanceBuffer {
 public:
+    static constexpr GLuint kFirstAttribute = 1; ///< First instance attribute location (0 is the cube position).
+    static constexpr GLuint kAttributeCount = sizeof(OrbData) / sizeof(glm::vec4); ///< Number of vec4 attributes per orb.
+
     /**
-     * @brief Constructs SSBO manager and pre-allocates fixed GPU capacity.
+     * @brief Constructs the instance buffer and pre-allocates fixed GPU capacity.
      * @param maxCapacity Maximum number of `OrbData` instances allocated on the GPU. Defaults to 256,000.
      */
-    explicit OrbSSBO(std::size_t maxCapacity = 256000)
+    explicit OrbInstanceBuffer(std::size_t maxCapacity = 256000)
         : m_capacity(maxCapacity) 
     {
-        glGenBuffers(1, &m_ssbo);
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_ssbo);
+        glGenBuffers(1, &m_vbo);
+        glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
         
         // Allocate fixed capacity ONCE. Passes nullptr so no CPU data is sent yet.
-        glBufferData(GL_SHADER_STORAGE_BUFFER, 
+        glBufferData(GL_ARRAY_BUFFER, 
                      m_capacity * sizeof(OrbData), 
                      nullptr, 
-                     GL_DYNAMIC_DRAW);
+                     GL_STREAM_DRAW);
                      
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     /**
-     * @brief Destructor releasing OpenGL SSBO buffer handle.
+     * @brief Destructor releasing the OpenGL buffer handle.
      */
-    ~OrbSSBO() {
-        if (m_ssbo) {
-            glDeleteBuffers(1, &m_ssbo);
+    ~OrbInstanceBuffer() {
+        if (m_vbo) {
+            glDeleteBuffers(1, &m_vbo);
         }
     }
 
     // Prevent accidental copying
-    OrbSSBO(const OrbSSBO&) = delete;
-    OrbSSBO& operator=(const OrbSSBO&) = delete;
+    OrbInstanceBuffer(const OrbInstanceBuffer&) = delete;
+    OrbInstanceBuffer& operator=(const OrbInstanceBuffer&) = delete;
 
     /**
      * @brief Streams new frame orb instance data to the GPU using buffer-orphaning.
      * 
      * Re-allocates backing storage with `nullptr` to orphan the previous buffer 
      * (avoiding GPU synchronization stalls) and writes active slice via `glBufferSubData`.
+     * The buffer name is unchanged, so vertex arrays that reference it stay valid.
      * 
      * @param data Pointer to contiguous array of `OrbData` instances.
      * @param count Number of valid instances to upload.
@@ -83,27 +91,38 @@ public:
 
         m_activeCount = std::min(count, m_capacity);
 
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_ssbo);
+        glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
 
         // Orphan only what we're about to write, not the full reserved capacity.
-        glBufferData(GL_SHADER_STORAGE_BUFFER,
+        glBufferData(GL_ARRAY_BUFFER,
                     m_activeCount * sizeof(OrbData),
                     nullptr,
                     GL_STREAM_DRAW);
 
-        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0,
+        glBufferSubData(GL_ARRAY_BUFFER, 0,
                         m_activeCount * sizeof(OrbData),
                         data);
 
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     /**
-     * @brief Binds the SSBO to a specified indexed shader storage binding point.
-     * @param bindingPoint Target shader storage binding layout slot (defaults to 0).
+     * @brief Records the per-instance attributes into the currently bound vertex array.
+     * 
+     * Only needs to run once per vertex array; later `update()` calls are picked up automatically.
      */
-    void bind(GLuint bindingPoint = 0) const {
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, m_ssbo);
+    void attachToBoundVertexArray() const {
+        glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+        for (GLuint i = 0; i < kAttributeCount; ++i)
+        {
+            const GLuint location = kFirstAttribute + i;
+            glVertexAttribPointer(location, 4, GL_FLOAT, GL_FALSE,
+                                  sizeof(OrbData),
+                                  reinterpret_cast<const void*>(i * sizeof(glm::vec4)));
+            glEnableVertexAttribArray(location);
+            glVertexAttribDivisor(location, 1); // Advance once per orb, not once per vertex
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     /**
@@ -113,13 +132,13 @@ public:
     int count() const { return static_cast<int>(m_activeCount); }
 
     /**
-     * @brief Gets raw OpenGL handle for SSBO object.
+     * @brief Gets raw OpenGL handle for the instance buffer.
      * @return OpenGL buffer handle (`GLuint`).
      */
-    GLuint handle() const { return m_ssbo; }
+    GLuint handle() const { return m_vbo; }
 
 private:
-    GLuint      m_ssbo = 0;         ///< OpenGL Shader Storage Buffer Object handle.
+    GLuint      m_vbo = 0;         ///< OpenGL instance vertex buffer handle.
     std::size_t m_capacity = 0;    ///< Maximum capacity in `OrbData` element units.
     std::size_t m_activeCount = 0; ///< Number of valid elements uploaded for current frame.
 };

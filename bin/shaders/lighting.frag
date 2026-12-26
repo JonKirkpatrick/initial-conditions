@@ -3,42 +3,13 @@
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
 #include "ubos/atmosphere.glsl"
+#include "ubos/species.glsl"
+#include "ubos/material.glsl"
 #include "common/celestial.glsl"
 #include "common/shadows.glsl"
 #include "common/optics.glsl"
 #include "common/fog.glsl"
 #include "common/gBuffer.glsl"
-
-// ==============================================================================
-// == Shader Storage Buffer Objects =============================================
-// ==============================================================================
-struct SpeciesData {
-    vec4 irisColourAndRadius;
-    vec4 scleraColour;
-    vec4 tapetumColourAndPresence;
-};
-
-layout(std430, binding = 5) readonly buffer SpeciesBuffer {
-    SpeciesData species[];
-};
-
-struct MaterialData {
-    vec4  albedoTint;
-    float roughness;
-    float metallic;
-    float emissiveIntensity;
-    float specularReflectance;
-    vec2  uvScale;
-    vec2  uvOffset;
-    uint  materialFlags;
-    float spare0;
-    float spare1;
-    float spare2;
-};
-
-layout(std430, binding = 6) readonly buffer MaterialBuffer {
-    MaterialData material[];
-};
 
 // ==============================================================================
 // == Input / Output Context & Samplers =========================================
@@ -74,7 +45,7 @@ void main()
     int secondaryMatID = int(indicesSample.b * 255.0 + 0.5);
     float matBlend     = indicesSample.a;
 
-    // Fetch both materials from SSBO
+    // Fetch both materials from the material table
     MaterialData matA = material[primaryMatID];
     MaterialData matB = material[secondaryMatID];
 
@@ -111,7 +82,7 @@ void main()
     vec3 halfDir      = normalize(sunDirection + viewDir);
     float specAngle   = max(dot(normal, halfDir), 0.0);
 
-    // Convert blended roughness from MaterialData SSBO (0.0 = glossy, 1.0 = rough) to shininess exponent
+    // Convert blended roughness from MaterialData (0.0 = glossy, 1.0 = rough) to shininess exponent
     float shininess   = mix(128.0, 2.0, clamp(matRoughness, 0.05, 1.0)); 
     float specular    = pow(specAngle, shininess) * matSpecularReflectance;
 
