@@ -1,5 +1,6 @@
 #include "ui/HUD.h"
 #include <SFML/System.hpp>
+#include <algorithm>
 #include <cmath>
 #include "core/Assets.h"
 #include "core/Action.hpp"
@@ -55,8 +56,6 @@ void HUD::init(const sf::Vector2u& windowSize)
     m_compassTape = std::make_unique<sf::Sprite>(Assets::Instance().getTexture("CompassTape"));
     m_compassTape->setScale({m_compassScale, m_compassScale});
     m_compassTape->setTextureRect(sf::IntRect({0, 0}, {720, 160}));  // 720px wide texture rect
-    // Enable repeating so the texture wraps naturally as we pan the rect
-    const_cast<sf::Texture&>(Assets::Instance().getTexture("CompassTape")).setRepeated(true);
     
     m_compassBezel = std::make_unique<sf::Sprite>(Assets::Instance().getTexture("CompassBezel"));
     m_compassBezel->setScale({m_compassScale, m_compassScale});
@@ -86,6 +85,7 @@ void HUD::update(sf::RenderWindow& window, const HUD_Data& data)
     m_headlightState = data.headlightState;
     m_headlightEnabled = data.headlightEnabled;
     m_minimapTex = data.minimapTex;
+    m_minimapTexSize = data.minimapTexSize;
     m_playerWorldPos = data.position;
     m_homeWorldPos = data.homeLocation;
     updateHeadlightIcon();
@@ -141,16 +141,15 @@ void HUD::updateHeadlightIcon()
     m_headlightIcon->setTexture(Assets::Instance().getTexture(textureName));
 }
 
-void HUD::drawMiniMap(sf::RenderWindow& window)
+void HUD::drawMiniMap(Renderer2D& renderer, sf::Vector2u targetSize)
 {
     if (!m_minimapTex) { return; }
 
-    sf::Vector2u winSize = window.getSize();
-    float scale = static_cast<float>(winSize.y) / 1080.f;
+    float scale = static_cast<float>(targetSize.y) / 1080.f;
 
     float mapRadius = 92.f * scale;
     unsigned int smoothness = static_cast<unsigned int>(10 + mapRadius / 2.f);
-    sf::Vector2f mapCenter(winSize.x - (mapRadius + 28.f * scale), (mapRadius + 28.f * scale));
+    sf::Vector2f mapCenter(targetSize.x - (mapRadius + 28.f * scale), (mapRadius + 28.f * scale));
 
     sf::CircleShape frame(mapRadius + 4.f * scale);
     frame.setPointCount(smoothness);
@@ -159,16 +158,15 @@ void HUD::drawMiniMap(sf::RenderWindow& window)
     frame.setFillColor(sf::Color(244, 238, 224, 235));
     frame.setOutlineThickness(2.f * scale);
     frame.setOutlineColor(sf::Color(38, 40, 42, 220));
-    window.draw(frame);
+    renderer.draw(frame);
 
     sf::CircleShape mapCircle(mapRadius);
     mapCircle.setPointCount(smoothness);
     mapCircle.setOrigin({mapRadius, mapRadius});
     mapCircle.setPosition(mapCenter);
     mapCircle.setRotation(sf::degrees(-m_yawDeg + 180.f));
-    mapCircle.setTexture(m_minimapTex, true);
     mapCircle.setFillColor(sf::Color::White);
-    window.draw(mapCircle);
+    renderer.drawRenderedTexture(mapCircle, m_minimapTex, {m_minimapTexSize, m_minimapTexSize});
 
     sf::CircleShape playerDot(3.5f * scale);
     playerDot.setOrigin({3.5f * scale, 3.5f * scale});
@@ -176,19 +174,19 @@ void HUD::drawMiniMap(sf::RenderWindow& window)
     playerDot.setFillColor(sf::Color(255, 248, 220, 240));
     playerDot.setOutlineThickness(1.5f * scale);
     playerDot.setOutlineColor(sf::Color(30, 34, 28, 220));
-    window.draw(playerDot);
+    renderer.draw(playerDot);
 
     sf::Sprite ring(*m_minimapRing);
     ring.setOrigin({150.f, 150.f});
     ring.setPosition(mapCenter);
-    window.draw(ring);
+    renderer.draw(ring);
 }
 
-void HUD::drawHeadlightWidget(sf::RenderWindow& window)
+void HUD::drawHeadlightWidget(Renderer2D& renderer)
 {
     if (m_headlightIcon)
     {
-        window.draw(*m_headlightIcon);
+        renderer.draw(*m_headlightIcon);
     }
 }
 
@@ -199,7 +197,7 @@ sf::Vector2f HUD::getJoystickAxis() const
     return diff / m_currentBaseRadius; // Normalize to range [-1, 1]
 }
 
-void HUD::drawCompass(sf::RenderWindow& window, float yawDeg)
+void HUD::drawCompass(Renderer2D& renderer, float yawDeg)
 {
     // Tape metrics:
     // - Total tape width: 3452 pixels
@@ -220,27 +218,36 @@ void HUD::drawCompass(sf::RenderWindow& window, float yawDeg)
     // Anchor the tape at the calibrated zero-yaw pixel, then flip direction.
     float textureRectLeft = ZERO_YAW_TAPE_LEFT + (heading) * PIXELS_PER_DEGREE;
     
-    // Set texture rect for tape layer (texture repeating handles wrapping)
-    m_compassTape->setTextureRect(sf::IntRect(
-        {static_cast<int>(textureRectLeft), 0},
-        {720, 160}
-    ));
-    
+    // Wrap onto the tape, then split the visible window where it runs off the end.
+    // GL_REPEAT cannot do this because SFML may pad the texture beyond the tape.
+    const int tapeWidth    = static_cast<int>(TAPE_TOTAL_WIDTH);
+    const int visibleWidth = static_cast<int>(TAPE_TEXTURE_WIDTH);
+    const int left         = static_cast<int>(textureRectLeft) % tapeWidth;
+    const int firstWidth   = std::min(visibleWidth, tapeWidth - left);
+
     // Draw layers: disc (base) → tape (middle) → bezel (top)
-    window.draw(*m_compassDisc);
-    window.draw(*m_compassTape);
-    window.draw(*m_compassBezel);
+    renderer.draw(*m_compassDisc);
+    m_compassTape->setTextureRect(sf::IntRect({left, 0}, {firstWidth, 160}));
+    renderer.draw(*m_compassTape);
+    if (firstWidth < visibleWidth)
+    {
+        sf::Sprite wrapped(*m_compassTape);
+        wrapped.setTextureRect(sf::IntRect({0, 0}, {visibleWidth - firstWidth, 160}));
+        wrapped.move({firstWidth * m_compassScale, 0.f});
+        renderer.draw(wrapped);
+    }
+    renderer.draw(*m_compassBezel);
 }
 
-void HUD::render(sf::RenderWindow& window, bool secondPass)
+void HUD::render(Renderer2D& renderer, sf::Vector2u targetSize)
 {
     // Joystick — only when visible
     if (m_joystickVisible) {
-        window.draw(m_joystickBase);
-        window.draw(m_joystickKnob);
+        renderer.draw(m_joystickBase);
+        renderer.draw(m_joystickKnob);
     }
 
-    drawHeadlightWidget(window);
-    drawMiniMap(window);
-    drawCompass(window, m_yawDeg);
+    drawHeadlightWidget(renderer);
+    drawMiniMap(renderer, targetSize);
+    drawCompass(renderer, m_yawDeg);
 }

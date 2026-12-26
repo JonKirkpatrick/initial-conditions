@@ -33,6 +33,15 @@
 
             { "cppNamespace":   "Blit",         "cppSymbol": "InputTex",            "glsl": "u_tex" }
         ],
+        "UI": 
+        [
+            { "glsl":           "a_pos",        "location": 0 },
+            { "glsl":           "a_texel",      "location": 1 },
+            { "glsl":           "a_color",      "location": 2 },
+
+            { "cppNamespace":   "UI",           "cppSymbol": "TargetSize",          "glsl": "u_targetSize" },
+            { "cppNamespace":   "UI",           "cppSymbol": "Tex",                 "glsl": "u_tex" }
+        ],
         "MiniMap": 
         [
             { "cppNamespace":   "MiniMap",      "cppSymbol": "PlayerXZ",            "glsl": "u_playerXZ" },

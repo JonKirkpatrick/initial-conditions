@@ -159,8 +159,8 @@ protected:
     // Rendering — Render Textures and OpenGL Resources
     // =========================================================================
 
-    sf::RenderTexture   m_skyTexture;                               ///< SFML render texture used for sky processing.
-    sf::RenderTexture   m_minimapTexture;                           ///< SFML render texture backing tactical minimap display.
+    GLuint              m_minimapFBO                                = 0;    ///< Framebuffer for rendering the tactical minimap.
+    GLuint              m_minimapTexture                            = 0;    ///< Colour texture backing the tactical minimap display.
     unsigned int        m_minimapTextureSize                        = 256;  ///< Resolution dimension for minimap texture.
 
     // ocean pipeline
@@ -254,7 +254,7 @@ protected:
     // Rendering — Moon
     // =========================================================================
 
-    sf::Texture         m_moonTexture;                  ///< Moon surface diffuse texture sampler.
+    GLuint              m_moonTexture = 0;              ///< Moon surface diffuse texture.
 
     // =========================================================================
     // Rendering — Orbs
@@ -416,6 +416,12 @@ protected:
     /** @brief Refreshes HUD UI data bindings from active game state. */
     void updateHUDData();
 
+    /** @brief Uploads the moon image to a texture of exactly its own size. */
+    void initMoonTexture();
+
+    /** @brief Creates the framebuffer and texture the minimap is rendered into. */
+    void initMinimapTarget();
+
     /** @brief Renders and updates minimap radar texture. */
     void updateMinimapTexture();
 
@@ -482,7 +488,7 @@ protected:
     /** @brief Renders instanced orb creatures using sphere impostor shader into G-Buffer. */
     void renderOrbCreature();
 
-    /** @brief Renders celestial skybox, star field, sun, and moon dome. */
+    /** @brief Renders celestial skybox, star field, sun, and moon dome into the window. */
     void renderSky();
 
     /** @brief Executes Screen-Space Ambient Occlusion (SSAO) evaluation pass. */
@@ -573,6 +579,9 @@ public:
      * @brief Destructor releasing allocated graphics resources and scene state.
      */
     ~Scene_IC_Camp() override;
+
+    /** @brief Draws the frame rate in the top-left corner, between Renderer2D begin() and end(). */
+    void drawFpsCounter();
 
     /** @brief Renders ImGui diagnostic overlays, performance counters, and tweak menus. */
     void sGUI();

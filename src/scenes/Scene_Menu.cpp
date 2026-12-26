@@ -171,7 +171,14 @@ void Scene_Menu::sDoAction(const Action& action)
 
 void Scene_Menu::sRender()
 {
-    m_game.window().clear(Theme::color(Theme::ColorRole::BackgroundBase));
+    const sf::Color& background = Theme::color(Theme::ColorRole::BackgroundBase);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glClearColor(background.r / 255.f, background.g / 255.f, background.b / 255.f, 1.f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    Renderer2D& renderer = m_game.renderer2D();
+    renderer.begin(m_game.window().getSize());
+
     sf::Sprite backgroundSprite(m_menuBackground);
     backgroundSprite.setPosition({0, 0});
     sf::Vector2f scale(
@@ -180,7 +187,7 @@ void Scene_Menu::sRender()
     );
     backgroundSprite.setScale(scale);
 
-    m_game.window().draw(backgroundSprite);
+    renderer.draw(backgroundSprite);
 
     sf::Text menuText(Assets::Instance().getFont("Good"));
     sf::Text menuTextShadow(Assets::Instance().getFont("Good"));
@@ -193,9 +200,9 @@ void Scene_Menu::sRender()
     sf::Vector2f titlePosition(m_game.window().getSize().x / 2 - menuText.getGlobalBounds().size.x / 2, 184);
     menuTextShadow.setString(m_title);
     menuTextShadow.setPosition(titlePosition + sf::Vector2f(3, 3)); // slight offset for shadow effect
-    m_game.window().draw(menuTextShadow);
+    renderer.draw(menuTextShadow);
     menuText.setPosition(titlePosition);
-    m_game.window().draw(menuText);
+    renderer.draw(menuText);
 
     std::string previousScene = m_game.getPreviousScene();
     bool canReturnToGame = !previousScene.empty() && previousScene != "MENU";
@@ -266,9 +273,9 @@ void Scene_Menu::sRender()
         menuTextShadow.setLetterSpacing(1.0f - (height * 0.125f));
         menuTextShadow.setFillColor(shadowColor);
         menuTextShadow.setPosition(itemPosition + shadowOffset);
-        m_game.window().draw(menuTextShadow);
+        renderer.draw(menuTextShadow);
         menuText.setPosition(itemPosition);
-        m_game.window().draw(menuText);
+        renderer.draw(menuText);
     }
 
     // Reset transform and style state before drawing footer text.
@@ -276,6 +283,8 @@ void Scene_Menu::sRender()
     menuTextShadow.setScale({ 1.0f, 1.0f });
     menuTextShadow.setFillColor(Theme::color("shadow"));
     menuTextShadow.setLetterSpacing(1.0f);
+
+    renderer.end();
 }
 
 void Scene_Menu::onEnd()

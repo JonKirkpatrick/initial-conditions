@@ -3,6 +3,7 @@
 #include "scenes/Scene.h"
 #include "core/Assets.h"
 #include "core/InputBindings.h"
+#include "ui/Renderer2D.h"
            
 #include <map>
 #include <memory>
@@ -13,6 +14,18 @@
  * @brief Map alias connecting unique string identifiers to shared Scene instances.
  */
 using SceneMap = std::map<std::string, std::shared_ptr<Scene>>;
+
+/**
+ * @brief Whether the ImGui debug overlay is compiled in.
+ * 
+ * ImGui-SFML draws with compatibility-profile OpenGL, which macOS does not offer
+ * alongside the OpenGL 4.1 context the engine needs.
+ */
+#ifdef __APPLE__
+inline constexpr bool enableImGui = false;
+#else
+inline constexpr bool enableImGui = true;
+#endif
 
 /**
  * @brief Core engine class managing the main loop, window rendering, input dispatch, and scene switching.
@@ -26,6 +39,7 @@ class GameEngine
 
 protected:
     sf::RenderWindow        m_window;           ///< The main SFML rendering window.
+    std::unique_ptr<Renderer2D> m_renderer2D;   ///< Shader-based renderer for menus and the HUD.
     std::string             m_currentScene;     ///< Key identifier for the currently active scene.
     std::string             m_previousScene = "MENU"; ///< Key identifier for the immediately preceding scene.
     std::string             m_oneBeforeThat;    ///< Key identifier for the scene two transitions prior.
@@ -67,6 +81,9 @@ public:
      * @param path File path to initialization asset/config file.
      */
     GameEngine(const std::string & path);
+
+    /** @brief Releases ImGui's OpenGL resources while the window's context still exists. */
+    ~GameEngine();
 
     /// @name Scene Management
     /// @{
@@ -178,6 +195,11 @@ public:
     sf::RenderWindow & window();
 
     /**
+     * @brief Accesses the shader-based 2D renderer for menus and the HUD.
+     */
+    Renderer2D& renderer2D() { return *m_renderer2D; }
+
+    /**
      * @brief Gets the total time elapsed since engine initialization.
      * @return Const reference to internal clock measuring lifetime runtime.
      */
@@ -186,10 +208,16 @@ public:
     bool m_mouseCaptured = false; ///< Tracks whether the cursor is constrained to the window bounds.
 
     /**
+     * @brief Moves the cursor to the window centre, from which captured movement is measured.
+     */
+    void recenterMouse();
+
+    /**
      * @brief Enables or disables mouse capture, constraining cursor to window and hiding cursor icon.
      * @param captured `true` to lock and hide cursor, `false` to release and show it.
      */
     void setMouseCaptured(bool captured) {
+        if (captured) { recenterMouse(); }
         m_mouseCaptured = captured;
         m_window.setMouseCursorVisible(!captured);
         m_window.setMouseCursorGrabbed(captured);

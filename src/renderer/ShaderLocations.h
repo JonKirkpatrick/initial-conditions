@@ -303,6 +303,11 @@ namespace Blit {
     UNIFORM_LOCATION(Blit, InputTex);
 }
 
+namespace UI {
+    UNIFORM_LOCATION(UI, TargetSize);
+    UNIFORM_LOCATION(UI, Tex);
+}
+
 namespace MiniMap {
     UNIFORM_LOCATION(MiniMap, PlayerXZ);
     UNIFORM_LOCATION(MiniMap, WorldRadius);

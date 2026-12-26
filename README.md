@@ -46,7 +46,7 @@ make run    # builds and runs from bin/
 make clean
 ```
 
-macOS: the Makefile expects Homebrew SFML 3.0.1 and libomp. Adjust `SFML_DIR` in the `Makefile` if your version differs.  Additionally, until the Vulkan migration is complete and MoltenVK testing has taken place, the game will not be usable on macOS.
+macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`. The ImGui debug overlay (F12) is disabled on macOS, because ImGui-SFML needs a compatibility-profile OpenGL context that macOS does not provide.
 
 The game must run from `bin/`, since it loads `assets.txt` and other files relative to it. `make run` does this for you.
 

@@ -14,6 +14,7 @@
 #include <array>
 #include <memory>
 #include "core/Assets.h"
+#include "ui/Renderer2D.h"
 #include "ui/Theme.h"
 
 /**
@@ -29,7 +30,8 @@ struct HUD_Data
     float relativeHomeAngle;         ///< Bearing angle from current player position pointing toward home.
     int headlightState = 0;          ///< Current headlight mode integer index (e.g., off, low, high beam).
     bool headlightEnabled = false;   ///< Toggle flag indicating if player lights are actively turned on.
-    const sf::Texture* minimapTex = nullptr; ///< Pointer to rendered dynamic minimap texture target, if available.
+    GLuint minimapTex = 0;           ///< OpenGL texture holding the rendered minimap, or 0 if unavailable.
+    unsigned int minimapTexSize = 0; ///< Width and height of the minimap texture in pixels.
 };
 
 /**
@@ -59,11 +61,11 @@ public:
     sf::Vector2f getJoystickAxis() const;
 
     /**
-     * @brief Draws HUD visual overlays onto the target window frame.
-     * @param window Target SFML window to draw into.
-     * @param secondPass Flag enabling multi-pass rendering for compositing or post-effects.
+     * @brief Draws HUD visual overlays over the bound framebuffer.
+     * @param renderer 2D renderer, between its `begin()` and `end()` calls.
+     * @param targetSize Size of the framebuffer in pixels.
      */
-    void render(sf::RenderWindow& window, bool secondPass = false);
+    void render(Renderer2D& renderer, sf::Vector2u targetSize);
 
 private:
 
@@ -75,29 +77,30 @@ private:
 
     /**
      * @brief Renders top-screen directional tape scrolling with player yaw.
-     * @param window Target SFML render window.
+     * @param renderer 2D renderer to draw with.
      * @param yaw Active camera view orientation angle in degrees.
      */
-    void drawHeadingTape(sf::RenderWindow& window, float yaw);
+    void drawHeadingTape(Renderer2D& renderer, float yaw);
 
     /**
      * @brief Renders circular map view centered around player coordinates.
-     * @param window Target SFML render window.
+     * @param renderer 2D renderer to draw with.
+     * @param targetSize Size of the framebuffer in pixels.
      */
-    void drawMiniMap(sf::RenderWindow& window);
+    void drawMiniMap(Renderer2D& renderer, sf::Vector2u targetSize);
 
     /**
      * @brief Renders headlamp activation icon and current lighting mode state.
-     * @param window Target SFML render window.
+     * @param renderer 2D renderer to draw with.
      */
-    void drawHeadlightWidget(sf::RenderWindow& window);
+    void drawHeadlightWidget(Renderer2D& renderer);
 
     /**
      * @brief Renders rotating compass rose and bezel housing.
-     * @param window Target SFML render window.
+     * @param renderer 2D renderer to draw with.
      * @param yawDeg Camera view direction in degrees.
      */
-    void drawCompass(sf::RenderWindow& window, float yawDeg);
+    void drawCompass(Renderer2D& renderer, float yawDeg);
 
     /** @brief Refreshes headlight sprite sub-rect region or color state based on `m_headlightState`. */
     void updateHeadlightIcon();
@@ -106,7 +109,8 @@ private:
     float m_yawDeg = 0.0f;                   ///< Cached yaw orientation angle in degrees.
     int m_headlightState = 0;                ///< Cached light mode index.
     bool m_headlightEnabled = false;         ///< Cached headlight state flag.
-    const sf::Texture* m_minimapTex = nullptr; ///< Direct reference to minimap snapshot buffer.
+    GLuint m_minimapTex = 0;                 ///< OpenGL texture holding the rendered minimap.
+    unsigned int m_minimapTexSize = 0;       ///< Width and height of the minimap texture in pixels.
     sf::Vector3f m_playerWorldPos{0.f, 0.f, 0.f}; ///< Cached 3D world position of local player.
     sf::Vector2f m_homeWorldPos{0.f, 0.f};   ///< Cached 2D world position of home objective marker.
 

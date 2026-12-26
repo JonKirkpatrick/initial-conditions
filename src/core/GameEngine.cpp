@@ -7,17 +7,24 @@
 #include <chrono>
 #include <thread>
 
+#ifdef __APPLE__
+#include <CoreGraphics/CoreGraphics.h>
+#endif
+
 #include "thirdparty/imgui/imgui.h"
 #include "thirdparty/imgui/imgui-SFML.h"
-
-namespace
-{
-constexpr bool enableImGui = true;
-}
 
 GameEngine::GameEngine(const std::string & path)
 {
     init(path);
+}
+
+GameEngine::~GameEngine()
+{
+    // ImGui-SFML keeps its font texture in a global. Left until exit, that texture is
+    // destroyed after SFML's own globals and the program aborts.
+    if constexpr (enableImGui)
+        ImGui::SFML::Shutdown();
 }
 
 void GameEngine::init(const std::string & path)
@@ -26,8 +33,7 @@ void GameEngine::init(const std::string & path)
     settings.antiAliasingLevel = 8;
     settings.depthBits = 24;
     settings.stencilBits = 8;
-    // The ImGui-SFML backend uses compatibility-profile matrix/client-state
-    // calls, while the engine's shaders require OpenGL 4.1.
+    // The engine's shaders require OpenGL 4.1, the newest version macOS supports.
     settings.majorVersion = 4;
     settings.minorVersion = 1;
 
@@ -42,11 +48,13 @@ void GameEngine::init(const std::string & path)
     auto desktop = sf::VideoMode::getDesktopMode();
     std::cout << "desktop: " << desktop.size.x << "x" << desktop.size.y << "\n";
 
-    // SFML's graphics module (including ImGui-SFML) uses compatibility-profile
-    // OpenGL calls such as the matrix stack and client-state API. Requesting a
-    // debug context here can select a core profile on some drivers, causing
-    // those calls to generate GL_INVALID_OPERATION (1282) every frame.
-    settings.attributeFlags = sf::ContextSettings::Attribute::Default;
+    // ImGui-SFML uses compatibility-profile OpenGL calls such as the matrix stack
+    // and client-state API. Requesting a debug context here can select a core
+    // profile on some drivers, causing those calls to generate
+    // GL_INVALID_OPERATION (1282) every frame. macOS only offers OpenGL 4.1 as a
+    // core profile, so there ImGui is disabled instead.
+    settings.attributeFlags = enableImGui ? sf::ContextSettings::Attribute::Default
+                                          : sf::ContextSettings::Attribute::Core;
 
     m_window.create(desktop, "Initial Conditions", sf::Style::None,
                 sf::State::Fullscreen, settings);
@@ -103,6 +111,8 @@ void GameEngine::init(const std::string & path)
     Assets::Instance().loadFromMaterialJSON("materials.json");
     Assets::Instance().loadFromSpeciesJSON("species.json");
     Assets::Instance().finalizeSpeciesBuffer();
+
+    m_renderer2D = std::make_unique<Renderer2D>(Assets::Instance().getGLProgram("UI"));
 
     if constexpr (enableImGui)
     {
@@ -209,8 +219,10 @@ void GameEngine::sUserInput()
         // this event triggers when the window is closed
         if (event->is<sf::Event::Closed>())
         {
-            m_window.close();
-            std::exit(0);
+            // Leave through run() so destructors free OpenGL objects before the
+            // window and its context go away.
+            quit();
+            return;
         }
            
         if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
@@ -267,12 +279,10 @@ void GameEngine::sUserInput()
         if (const auto* mm = event->getIf<sf::Event::MouseMoved>())
         {
             if (m_mouseCaptured) {
-                sf::Vector2u size = m_window.getSize();
-                sf::Vector2i center(size.x / 2, size.y / 2);
-                sf::Vector2f delta(mm->position.x - center.x, mm->position.y - center.y);
+                const sf::Vector2f delta(mm->position - sf::Vector2i(m_window.getSize() / 2u));
                 if (delta.x != 0 || delta.y != 0) {
                     currentScene()->doAction(Action(InputAction::MouseMove, "LOOK", delta));
-                    sf::Mouse::setPosition(center, m_window);
+                    recenterMouse();
                 }
             } else {
                 currentScene()->doAction(Action(InputAction::MouseMove, "START",
@@ -299,6 +309,19 @@ void GameEngine::sUserInput()
         currentScene()->doAction(Action(InputAction::CameraYawRight, "ANALOG", joystick.x));
         currentScene()->doAction(Action(InputAction::MoveUp, "ANALOG", -joystick.y));
     }
+}
+
+void GameEngine::recenterMouse()
+{
+    const sf::Vector2i center(m_window.getSize() / 2u);
+#ifdef __APPLE__
+    // SFML 3.0 divides the requested position by the Retina scale factor, so the cursor
+    // misses the centre and the camera turns forever. Move it directly instead.
+    const sf::Vector2i target = m_window.getPosition() + center;
+    CGWarpMouseCursorPosition(CGPointMake(target.x, target.y));
+#else
+    sf::Mouse::setPosition(center, m_window);
+#endif
 }
 
 void GameEngine::flushInput()
@@ -373,6 +396,8 @@ void GameEngine::update()
     if (m_sceneMap.empty()) { return; }
     
     sUserInput();
+    if (!isRunning()) { return; }
+
     if constexpr (enableImGui)
         ImGui::SFML::Update(m_window, m_deltaClock.restart());
 

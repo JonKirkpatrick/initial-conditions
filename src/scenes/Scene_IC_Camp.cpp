@@ -20,13 +20,9 @@
 #include <random>
 #include <array>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <omp.h>
-
-namespace
-{
-constexpr bool enableImGui = true;
-}
 
 // =========================================================================
 // File-Local Static Helper Utilities
@@ -167,12 +163,8 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::ToggleCursor) {
             m_game.setMouseCaptured(!m_game.isMouseCaptured());
             m_cursorMode = !m_game.isMouseCaptured();
-            sf::Vector2u size = m_game.window().getSize();
             m_entityManager.getInput(m_player).mouseDelta = {0.f, 0.f};
-            sf::Mouse::setPosition(
-                sf::Vector2i(size.x / 2, size.y / 2), 
-                m_game.window()
-            );
+            m_game.recenterMouse();
         }
         else if (m_cursorMode) { return; }
         else if (action.name() == InputAction::MoveForward)  { input.forward  = true; }
@@ -213,10 +205,6 @@ void Scene_IC_Camp::onEnter()
 {
     m_entityManager.getInput(m_player).mouseDelta = {0.f, 0.f};
     sf::Vector2u size = m_game.window().getSize();
-    sf::Mouse::setPosition(
-        sf::Vector2i(size.x / 2, size.y / 2), 
-        m_game.window()
-    );
     m_game.setMouseCaptured(true);
 
     m_game.window().setActive(true); 
@@ -280,9 +268,8 @@ void Scene_IC_Camp::initGraphicsPipelines()
 
 void Scene_IC_Camp::initLevelState() 
 {
-    m_moonTexture     = Assets::Instance().getTexture("Moon");
-    m_skyTexture     = sf::RenderTexture({m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT});
-    m_minimapTexture = sf::RenderTexture({m_minimapTextureSize, m_minimapTextureSize});
+    initMoonTexture();
+    initMinimapTarget();
 
     loadLevel(m_levelPath);
     spawnPlayer();
@@ -306,6 +293,19 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     destroyGBuffer();
     destroyShadowMap();
     m_ssaoPipeline.destroy();
+
+    if (m_moonTexture != 0) {
+        glDeleteTextures(1, &m_moonTexture);
+        m_moonTexture = 0;
+    }
+    if (m_minimapFBO != 0) {
+        glDeleteFramebuffers(1, &m_minimapFBO);
+        m_minimapFBO = 0;
+    }
+    if (m_minimapTexture != 0) {
+        glDeleteTextures(1, &m_minimapTexture);
+        m_minimapTexture = 0;
+    }
 
     if (m_skyCubemapHandle != 0) {
         glDeleteTextures(1, &m_skyCubemapHandle);
@@ -468,10 +468,6 @@ void Scene_IC_Camp::sRender()
 
     // --- Sky Pass ---
     renderSky();
-    window.clear(sf::Color::Transparent);
-    sf::Sprite backgroundSprite(m_skyTexture.getTexture());
-    window.draw(backgroundSprite);
-    window.setActive(true);
 
     // --- Deferred Lighting Pass ---
     if (m_debugShowSSAOBlur)
@@ -486,8 +482,12 @@ void Scene_IC_Camp::sRender()
     renderOceanGrid();
 
     // --- HUD / UI Pass ---
-    window.resetGLStates();
-    m_hud->render(window, false);
+    const sf::Vector2u windowSize = window.getSize();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    m_game.renderer2D().begin(windowSize);
+    m_hud->render(m_game.renderer2D(), windowSize);
+    drawFpsCounter();
+    m_game.renderer2D().end();
 }
 
 // =========================================================================
@@ -1127,7 +1127,8 @@ void Scene_IC_Camp::updateHUDData()
     m_hudData.cameraYaw = currentHeading;
     m_hudData.headlightState = static_cast<int>(m_headlightState);
     m_hudData.headlightEnabled = shouldHeadlightsBeOn();
-    m_hudData.minimapTex = &m_minimapTexture.getTexture();
+    m_hudData.minimapTex = m_minimapTexture;
+    m_hudData.minimapTexSize = m_minimapTextureSize;
 }
 
 void Scene_IC_Camp::buildHud()
@@ -2072,27 +2073,57 @@ void Scene_IC_Camp::runTerrainPass()
     Uniforms::useProgram(0);
 }
 
+void Scene_IC_Camp::initMoonTexture()
+{
+    // SFML can pad its textures to power-of-two sizes, which would put empty space
+    // inside the 0..1 range that the sky shader samples.
+    const sf::Image image = Assets::Instance().getTexture("Moon").copyToImage();
+
+    glGenTextures(1, &m_moonTexture);
+    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image.getSize().x, image.getSize().y, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, image.getPixelsPtr());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void Scene_IC_Camp::initMinimapTarget()
+{
+    glGenTextures(1, &m_minimapTexture);
+    glBindTexture(GL_TEXTURE_2D, m_minimapTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_minimapTextureSize, m_minimapTextureSize, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    glGenFramebuffers(1, &m_minimapFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_minimapFBO);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_minimapTexture, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        std::cerr << "Minimap FBO incomplete!" << std::endl;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
 void Scene_IC_Camp::updateMinimapTexture()
 {
-    if (m_minimapTexture.getSize().x != m_minimapTextureSize ||
-        m_minimapTexture.getSize().y != m_minimapTextureSize)
-    {
-        m_minimapTexture = sf::RenderTexture({m_minimapTextureSize, m_minimapTextureSize});
-    }
-
     const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
     const float texSize  = static_cast<float>(m_minimapTextureSize);  // 256
     const float center   = texSize * 0.5f;
     const float worldRadius = 2560.f;
 
-    m_minimapTexture.clear(sf::Color::Transparent);
-    m_minimapTexture.setActive(true); // Directs OpenGL context to this target
-
-    // --- 1. SAVE SFML STATES ---
-    m_minimapTexture.pushGLStates();
-
-    // Reset viewport to match the texture size
+    glBindFramebuffer(GL_FRAMEBUFFER, m_minimapFBO);
     glViewport(0, 0, m_minimapTextureSize, m_minimapTextureSize);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glClearColor(0.f, 0.f, 0.f, 0.f);
+    glClear(GL_COLOR_BUFFER_BIT);
 
     Uniforms::useProgram(m_minimapProgram);
 
@@ -2124,10 +2155,8 @@ void Scene_IC_Camp::updateMinimapTexture()
     // Unbind shader and texture to clean up raw GL states
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     Uniforms::useProgram(0);
-    // --- 2. RESTORE SFML STATES ---
-    m_minimapTexture.popGLStates();
 
-    // Now SFML's 2D drawer can safely draw the home marker without state corruption!
+    // Home marker, clamped to the edge of the map
     sf::Vector2f delta = m_homeLocationXZ - sf::Vector2f(playerPos.x, playerPos.z);
     float dist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
     const float circleRadiusPx = center - 2.f;
@@ -2153,10 +2182,13 @@ void Scene_IC_Camp::updateMinimapTexture()
         homeHex.setOutlineThickness(1.f);
         homeHex.setOutlineColor(sf::Color(88, 70, 24, 240));
         
-        m_minimapTexture.draw(homeHex);
+        Renderer2D& renderer = m_game.renderer2D();
+        renderer.begin({m_minimapTextureSize, m_minimapTextureSize});
+        renderer.draw(homeHex);
+        renderer.end();
     }
 
-    m_minimapTexture.display();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 void Scene_IC_Camp::renderOrbCreature()
@@ -2331,10 +2363,15 @@ void Scene_IC_Camp::blitToScreen(GLuint tex)
 
 void Scene_IC_Camp::renderSky() 
 {
-    m_skyTexture.clear(sf::Color::Transparent);
-    m_skyTexture.setActive(true); 
+    const sf::Vector2u windowSize = m_game.window().getSize();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, windowSize.x, windowSize.y);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glClearColor(0.f, 0.f, 0.f, 0.f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    glViewport(0, 0, m_skyTexture.getSize().x, m_skyTexture.getSize().y);
     Uniforms::useProgram(m_skyProgram);
 
     // 1. Send Remaining Celestial Structural Data
@@ -2347,7 +2384,7 @@ void Scene_IC_Camp::renderSky()
     glUniform1i(Uniforms::SkyShared::Cubemap, 0);
 
     glActiveTexture(GL_TEXTURE1);
-    sf::Texture::bind(&m_moonTexture);
+    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
     glUniform1i(Uniforms::SkyShared::MoonTexture, 1);
 
     // 3. Procedural Draw Call
@@ -2361,10 +2398,6 @@ void Scene_IC_Camp::renderSky()
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
     Uniforms::useProgram(0);
-
-    m_skyTexture.setSmooth(true);
-    m_skyTexture.display();
-    m_skyTexture.setActive(false);
 }
 
 void Scene_IC_Camp::renderOceanGrid()
@@ -2417,7 +2450,7 @@ void Scene_IC_Camp::renderOceanGrid()
     glUniformMatrix3fv(Uniforms::SkyShared::StarRotationMatrix, 1, GL_FALSE, &m_astroState.starRotationMatrix[0]);
     
     glActiveTexture(GL_TEXTURE3);
-    sf::Texture::bind(&m_moonTexture);
+    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
     glUniform1i(Uniforms::SkyShared::MoonTexture, 3);
 
     // =========================================================================
@@ -2451,12 +2484,10 @@ void Scene_IC_Camp::renderOceanGrid()
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
     glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-    sf::Texture::bind(nullptr);
+    glBindTexture(GL_TEXTURE_2D, 0);
     
-    // Reset states back to what SFML/HUD expects
-    glPolygonMode(GL_FRONT, previousPolygonMode[0]);
-    glPolygonMode(GL_BACK, previousPolygonMode[1]);
+    // Core profiles only accept GL_FRONT_AND_BACK here
+    glPolygonMode(GL_FRONT_AND_BACK, previousPolygonMode[0]);
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
@@ -2579,6 +2610,18 @@ float Scene_IC_Camp::getCameraHeightAboveGround(const sf::Vector3f& camPos) cons
 {
     float groundHeight = heightAt(camPos.x, camPos.z);
     return camPos.y - groundHeight;
+}
+
+void Scene_IC_Camp::drawFpsCounter()
+{
+    sf::Text text(Assets::Instance().getFont("Good"), std::format("FPS: {:.1f}", m_fps), 24);
+    text.setPosition({18.f, 14.f});
+    text.setFillColor(Theme::color("shadow-strong"));
+    m_game.renderer2D().draw(text);
+
+    text.move({-2.f, -2.f});
+    text.setFillColor(sf::Color::White);
+    m_game.renderer2D().draw(text);
 }
 
 void Scene_IC_Camp::sGUI()

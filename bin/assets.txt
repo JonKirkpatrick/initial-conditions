@@ -17,6 +17,7 @@ Font        Good            fonts/good-timing-bd.otf
 Cubemap     NightSky        images/skymap
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
+GLProgram   UI              shaders/ui.vert shaders/ui.frag
 GLProgram   MiniMap         shaders/minimap_topo.vert shaders/minimap_topo.frag
 GLProgram   Sky             shaders/sky.vert shaders/sky.frag
 GLProgram   Terrain         shaders/terrain.vert shaders/terrain.frag
