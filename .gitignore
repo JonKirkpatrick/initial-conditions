@@ -22,3 +22,6 @@ html/
 
 # Docusaurus generated API docs
 website/docs/api/
+
+# Scratch build artifacts
+resume-bucket-mined.yaml
