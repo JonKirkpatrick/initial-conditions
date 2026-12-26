@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace Uniforms {
@@ -20,10 +21,10 @@ namespace detail {
 
 struct ShaderBindingEntry
 {
-    std::string cppNamespace;
-    std::string cppSymbol;
+    std::string cppNamespace; ///< Set for uniforms only.
+    std::string cppSymbol;    ///< Set for uniforms only.
     std::string glslName;
-    GLint       location = 0;
+    GLint       location = -1; ///< Set for vertex inputs and fragment outputs only.
 };
 
 inline std::string makeKey(const std::string& cppNamespace, const std::string& cppSymbol)
@@ -31,6 +32,13 @@ inline std::string makeKey(const std::string& cppNamespace, const std::string& c
     return cppNamespace + "::" + cppSymbol;
 }
 
+/**
+ * @brief Maps the C++ uniform symbols and shader in/out variables in shader_locations.json
+ *        to OpenGL locations.
+ * 
+ * GLSL 4.10 cannot assign uniform locations in the shader, so they are queried by name once
+ * per program after linking. Vertex inputs and fragment outputs keep explicit locations.
+ */
 class Registry
 {
 public:
@@ -40,34 +48,70 @@ public:
         return registry;
     }
 
-    GLint location(const char* cppNamespace, const char* cppSymbol)
+    /// Looks up every uniform listed for `targetName` in a freshly linked program.
+    void registerProgram(GLuint program, const std::string& targetName)
     {
         ensureLoaded();
-        const std::string key = makeKey(cppNamespace, cppSymbol);
-        const auto it = m_locationByKey.find(key);
-        if (it == m_locationByKey.end())
+
+        auto& locations = m_uniformsByProgram[program];
+        locations.clear();
+        for (const auto& entry : entriesFor(targetName))
         {
-            return 0;
+            if (!entry.cppSymbol.empty())
+            {
+                // -1 when the uniform is absent or optimised out; glUniform* ignores it.
+                locations[makeKey(entry.cppNamespace, entry.cppSymbol)] =
+                    glGetUniformLocation(program, entry.glslName.c_str());
+            }
         }
-        return it->second;
     }
 
+    void useProgram(GLuint program)
+    {
+        glUseProgram(program);
+        const auto it = m_uniformsByProgram.find(program);
+        m_activeUniforms = (it != m_uniformsByProgram.end()) ? &it->second : nullptr;
+    }
+
+    GLint location(const char* cppNamespace, const char* cppSymbol)
+    {
+        const std::string key = makeKey(cppNamespace, cppSymbol);
+        if (m_activeUniforms != nullptr)
+        {
+            const auto it = m_activeUniforms->find(key);
+            if (it != m_activeUniforms->end())
+            {
+                return it->second;
+            }
+        }
+
+        if (m_reportedKeys.insert(key).second)
+        {
+            std::cerr << "Uniform " << key << " is not listed in shader_locations.json "
+                      << "for the active program" << std::endl;
+        }
+        return -1;
+    }
+
+    /// Fills in the `layout(location = X)` placeholders on vertex inputs and fragment outputs.
     std::string rewriteShaderLayoutLocations(const std::string& source, const std::string& targetName)
     {
         ensureLoaded();
 
-        const auto it = m_targetLocations.find(targetName);
-        if (it == m_targetLocations.end() || it->second.empty())
+        std::unordered_map<std::string, GLint> locationByGlslName;
+        for (const auto& entry : entriesFor(targetName))
         {
-            return source;
+            if (entry.location >= 0)
+            {
+                locationByGlslName[entry.glslName] = entry.location;
+            }
         }
 
-        const auto& locationByGlslName = it->second;
         std::ostringstream rewritten;
         std::istringstream input(source);
         std::string line;
 
-        const std::regex declarationRegex(R"((?:uniform|in|out)\s+.*\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]+\])?\s*;)");
+        const std::regex declarationRegex(R"((?:in|out)\s+.*\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]+\])?\s*;)");
         const std::regex locationRegex(R"(layout\s*\(\s*location\s*=\s*[^)]+\))");
 
         while (std::getline(input, line))
@@ -75,8 +119,7 @@ public:
             std::smatch match;
             if (std::regex_search(line, match, declarationRegex))
             {
-                const std::string glslName = match[1].str();
-                const auto locationIt = locationByGlslName.find(glslName);
+                const auto locationIt = locationByGlslName.find(match[1].str());
                 if (locationIt != locationByGlslName.end())
                 {
                     line = std::regex_replace(line,
@@ -92,12 +135,21 @@ public:
     }
 
 private:
+    using LocationTable = std::unordered_map<std::string, GLint>;
+
+    const std::vector<ShaderBindingEntry>& entriesFor(const std::string& targetName) const
+    {
+        const auto it = m_entriesByTarget.find(targetName);
+        return (it != m_entriesByTarget.end()) ? it->second : m_sharedEntries;
+    }
+
     void ensureLoaded()
     {
         if (m_loaded)
         {
             return;
         }
+        m_loaded = true;
 
         const std::array<std::filesystem::path, 2> candidates = {
             std::filesystem::path("shaders/shader_locations.json"),
@@ -121,107 +173,70 @@ private:
             {
                 std::cerr << "Shader location registry parse error (" << candidate.string()
                           << "): " << e.what() << std::endl;
-                m_loaded = true;
                 return;
             }
 
-            std::vector<ShaderBindingEntry> sharedEntries;
-            if (data.contains("shared") && data["shared"].is_array())
+            if (data.contains("shared"))
             {
-                sharedEntries = parseEntries(data["shared"]);
-            }
-
-            for (const auto& entry : sharedEntries)
-            {
-                if (!entry.cppNamespace.empty() && !entry.cppSymbol.empty())
-                {
-                    m_locationByKey[makeKey(entry.cppNamespace, entry.cppSymbol)] = entry.location;
-                }
+                appendEntries(m_sharedEntries, data["shared"]);
             }
 
             if (!data.contains("targets") || !data["targets"].is_object())
             {
                 std::cerr << "Shader location registry missing 'targets' object: "
                           << candidate.string() << std::endl;
-                m_loaded = true;
                 return;
-            }
-
-            std::unordered_map<std::string, GLint> sharedByGlsl;
-            for (const auto& entry : sharedEntries)
-            {
-                sharedByGlsl[entry.glslName] = entry.location;
             }
 
             for (const auto& [targetName, entriesJson] : data["targets"].items())
             {
-                if (!entriesJson.is_array())
-                {
-                    continue;
-                }
-
-                auto targetMap = sharedByGlsl;
-                const auto entries = parseEntries(entriesJson);
-                for (const auto& entry : entries)
-                {
-                    targetMap[entry.glslName] = entry.location;
-                    if (!entry.cppNamespace.empty() && !entry.cppSymbol.empty())
-                    {
-                        m_locationByKey[makeKey(entry.cppNamespace, entry.cppSymbol)] = entry.location;
-                    }
-                }
-
-                m_targetLocations[targetName] = std::move(targetMap);
+                auto entries = m_sharedEntries;
+                appendEntries(entries, entriesJson);
+                m_entriesByTarget[targetName] = std::move(entries);
             }
-
-            m_loaded = true;
             return;
         }
 
-        m_loaded = true;
+        std::cerr << "Could not find shader_locations.json" << std::endl;
     }
 
-    static std::vector<ShaderBindingEntry> parseEntries(const nlohmann::json& entriesJson)
+    static void appendEntries(std::vector<ShaderBindingEntry>& entries, const nlohmann::json& entriesJson)
     {
-        std::vector<ShaderBindingEntry> entries;
         if (!entriesJson.is_array())
         {
-            return entries;
+            return;
         }
 
         for (const auto& entryJson : entriesJson)
         {
-            if (!entryJson.contains("glsl") || !entryJson.contains("location"))
+            if (!entryJson.contains("glsl"))
             {
                 continue;
             }
 
             ShaderBindingEntry entry;
-            entry.glslName = entryJson.at("glsl").get<std::string>();
-            entry.location = entryJson.at("location").get<GLint>();
-
-            if (entryJson.contains("cppNamespace"))
-            {
-                entry.cppNamespace = entryJson.at("cppNamespace").get<std::string>();
-            }
-            if (entryJson.contains("cppSymbol"))
-            {
-                entry.cppSymbol = entryJson.at("cppSymbol").get<std::string>();
-            }
-
+            entry.glslName     = entryJson.at("glsl").get<std::string>();
+            entry.cppNamespace = entryJson.value("cppNamespace", "");
+            entry.cppSymbol    = entryJson.value("cppSymbol", "");
+            entry.location     = entryJson.value("location", -1);
             entries.push_back(std::move(entry));
         }
-
-        return entries;
     }
 
     bool m_loaded = false;
-    std::unordered_map<std::string, GLint> m_locationByKey;
-    std::unordered_map<std::string, std::unordered_map<std::string, GLint>> m_targetLocations;
+    std::vector<ShaderBindingEntry> m_sharedEntries;
+    std::unordered_map<std::string, std::vector<ShaderBindingEntry>> m_entriesByTarget;
+    std::unordered_map<GLuint, LocationTable> m_uniformsByProgram;
+    const LocationTable* m_activeUniforms = nullptr;
+    std::unordered_set<std::string> m_reportedKeys; ///< Keys already warned about.
 };
 
 } // namespace detail
 
+/**
+ * @brief A uniform symbol that converts to its location in the program last passed to
+ *        `Uniforms::useProgram`.
+ */
 struct LocationRef
 {
     const char* cppNamespace = nullptr;
@@ -236,6 +251,18 @@ struct LocationRef
 inline std::string rewriteShaderLayoutLocations(const std::string& source, const std::string& targetName)
 {
     return detail::Registry::instance().rewriteShaderLayoutLocations(source, targetName);
+}
+
+/// Records a linked program's uniform locations. Call once per program, after linking.
+inline void registerProgram(GLuint program, const std::string& targetName)
+{
+    detail::Registry::instance().registerProgram(program, targetName);
+}
+
+/// Use instead of glUseProgram so uniform symbols resolve against the right program.
+inline void useProgram(GLuint program)
+{
+    detail::Registry::instance().useProgram(program);
 }
 
 #define UNIFORM_LOCATION(namespaceName, symbolName) \

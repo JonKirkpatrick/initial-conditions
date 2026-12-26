@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 #include "ubos/camera.glsl"
 #include "common/gBuffer.glsl"
 
@@ -8,7 +8,7 @@ in vec2 v_uv;
 // ==============================================================================
 // == Texture Samplers ==========================================================
 // ==============================================================================
-layout(location = X) uniform sampler2D u_ssaoInput; 
+uniform sampler2D u_ssaoInput; 
 
 // Linearize the raw depth so we are working with actual world units (meters)
 float getLinearDepth(vec2 uv) {

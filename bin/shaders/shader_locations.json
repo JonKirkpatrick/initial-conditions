@@ -1,29 +1,29 @@
 {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "shared": 
     [
-        { "cppNamespace": "SkyShared",      "cppSymbol": "Cubemap",                 "glsl": "u_skyCubemap",             "location": 100 },
-        { "cppNamespace": "SkyShared",      "cppSymbol": "StarRotationMatrix",      "glsl": "u_starRotationMatrix",     "location": 101 },
-        { "cppNamespace": "SkyShared",      "cppSymbol": "UseSkyCubemap",           "glsl": "u_useSkyCubemap",          "location": 102 },
-        { "cppNamespace": "SkyShared",      "cppSymbol": "MoonTexture",             "glsl": "u_moonTexture",            "location": 103 },
+        { "cppNamespace": "SkyShared",      "cppSymbol": "Cubemap",                 "glsl": "u_skyCubemap" },
+        { "cppNamespace": "SkyShared",      "cppSymbol": "StarRotationMatrix",      "glsl": "u_starRotationMatrix" },
+        { "cppNamespace": "SkyShared",      "cppSymbol": "UseSkyCubemap",           "glsl": "u_useSkyCubemap" },
+        { "cppNamespace": "SkyShared",      "cppSymbol": "MoonTexture",             "glsl": "u_moonTexture" },
 
-        { "cppNamespace": "Shadows",        "cppSymbol": "LightViewProj",           "glsl": "u_lightViewProj",          "location": 200 },
-        { "cppNamespace": "Shadows",        "cppSymbol": "TexelWorldSize",          "glsl": "u_texelWorldSize",         "location": 205 },
-        { "cppNamespace": "Shadows",        "cppSymbol": "CascadeSplitDepths",      "glsl": "u_cascadeSplitDepths",     "location": 210 },
-        { "cppNamespace": "Shadows",        "cppSymbol": "ShadowMapArray",          "glsl": "u_shadowMap",              "location": 215 },
+        { "cppNamespace": "Shadows",        "cppSymbol": "LightViewProj",           "glsl": "u_lightViewProj" },
+        { "cppNamespace": "Shadows",        "cppSymbol": "TexelWorldSize",          "glsl": "u_texelWorldSize" },
+        { "cppNamespace": "Shadows",        "cppSymbol": "CascadeSplitDepths",      "glsl": "u_cascadeSplitDepths" },
+        { "cppNamespace": "Shadows",        "cppSymbol": "ShadowMapArray",          "glsl": "u_shadowMap" },
 
-        { "cppNamespace": "GBuffer",        "cppSymbol": "GAlbedoTex",              "glsl": "u_gAlbedo",                "location": 300 },
-        { "cppNamespace": "GBuffer",        "cppSymbol": "GNormalTex",              "glsl": "u_gNormal",                "location": 301 },
-        { "cppNamespace": "GBuffer",        "cppSymbol": "GIndicesTex",             "glsl": "u_gIndices",               "location": 302 },
-        { "cppNamespace": "GBuffer",        "cppSymbol": "GRetroTex",               "glsl": "u_gRetro",                 "location": 303 },
-        { "cppNamespace": "GBuffer",        "cppSymbol": "GDepthTex",               "glsl": "u_gDepth",                 "location": 304 },
+        { "cppNamespace": "GBuffer",        "cppSymbol": "GAlbedoTex",              "glsl": "u_gAlbedo" },
+        { "cppNamespace": "GBuffer",        "cppSymbol": "GNormalTex",              "glsl": "u_gNormal" },
+        { "cppNamespace": "GBuffer",        "cppSymbol": "GIndicesTex",             "glsl": "u_gIndices" },
+        { "cppNamespace": "GBuffer",        "cppSymbol": "GRetroTex",               "glsl": "u_gRetro" },
+        { "cppNamespace": "GBuffer",        "cppSymbol": "GDepthTex",               "glsl": "u_gDepth" },
 
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "HeightMax",               "glsl": "u_heightMax",              "location": 400 },
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainGridWorldOrigin",  "glsl": "u_terrainGridWorldOrigin", "location": 401 },
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainTileWorldSize",    "glsl": "u_terrainTileWorldSize",   "location": 402 },
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainHeightArray",      "glsl": "u_terrainHeightArray",     "location": 403 },
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainRoadArray",        "glsl": "u_terrainRoadArray",       "location": 404 },
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainSliceValid",       "glsl": "u_terrainSliceValid",      "location": 405 }
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "HeightMax",               "glsl": "u_heightMax" },
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainGridWorldOrigin",  "glsl": "u_terrainGridWorldOrigin" },
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainTileWorldSize",    "glsl": "u_terrainTileWorldSize" },
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainHeightArray",      "glsl": "u_terrainHeightArray" },
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainRoadArray",        "glsl": "u_terrainRoadArray" },
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainSliceValid",       "glsl": "u_terrainSliceValid" }
     ],
     "targets": 
     {
@@ -31,13 +31,13 @@
         [
             { "glsl":           "a_pos",        "location": 0 },
 
-            { "cppNamespace":   "Blit",         "cppSymbol": "InputTex",            "glsl": "u_tex",                    "location": 0 }
+            { "cppNamespace":   "Blit",         "cppSymbol": "InputTex",            "glsl": "u_tex" }
         ],
         "MiniMap": 
         [
-            { "cppNamespace":   "MiniMap",      "cppSymbol": "PlayerXZ",            "glsl": "u_playerXZ",               "location": 0 },
-            { "cppNamespace":   "MiniMap",      "cppSymbol": "WorldRadius",         "glsl": "u_worldRadius",            "location": 1 },
-            { "cppNamespace":   "MiniMap",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel",               "location": 2 }
+            { "cppNamespace":   "MiniMap",      "cppSymbol": "PlayerXZ",            "glsl": "u_playerXZ" },
+            { "cppNamespace":   "MiniMap",      "cppSymbol": "WorldRadius",         "glsl": "u_worldRadius" },
+            { "cppNamespace":   "MiniMap",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" }
         ],
         "Terrain": 
         [
@@ -48,14 +48,14 @@
             { "glsl":           "outIndices",   "location": 2 },
             { "glsl":           "outRetro",     "location": 3 },
 
-            { "cppNamespace":   "Terrain",      "cppSymbol": "CursorMode",          "glsl": "u_cursorMode",             "location": 0 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "HexSize",             "glsl": "u_hexSize",                "location": 1 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "HoveredHex",          "glsl": "u_hoveredHex",             "location": 2 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "GridColour",          "glsl": "u_gridColour",             "location": 3 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel",               "location": 4 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainDiffuseArray", "glsl": "u_terrainDiffuseArray",    "location": 5 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainNormalArray",  "glsl": "u_terrainNormalArray",     "location": 6 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid",            "location": 7 }
+            { "cppNamespace":   "Terrain",      "cppSymbol": "CursorMode",          "glsl": "u_cursorMode" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "HexSize",             "glsl": "u_hexSize" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "HoveredHex",          "glsl": "u_hoveredHex" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "GridColour",          "glsl": "u_gridColour" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainDiffuseArray", "glsl": "u_terrainDiffuseArray" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainNormalArray",  "glsl": "u_terrainNormalArray" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid" }
         ],
         "PaperTerrain": 
         [
@@ -66,20 +66,20 @@
             { "glsl":           "outIndices",   "location": 2 },
             { "glsl":           "outRetro",     "location": 3 },
 
-            { "cppNamespace":   "Terrain",      "cppSymbol": "CursorMode",          "glsl": "u_cursorMode",             "location": 0 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "HexSize",             "glsl": "u_hexSize",                "location": 1 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "HoveredHex",          "glsl": "u_hoveredHex",             "location": 2 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "GridColour",          "glsl": "u_gridColour",             "location": 3 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel",               "location": 4 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainDiffuseArray", "glsl": "u_terrainDiffuseArray",    "location": 5 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainNormalArray",  "glsl": "u_terrainNormalArray",     "location": 6 },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid",            "location": 7 }
+            { "cppNamespace":   "Terrain",      "cppSymbol": "CursorMode",          "glsl": "u_cursorMode" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "HexSize",             "glsl": "u_hexSize" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "HoveredHex",          "glsl": "u_hoveredHex" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "GridColour",          "glsl": "u_gridColour" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainDiffuseArray", "glsl": "u_terrainDiffuseArray" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainNormalArray",  "glsl": "u_terrainNormalArray" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid" }
         ],
         "TerrainShadow": 
         [
             { "glsl":           "a_uv",         "location": 0 },
 
-            { "cppNamespace":   "Shadowpass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj",          "location": 0 }
+            { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
         "OrbCreature": 
         [
@@ -95,8 +95,8 @@
             { "glsl":           "outIndices",   "location": 2 },
             { "glsl":           "outRetro",     "location": 3 },
 
-            { "cppNamespace":   "OrbCreature",  "cppSymbol": "DiffuseTex",          "glsl": "u_charDiffuseTex",         "location": 0 },
-            { "cppNamespace":   "OrbCreature",  "cppSymbol": "NormalTex",           "glsl": "u_charNormalTex",          "location": 1 }
+            { "cppNamespace":   "OrbCreature",  "cppSymbol": "DiffuseTex",          "glsl": "u_charDiffuseTex" },
+            { "cppNamespace":   "OrbCreature",  "cppSymbol": "NormalTex",           "glsl": "u_charNormalTex" }
         ],
         "OrbShadow": 
         [
@@ -107,46 +107,46 @@
             { "glsl":           "a_orbUpPadded", "location": 4 },
             { "glsl":           "a_orbGazeDirDilationAndEyelidClosure", "location": 5 },
 
-            { "cppNamespace":   "Shadowpass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj",          "location": 0 }
+            { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
         "Lighting": 
         [
             { "glsl":           "a_pos",        "location": 0 },
 
-            { "cppNamespace":   "Lighting",     "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor",      "location": 0 },
-            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampIntensity",   "glsl": "u_headlampIntensity",      "location": 1 },
-            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampRange",       "glsl": "u_headlampRange",          "location": 2 },
-            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampEnabled",     "glsl": "u_headlampEnabled",        "location": 3 },
-            { "cppNamespace":   "Lighting",     "cppSymbol": "SSAOTex",             "glsl": "u_ssaoTex",                "location": 4 }
+            { "cppNamespace":   "Lighting",     "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampIntensity",   "glsl": "u_headlampIntensity" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampRange",       "glsl": "u_headlampRange" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampEnabled",     "glsl": "u_headlampEnabled" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "SSAOTex",             "glsl": "u_ssaoTex" }
         ],
         "SSAO": 
         [
             { "glsl":           "a_pos",        "location": 0 },
 
-            { "cppNamespace":   "SSAO",         "cppSymbol": "NoiseTex",            "glsl": "u_texNoise",               "location": 0 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "Radius",              "glsl": "u_radius",                 "location": 1 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "Bias",                "glsl": "u_bias",                   "location": 2 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "NoiseScale",          "glsl": "u_noiseScale",             "location": 3 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "SampleCount",         "glsl": "u_sampleCount",            "location": 4 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "TopRight",            "glsl": "u_farTopRight",            "location": 5 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "TopLeft",             "glsl": "u_farTopLeft",             "location": 6 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "BottomLeft",          "glsl": "u_farBottomLeft",          "location": 7 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "BottomRight",         "glsl": "u_farBottomRight",         "location": 8 },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "KernelSample",        "glsl": "u_samples",                "location": 9 }
+            { "cppNamespace":   "SSAO",         "cppSymbol": "NoiseTex",            "glsl": "u_texNoise" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "Radius",              "glsl": "u_radius" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "Bias",                "glsl": "u_bias" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "NoiseScale",          "glsl": "u_noiseScale" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "SampleCount",         "glsl": "u_sampleCount" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "TopRight",            "glsl": "u_farTopRight" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "TopLeft",             "glsl": "u_farTopLeft" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "BottomLeft",          "glsl": "u_farBottomLeft" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "BottomRight",         "glsl": "u_farBottomRight" },
+            { "cppNamespace":   "SSAO",         "cppSymbol": "KernelSample",        "glsl": "u_samples" }
         ],
         "SSAOBlur": 
         [
-            { "cppNamespace":   "SSAOBlur",     "cppSymbol": "SSAOInput",           "glsl": "u_ssaoInput",              "location": 0 }
+            { "cppNamespace":   "SSAOBlur",     "cppSymbol": "SSAOInput",           "glsl": "u_ssaoInput" }
         ],
         "Ocean": 
         [
             { "glsl":           "a_pos",        "location": 0 },
             { "glsl":           "a_texCoords",  "location": 1 },
 
-            { "cppNamespace":   "Ocean",        "cppSymbol": "Model",               "glsl": "u_model",                  "location": 0 },
-            { "cppNamespace":   "Ocean",        "cppSymbol": "NormalMatrix",        "glsl": "u_normalMatrix",           "location": 1 },
-            { "cppNamespace":   "Ocean",        "cppSymbol": "Time",                "glsl": "u_time",                   "location": 2 },
-            { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor",      "location": 3 }
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Model",               "glsl": "u_model" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "NormalMatrix",        "glsl": "u_normalMatrix" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Time",                "glsl": "u_time" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
         ],
         "Sky": [],
         "TerrainDepth": [

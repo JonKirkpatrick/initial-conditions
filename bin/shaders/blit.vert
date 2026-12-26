@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 // blit.vert
 layout(location = X) in vec2 a_pos;
 out vec2 v_uv;

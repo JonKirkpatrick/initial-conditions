@@ -1,9 +1,9 @@
-#version 460 core
+#version 410 core
 // blit.frag
 in vec2 v_uv;
 out vec4 fragColor;
 
-layout(location = X) uniform sampler2D u_tex;
+uniform sampler2D u_tex;
 
 void main() {
     float depthValue = texture(u_tex, v_uv).r;

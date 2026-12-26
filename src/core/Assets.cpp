@@ -1,5 +1,7 @@
 #include <GL/glew.h>
 #include "core/Assets.h"
+#include "renderer/ShaderLocations.h"
+#include "renderer/gl/RenderTypes.h"
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 #include <SFML/OpenGL.hpp>
@@ -8,7 +10,6 @@
 #include <cassert>
 #include <iostream>
 #include <fstream>
-#include <regex>
 #include <sstream>
 #include <unordered_map>
 #include <nlohmann/json.hpp>
@@ -24,178 +25,31 @@ static constexpr std::array<Assets::CubeFaceSpec, 6> SKY_CUBEMAP_FACES = {{
 
 namespace {
 
-struct ShaderLayoutEntry
+struct UniformBlockSlot
 {
-    std::string cppNamespace;
-    std::string cppSymbol;
-    std::string glslName;
-    GLint       location = 0;
+    const char* name;
+    GLuint      bindingPoint;
 };
 
-class ShaderLayoutRegistry
-{
-public:
-    void ensureLoaded()
-    {
-        if (m_loaded)
-        {
-            return;
-        }
-
-        const std::array<std::filesystem::path, 2> candidates = {
-            std::filesystem::path("shaders/shader_locations.json"),
-            std::filesystem::path("bin/shaders/shader_locations.json")
-        };
-
-        for (const auto& candidate : candidates)
-        {
-            std::ifstream file(candidate);
-            if (!file.is_open())
-            {
-                continue;
-            }
-
-            nlohmann::json data;
-            try
-            {
-                file >> data;
-            }
-            catch (const nlohmann::json::parse_error& e)
-            {
-                std::cerr << "Shader location registry parse error (" << candidate.string()
-                          << "): " << e.what() << std::endl;
-                m_loaded = true;
-                return;
-            }
-
-            if (data.contains("shared") && data["shared"].is_array())
-            {
-                m_sharedEntries = parseEntries(data["shared"]);
-            }
-
-            if (!data.contains("targets") || !data["targets"].is_object())
-            {
-                std::cerr << "Shader location registry missing 'targets' object: "
-                          << candidate.string() << std::endl;
-                m_loaded = true;
-                return;
-            }
-
-            for (const auto& [targetName, entriesJson] : data["targets"].items())
-            {
-                if (!entriesJson.is_array())
-                {
-                    continue;
-                }
-
-                auto entries = m_sharedEntries;
-                appendEntries(entries, entriesJson);
-                m_entriesByTarget[targetName] = std::move(entries);
-            }
-
-            m_loaded = true;
-            return;
-        }
-
-        m_loaded = true;
-    }
-
-    const std::vector<ShaderLayoutEntry>* find(const std::string& targetName)
-    {
-        ensureLoaded();
-        auto it = m_entriesByTarget.find(targetName);
-        if (it == m_entriesByTarget.end())
-        {
-            return nullptr;
-        }
-        return &it->second;
-    }
-
-private:
-    static std::vector<ShaderLayoutEntry> parseEntries(const nlohmann::json& entriesJson)
-    {
-        std::vector<ShaderLayoutEntry> entries;
-        appendEntries(entries, entriesJson);
-        return entries;
-    }
-
-    static void appendEntries(std::vector<ShaderLayoutEntry>& entries, const nlohmann::json& entriesJson)
-    {
-        for (const auto& entryJson : entriesJson)
-        {
-            if (!entryJson.contains("glsl") || !entryJson.contains("location"))
-            {
-                continue;
-            }
-
-            ShaderLayoutEntry entry;
-            entry.glslName = entryJson.at("glsl").get<std::string>();
-            entry.location = entryJson.at("location").get<GLint>();
-
-            if (entryJson.contains("cppNamespace"))
-            {
-                entry.cppNamespace = entryJson.at("cppNamespace").get<std::string>();
-            }
-            if (entryJson.contains("cppSymbol"))
-            {
-                entry.cppSymbol = entryJson.at("cppSymbol").get<std::string>();
-            }
-
-            entries.push_back(std::move(entry));
-        }
-    }
-
-    bool m_loaded = false;
-    std::vector<ShaderLayoutEntry> m_sharedEntries;
-    std::unordered_map<std::string, std::vector<ShaderLayoutEntry>> m_entriesByTarget;
+// GLSL 4.10 cannot assign block slots in the shader, so they are set after linking.
+constexpr UniformBlockSlot UNIFORM_BLOCK_SLOTS[] = {
+    {"CameraData",      CameraBlock::kBindingPoint},
+    {"EnvironmentData", EnvironmentBlock::kBindingPoint},
+    {"AtmosphereData",  AtmosphereBlock::kBindingPoint},
+    {"SpeciesTable",    SpeciesUBO::kBindingPoint},
+    {"MaterialTable",   MaterialUBO::kBindingPoint},
 };
 
-ShaderLayoutRegistry& shaderLayoutRegistry()
+void bindUniformBlocks(GLuint program)
 {
-    static ShaderLayoutRegistry registry;
-    return registry;
-}
-
-std::string rewriteShaderLayoutLocations(const std::string& source, const std::string& targetName)
-{
-    const auto* entries = shaderLayoutRegistry().find(targetName);
-    if (entries == nullptr || entries->empty())
+    for (const auto& slot : UNIFORM_BLOCK_SLOTS)
     {
-        return source;
-    }
-
-    std::unordered_map<std::string, GLint> locationByGlslName;
-    for (const auto& entry : *entries)
-    {
-        locationByGlslName[entry.glslName] = entry.location;
-    }
-
-    std::ostringstream rewritten;
-    std::istringstream input(source);
-    std::string line;
-
-    const std::regex declarationRegex(R"((?:uniform|in|out)\s+.*\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]+\])?\s*;)");
-    const std::regex locationRegex(R"(layout\s*\(\s*location\s*=\s*[^)]+\))");
-
-    while (std::getline(input, line))
-    {
-        std::smatch match;
-        if (std::regex_search(line, match, declarationRegex))
+        const GLuint index = glGetUniformBlockIndex(program, slot.name);
+        if (index != GL_INVALID_INDEX)
         {
-            const std::string glslName = match[1].str();
-            const auto locationIt = locationByGlslName.find(glslName);
-            if (locationIt != locationByGlslName.end())
-            {
-                line = std::regex_replace(line,
-                                          locationRegex,
-                                          "layout(location = " + std::to_string(locationIt->second) + ")");
-            }
+            glUniformBlockBinding(program, index, slot.bindingPoint);
         }
-
-        rewritten << line << '\n';
     }
-
-    return rewritten.str();
 }
 
 } // namespace
@@ -788,7 +642,7 @@ void Assets::addShader(const std::string& shaderName, const std::string& path)
 std::string Assets::preprocessShaderIncludes(const std::string& filePath, const std::string& targetName)
 {
     std::unordered_set<std::string> visitedFiles;
-    return rewriteShaderLayoutLocations(preprocessShaderIncludesInternal(filePath, visitedFiles), targetName);
+    return Uniforms::rewriteShaderLayoutLocations(preprocessShaderIncludesInternal(filePath, visitedFiles), targetName);
 }
 
 std::string Assets::preprocessShaderSource(const std::string& filePath, const std::string& targetName)
@@ -874,6 +728,9 @@ void Assets::addGLProgram(const std::string& name,
         glGetProgramInfoLog(program, 1024, nullptr, log);
         std::cerr << "Program link error (" << name << "):\n" 
                   << log << std::endl;
+    } else {
+        bindUniformBlocks(program);
+        Uniforms::registerProgram(program, name);
     }
 
     glDeleteShader(vert);

@@ -1,10 +1,10 @@
-#version 460 core
+#version 410 core
 
 #include "common/terrain.glsl"
 
 layout(location = X) in vec2 a_uv;
 
-layout(location = X) uniform mat4 u_lightViewProj;
+uniform mat4 u_lightViewProj;
 
 float decodeHeightVertex(vec2 gridUV)
 {

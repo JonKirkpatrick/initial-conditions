@@ -20,6 +20,6 @@ struct MaterialData {
 // 256 entries x 64 bytes = 16 KB, the smallest block size OpenGL guarantees.
 const int kMaxMaterials = 256;
 
-layout (std140, binding = 4) uniform MaterialTable {
+layout (std140) uniform MaterialTable {
     MaterialData material[kMaxMaterials];
 };

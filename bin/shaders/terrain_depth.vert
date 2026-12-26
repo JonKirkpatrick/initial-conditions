@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "ubos/camera.glsl"
 #include "common/terrain.glsl"

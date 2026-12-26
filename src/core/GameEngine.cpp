@@ -27,9 +27,9 @@ void GameEngine::init(const std::string & path)
     settings.depthBits = 24;
     settings.stencilBits = 8;
     // The ImGui-SFML backend uses compatibility-profile matrix/client-state
-    // calls, while the engine's shaders require OpenGL 4.3.
+    // calls, while the engine's shaders require OpenGL 4.1.
     settings.majorVersion = 4;
-    settings.minorVersion = 3;
+    settings.minorVersion = 1;
 
     loadDefaultBindings();
     std::cout << "Loading sprite sheets..." << std::endl;

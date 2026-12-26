@@ -17,6 +17,8 @@
  * Total size: 336 bytes (aligned to 16-byte boundaries).
  */
 struct alignas(16) CameraBlock {
+    static constexpr unsigned int kBindingPoint = 0; ///< Uniform block slot for CameraData.
+
     glm::mat4 view;                 ///< 4x4 View matrix (64 bytes).
     glm::mat4 proj;                 ///< 4x4 Projection matrix (64 bytes).
     glm::mat4 viewProj;             ///< 4x4 View-Projection matrix (64 bytes).
@@ -45,6 +47,8 @@ struct alignas(16) CameraBlock {
  * Total size: 64 bytes (aligned to 16-byte boundaries).
  */
 struct alignas(16) EnvironmentBlock {
+    static constexpr unsigned int kBindingPoint = 1; ///< Uniform block slot for EnvironmentData.
+
     glm::vec4 sunColor;             ///< Direct sunlight RGBA color tint and intensity scale (16 bytes).
 
     glm::vec3 sunDirection;         ///< Normalized unit vector pointing toward the sun (12 bytes).
@@ -64,6 +68,8 @@ struct alignas(16) EnvironmentBlock {
  * Total size: 48 bytes (aligned to 16-byte boundaries).
  */
 struct alignas(16) AtmosphereBlock {
+    static constexpr unsigned int kBindingPoint = 2; ///< Uniform block slot for AtmosphereData.
+
     glm::vec4 fogColorDay;          ///< Daytime horizon fog RGBA color tint (16 bytes).
 
     glm::vec4 fogColorNight;        ///< Nighttime horizon fog RGBA color tint (16 bytes).

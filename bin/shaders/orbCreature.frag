@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "common/raySphere.glsl"
 #include "orb/orbData.glsl"
@@ -14,8 +14,8 @@ flat in OrbData v_orb;
 // ==============================================================================
 // == Remaining Uniforms ========================================================
 // ==============================================================================
-layout(location = X) uniform sampler2DArray u_charDiffuseTex;
-layout(location = X) uniform sampler2DArray u_charNormalTex;
+uniform sampler2DArray u_charDiffuseTex;
+uniform sampler2DArray u_charNormalTex;
 
 // G-Buffer Slots
 layout(location = X) out vec4 outAlbedo;

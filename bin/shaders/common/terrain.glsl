@@ -1,13 +1,13 @@
 #ifndef COMMON_TERRAIN_GLSL
 #define COMMON_TERRAIN_GLSL
 
-// Shared Uniforms (explicit locations match your codebase)
-layout(location = X) uniform float          u_heightMax;
-layout(location = X) uniform vec2           u_terrainGridWorldOrigin;
-layout(location = X) uniform float          u_terrainTileWorldSize;
-layout(location = X) uniform sampler2DArray u_terrainHeightArray;
-layout(location = X) uniform sampler2DArray u_terrainRoadArray;
-layout(location = X) uniform int            u_terrainSliceValid[81];
+// Shared Uniforms
+uniform float          u_heightMax;
+uniform vec2           u_terrainGridWorldOrigin;
+uniform float          u_terrainTileWorldSize;
+uniform sampler2DArray u_terrainHeightArray;
+uniform sampler2DArray u_terrainRoadArray;
+uniform int            u_terrainSliceValid[81];
 
 // Constants matching streamer dimensions
 const int kVisibleGridDim = 9;

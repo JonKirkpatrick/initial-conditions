@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "common/raySphere.glsl"
 #include "orb/orbData.glsl"
@@ -8,7 +8,7 @@
 flat in OrbData v_orb;
 in vec3 v_worldPos;
 
-layout(location = X) uniform mat4 u_lightViewProj;
+uniform mat4 u_lightViewProj;
 
 void main()
 {
