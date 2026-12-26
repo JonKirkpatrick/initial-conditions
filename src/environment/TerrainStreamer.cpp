@@ -85,7 +85,9 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
     // 1. Heightfield Texture Array & PBO
     glGenTextures(1, &m_arrayTexture);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_arrayTexture);
-    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_R32F, kTexSide, kTexSide, kVisibleLayers);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32F, kTexSide, kTexSide, kVisibleLayers,
+                 0, GL_RED, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0); // Single mip level
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -102,7 +104,9 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
     // 2. Road SDF Texture Array & PBO
     glGenTextures(1, &m_roadArrayTexture);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_roadArrayTexture);
-    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_R32F, kTexSide, kTexSide, kVisibleLayers);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32F, kTexSide, kTexSide, kVisibleLayers,
+                 0, GL_RED, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0); // Single mip level
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
