@@ -2012,9 +2012,7 @@ void Scene_IC_Camp::runTerrainPass()
     // =========================================================================
     glUseProgram(m_terrainProgram);
 
-    // 1. Bind Material SSBO & Texture Arrays
-    Assets::Instance().getMaterialSSBO().bind(1); // Matches layout(std430, binding = 1) in GLSL
-
+    // 1. Bind Texture Arrays
     // Unit 0: Height Map Array
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
@@ -2180,7 +2178,7 @@ void Scene_IC_Camp::renderOrbCreature()
     glUniform1i(Uniforms::OrbCreature::NormalTex, 1);
 
     // ==================== DRAW ====================
-    Assets::Instance().getSpeciesSSBO().bind(1);
+    Assets::Instance().getSpeciesUBO().bind();
     glBindVertexArray(m_cubeVAO);
     glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_orbInstances.count());
 
@@ -2256,10 +2254,10 @@ void Scene_IC_Camp::deferredLighting()
     glUniform1fv(Uniforms::Shadows::CascadeSplitDepths, NUM_CASCADES, m_cascadeSplits);
 
     // =========================================================================
-    // Bind SSBOs
+    // Bind Species & Material Tables
     // =========================================================================
-    Assets::Instance().getSpeciesSSBO().bind(5);
-    Assets::Instance().getMaterialSSBO().bind(6);
+    Assets::Instance().getSpeciesUBO().bind();
+    Assets::Instance().getMaterialUBO().bind();
 
     // =========================================================================
     // Forward Player Specific Context State

@@ -20,7 +20,7 @@ src/
   core/         engine loop, assets, input actions, world coordinates
   ecs/          entity manager and component types
   environment/  terrain streaming, topography, astro/sky
-  renderer/     camera, SSBOs, shader locations, GL backend
+  renderer/     camera, UBOs, instance buffers, shader locations, GL backend
   scenes/       menu and the main camp scene
   ui/           HUD and theme
   audio/        audio manager

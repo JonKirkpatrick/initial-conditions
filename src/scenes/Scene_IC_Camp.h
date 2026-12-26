@@ -335,7 +335,7 @@ protected:
      * @param bobMagnitude Vertical bob oscillation magnitude.
      * @param eyes Eye component attributes for creature batch.
      * @param yaw Yaw rotation angle in degrees.
-     * @param species Ocular species identifier mapping into `SpeciesSSBO`.
+     * @param species Ocular species identifier mapping into `SpeciesUBO`.
      */
     void spawnOrbFauna(int hexQ, int hexR, float radius,
                       float bobRate = 2.0f, float bobMagnitude = 8.0f,
@@ -367,7 +367,7 @@ protected:
     /** @brief Loads and uploads sky cubemap textures to OpenGL context. */
     void initializeSkyCubemap();
 
-    /** @brief Initializes Orb SSBO backing storage allocations. */
+    /** @brief Initializes orb instance staging storage. */
     void initializeOrbShaderStorage();
 
     /** @brief Allocates G-Buffer render textures and framebuffer attachments. */
@@ -504,7 +504,7 @@ protected:
     // Shader Uniform Upload
     // =========================================================================
 
-    /** @brief Streams current frame active orb instance data into GPU SSBO buffer. */
+    /** @brief Streams current frame active orb instance data into the GPU instance buffer. */
     void updateOrbShaderStorage();
 
     // =========================================================================

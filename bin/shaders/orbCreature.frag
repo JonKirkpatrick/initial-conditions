@@ -2,7 +2,7 @@
 
 #include "common/raySphere.glsl"
 #include "orb/orbData.glsl"
-#include "orb/orbSpecies.glsl"
+#include "ubos/species.glsl"
 #include "orb/orbCompound.glsl"
 #include "ubos/camera.glsl"
 
@@ -44,7 +44,7 @@ struct OrbInstance {
     vec3  rightEyeCentre;
     float eyeRadius;
 
-    // Pulled from Species SSBO
+    // Pulled from the species table
     vec3  irisColour;
     float irisRadius;
     vec3  scleraColour;
