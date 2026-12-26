@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
@@ -16,7 +16,7 @@ in vec2 TexCoords;
 
 out vec4 FragColor;
 
-layout(location = X) uniform vec3  u_nightAmbientFloor;
+uniform vec3  u_nightAmbientFloor;
 
 void main()
 {

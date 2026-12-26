@@ -2,7 +2,7 @@
 // == Camera Data Uniform Buffer Block & Global Aliases ========================
 // ==============================================================================
 
-layout (std140, binding = 0) uniform CameraData {
+layout (std140) uniform CameraData {
     mat4 u_view;
     mat4 u_proj;
     mat4 u_viewProj;

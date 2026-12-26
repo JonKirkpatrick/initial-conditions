@@ -2,7 +2,7 @@
 // == Environment Data Uniform Buffer Block & Global Aliases ====================
 // ==============================================================================
 
-layout (std140, binding = 1) uniform EnvironmentData {
+layout (std140) uniform EnvironmentData {
     vec4  u_sunColor;
     vec3  u_sunDir;
     float u_ambientStrength;

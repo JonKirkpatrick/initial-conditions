@@ -1,5 +1,5 @@
-layout(location = X) uniform sampler2D u_gAlbedo;
-layout(location = X) uniform sampler2D u_gNormal;
-layout(location = X) uniform sampler2D u_gIndices;
-layout(location = X) uniform sampler2D u_gRetro;
-layout(location = X) uniform sampler2D u_gDepth;
+uniform sampler2D u_gAlbedo;
+uniform sampler2D u_gNormal;
+uniform sampler2D u_gIndices;
+uniform sampler2D u_gRetro;
+uniform sampler2D u_gDepth;

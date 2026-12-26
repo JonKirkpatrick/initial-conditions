@@ -4,10 +4,10 @@
 #include "common/celestial.glsl"
 #include "common/fog.glsl"
 
-layout(location = X) uniform samplerCube u_skyCubemap;
-layout(location = X) uniform mat3        u_starRotationMatrix;
-layout(location = X) uniform bool        u_useSkyCubemap;
-layout(location = X) uniform sampler2D   u_moonTexture;
+uniform samplerCube u_skyCubemap;
+uniform mat3        u_starRotationMatrix;
+uniform bool        u_useSkyCubemap;
+uniform sampler2D   u_moonTexture;
 
 vec3 evaluateSkyColor(vec3 rayDir)
 {

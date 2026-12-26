@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "orb/orbData.glsl"
 #include "orb/orbAttributes.glsl"

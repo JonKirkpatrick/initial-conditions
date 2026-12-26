@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 #include "ubos/camera.glsl"
 #include "common/gBuffer.glsl"
 
@@ -8,16 +8,16 @@ in vec2 v_uv;
 // ==============================================================================
 // == Texture Samplers ==========================================================
 // ==============================================================================
-layout(location = X) uniform sampler2D u_texNoise;
+uniform sampler2D u_texNoise;
 
 // ==============================================================================
 // == Remaining Loose Uniforms ==================================================
 // ==============================================================================
-layout(location = X) uniform float u_radius;     
-layout(location = X) uniform float u_bias;       
-layout(location = X) uniform vec2  u_noiseScale;  
-layout(location = X) uniform int   u_sampleCount;
-layout(location = X) uniform vec3  u_samples[64];
+uniform float u_radius;     
+uniform float u_bias;       
+uniform vec2  u_noiseScale;  
+uniform int   u_sampleCount;
+uniform vec3  u_samples[64];
 
 vec3 getPositionInViewSpace(vec2 uv) {
     float depth = texture(u_gDepth, uv).r;

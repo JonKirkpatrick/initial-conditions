@@ -1515,7 +1515,7 @@ void Scene_IC_Camp::runShadowPass()
     computeCascadeSplits(camData.nearPlane, clampedFar);
 
     // 2. Setup Render State for Shadow Maps
-    glUseProgram(m_terrainShadowProgram);
+    Uniforms::useProgram(m_terrainShadowProgram);
     glBindFramebuffer(GL_FRAMEBUFFER, m_shadowFBO);
     glViewport(0, 0, m_shadowMapSize, m_shadowMapSize);
     glEnable(GL_DEPTH_TEST);
@@ -1559,7 +1559,7 @@ void Scene_IC_Camp::runShadowPass()
         glClear(GL_DEPTH_BUFFER_BIT);
 
         // --- 1. TERRAIN SHADOWS ---
-        glUseProgram(m_terrainShadowProgram);
+        Uniforms::useProgram(m_terrainShadowProgram);
         glDisable(GL_CULL_FACE);
         glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
@@ -1571,7 +1571,7 @@ void Scene_IC_Camp::runShadowPass()
         // --- 2. ORB SHADOWS ---
         if (cascade != NUM_CASCADES - 1)
         {
-            glUseProgram(m_orbShadowProgram);
+            Uniforms::useProgram(m_orbShadowProgram);
             glEnable(GL_CULL_FACE);
 
             glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
@@ -1583,7 +1583,7 @@ void Scene_IC_Camp::runShadowPass()
     }
 
     // 3. Reset Global Pipeline State
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     glDisable(GL_CULL_FACE);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
@@ -1684,7 +1684,7 @@ void Scene_IC_Camp::initUBOs()
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
     // 5. Explicitly link this buffer handle to global Uniform Binding Slot 0
-    glBindBufferBase(GL_UNIFORM_BUFFER, 0, m_cameraUBO);
+    glBindBufferBase(GL_UNIFORM_BUFFER, CameraBlock::kBindingPoint, m_cameraUBO);
 
     glGenBuffers(1, &m_envUBO);
     glBindBuffer(GL_UNIFORM_BUFFER, m_envUBO);
@@ -1692,14 +1692,14 @@ void Scene_IC_Camp::initUBOs()
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
     // Link to Slot 1
-    glBindBufferBase(GL_UNIFORM_BUFFER, 1, m_envUBO);
+    glBindBufferBase(GL_UNIFORM_BUFFER, EnvironmentBlock::kBindingPoint, m_envUBO);
 
     glGenBuffers(1, &m_atmoUBO);
     glBindBuffer(GL_UNIFORM_BUFFER, m_atmoUBO);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(AtmosphereBlock), nullptr, GL_STATIC_DRAW); // Or GL_DYNAMIC_DRAW if you update dynamically
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
-    glBindBufferBase(GL_UNIFORM_BUFFER, 2, m_atmoUBO);
+    glBindBufferBase(GL_UNIFORM_BUFFER, AtmosphereBlock::kBindingPoint, m_atmoUBO);
 }
 
 void Scene_IC_Camp::initSSAONoiseTexture() 
@@ -1760,7 +1760,7 @@ void Scene_IC_Camp::runSSAOPass()
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_DEPTH_TEST);
 
-    glUseProgram(m_ssao);
+    Uniforms::useProgram(m_ssao);
     uploadViewRays(m_ssao);
 
     glActiveTexture(GL_TEXTURE0);
@@ -1787,7 +1787,7 @@ void Scene_IC_Camp::runSSAOPass()
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
     
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -1797,7 +1797,7 @@ void Scene_IC_Camp::runSSAOBlurPass()
     glViewport(0, 0, m_gBufferWidth, m_gBufferHeight);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glUseProgram(m_ssao_blur);
+    Uniforms::useProgram(m_ssao_blur);
 
     // 1. Bind Input Texture Contexts
     glActiveTexture(GL_TEXTURE0);
@@ -1817,7 +1817,7 @@ void Scene_IC_Camp::runSSAOBlurPass()
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -1987,7 +1987,7 @@ void Scene_IC_Camp::runTerrainPass()
     // =========================================================================
     // PASS 1: LIGHTWEIGHT DEPTH PRE-PASS
     // =========================================================================
-    glUseProgram(m_terrainDepthProgram);
+    Uniforms::useProgram(m_terrainDepthProgram);
 
     // Height Map Array required for vertex displacement
     glActiveTexture(GL_TEXTURE0);
@@ -2010,7 +2010,7 @@ void Scene_IC_Camp::runTerrainPass()
     // =========================================================================
     // PASS 2: FULL SHADING / G-BUFFER FILL
     // =========================================================================
-    glUseProgram(m_terrainProgram);
+    Uniforms::useProgram(m_terrainProgram);
 
     // 1. Bind Texture Arrays
     // Unit 0: Height Map Array
@@ -2069,7 +2069,7 @@ void Scene_IC_Camp::runTerrainPass()
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
 }
 
 void Scene_IC_Camp::updateMinimapTexture()
@@ -2094,7 +2094,7 @@ void Scene_IC_Camp::updateMinimapTexture()
     // Reset viewport to match the texture size
     glViewport(0, 0, m_minimapTextureSize, m_minimapTextureSize);
 
-    glUseProgram(m_minimapProgram);
+    Uniforms::useProgram(m_minimapProgram);
 
     // Uniforms
     glUniform2f(Uniforms::MiniMap::PlayerXZ, playerPos.x, playerPos.z);
@@ -2123,7 +2123,7 @@ void Scene_IC_Camp::updateMinimapTexture()
 
     // Unbind shader and texture to clean up raw GL states
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     // --- 2. RESTORE SFML STATES ---
     m_minimapTexture.popGLStates();
 
@@ -2166,7 +2166,7 @@ void Scene_IC_Camp::renderOrbCreature()
         buildVertexCube();
 
     // ==================== PROGRAM ====================
-    glUseProgram(m_OrbCreatureProgram);
+    Uniforms::useProgram(m_OrbCreatureProgram);
 
     // ==================== TEXTURES ====================
     glActiveTexture(GL_TEXTURE0);
@@ -2184,7 +2184,7 @@ void Scene_IC_Camp::renderOrbCreature()
 
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }
@@ -2198,7 +2198,7 @@ void Scene_IC_Camp::deferredLighting()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    glUseProgram(m_lightingProgram);
+    Uniforms::useProgram(m_lightingProgram);
 
     if (m_lightingVAO == 0) {
         static const float quadVerts[] = {
@@ -2275,7 +2275,7 @@ void Scene_IC_Camp::deferredLighting()
 
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     
     for (int i = 0; i < 7; ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
@@ -2295,7 +2295,7 @@ void Scene_IC_Camp::blitToScreen(GLuint tex)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    glUseProgram(m_blitProgram);
+    Uniforms::useProgram(m_blitProgram);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex);
     glUniform1i(Uniforms::Blit::InputTex, 0);
@@ -2325,7 +2325,7 @@ void Scene_IC_Camp::blitToScreen(GLuint tex)
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_2D, 0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -2335,7 +2335,7 @@ void Scene_IC_Camp::renderSky()
     m_skyTexture.setActive(true); 
 
     glViewport(0, 0, m_skyTexture.getSize().x, m_skyTexture.getSize().y);
-    glUseProgram(m_skyProgram);
+    Uniforms::useProgram(m_skyProgram);
 
     // 1. Send Remaining Celestial Structural Data
     glUniform1i(Uniforms::SkyShared::UseSkyCubemap, m_skyCubemapReady);
@@ -2360,7 +2360,7 @@ void Scene_IC_Camp::renderSky()
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
 
     m_skyTexture.setSmooth(true);
     m_skyTexture.display();
@@ -2380,7 +2380,7 @@ void Scene_IC_Camp::renderOceanGrid()
 
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-    glUseProgram(m_oceanProgram);
+    Uniforms::useProgram(m_oceanProgram);
     
     float vertexSpacing = m_oceanSize / static_cast<float>(m_oceanResolution);
 
@@ -2439,7 +2439,7 @@ void Scene_IC_Camp::renderOceanGrid()
     
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
-    glUseProgram(0);
+    Uniforms::useProgram(0);
     if (cullWasEnabled) {
         glEnable(GL_CULL_FACE);
     }

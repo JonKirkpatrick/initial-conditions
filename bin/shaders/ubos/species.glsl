@@ -11,6 +11,6 @@ struct SpeciesData {
 
 const int kMaxSpecies = 256;
 
-layout (std140, binding = 3) uniform SpeciesTable {
+layout (std140) uniform SpeciesTable {
     SpeciesData species[kMaxSpecies];
 };

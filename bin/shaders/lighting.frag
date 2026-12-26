@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
@@ -17,12 +17,12 @@
 in vec2 v_uv;
 out vec4 FragColor;
 
-layout(location = X) uniform vec3  u_nightAmbientFloor;
-layout(location = X) uniform float u_headlampIntensity;
-layout(location = X) uniform float u_headlampRange;
-layout(location = X) uniform float u_headlampEnabled;
+uniform vec3  u_nightAmbientFloor;
+uniform float u_headlampIntensity;
+uniform float u_headlampRange;
+uniform float u_headlampEnabled;
 
-layout(location = X) uniform sampler2D u_ssaoTex;
+uniform sampler2D u_ssaoTex;
 
 void main()
 {

@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
@@ -7,16 +7,16 @@
 // ==============================================================================
 // == Uniforms ==================================================================
 // ==============================================================================
-layout(location = X) uniform bool  u_cursorMode;
-layout(location = X) uniform bool  u_drawHexGrid;
-layout(location = X) uniform float u_hexSize;
-layout(location = X) uniform vec2  u_hoveredHex;
-layout(location = X) uniform vec3  u_gridColour;
-layout(location = X) uniform float u_seaLevel;
+uniform bool  u_cursorMode;
+uniform bool  u_drawHexGrid;
+uniform float u_hexSize;
+uniform vec2  u_hoveredHex;
+uniform vec3  u_gridColour;
+uniform float u_seaLevel;
 
 // Unified Terrain 2D Texture Arrays
-layout(location = X) uniform sampler2DArray u_terrainDiffuseArray;
-layout(location = X) uniform sampler2DArray u_terrainNormalArray;
+uniform sampler2DArray u_terrainDiffuseArray;
+uniform sampler2DArray u_terrainNormalArray;
 
 in vec2 v_worldXZ;
 in vec2 v_normalXZ;

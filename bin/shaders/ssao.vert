@@ -1,11 +1,11 @@
-#version 460 core
+#version 410 core
 out vec2 v_uv;
 out vec3 v_viewRay;
 
-layout(location = X) uniform vec3 u_farTopRight;
-layout(location = X) uniform vec3 u_farTopLeft;
-layout(location = X) uniform vec3 u_farBottomLeft;
-layout(location = X) uniform vec3 u_farBottomRight;
+uniform vec3 u_farTopRight;
+uniform vec3 u_farTopLeft;
+uniform vec3 u_farBottomLeft;
+uniform vec3 u_farBottomRight;
 
 void main() {
     uint id = uint(gl_VertexID);

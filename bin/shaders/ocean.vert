@@ -1,4 +1,4 @@
-#version 460 core
+#version 410 core
 
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
@@ -10,9 +10,9 @@ out vec3 FragPos;
 out vec3 Normal;
 out vec2 TexCoords;
 
-layout(location = X) uniform mat4 u_model;
-layout(location = X) uniform mat3 u_normalMatrix;
-layout(location = X) uniform float u_time;
+uniform mat4 u_model;
+uniform mat3 u_normalMatrix;
+uniform float u_time;
 
 vec2 rotate(vec2 v, float angle) {
     float s = sin(angle);

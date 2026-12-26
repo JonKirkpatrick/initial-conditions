@@ -1,11 +1,11 @@
-#version 460 core
+#version 410 core
 
 #include "orb/orbData.glsl"
 #include "orb/orbAttributes.glsl"
 
 layout(location = X) in vec3 a_cubePos;
 
-layout(location = X) uniform mat4 u_lightViewProj;
+uniform mat4 u_lightViewProj;
 
 flat out OrbData v_orb;
 out vec3 v_worldPos;

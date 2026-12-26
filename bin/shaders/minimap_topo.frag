@@ -1,11 +1,11 @@
-#version 460 core
+#version 410 core
 
 #include "common/terrain.glsl"
 
 // == Minimap Parameters =====================================================
-layout(location = X) uniform vec2  u_playerXZ;
-layout(location = X) uniform float u_worldRadius;
-layout(location = X) uniform float u_seaLevel;
+uniform vec2  u_playerXZ;
+uniform float u_worldRadius;
+uniform float u_seaLevel;
 
 in vec2 v_uv; // Spans [0, 1] in circular minimap quad space
 out vec4 fragColor;
