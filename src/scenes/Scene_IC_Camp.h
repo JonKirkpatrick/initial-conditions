@@ -10,7 +10,7 @@
 #pragma once
 #include <GL/glew.h>
 #include "scenes/Scene.h"
-#include "renderer/OrbSSBO.h"
+#include "renderer/OrbInstanceBuffer.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
 #include "environment/Topography.h"
@@ -265,7 +265,7 @@ protected:
      * @return Vector of formatted `OrbData` structs ready for GPU streaming.
      */
     static constexpr std::size_t    MAX_ORB_CAPACITY = 256000;          ///< Maximum GPU capacity for orb creature instance buffer.
-    OrbSSBO                         m_orbSSBO{MAX_ORB_CAPACITY};        ///< SSBO manager for orb instances.
+    OrbInstanceBuffer               m_orbInstances{MAX_ORB_CAPACITY};   ///< Per-instance vertex buffer for orbs.
     std::vector<OrbData>            m_orbStagingBuffer;                 ///< CPU staging vector for packing active orb instances.
 
 

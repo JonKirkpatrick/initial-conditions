@@ -9,7 +9,7 @@
 // ==============================================================================
 // == Varyings ===================================================================
 // ==============================================================================
-flat in int v_instanceID;
+flat in OrbData v_orb;
 
 // ==============================================================================
 // == Remaining Uniforms ========================================================
@@ -50,9 +50,8 @@ struct OrbInstance {
     vec3  scleraColour;
 };
 
-OrbInstance unpackOrb(int instanceID)
+OrbInstance unpackOrb(OrbData raw)
 {
-    OrbData raw = orbs[instanceID];
     OrbInstance o;
 
     o.centre            = raw.centreAndSpeciesIdx.xyz;
@@ -353,7 +352,7 @@ MaterialSample resolveMaterial(GeometrySample geo, OrbInstance orb)
 void main()
 {
     Ray         ray = reconstructRay(gl_FragCoord.xy);
-    OrbInstance orb = unpackOrb(v_instanceID);
+    OrbInstance orb = unpackOrb(v_orb);
 
     OrbEyeGeometry eyes     = OrbEyeGeometry(orb.leftEyeCentre, orb.rightEyeCentre, orb.eyeRadius);
     OrbCompoundHit compound = intersectOrbCompound(ray, orb.centre, orb.radius, eyes);

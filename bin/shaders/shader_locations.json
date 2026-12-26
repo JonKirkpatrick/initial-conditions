@@ -84,6 +84,11 @@
         "OrbCreature": 
         [
             { "glsl":           "a_cubePos",    "location": 0 },
+            { "glsl":           "a_orbCentreAndSpeciesIdx", "location": 1 },
+            { "glsl":           "a_orbForwardAndRadius", "location": 2 },
+            { "glsl":           "a_orbRightPadded", "location": 3 },
+            { "glsl":           "a_orbUpPadded", "location": 4 },
+            { "glsl":           "a_orbGazeDirDilationAndEyelidClosure", "location": 5 },
 
             { "glsl":           "outAlbedo",    "location": 0 },
             { "glsl":           "outNormal",    "location": 1 },
@@ -96,6 +101,11 @@
         "OrbShadow": 
         [
             { "glsl":           "a_cubePos",    "location": 0 },
+            { "glsl":           "a_orbCentreAndSpeciesIdx", "location": 1 },
+            { "glsl":           "a_orbForwardAndRadius", "location": 2 },
+            { "glsl":           "a_orbRightPadded", "location": 3 },
+            { "glsl":           "a_orbUpPadded", "location": 4 },
+            { "glsl":           "a_orbGazeDirDilationAndEyelidClosure", "location": 5 },
 
             { "cppNamespace":   "Shadowpass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj",          "location": 0 }
         ],

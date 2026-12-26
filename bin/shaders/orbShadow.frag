@@ -5,14 +5,14 @@
 #include "orb/orbCompound.glsl"
 #include "ubos/environment.glsl"
 
-flat in int v_instanceID;
+flat in OrbData v_orb;
 in vec3 v_worldPos;
 
 layout(location = X) uniform mat4 u_lightViewProj;
 
 void main()
 {
-    OrbData raw  = orbs[v_instanceID];
+    OrbData raw  = v_orb;
     vec3 centre  = raw.centreAndSpeciesIdx.xyz;
     vec3 forward = raw.forwardAndRadius.xyz;
     float radius = raw.forwardAndRadius.w;
