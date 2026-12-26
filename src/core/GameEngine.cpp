@@ -51,7 +51,7 @@ void GameEngine::init(const std::string & path)
     m_window.create(desktop, "Initial Conditions", sf::Style::None,
                 sf::State::Fullscreen, settings);
     m_window.setPosition({0, 0});
-    m_window.setVerticalSyncEnabled(false);
+    m_window.setVerticalSyncEnabled(true);
     m_window.setKeyRepeatEnabled(false);
 
     // Give the window manager / compositor a brief window to apply fullscreen

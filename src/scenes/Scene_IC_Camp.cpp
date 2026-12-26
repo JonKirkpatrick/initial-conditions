@@ -287,7 +287,7 @@ void Scene_IC_Camp::initLevelState()
     loadLevel(m_levelPath);
     spawnPlayer();
     spawnCamera();
-    spawnDebugOrbs(256000);
+    spawnDebugOrbs(128000);
     m_entityManager.update();
     initializeOrbShaderStorage();
 
