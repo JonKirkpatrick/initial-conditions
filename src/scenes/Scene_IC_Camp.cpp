@@ -283,7 +283,7 @@ void Scene_IC_Camp::initLevelState()
     loadLevel(m_levelPath);
     spawnPlayer();
     spawnCamera();
-    spawnDebugOrbs(128000);
+    spawnDebugOrbs(256000);
     m_entityManager.update();
     initializeOrbShaderStorage();
 
@@ -1484,6 +1484,7 @@ void Scene_IC_Camp::runShadowPass()
     glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81,
                 m_terrainStreamer->getActiveSliceUniforms().data());
 
+    const glm::vec3 cameraPos = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
     float splitNear = camData.nearPlane;
 
     for (int cascade = 0; cascade < NUM_CASCADES; ++cascade) {
@@ -1510,8 +1511,8 @@ void Scene_IC_Camp::runShadowPass()
         glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
         
-        const int stride = cascade < NUM_FINE_SHADOW_CASCADES ? 1 : 2;
-        m_terrainPatches->select(*m_terrainStreamer, m_lightViewProjCascades[cascade], stride);
+        const int finestLevel = cascade < NUM_FINE_SHADOW_CASCADES ? 0 : 1;
+        m_terrainPatches->select(*m_terrainStreamer, m_lightViewProjCascades[cascade], cameraPos, finestLevel);
         m_terrainPatches->draw();
 
         // --- 2. ORB SHADOWS ---
@@ -1931,7 +1932,8 @@ void Scene_IC_Camp::runTerrainPass()
     const glm::mat4 viewProj =
         glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data()) *
         glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
-    m_terrainPatches->select(*m_terrainStreamer, viewProj, 1);
+    m_terrainPatches->select(*m_terrainStreamer, viewProj,
+                             toGLMVec3(m_entityManager.getTransform(m_camera).pos), 0);
 
     if (terrainDepthPrePass)
     {

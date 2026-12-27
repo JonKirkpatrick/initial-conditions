@@ -52,6 +52,7 @@
         [
             { "glsl":           "a_patchVertex", "location": 0 },
             { "glsl":           "a_patch",      "location": 1 },
+            { "glsl":           "a_morphRange", "location": 2 },
 
             { "glsl":           "outAlbedo",    "location": 0 },
             { "glsl":           "outNormal",    "location": 1 },
@@ -71,6 +72,7 @@
         [
             { "glsl":           "a_patchVertex", "location": 0 },
             { "glsl":           "a_patch",      "location": 1 },
+            { "glsl":           "a_morphRange", "location": 2 },
 
             { "glsl":           "outAlbedo",    "location": 0 },
             { "glsl":           "outNormal",    "location": 1 },
@@ -90,6 +92,7 @@
         [
             { "glsl":           "a_patchVertex", "location": 0 },
             { "glsl":           "a_patch",      "location": 1 },
+            { "glsl":           "a_morphRange", "location": 2 },
 
             { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
@@ -163,7 +166,8 @@
         "Sky": [],
         "TerrainDepth": [
             { "glsl":           "a_patchVertex", "location": 0 },
-            { "glsl":           "a_patch",      "location": 1 }
+            { "glsl":           "a_patch",      "location": 1 },
+            { "glsl":           "a_morphRange", "location": 2 }
         ]
     }
 }
