@@ -47,6 +47,7 @@ void OrbPhysics::update(float dt, const GroundQuery& ground, const CollisionWorl
                         const Water* water)
 {
     m_landings.clear();
+    m_splashes.clear();
     if (water)
     {
         // A wave can reach an orb that sleeps on the shore
@@ -203,10 +204,16 @@ float OrbPhysics::submergedShare(const OrbBody& body, float waterHeight)
     return depth * depth * (3.0f - 2.0f * depth); // Of a ball
 }
 
-void OrbPhysics::stayAfloat(OrbBody& body, const Water::Surface& water) const
+void OrbPhysics::stayAfloat(OrbBody& body, const Water::Surface& water)
 {
+    const bool wasDry = body.submerged <= 0.0f;
     body.submerged = submergedShare(body, water.height);
     if (body.submerged <= 0.0f) return;
+
+    constexpr float SPLASH_SPEED = 0.8f;
+    const float     falling      = water.velocity.y - body.velocity.y;
+    if (wasDry && falling > SPLASH_SPEED)
+        m_splashes.push_back({ { body.position.x, water.height, body.position.z }, body.groundRadius, falling });
 
     constexpr float STILL_SHARE = 0.1f; // Orbs may sleep with their feet wet
     if (body.submerged > STILL_SHARE) body.restless = true;
@@ -217,6 +224,8 @@ void OrbPhysics::stayAfloat(OrbBody& body, const Water::Surface& water) const
     // It carries them along, and stops small ones sooner than large ones
     constexpr float DRAG = 3.0f, FAST_DRAG = 0.8f, SPIN_DRAG = 10.0f; // Per second
     const glm::vec3 slip = body.velocity - water.velocity;
+    body.stirring = glm::length(slip);
+    body.stirred += body.stirring * STEP;
     const float     drag = body.submerged * (DRAG + FAST_DRAG * glm::length(slip) / body.groundRadius) * STEP;
     body.velocity -= slip * (drag / (1.0f + drag));
     body.spin     /= 1.0f + body.submerged * SPIN_DRAG * STEP;
@@ -245,8 +254,8 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
         body.previousOrientation = body.orientation;
         body.restless = body.supported = false;
         body.velocity.y -= settings.gravity * STEP;
-        body.submerged = 0.0f;
-        if (water && body.position.y - body.groundRadius < water->highest)
+        if (!water || body.position.y - body.groundRadius >= water->highest) body.submerged = 0.0f;
+        else
             stayAfloat(body, water->at(float(body.position.x), float(body.position.z)));
         if (body.effort != glm::vec3(0.0f))
         {

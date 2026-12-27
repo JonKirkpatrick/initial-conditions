@@ -153,6 +153,7 @@ void OrbBehaviour::swim(OrbPhysics& physics, int index, COrb& orb, const OrbMove
     physics.holdAttitude(index, tilt * facing(heading) * rock);
 
     const float ahead = std::max(glm::dot(heading, direction), 0.0f);
-    const float push  = body.submerged > 0.0f ? STRENGTH * std::max(size, 0.7f) * stroke * stroke * ahead : 0.0f;
+    // The wind holds small ones back most, so they try harder
+    const float push  = body.submerged > 0.0f ? STRENGTH * std::max(size, 1.1f) * stroke * stroke * ahead : 0.0f;
     physics.setEffort(index, glm::vec3(heading.x, 0.0f, heading.y) * push);
 }

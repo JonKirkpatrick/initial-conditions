@@ -12,6 +12,7 @@
 #include "scenes/Scene.h"
 #include "renderer/Clouds.h"
 #include "renderer/SeaPatches.h"
+#include "renderer/Splashes.h"
 #include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
 #include "renderer/OrbInstanceBuffer.h"
@@ -188,6 +189,7 @@ protected:
 
     // ocean pipeline
     std::unique_ptr<SeaPatches>   m_seaPatches;                         ///< Mesh of the sea around the camera.
+    std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where orbs hit or stir the sea.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
     // terrain pipeline
@@ -562,6 +564,9 @@ protected:
 
     /** @brief Runs the orb physics and moves the orbs to match. */
     void updateOrbPhysics(float dt);
+
+    /** @brief Leaves rings and drops where orbs near the camera hit the sea or move through it. */
+    void updateSplashes(float dt);
 
     /** @brief Drops new orb creatures in front of the player, to try out the physics. */
     void dropOrbs(int count);

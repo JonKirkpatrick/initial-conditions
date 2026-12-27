@@ -221,7 +221,24 @@
             { "cppNamespace":   "Ocean",        "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "SkyMap",              "glsl": "u_skyMap" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "Ripples",             "glsl": "u_ripples" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SplashMap",           "glsl": "u_splashMap" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SplashArea",          "glsl": "u_splashArea" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
+        ],
+        "SplashRing":
+        [
+            { "glsl":           "a_ring",       "location": 0 },
+            { "glsl":           "a_look",       "location": 1 },
+            { "glsl":           "outMark",      "location": 0 },
+
+            { "cppNamespace":   "SplashRing",   "cppSymbol": "Reach",               "glsl": "u_reach" }
+        ],
+        "SplashDrop":
+        [
+            { "glsl":           "a_drop",       "location": 0 },
+            { "glsl":           "a_motion",     "location": 1 },
+
+            { "cppNamespace":   "SplashDrop",   "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
         ],
         "Clouds":
         [

@@ -379,7 +379,17 @@ namespace Ocean {
     UNIFORM_LOCATION(Ocean, SeaLevel);
     UNIFORM_LOCATION(Ocean, SkyMap);
     UNIFORM_LOCATION(Ocean, Ripples);
+    UNIFORM_LOCATION(Ocean, SplashMap);
+    UNIFORM_LOCATION(Ocean, SplashArea);
     UNIFORM_LOCATION(Ocean, NightAmbientFloor);
+}
+
+namespace SplashRing {
+    UNIFORM_LOCATION(SplashRing, Reach);
+}
+
+namespace SplashDrop {
+    UNIFORM_LOCATION(SplashDrop, NightAmbientFloor);
 }
 
 #undef UNIFORM_LOCATION

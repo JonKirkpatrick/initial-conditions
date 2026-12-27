@@ -287,6 +287,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
     initUBOs();
     m_clouds = std::make_unique<Clouds>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     m_waterSurface = std::make_unique<WaterSurface>();
+    m_splashes = std::make_unique<Splashes>();
 }
 
 void Scene_IC_Camp::initLevelState() 
@@ -299,8 +300,8 @@ void Scene_IC_Camp::initLevelState()
     loadOrbMovement();
     spawnPlayer();
     spawnCamera();
-    spawnDebugOrbs(128000);
-    spawnDebugFancy(128000);
+    spawnDebugOrbs(12000);
+    spawnDebugFancy(12000);
     loadProps();
     m_entityManager.update();
     initializeOrbShaderStorage();
@@ -354,6 +355,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     m_terrainPatches.reset();
     m_clouds.reset();
     m_waterSurface.reset();
+    m_splashes.reset();
     if (m_fullscreenVAO != 0) {
         glDeleteVertexArrays(1, &m_fullscreenVAO);
         m_fullscreenVAO = 0;
@@ -503,6 +505,8 @@ void Scene_IC_Camp::sRender()
 
     // --- Sky for the Sea to Reflect ---
     renderSkyMap();
+    const auto& eye = m_entityManager.getTransform(m_camera).pos;
+    m_splashes->renderMap({ eye.x, eye.z });
 
     // --- Sky Pass ---
     renderSky();
@@ -595,6 +599,7 @@ void Scene_IC_Camp::sMovement(float dt)
 
     updateGates(dt);
     updateOrbPhysics(dt);
+    updateSplashes(dt);
     updateOrbEyes(dt);
 
     for (const bool fancy : { false, true })
@@ -2838,6 +2843,7 @@ void Scene_IC_Camp::renderOceanGrid()
 
     m_waterSurface->bind(2, 3);
     m_clouds->bind(4, 5);
+    m_splashes->bind(7);
 
     const sf::Vector2f gridOrigin = m_terrainStreamer->getVisibleGridWorldOrigin();
     glActiveTexture(GL_TEXTURE6);
@@ -2866,6 +2872,7 @@ void Scene_IC_Camp::renderOceanGrid()
         glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
     m_seaPatches->select(viewProj, toGLMVec3(cameraTransform.pos), m_seaLevel);
     m_seaPatches->draw();
+    m_splashes->drawDrops(m_nightAmbientFloor);
     
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
@@ -2880,7 +2887,7 @@ void Scene_IC_Camp::renderOceanGrid()
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    for (int unit = 2; unit <= 5; ++unit) {
+    for (const int unit : { 2, 3, 4, 5, 7 }) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
@@ -2988,6 +2995,30 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     }
 
     m_orbPhysicsMs = std::lerp(m_orbPhysicsMs, clock.getElapsedTime().asMicroseconds() / 1000.0f, 0.05f);
+}
+
+void Scene_IC_Camp::updateSplashes(float dt)
+{
+    const auto& eye = m_entityManager.getTransform(m_camera).pos;
+    const auto  isNear = [&](const glm::dvec3& place)
+    {
+        return glm::distance(glm::dvec2(place.x, place.z), glm::dvec2(eye.x, eye.z)) < Splashes::REACH;
+    };
+
+    m_splashes->update(dt);
+    for (const OrbPhysics::Splash& splash : m_orbPhysics.splashes())
+    {
+        if (isNear(splash.place)) m_splashes->splash(splash.place, splash.radius, splash.speed);
+    }
+
+    for (OrbBody& body : m_orbPhysics.bodies())
+    {
+        // One ring for every bit of the way
+        if (body.stirred < 0.2f + 0.9f * body.groundRadius) continue;
+        body.stirred = 0.0f;
+        if (!body.asleep && body.submerged > 0.0f && isNear(body.position))
+            m_splashes->stir(body.position, body.groundRadius, body.stirring);
+    }
 }
 
 void Scene_IC_Camp::loadOrbMovement()
@@ -3217,12 +3248,13 @@ void Scene_IC_Camp::updateOrbBobbing(SoAEntityHandle e, float dt)
 
     updateBob(e, dt);
 
-    // Afloat, a bit over a third of it is under water
-    const float afloat    = m_seaLevel - orb.radius * 0.8f - bob.magnitude - orb.hover;
-    const float groundY   = std::max(heightAt(t.pos.x, t.pos.z), afloat);
-    const float bobOffset = std::sin(bob.accumulator * 6.2831853f) * bob.magnitude;
+    const float bobbing = std::sin(bob.accumulator * 6.2831853f);
+    const float bobbed  = heightAt(t.pos.x, t.pos.z) + bob.magnitude * (1.0f + bobbing) + orb.radius + orb.hover;
 
-    t.pos.y    = groundY + bob.magnitude + bobOffset + orb.radius + orb.hover;
+    // Afloat, a bit over a third of it is under water
+    const float afloat = m_seaLevel + orb.radius * (0.2f + 0.15f * bobbing);
+
+    t.pos.y      = std::max(bobbed, afloat);
     t.velocity.y = 0.0f;
 }
 

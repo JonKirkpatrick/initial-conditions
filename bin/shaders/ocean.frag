@@ -21,6 +21,8 @@ uniform vec3      u_nightAmbientFloor;
 uniform sampler2D u_skyMap;  // See common/water.glsl
 uniform sampler2D u_ripples; // RG: slope of small waves that run along x, B: slope squared, A: lace of foam
 uniform vec4      u_rippleLayers[3]; // xy = heading divided by tile size, zw = offset at u_waveOrigin
+uniform sampler2D u_splashMap;  // RG: slope of rings on the water, B: foam
+uniform vec3      u_splashArea; // xy = middle of that map, z = metres to its edge
 uniform float     u_rippleStrength;
 uniform float     u_whitecaps;       // 0 in light wind, 1 in strong wind
 
@@ -68,7 +70,7 @@ Surface seaSurface(vec2 xz, float shelter)
 
 // Share of the water that foam covers: where crests spill over in strong wind, and where waves
 // reach the shore
-float foamCover(Surface surface, float bed)
+float foamCover(Surface surface, float bed, float splashed)
 {
     float crest = FragPos.y - u_seaLevel;
     float depth = max(FragPos.y - bed, 0.0);
@@ -76,7 +78,7 @@ float foamCover(Surface surface, float bed)
     float whitecaps = smoothstep(0.10, 0.34, surface.squeeze) * u_whitecaps;
     float breaking  = smoothstep(0.15, 0.6, crest / max(depth, 0.15)) * (1.0 - smoothstep(1.5, 3.5, depth));
     float edge      = mix(0.35, 0.75, smoothstep(-0.12, 0.15, crest)) * (1.0 - smoothstep(0.1, 0.7, depth));
-    float amount    = clamp(max(whitecaps, max(breaking, edge)), 0.0, 1.0);
+    float amount    = clamp(max(max(whitecaps, splashed), max(breaking, edge)), 0.0, 1.0);
     if (amount <= 0.0) return 0.0;
 
     // The lace moves along with the water. It fills in as foam gets thicker
@@ -149,6 +151,12 @@ void main()
     vec3 viewDir     = normalize(u_cameraPos - FragPos);
     float restDepth  = seaDepth(v_restXZ);
     Surface surface  = seaSurface(v_restXZ, shoreShelter(restDepth));
+
+    // Rings around whatever moves in the water
+    vec2 onMap  = (FragPos.xz - u_splashArea.xy) / u_splashArea.z;
+    vec3 splash = texture(u_splashMap, onMap * 0.5 + 0.5).rgb * (1.0 - smoothstep(0.8, 0.98, length(onMap)));
+    surface.slope += splash.xy;
+
     vec3 norm        = normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
 
     DayNightFactors factors = computeDayNightFactors(sunElevation);
@@ -188,7 +196,7 @@ void main()
     finalColor      += min(sparkle, vec3(1.5));
 
     // 7. Foam
-    float foam      = foamCover(surface, restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0);
+    float foam      = foamCover(surface, restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0, min(splash.z, 0.6));
     float foamSun   = max(dot(normalize(vec3(-surface.slope.x, 2.0, -surface.slope.y)), sunDirNorm), 0.0);
     vec3  foamLight = skyAmbient * 1.5 + u_sunColor.rgb * foamSun * sunlight * dayLightingFactor;
     finalColor      = mix(finalColor, vec3(0.80, 0.85, 0.88) * foamLight, foam);

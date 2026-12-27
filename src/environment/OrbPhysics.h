@@ -51,6 +51,8 @@ struct OrbBody {
     bool  shoved    = false;   ///< It was the player who startled it.
     glm::dvec3 startledFrom{0.0}; ///< Where that came from.
     float submerged = 0.0f;    ///< Share of its volume under water. It floats at Settings::density.
+    float stirring  = 0.0f;    ///< Speed through the water, in metres per second.
+    float stirred   = 0.0f;    ///< Metres it moved through the water. Whoever draws the wake sets it back.
     bool  restless  = false;   ///< Touches something that may move away, so must not sleep.
 };
 
@@ -101,6 +103,13 @@ public:
         float speed; ///< Metres per second.
     };
 
+    /// An orb falling into the water.
+    struct Splash {
+        glm::dvec3 place; ///< On the surface.
+        float      radius;
+        float      speed; ///< Metres per second.
+    };
+
     static constexpr float STEP = 1.0f / 120.0f; ///< Seconds per step.
 
     int  add(const OrbBody& body);
@@ -138,6 +147,7 @@ public:
     std::vector<OrbBody>&       bodies()       { return m_bodies; }
     const std::vector<OrbBody>& bodies() const { return m_bodies; }
     const std::vector<Landing>& landings() const { return m_landings; } ///< During the last update().
+    const std::vector<Splash>&  splashes() const { return m_splashes; } ///< Likewise.
     int awakeCount()   const { return static_cast<int>(m_awake.size()); }
     int contactCount() const { return static_cast<int>(m_contacts.size()); }
 
@@ -181,7 +191,7 @@ private:
     static void turnToAttitude(OrbBody& body);
     void step(const GroundQuery& ground, const CollisionWorld& props, const Player& player, const Water* water);
     static float submergedShare(const OrbBody& body, float waterHeight);
-    void stayAfloat(OrbBody& body, const Water::Surface& water) const;
+    void stayAfloat(OrbBody& body, const Water::Surface& water);
     void buildGrid();
     void findContacts(int index, const GroundQuery& ground, const CollisionWorld& props,
                       const Player& player, std::vector<Contact>& contacts);
@@ -201,6 +211,7 @@ private:
     std::vector<int>     m_awake;
     std::vector<Contact> m_contacts;
     std::vector<Landing> m_landings;
+    std::vector<Splash>  m_splashes;
     std::vector<std::vector<Contact>> m_threadContacts;
     float m_unspentTime = 0.0f;
 
