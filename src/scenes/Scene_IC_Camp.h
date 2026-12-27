@@ -17,6 +17,7 @@
 #include "ui/HUD.h"
 #include "environment/CollisionWorld.h"
 #include "environment/OrbPhysics.h"
+#include "environment/EyeBehaviour.h"
 #include "environment/OrbBehaviour.h"
 #include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
@@ -304,6 +305,8 @@ protected:
     std::vector<OrbMovement> m_orbMovements;      ///< By species.
     std::vector<OrbMovement> m_orbFancyMovements; ///< By character.
     OrbBehaviour           m_orbBehaviour; ///< What those orbs decide to do.
+    EyeBehaviour           m_eyeBehaviour; ///< Blinking, looking and expressions.
+    bool                   m_orbsWatchPlayer = false; ///< Orbs near the player keep looking at them. Set in the overlay.
     float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
     std::vector<OrbPart>   m_orbParts;   ///< True shape of every orb creature.
     std::vector<std::vector<OrbPart>> m_orbFancyParts; ///< True shape of each fancy character.
@@ -510,6 +513,15 @@ protected:
 
     /** @brief Drops new orb creatures in front of the player, to try out the physics. */
     void dropOrbs(int count);
+
+    /** @brief Where to look to meet the player's eyes. */
+    glm::vec3 playerFace();
+
+    /** @brief Moves the eyes of the orbs near enough for it to show. */
+    void updateOrbEyes(float dt);
+
+    /** @brief Calls something with the eyes of every orb within a distance of the player. */
+    template<typename F> void forEachEyesWithin(float distance, F&& touch);
 
     /** @brief Adds an orb creature or orb fancy to this frame's collisions. */
     void addOrbCollider(SoAEntityHandle e, bool fancy);

@@ -4,6 +4,7 @@
 #include "orb/orbData.glsl"
 #include "ubos/species.glsl"
 #include "orb/orbCompound.glsl"
+#include "orb/orbEyelids.glsl"
 #include "ubos/camera.glsl"
 #include "common/optics.glsl"
 
@@ -38,7 +39,6 @@ struct OrbInstance {
     vec3  up;
     vec3  gazeDir;
     float dilation;
-    float eyelidClosure;
 
     // Derived geometry
     vec3  leftEyeCentre;
@@ -61,7 +61,6 @@ OrbInstance unpackOrb(OrbData raw)
     o.radius            = raw.forwardAndRadius.w;
     o.dilation          = raw.gazeDirDilationAndEyelidClosure.z;
     o.right             = raw.rightPadded.xyz;
-    o.eyelidClosure     = raw.gazeDirDilationAndEyelidClosure.w;
     o.up                = raw.upPadded.xyz;
 
     // Decode gaze direction from compact 2D representation
@@ -92,6 +91,13 @@ OrbInstance unpackOrb(OrbData raw)
 // ==============================================================================
 // == Per-Pass Structs ==========================================================
 // ==============================================================================
+
+// The left eye, as orbCompound.glsl names it, is the one along the right axis
+Eyelids creatureEyelids(vec3 eyeNormal, bool leftEye, OrbInstance orb)
+{
+    float along = dot(eyeNormal, orb.right);
+    return eyelidsAt(leftEye ? along : -along, dot(eyeNormal, orb.up), v_orb);
+}
 
 struct GeometrySample {
     vec3  pos;
@@ -194,18 +200,15 @@ GeometrySample resolveGeometry(Ray ray, OrbInstance orb, SphereHit finalHit, int
     {
         vec3 eyeCentre   = (hitType == 1) ? orb.leftEyeCentre : orb.rightEyeCentre;
         vec3 eyeLocalNorm = normalize(finalHit.pos - eyeCentre);
-        float eyeLocalY   = dot(eyeLocalNorm, orb.up);
 
         activeNormal = eyeLocalNorm;
 
-        float eyelidThreshold = mix(-0.6, 1.0, orb.eyelidClosure);
-        float lipWidth        = 0.03;
-        float eyelidMask      = smoothstep(eyelidThreshold, eyelidThreshold - lipWidth, -eyeLocalY);
-        float lipFactor       = 4.0 * eyelidMask * (1.0 - eyelidMask);
+        Eyelids lids    = creatureEyelids(eyeLocalNorm, hitType == 1, orb);
+        float lipFactor = lids.edge;
         outIndices.x = 1.0/255;
 
         if (lipFactor > 0.0) {
-            vec3 lidTiltDir      = orb.up * sign(-eyeLocalY - eyelidThreshold);
+            vec3 lidTiltDir      = orb.up * lids.edgeUp;
             vec3 thicknessNormal = normalize(eyeLocalNorm * 0.3 + lidTiltDir * 0.7);
             activeNormal         = normalize(mix(activeNormal, thicknessNormal, lipFactor * 0.8));
             outIndices.x = 0.0;
@@ -220,10 +223,7 @@ GeometrySample resolveGeometry(Ray ray, OrbInstance orb, SphereHit finalHit, int
         // but suppress where the eyelid is already painting over
         vec3  eyeCentre       = (hitType == 1) ? orb.leftEyeCentre : orb.rightEyeCentre;
         vec3  eyeLocalNorm    = normalize(finalHit.pos - eyeCentre);
-        float eyeLocalY       = dot(eyeLocalNorm, orb.up);
-        float eyelidThreshold = mix(-0.6, 1.0, orb.eyelidClosure);
-        float lipWidth        = 0.03;
-        float eyelidMask      = smoothstep(eyelidThreshold, eyelidThreshold - lipWidth, -eyeLocalY);
+        float eyelidMask      = creatureEyelids(eyeLocalNorm, hitType == 1, orb).cover;
 
         float distToBodyCenter  = length(finalHit.pos - orb.centre);
         float distToBodySurface = abs(distToBodyCenter - orb.radius);
@@ -244,16 +244,11 @@ GeometrySample resolveGeometry(Ray ray, OrbInstance orb, SphereHit finalHit, int
 
         if (minDistToEye < blendRadius) {
             float blendFactor    = smoothstep(blendRadius, 0.0, minDistToEye);
-            vec3  targetEyeCentre = (abs(distToLeftEye) < abs(distToRightEye))
-                                  ? orb.leftEyeCentre : orb.rightEyeCentre;
+            bool  nearLeftEye     = abs(distToLeftEye) < abs(distToRightEye);
+            vec3  targetEyeCentre = nearLeftEye ? orb.leftEyeCentre : orb.rightEyeCentre;
 
-            vec3  bodyToEye       = normalize(finalHit.pos - targetEyeCentre);
-            float eyeLocalY       = dot(bodyToEye, orb.up);
-            float eyelidThreshold = mix(-0.6, 1.0, orb.eyelidClosure);
-            float lipWidth        = 0.03;
-            float lidCoverage     = smoothstep(eyelidThreshold, eyelidThreshold - lipWidth, -eyeLocalY);
-
-            vec3 eyeNormalAtHit = normalize(finalHit.pos - targetEyeCentre);
+            vec3  eyeNormalAtHit  = normalize(finalHit.pos - targetEyeCentre);
+            float lidCoverage     = creatureEyelids(eyeNormalAtHit, nearLeftEye, orb).cover;
             vec3 invertedCarve  = normalize(reflect(activeNormal, eyeNormalAtHit));
 
             activeNormal = normalize(mix(activeNormal, invertedCarve,
@@ -301,11 +296,10 @@ MaterialSample resolveMaterial(GeometrySample geo, OrbInstance orb)
     {
         vec3  eyeCentre    = (geo.hitType == 1) ? orb.leftEyeCentre : orb.rightEyeCentre;
         vec3  eyeLocalNorm = normalize(geo.pos - eyeCentre);
-        float eyeLocalY    = dot(eyeLocalNorm, orb.up);
         float eyeLocalZ    = dot(eyeLocalNorm, orb.gazeDir);
 
-        float pupilRadius  = 0.10 * orb.dilation;
         float irisRadius   = orb.irisRadius;
+        float pupilRadius  = min(0.10 * orb.dilation, 0.9 * irisRadius);
 
         if (eyeLocalZ > (1.0 - pupilRadius)) {
             // Pure material colour — black pupil. Any retroreflective glow
@@ -318,9 +312,7 @@ MaterialSample resolveMaterial(GeometrySample geo, OrbInstance orb)
             albedo = orb.irisColour;
         }
 
-        float eyelidThreshold = mix(-0.6, 1.0, orb.eyelidClosure);
-        float lipWidth        = 0.03;
-        float eyelidMask      = smoothstep(eyelidThreshold, eyelidThreshold - lipWidth, -eyeLocalY);
+        float eyelidMask      = creatureEyelids(eyeLocalNorm, geo.hitType == 1, orb).cover;
         mat.eyelidCoverage    = eyelidMask;
 
         if (eyelidMask > 0.0) {

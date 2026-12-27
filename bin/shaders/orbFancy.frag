@@ -5,6 +5,7 @@
 #include "ubos/species.glsl"
 #include "ubos/orbFancy.glsl"
 #include "orb/orbFancyCompound.glsl"
+#include "orb/orbEyelids.glsl"
 #include "ubos/camera.glsl"
 #include "common/optics.glsl"
 
@@ -21,7 +22,7 @@ layout(location = X) out vec4 outRetro;
 const float PI                = 3.1415926535;
 const float MATERIAL_BODY     = 0.0;            // Indices into materials.json
 const float MATERIAL_EYE      = 1.0;
-const float PUPIL_SIZE        = 0.30;           // Pupil size relative to the iris at full dilation
+const float PUPIL_SIZE        = 0.30;           // Pupil size relative to the iris at a dilation of 1
 
 // ==============================================================================
 // == Helpers ===================================================================
@@ -132,7 +133,7 @@ void main()
         // Iris and pupil sizes are measured as 1 - cos(angle from the gaze direction)
         SpeciesData eye    = species[int(shape.eyeCentreAndSpecies.w)];
         float irisRadius   = eye.irisColourAndRadius.w;
-        float pupilRadius  = irisRadius * PUPIL_SIZE * v_orb.gazeDirDilationAndEyelidClosure.z;
+        float pupilRadius  = irisRadius * min(PUPIL_SIZE * v_orb.gazeDirDilationAndEyelidClosure.z, 0.9);
         float offGaze      = 1.0 - dot(hit.unitPos, gazeDir);
 
         albedo    = offGaze < irisRadius ? eye.irisColourAndRadius.rgb : eye.scleraColour.rgb;
@@ -140,25 +141,23 @@ void main()
         albedo   *= 1.0 - pupilMask;
         material  = MATERIAL_EYE;
 
-        // Eyelid, lowered from the top of the eye and coloured like the body behind it
-        const float lipWidth = 0.03;
-        float threshold      = mix(-0.6, 1.0, v_orb.gazeDirDilationAndEyelidClosure.w);
-        float lid            = smoothstep(threshold, threshold - lipWidth, -hit.unitPos.z);
-        if (lid > 0.0)
+        // Eyelids, coloured like the body behind them
+        float side   = hit.type == FANCY_LEFT_EYE ? 1.0 : -1.0;
+        Eyelids lids = eyelidsAt(hit.unitPos.y * side, hit.unitPos.z, v_orb);
+        if (lids.cover > 0.0)
         {
             vec3 eyeCentre = shape.eyeCentreAndSpecies.xyz;
-            eyeCentre.y   *= hit.type == FANCY_LEFT_EYE ? 1.0 : -1.0;
+            eyeCentre.y   *= side;
             vec3 localPos  = eyeCentre + hit.unitPos * shape.bodyScaleAndEyeRadius.w;
             float lod      = mipLevel(bodyScale, radius, hit.t, 1.0);
             vec3 skin      = surfaceColour(normalize(localPos / bodyScale), shape.bodyColour.rgb,
                                            shape.textureLayers.x, lod);
-            albedo         = mix(albedo, skin, lid);
+            albedo         = mix(albedo, skin, lids.cover);
 
             // Round off the edge of the lid
-            float lip      = 4.0 * lid * (1.0 - lid);
-            normal         = normalize(mix(normal, vec3(0.0, 0.0, -1.0), lip * 0.5));
+            normal         = normalize(mix(normal, vec3(0.0, 0.0, lids.edgeUp), lids.edge * 0.5));
 
-            if (lid > 0.5)
+            if (lids.cover > 0.5)
             {
                 material  = MATERIAL_BODY;
                 pupilMask = 0.0;

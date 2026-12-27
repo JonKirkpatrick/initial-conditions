@@ -574,6 +574,7 @@ void Scene_IC_Camp::sMovement(float dt)
     }
 
     updateOrbPhysics(dt);
+    updateOrbEyes(dt);
 
     for (const bool fancy : { false, true })
     {
@@ -2150,8 +2151,8 @@ void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbDa
             localBuf.push_back(OrbData{
                 .centreAndSpeciesIdx = { t.pos.x, t.pos.y, t.pos.z, static_cast<float>(c.speciesIdx) },
                 .forwardAndRadius    = { f.x, f.y, f.z, c.radius },
-                .rightPadded         = { r.x, r.y, r.z, 0.0f },
-                .upPadded            = { u.x, u.y, u.z, 0.0f },
+                .rightPadded         = { r.x, r.y, r.z, eyes.lowerLid },
+                .upPadded            = { u.x, u.y, u.z, eyes.lidSlant },
                 .gazeDirDilationAndEyelidClosure = { eyes.gazeDirection.x, eyes.gazeDirection.y, eyes.pupilDilation, eyes.eyelidClosure }
             });
         }
@@ -2918,6 +2919,56 @@ void Scene_IC_Camp::dropOrbs(int count)
     }
 }
 
+template<typename F>
+void Scene_IC_Camp::forEachEyesWithin(float distance, F&& touch)
+{
+    const sf::Vector3f& player = m_entityManager.getTransform(m_player).pos;
+    for (const OrbBody& body : m_orbPhysics.bodies())
+    {
+        const glm::dvec3 offset = body.position - glm::dvec3(player.x, player.y, player.z);
+        if (glm::dot(offset, offset) < distance * distance) touch(body, m_entityManager.getEyes(body.owner));
+    }
+}
+
+glm::vec3 Scene_IC_Camp::playerFace()
+{
+    const float height = m_playerConfig.HEIGHT_OFFSET * (1.0f - m_crouchFactor * 0.45f);
+    return toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, height, 0.0f);
+}
+
+void Scene_IC_Camp::updateOrbEyes(float dt)
+{
+    constexpr float WATCH_DISTANCE = 100.0f;
+    constexpr float EYES_DISTANCE  = 300.0f; // Even the largest eyes are only a pixel or two from here
+    static_assert(EYES_DISTANCE < ORB_PHYSICS_RANGE);
+
+    if (m_orbsWatchPlayer)
+    {
+        const glm::vec3 face = playerFace();
+        forEachEyesWithin(WATCH_DISTANCE, [&](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAt(eyes, face); });
+    }
+
+    // The same twilight as dayLightingFactor() in celestial.glsl
+    const float sunHeight = glm::degrees(std::asin(glm::clamp(m_astroState.sunDirection.y, -1.0f, 1.0f)));
+    const float daylight  = glm::smoothstep(-8.0f, 12.0f, sunHeight);
+
+    forEachEyesWithin(EYES_DISTANCE, [&](const OrbBody& body, CEyes& eyes)
+    {
+        const auto& t   = m_entityManager.getTransform(body.owner);
+        const auto& orb = m_entityManager.getOrb(body.owner);
+
+        // Between the eyes. Creatures have them where orbCompound.glsl puts them
+        glm::vec3 between(0.0f, 0.35f, -0.78f);
+        if (body.parts != &m_orbParts)
+        {
+            const glm::vec4& eye = Assets::Instance().getOrbFancyShape(orb.speciesIdx).eyeCentreAndSpecies;
+            between = { 0.0f, eye.z, -eye.x };
+        }
+        const glm::quat orientation = t.orientation();
+        m_eyeBehaviour.update(eyes, toGLMVec3(t.pos) + orientation * between * orb.radius, orientation, daylight, dt);
+    });
+}
+
 void Scene_IC_Camp::addOrbCollider(SoAEntityHandle e, bool fancy)
 {
     const auto& t   = m_entityManager.getTransform(e);
@@ -3194,6 +3245,42 @@ void Scene_IC_Camp::sGUI()
             ImGui::Text("On their way: %d bouncing, %d rolling, %d flying", bouncing, rolling, flying);
             if (ImGui::Button("Call orbs within 100 m")) callOrbs(100.0f);
             if (ImGui::Button("Reload movement settings")) loadOrbMovement();
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Eyes"))
+        {
+            constexpr float DISTANCE = 100.0f;
+            if (ImGui::Checkbox("Orbs within 100 m watch me", &m_orbsWatchPlayer) && !m_orbsWatchPlayer)
+                forEachEyesWithin(2.0f * ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
+            if (ImGui::Button("Look at where I am standing"))
+            {
+                m_orbsWatchPlayer = false;
+                forEachEyesWithin(DISTANCE, [face = playerFace()](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAt(eyes, face); });
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Look ahead"))
+            {
+                m_orbsWatchPlayer = false;
+                forEachEyesWithin(2.0f * ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
+            }
+
+            ImGui::Separator();
+            static int mood = 0;
+            for (int i = 0; i < static_cast<int>(m_eyeBehaviour.expressions.size()); ++i)
+            {
+                if (i % 4 != 0) ImGui::SameLine();
+                if (ImGui::RadioButton(m_eyeBehaviour.expressions[i].name, &mood, i))
+                    forEachEyesWithin(DISTANCE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::setMood(eyes, static_cast<EyeMood>(mood)); });
+            }
+
+            // Changes last until the game is closed; the defaults are in EyeBehaviour.cpp
+            EyeExpression& expression = m_eyeBehaviour.expressions[mood];
+            ImGui::SliderFloat("Upper lid", &expression.upperLid, -0.25f, 1.0f);
+            ImGui::SliderFloat("Lower lid", &expression.lowerLid, 0.0f, 1.0f);
+            ImGui::SliderFloat("Slant (degrees)", &expression.slant, -45.0f, 45.0f);
+            ImGui::SliderFloat("Pupils", &expression.pupils, -1.0f, 1.0f);
+            ImGui::SliderFloat("Blinking", &expression.blinking, 0.0f, 5.0f);
             ImGui::EndTabItem();
         }
 

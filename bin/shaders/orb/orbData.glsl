@@ -10,8 +10,8 @@
 struct OrbData {
     vec4 centreAndSpeciesIdx;               // xyz = centre,        w = species
     vec4 forwardAndRadius;                  // xyz = forward,       w = radius
-    vec4 rightPadded;                       // xyz = right,         w = spare
-    vec4 upPadded;                          // xyz = up,            w = spare
+    vec4 rightPadded;                       // xyz = right,         w = lower eyelid height
+    vec4 upPadded;                          // xyz = up,            w = upper eyelid slant
     vec4 gazeDirDilationAndEyelidClosure;   // xy  = gazeDir,       zw = Dilation and Eylid
 };
 

@@ -25,9 +25,9 @@
 struct OrbData {
     glm::vec4 centreAndSpeciesIdx;             ///< XYZ orb center position + W species index identifier.
     glm::vec4 forwardAndRadius;                ///< XYZ local forward basis vector + W orb sphere radius.
-    glm::vec4 rightPadded;                     ///< XYZ local right basis vector + W reserved padding slot.
-    glm::vec4 upPadded;                        ///< XYZ local up basis vector + W reserved padding slot.
-    glm::vec4 gazeDirDilationAndEyelidClosure; ///< XY gaze direction offset, Z pupil dilation factor [0,1], W eyelid closure fraction [0,1].
+    glm::vec4 rightPadded;                     ///< XYZ local right basis vector + W lower eyelid height [0,1].
+    glm::vec4 upPadded;                        ///< XYZ local up basis vector + W upper eyelid slant in radians.
+    glm::vec4 gazeDirDilationAndEyelidClosure; ///< XY gaze direction offset, Z pupil size, W upper eyelid closure (see CEyes).
 };
 static_assert(sizeof(OrbData) == 80, "OrbData must be exactly 80 bytes");
 

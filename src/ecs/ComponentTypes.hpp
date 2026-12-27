@@ -10,6 +10,7 @@
 
 #include "core/Assets.h"
 #include "ui/Theme.h"
+#include <optional>
 #include <array>
 #include <limits>
 #include <type_traits>
@@ -360,14 +361,29 @@ struct COrb
     COrb(float r) : radius(r) {}
 };
 
+/// What the eyes show. The looks are in EyeBehaviour::expressions, in the same order.
+enum class EyeMood { Calm, Scared, Surprised, Angry, Sad, Happy, Suspicious, Sleepy };
+
 /**
  * @brief Procedural eye animation and gaze tracking parameters.
  */
 struct CEyes
 {
     sf::Vector2f gazeDirection  = { 0.0f, 0.0f }; ///< Normalized local gaze tracking offset vector \f$(x, y)\f$.
-    float        pupilDilation  = 0.5f;           ///< Pupil dilation factor in normalized range \f$[0.0, 1.0]\f$.
-    float        eyelidClosure  = 0.0f;           ///< Eyelid closure ratio in normalized range \f$[0.0, 1.0]\f$ (0 = fully open, 1 = closed).
+    float        pupilDilation  = 0.5f;           ///< Pupil size, from about 0.25 to 2.
+    float        eyelidClosure  = 0.0f;           ///< Upper eyelid: 0 = relaxed, 1 = closed, -0.25 = as wide as it goes.
+    float        lowerLid       = 0.0f;           ///< Lower eyelid: 0 = out of sight, 1 = up to the middle of the eye.
+    float        lidSlant       = 0.0f;           ///< Tilt of the upper eyelid in radians. Positive lowers it towards the nose.
+
+    // EyeBehaviour works out the above from these
+    EyeMood      mood           = EyeMood::Calm;
+    float        moodTime       = std::numeric_limits<float>::infinity(); ///< Seconds until it is calm again.
+    std::optional<glm::vec3> lookTarget;          ///< Point in the world to look at.
+    glm::vec2    restGaze{ 0.0f };                ///< Gaze when there is nothing to look at.
+    float        restLid        = 0.0f;           ///< Eyelid closure when calm.
+    float        upperLid       = 0.0f;           ///< Eyelid closure without the blinking.
+    float        nextBlink      = -1.0f;          ///< Seconds until the next blink, or negative before the first update.
+    float        blinkTime      = 0.0f;           ///< Seconds into a blink.
 
     CEyes() = default;
 };
