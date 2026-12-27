@@ -334,6 +334,10 @@ namespace OrbCreature {
     UNIFORM_LOCATION(OrbCreature, NormalTex);
 }
 
+namespace OrbFancy {
+    UNIFORM_LOCATION(OrbFancy, Textures);
+}
+
 namespace Lighting {
     UNIFORM_LOCATION(Lighting, NightAmbientFloor);
     UNIFORM_LOCATION(Lighting, HeadlampIntensity);

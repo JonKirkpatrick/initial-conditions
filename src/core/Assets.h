@@ -6,6 +6,7 @@
 #include <SFML/OpenGL.hpp>
 #include "audio/AudioManager.h"
 #include "renderer/SpeciesUBO.h"
+#include "renderer/OrbFancyUBO.h"
 #include "renderer/MaterialUBO.h"
            
 #include <map>
@@ -114,11 +115,15 @@ class Assets
     GLuint                                              m_speciesNormalArray = 0;  ///< GL handle for species normal 2D texture array.
     std::map<std::string, int>                          m_speciesIdMap;        ///< Maps species string identifiers to numeric IDs.
     std::vector<SpeciesData>                            m_speciesRegistry;     ///< Master array of defined species data.
+    OrbFancyUBO                                         m_orbFancyUBO;         ///< Uniform Buffer Object for orb fancy characters.
+    GLuint                                              m_orbFancyTextures = 0; ///< GL handle for the orb fancy 2D texture array (diffuse and normal maps).
+    std::vector<float>                                  m_orbFancyHover;       ///< Extra height above ground per character, in orb radii.
 
     void addTexture(const std::string& textureName, const std::string& path, bool smooth = false);
     void addHeightArray(const std::string& heightArrayName, const std::string& path);
     void buildSpeciesTextureArrays();
     void buildTerrainTextureArrays();
+    void buildOrbFancyTextureArray(const std::vector<std::string>& paths);
     void releaseSpeciesTextures();
     void releaseTerrainTextures();
     void addFont(const std::string& fontName, const std::string& path);
@@ -189,6 +194,15 @@ public:
      * @param path Path to species JSON file.
      */
     void loadFromSpeciesJSON(const std::string& path);
+
+    /**
+     * @brief Loads the orb fancy characters: shapes, colours, textures and eyes.
+     * 
+     * Each character's eyes become an extra species entry, so call this after
+     * loadFromSpeciesJSON() and before finalizeSpeciesBuffer().
+     * @param path Path to orb fancy JSON file.
+     */
+    void loadFromOrbFancyJSON(const std::string& path);
 
     /**
      * @brief Parses and registers material definitions from a JSON configuration file.
@@ -285,6 +299,15 @@ public:
      * @return `GLuint` handle to `GL_TEXTURE_2D_ARRAY`.
      */
     GLuint getSpeciesNormalArray()  const { return m_speciesNormalArray;  } 
+
+    /** @brief Gets the OpenGL texture array holding the orb fancy diffuse and normal maps. */
+    GLuint getOrbFancyTextures() const { return m_orbFancyTextures; }
+
+    /** @brief Accesses the table of orb fancy characters. */
+    const OrbFancyUBO& getOrbFancyUBO() const { return m_orbFancyUBO; }
+
+    /** @brief Gets how far above the ground a character floats, in orb radii. */
+    float getOrbFancyHover(int character) const { return m_orbFancyHover.at(character); }
 
     /**
      * @brief Gets the OpenGL texture handle for the terrain diffuse 2D texture array.

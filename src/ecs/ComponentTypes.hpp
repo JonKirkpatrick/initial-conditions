@@ -306,7 +306,8 @@ struct COrb
     sf::Vector3f right   = { 1.0f, 0.0f, 0.0f }; ///< Explicit right orientation vector.
     sf::Vector3f up      = { 0.0f, 1.0f, 0.0f }; ///< Explicit up orientation vector.
 
-    int          speciesIdx     = 6;     ///< Visual texture/species palette index.
+    int          speciesIdx     = 6;     ///< Visual texture/species palette index, or character index for an orb fancy.
+    float        hover          = 0.0f;  ///< Extra height above the ground, for flying characters.
 
     COrb() = default;
 

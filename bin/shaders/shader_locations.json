@@ -124,6 +124,33 @@
 
             { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
+        "OrbFancy": 
+        [
+            { "glsl":           "a_cubePos",    "location": 0 },
+            { "glsl":           "a_orbCentreAndSpeciesIdx", "location": 1 },
+            { "glsl":           "a_orbForwardAndRadius", "location": 2 },
+            { "glsl":           "a_orbRightPadded", "location": 3 },
+            { "glsl":           "a_orbUpPadded", "location": 4 },
+            { "glsl":           "a_orbGazeDirDilationAndEyelidClosure", "location": 5 },
+
+            { "glsl":           "outAlbedo",    "location": 0 },
+            { "glsl":           "outNormal",    "location": 1 },
+            { "glsl":           "outIndices",   "location": 2 },
+            { "glsl":           "outRetro",     "location": 3 },
+
+            { "cppNamespace":   "OrbFancy",     "cppSymbol": "Textures",            "glsl": "u_fancyTex" }
+        ],
+        "OrbFancyShadow": 
+        [
+            { "glsl":           "a_cubePos",    "location": 0 },
+            { "glsl":           "a_orbCentreAndSpeciesIdx", "location": 1 },
+            { "glsl":           "a_orbForwardAndRadius", "location": 2 },
+            { "glsl":           "a_orbRightPadded", "location": 3 },
+            { "glsl":           "a_orbUpPadded", "location": 4 },
+            { "glsl":           "a_orbGazeDirDilationAndEyelidClosure", "location": 5 },
+
+            { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
+        ],
         "Lighting": 
         [
             { "glsl":           "a_pos",        "location": 0 },

@@ -18,6 +18,8 @@
 #include "environment/TerrainStreamer.h"
 #include "renderer/ShaderLocations.h"
 #include <random>
+#include <set>
+#include <glm/gtc/constants.hpp>
 #include <array>
 #include <filesystem>
 #include <format>
@@ -284,6 +286,7 @@ void Scene_IC_Camp::initLevelState()
     spawnPlayer();
     spawnCamera();
     spawnDebugOrbs(128000);
+    spawnDebugFancy(1000);
     m_entityManager.update();
     initializeOrbShaderStorage();
 
@@ -343,6 +346,10 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     if (m_cubeVAO != 0) {
         glDeleteVertexArrays(1, &m_cubeVAO);
         m_cubeVAO = 0;
+    }
+    if (m_fancyVAO != 0) {
+        glDeleteVertexArrays(1, &m_fancyVAO);
+        m_fancyVAO = 0;
     }
     if (m_cubeVBO != 0) {
         glDeleteBuffers(1, &m_cubeVBO);
@@ -459,6 +466,9 @@ void Scene_IC_Camp::sRender()
     // --- Orb Creature ---
     renderOrbCreature();
 
+    // --- Orb Fancy ---
+    renderOrbFancy();
+
     // --- Shadow Pass ---
     runShadowPass();
 
@@ -506,22 +516,25 @@ void Scene_IC_Camp::sMovement(float dt)
 
     // 2. PARALLEL: Kinematic Orbs (Bulk processing)
     // Pull the orb collection directly so we don't do string lookups in parallel
-    const auto& orbEntities = m_entityManager.getEntities("orb");
-    const int numOrbs = static_cast<int>(orbEntities.size());
-
-    #pragma omp parallel for schedule(static)
-    for (int i = 0; i < numOrbs; ++i)
+    for (const char* tag : { "orb", "orbFancy" })
     {
-        auto orb = orbEntities[i];
-        if (!m_entityManager.hasTransform(orb)) continue;
+        const auto& orbEntities = m_entityManager.getEntities(tag);
+        const int numOrbs = static_cast<int>(orbEntities.size());
 
-        auto& t = m_entityManager.getTransform(orb);
-        
-        // Kinematic movement
-        t.pos += t.velocity * dt;
+        #pragma omp parallel for schedule(static)
+        for (int i = 0; i < numOrbs; ++i)
+        {
+            auto orb = orbEntities[i];
+            if (!m_entityManager.hasTransform(orb)) continue;
 
-        // Orb bobbing math
-        updateOrbBobbing(orb, dt);
+            auto& t = m_entityManager.getTransform(orb);
+            
+            // Kinematic movement
+            t.pos += t.velocity * dt;
+
+            // Orb bobbing math
+            updateOrbBobbing(orb, dt);
+        }
     }
 
     // 3. PARALLEL: Physics Entities (SoA / CPhysics)
@@ -1038,6 +1051,91 @@ void Scene_IC_Camp::spawnDebugOrbs(int count)
 // Rendering Systems & Pipeline
 // =========================================================================
 
+void Scene_IC_Camp::spawnOrbFancy(int hexQ, int hexR, int character, float radius,
+                                  float bobRate, float bobMagnitude,
+                                  const CEyes& eyes, float yawRad)
+{
+    const sf::Vector2f groundXZ = WCH::hexToWorld(hexQ, hexR);
+    const float        hover    = Assets::Instance().getOrbFancyHover(character) * radius;
+
+    // updateOrbBobbing() keeps the height up to date from here on
+    CTransform3D t(sf::Vector3f(groundXZ.x, heightAt(groundXZ.x, groundXZ.y) + radius + hover, groundXZ.y));
+    t.setRotation(0.0f, glm::degrees(yawRad), 0.0f);
+
+    m_entityManager.queueSpawn("orbFancy", [=](SoAEntityHandle orb, EntityManager& em)
+    {
+        em.addTransform(orb, t);
+        em.addOrb(orb, COrb(radius));
+        em.addBob(orb, CBob(bobRate, bobMagnitude, 0.0f));
+        em.addEyes(orb, eyes);
+        em.getOrb(orb).speciesIdx = character;
+        em.getOrb(orb).hover      = hover;
+    });
+}
+
+void Scene_IC_Camp::spawnDebugFancy(int count)
+{
+    const int numCharacters = Assets::Instance().getOrbFancyUBO().count();
+    if (count <= 0 || numCharacters == 0) return;
+
+    // One of each in a row ahead of the player, who starts out looking towards -Z
+    constexpr float ROW_DISTANCE = 12.0f;
+    constexpr float ROW_SPACING  = 5.0f;  // Room for the bird's wings
+
+    const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
+    const int rowCount = std::min(count, numCharacters);
+    for (int i = 0; i < rowCount; ++i)
+    {
+        const float x = playerPos.x + (i - (rowCount - 1) * 0.5f) * ROW_SPACING;
+        const sf::Vector2i hex = WCH::worldToHex(x, playerPos.z - ROW_DISTANCE);
+        spawnOrbFancy(hex.x, hex.y, i, 1.0f, 0.3f, 0.1f, CEyes(), glm::pi<float>());
+    }
+
+    // The rest are scattered within a few hundred metres, so they are easy to find
+    constexpr int HEX_RANGE    = 250;
+    constexpr int HEX_CELL     = 6;     // At most one per cell of this many hexes
+    constexpr int CLEAR_RADIUS = 20;    // Keeps the row and the player's start free
+
+    std::mt19937 rng(4242);
+    std::uniform_int_distribution<int>    cellDist(-HEX_RANGE / HEX_CELL, HEX_RANGE / HEX_CELL);
+    std::uniform_int_distribution<int>    characterDist(0, numCharacters - 1);
+    std::uniform_real_distribution<float> radiusDist(0.3f, 1.2f);
+    std::uniform_real_distribution<float> bobRateDist(0.2f, 1.0f);
+    std::uniform_real_distribution<float> bobMagDist(0.05f, 0.5f);
+    std::uniform_real_distribution<float> gazeDist(-0.7f, 0.7f);
+    std::uniform_real_distribution<float> dilationDist(0.5f, 1.0f);
+    std::uniform_real_distribution<float> closureDist(0.0f, 0.4f);
+    std::uniform_real_distribution<float> yawDist(0.0f, glm::two_pi<float>());
+
+    std::set<std::pair<int, int>> occupied;
+    int spawned = rowCount;
+    for (int attempts = count * 50; spawned < count && attempts > 0; --attempts)
+    {
+        const int cellQ = cellDist(rng), cellR = cellDist(rng);
+        const int dq = cellQ * HEX_CELL, dr = cellR * HEX_CELL;
+        if (std::max({ std::abs(dq), std::abs(dr), std::abs(dq + dr) }) < CLEAR_RADIUS) continue;
+
+        const int hexQ = m_playerConfig.POSITION_X + dq;
+        const int hexR = m_playerConfig.POSITION_Z + dr;
+        const sf::Vector2f worldPos = WCH::hexToWorld(hexQ, hexR);
+        if (heightAt(worldPos.x, worldPos.y) <= m_seaLevel + 1.5f) continue;
+        if (!occupied.emplace(cellQ, cellR).second) continue;
+
+        CEyes eyes;
+        eyes.gazeDirection = { gazeDist(rng), gazeDist(rng) };
+        eyes.pupilDilation = dilationDist(rng);
+        eyes.eyelidClosure = closureDist(rng);
+
+        const int   character = characterDist(rng);
+        const float radius    = radiusDist(rng);
+        const float bobRate   = bobRateDist(rng);
+        const float bobMag    = bobMagDist(rng);
+        spawnOrbFancy(hexQ, hexR, character, radius, bobRate, bobMag, eyes, yawDist(rng));
+        ++spawned;
+    }
+    std::cout << "Spawned " << spawned << " orb fancies" << std::endl;
+}
+
 void Scene_IC_Camp::updateCamera(float dt) 
 {
     auto& camTransform = m_entityManager.getTransform(m_camera);
@@ -1194,6 +1292,15 @@ void Scene_IC_Camp::buildVertexCube()
     // Index buffer
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_cubeEBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(cubeIndices), cubeIndices, GL_STATIC_DRAW);
+
+    // The same cube again, with the orb fancy instances
+    glGenVertexArrays(1, &m_fancyVAO);
+    glBindVertexArray(m_fancyVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, m_cubeVBO);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+    m_fancyInstances.attachToBoundVertexArray();
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_cubeEBO);
 
     glBindVertexArray(0);
 }
@@ -1525,6 +1632,15 @@ void Scene_IC_Camp::runShadowPass()
                             1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
             glBindVertexArray(m_cubeVAO);
             glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_orbInstances.count());
+
+            // --- 3. ORB FANCY SHADOWS ---
+            Uniforms::useProgram(m_orbFancyShadowProgram);
+            glDisable(GL_CULL_FACE); // The cube's faces are not wound consistently
+            Assets::Instance().getOrbFancyUBO().bind();
+            glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
+                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
+            glBindVertexArray(m_fancyVAO);
+            glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyInstances.count());
             glBindVertexArray(0);
         }
     }
@@ -1851,6 +1967,13 @@ void Scene_IC_Camp::initializeOrbShaderStorage()
 
 void Scene_IC_Camp::updateOrbShaderStorage()
 {
+    streamOrbInstances("orb",      m_orbStagingBuffer,   m_orbInstances,   MAX_ORB_CAPACITY);
+    streamOrbInstances("orbFancy", m_fancyStagingBuffer, m_fancyInstances, MAX_FANCY_CAPACITY);
+}
+
+void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbData>& staging,
+                                       OrbInstanceBuffer& instances, std::size_t capacity)
+{
     static constexpr float  RADIUS           = 3072.0f;
     static constexpr float  OFFSET_DIST      = 2048.0f;
     static constexpr float  MAX_DIST_SQUARED = RADIUS * RADIUS;
@@ -1860,9 +1983,9 @@ void Scene_IC_Camp::updateOrbShaderStorage()
     const sf::Vector3f playerFwd = playerTransform.forward();
     const sf::Vector3f sphereCenter = playerPos + (playerFwd * OFFSET_DIST);
 
-    m_orbStagingBuffer.clear();
+    staging.clear();
 
-    const auto& orbEntities = m_entityManager.getEntities("orb");
+    const auto& orbEntities = m_entityManager.getEntities(tag);
     const int numOrbs = static_cast<int>(orbEntities.size());
 
     // Per-thread local buffers to avoid contention on the shared vector
@@ -1906,15 +2029,15 @@ void Scene_IC_Camp::updateOrbShaderStorage()
     // Merge thread-local results into the shared staging buffer, respecting the cap
     for (auto& buf : threadLocalBuffers)
     {
-        if (m_orbStagingBuffer.size() >= MAX_ORB_CAPACITY) break;
+        if (staging.size() >= capacity) break;
 
-        size_t room = MAX_ORB_CAPACITY - m_orbStagingBuffer.size();
+        size_t room = capacity - staging.size();
         size_t toCopy = std::min(room, buf.size());
 
-        m_orbStagingBuffer.insert(m_orbStagingBuffer.end(), buf.begin(), buf.begin() + toCopy);
+        staging.insert(staging.end(), buf.begin(), buf.begin() + toCopy);
     }
 
-    m_orbInstances.update(m_orbStagingBuffer.data(), m_orbStagingBuffer.size());
+    instances.update(staging.data(), staging.size());
 }
 
 void Scene_IC_Camp::runTerrainPass() 
@@ -2171,6 +2294,27 @@ void Scene_IC_Camp::renderOrbCreature()
     Uniforms::useProgram(0);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+}
+
+void Scene_IC_Camp::renderOrbFancy()
+{
+    if (m_cubeVAO == 0)
+        buildVertexCube();
+
+    Uniforms::useProgram(m_orbFancyProgram);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getOrbFancyTextures());
+    glUniform1i(Uniforms::OrbFancy::Textures, 0);
+
+    Assets::Instance().getSpeciesUBO().bind();
+    Assets::Instance().getOrbFancyUBO().bind();
+    glBindVertexArray(m_fancyVAO);
+    glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyInstances.count());
+
+    glBindVertexArray(0);
+    Uniforms::useProgram(0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }
 
 void Scene_IC_Camp::deferredLighting()
@@ -2451,7 +2595,8 @@ void Scene_IC_Camp::renderOceanGrid()
 
 void Scene_IC_Camp::updateOrbBobbing(SoAEntityHandle e, float dt)
 {
-    if (m_entityManager.getTag(e) != "orb") return;
+    const std::string& tag = m_entityManager.getTag(e);
+    if (tag != "orb" && tag != "orbFancy") return;
 
     auto& t   = m_entityManager.getTransform(e);
     auto& bob = m_entityManager.getBob(e);
@@ -2462,7 +2607,7 @@ void Scene_IC_Camp::updateOrbBobbing(SoAEntityHandle e, float dt)
     const float groundY   = heightAt(t.pos.x, t.pos.z);
     const float bobOffset = std::sin(bob.accumulator * 6.2831853f) * bob.magnitude;
 
-    t.pos.y    = groundY + bob.magnitude + bobOffset + orb.radius;
+    t.pos.y    = groundY + bob.magnitude + bobOffset + orb.radius + orb.hover;
     t.velocity.y = 0.0f;
 }
 

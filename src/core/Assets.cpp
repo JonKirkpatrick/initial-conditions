@@ -5,6 +5,7 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 #include <SFML/OpenGL.hpp>
+#include <algorithm>
 #include <map>
 #include <cmath>
 #include <cassert>
@@ -38,6 +39,7 @@ constexpr UniformBlockSlot UNIFORM_BLOCK_SLOTS[] = {
     {"AtmosphereData",  AtmosphereBlock::kBindingPoint},
     {"SpeciesTable",    SpeciesUBO::kBindingPoint},
     {"MaterialTable",   MaterialUBO::kBindingPoint},
+    {"OrbFancyTable",   OrbFancyUBO::kBindingPoint},
 };
 
 void bindUniformBlocks(GLuint program)
@@ -415,6 +417,118 @@ void Assets::loadFromSpeciesJSON(const std::string& path)
         addSpecies(name, data);
         std::cout << "Loaded species: " << name << std::endl;
     }
+}
+
+void Assets::loadFromOrbFancyJSON(const std::string& path)
+{
+    std::ifstream file(path);
+    if (!file.is_open())
+    {
+        std::cerr << "Failed to open orb fancy file: " << path << std::endl;
+        return;
+    }
+
+    nlohmann::json j;
+    try { file >> j; }
+    catch (const nlohmann::json::parse_error& e)
+    {
+        std::cerr << "Orb fancy JSON parse error: " << e.what() << std::endl;
+        return;
+    }
+
+    std::vector<OrbFancyShape> shapes;
+    std::vector<std::string>   texturePaths; // Array layer == index in this list
+
+    const auto readVec3 = [](const nlohmann::json& v) { return glm::vec3(v.at(0), v.at(1), v.at(2)); };
+    const auto colourOf = [&](const nlohmann::json& surface)
+    {
+        return glm::vec4(surface.contains("colour") ? readVec3(surface["colour"]) : glm::vec3(1.0f), 1.0f);
+    };
+    const auto layerOf = [&](const nlohmann::json& surface, const char* key)
+    {
+        if (!surface.contains(key)) return -1.0f;
+        const std::string texture = surface[key];
+        const auto it = std::find(texturePaths.begin(), texturePaths.end(), texture);
+        const auto layer = it - texturePaths.begin();
+        if (it == texturePaths.end()) texturePaths.push_back(texture);
+        return static_cast<float>(layer);
+    };
+
+    for (const auto& entry : j)
+    {
+        const std::string name = entry.at("name");
+        const auto& body    = entry.at("body");
+        const auto& part    = entry.at("part");
+        const auto& eyes    = entry.at("eyes");
+        const auto& tapetum = entry.at("tapetum");
+
+        // White eye with a blue iris reaching 28.7 degrees from its centre, as in MushroomEyeball.jpg
+        SpeciesData eye;
+        eye.irisColourAndRadius      = { 0.0f, 0.0f, 1.0f, 0.123f };
+        eye.scleraColour             = { 1.0f, 1.0f, 1.0f, 0.0f };
+        eye.tapetumColourAndPresence = { tapetum["r"], tapetum["g"], tapetum["b"], tapetum["presence"] };
+        const auto speciesIdx = static_cast<float>(m_speciesRegistry.size());
+        addSpecies("Fancy" + name, eye);
+
+        OrbFancyShape shape{};
+        shape.bodyScaleAndEyeRadius = glm::vec4(readVec3(body.at("scale")), eyes.at("radius").get<float>());
+        shape.eyeCentreAndSpecies   = glm::vec4(readVec3(eyes.at("centre")), speciesIdx);
+        shape.partCentreAndPitch    = glm::vec4(readVec3(part.at("centre")), glm::radians(part.at("pitch").get<float>()));
+        shape.partScale             = glm::vec4(readVec3(part.at("scale")), 0.0f);
+        shape.bodyColour            = colourOf(body);
+        shape.partColour            = colourOf(part);
+        shape.textureLayers.x       = layerOf(body, "diffuse");
+        shape.textureLayers.y       = layerOf(body, "normal");
+        shape.textureLayers.z       = layerOf(part, "diffuse");
+        shape.textureLayers.w       = layerOf(part, "normal");
+        shape.computeBounds();
+        shapes.push_back(shape);
+        m_orbFancyHover.push_back(entry.value("hover", 0.0f));
+
+        std::cout << "Loaded orb fancy: " << name << std::endl;
+    }
+
+    m_orbFancyUBO.upload(shapes);
+    buildOrbFancyTextureArray(texturePaths);
+}
+
+void Assets::buildOrbFancyTextureArray(const std::vector<std::string>& paths)
+{
+    glGenTextures(1, &m_orbFancyTextures);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_orbFancyTextures);
+
+    sf::Vector2u size;
+    for (std::size_t layer = 0; layer < paths.size(); ++layer)
+    {
+        sf::Image image;
+        if (!image.loadFromFile(paths[layer]))
+        {
+            std::cerr << "Failed to load orb fancy texture: " << paths[layer] << std::endl;
+            continue;
+        }
+
+        if (size == sf::Vector2u()) // The first image sets the size of every layer
+        {
+            size = image.getSize();
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size.x, size.y, paths.size(),
+                         0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        }
+        else if (image.getSize() != size)
+        {
+            std::cerr << "Orb fancy texture size mismatch: " << paths[layer] << std::endl;
+            continue;
+        }
+
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, size.x, size.y, 1,
+                        GL_RGBA, GL_UNSIGNED_BYTE, image.getPixelsPtr());
+    }
+
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (size != sf::Vector2u()) glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }
 
 void Assets::buildSpeciesTextureArrays()

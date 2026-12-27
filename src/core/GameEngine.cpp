@@ -116,6 +116,7 @@ void GameEngine::init(const std::string & path)
     Assets::Instance().loadFromFile(path);
     Assets::Instance().loadFromMaterialJSON("materials.json");
     Assets::Instance().loadFromSpeciesJSON("species.json");
+    Assets::Instance().loadFromOrbFancyJSON("orb_fancy.json");
     Assets::Instance().finalizeSpeciesBuffer();
 
     m_renderer2D = std::make_unique<Renderer2D>(Assets::Instance().getGLProgram("UI"));

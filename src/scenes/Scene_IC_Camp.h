@@ -152,6 +152,8 @@ protected:
     GLuint              m_lightingProgram       = Assets::Instance().getGLProgram("Lighting");      ///< Shader program for deferred lighting accumulation.
     GLuint              m_terrainShadowProgram  = Assets::Instance().getGLProgram("TerrainShadow"); ///< Shader program for terrain shadow map depth render.
     GLuint              m_orbShadowProgram      = Assets::Instance().getGLProgram("OrbShadow");     ///< Shader program for orb creature shadow depth render.
+    GLuint              m_orbFancyProgram       = Assets::Instance().getGLProgram("OrbFancy");      ///< Shader program for instanced orb fancy characters.
+    GLuint              m_orbFancyShadowProgram = Assets::Instance().getGLProgram("OrbFancyShadow");///< Shader program for orb fancy shadow depth render.
     GLuint              m_oceanProgram          = Assets::Instance().getGLProgram("Ocean");         ///< Shader program for dynamic ocean surface waves.
     GLuint              m_terrainDepthProgram   = Assets::Instance().getGLProgram("TerrainDepth");  ///< Shader program for terrain depth pre-pass.
 
@@ -176,6 +178,7 @@ protected:
 
     // sphere impostor pipeline
     GLuint              m_cubeVAO                                   = 0;    ///< Impostor cube vertex array object.
+    GLuint              m_fancyVAO                                  = 0;    ///< Impostor cube vertex array object with orb fancy instances.
     GLuint              m_cubeVBO                                   = 0;    ///< Impostor cube vertex buffer object.
     GLuint              m_cubeEBO                                   = 0;    ///< Impostor cube index buffer object.
 
@@ -268,6 +271,10 @@ protected:
     OrbInstanceBuffer               m_orbInstances{MAX_ORB_CAPACITY};   ///< Per-instance vertex buffer for orbs.
     std::vector<OrbData>            m_orbStagingBuffer;                 ///< CPU staging vector for packing active orb instances.
 
+    static constexpr std::size_t    MAX_FANCY_CAPACITY = 16384;             ///< Maximum GPU capacity for orb fancy instance buffer.
+    OrbInstanceBuffer               m_fancyInstances{MAX_FANCY_CAPACITY};   ///< Per-instance vertex buffer for orb fancies.
+    std::vector<OrbData>            m_fancyStagingBuffer;                   ///< CPU staging vector for packing active orb fancy instances.
+
 
     // =========================================================================
     // Rendering — HUD
@@ -343,6 +350,23 @@ protected:
 
     /** @brief Spawns stress-test batch of debug orb entities. */
     void spawnDebugOrbs(int count);
+
+    /**
+     * @brief Spawns one orb fancy character.
+     * @param hexQ Axial Q hex coordinate.
+     * @param hexR Axial R hex coordinate.
+     * @param character Index of the character in orb_fancy.json.
+     * @param radius Orb radius in metres; every part scales with it.
+     * @param bobRate Vertical bob oscillation frequency.
+     * @param bobMagnitude Vertical bob oscillation magnitude.
+     * @param eyes Eye component attributes.
+     * @param yawRad Yaw rotation angle in radians.
+     */
+    void spawnOrbFancy(int hexQ, int hexR, int character, float radius,
+                       float bobRate, float bobMagnitude, const CEyes& eyes, float yawRad);
+
+    /** @brief Spawns every orb fancy character in a row facing the player, then scatters the rest nearby. */
+    void spawnDebugFancy(int count);
 
     /** @brief Constructs HUD layout components. */
     void buildHud();
@@ -485,6 +509,9 @@ protected:
     /** @brief Renders instanced orb creatures using sphere impostor shader into G-Buffer. */
     void renderOrbCreature();
 
+    /** @brief Renders instanced orb fancy characters into the G-Buffer. */
+    void renderOrbFancy();
+
     /** @brief Renders celestial skybox, star field, sun, and moon dome into the window. */
     void renderSky();
 
@@ -509,6 +536,16 @@ protected:
 
     /** @brief Streams current frame active orb instance data into the GPU instance buffer. */
     void updateOrbShaderStorage();
+
+    /**
+     * @brief Packs the entities with a given tag that are near the player's view and uploads them.
+     * @param tag Entity tag to collect.
+     * @param staging CPU buffer to pack into; its previous contents are discarded.
+     * @param instances GPU buffer to fill.
+     * @param capacity Maximum number of instances to upload.
+     */
+    void streamOrbInstances(const std::string& tag, std::vector<OrbData>& staging,
+                            OrbInstanceBuffer& instances, std::size_t capacity);
 
     // =========================================================================
     // Terrain Query Helpers
