@@ -893,6 +893,14 @@ void Scene_IC_Camp::updateAstronomySystem()
         m_latitude, 
         m_longitude
     );
+
+    if (static_cast<int>(m_gameTimeOfDay * 60.0) != m_shadowSunMinute) updateShadowSun();
+}
+
+void Scene_IC_Camp::updateShadowSun()
+{
+    m_shadowSunDirection = glm::normalize(toGLMVec3(m_astroState.sunDirection));
+    m_shadowSunMinute    = static_cast<int>(m_gameTimeOfDay * 60.0);
 }
 
 // =========================================================================
@@ -1661,7 +1669,7 @@ void Scene_IC_Camp::computeCascadeSplits(float camNear, float camFar)
 
 glm::mat4 Scene_IC_Camp::computeLightViewProjForRange(float splitNear, float splitFar, float& lightDepthRange, float& texelWorldSize) const 
 {
-    glm::vec3 sunDir  = glm::normalize(toGLMVec3(m_astroState.sunDirection));
+    glm::vec3 sunDir  = m_shadowSunDirection;
     glm::vec3 worldUp = (std::abs(sunDir.y) > 0.99f) ? glm::vec3(0.f, 0.f, 1.f) : glm::vec3(0.f, 1.f, 0.f);
     glm::mat4 lightView = glm::lookAt(glm::vec3(0.0f), -sunDir, worldUp);
 
@@ -1700,7 +1708,7 @@ glm::mat4 Scene_IC_Camp::computeLightViewProjForRange(float splitNear, float spl
 
 glm::mat4 Scene_IC_Camp::computeLightViewProjForMapBounds(float& lightDepthRange, float& texelWorldSize) const 
 {
-    glm::vec3 sunDir  = glm::normalize(toGLMVec3(m_astroState.sunDirection));
+    glm::vec3 sunDir  = m_shadowSunDirection;
     glm::vec3 worldUp = (std::abs(sunDir.y) > 0.99f) ? glm::vec3(0.f, 0.f, 1.f) : glm::vec3(0.f, 1.f, 0.f);
     glm::mat4 lightView = glm::lookAt(glm::vec3(0.0f), -sunDir, worldUp);
 
@@ -3468,6 +3476,7 @@ void Scene_IC_Camp::sGUI()
             changed |= ImGui::SliderFloat("Latitude", &m_latitude, -90.0f, 90.0f);
             if (changed) {
                 updateAstronomySystem();
+                updateShadowSun();
             }
             ImGui::EndTabItem();
         }

@@ -122,6 +122,8 @@ protected:
     float               m_latitude                                  = 0.f;   ///< Geographic latitude in degrees.
     float               m_longitude                                 = 0.f;  ///< Geographic longitude in degrees.
     Astro::State        m_astroState;                               ///< Calculated celestial positions (Sun, Moon, Star matrix).
+    glm::vec3           m_shadowSunDirection{0.f, 1.f, 0.f};        ///< Sun direction the shadows use. It moves in steps, as shadow edges shimmer while it changes.
+    int                 m_shadowSunMinute                           = -1;    ///< In-game minute of the day that direction is from.
 
     // =========================================================================
     // Terrain
@@ -504,6 +506,9 @@ protected:
 
     /** @brief Recalculates astronomical celestial positions and sky lighting vectors. */
     void updateAstronomySystem();
+
+    /** @brief Points the shadows away from where the sun is now. Otherwise they follow once a minute. */
+    void updateShadowSun();
 
     /** @brief Updates movement head-bobbing animation offsets for entity. */
     void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
