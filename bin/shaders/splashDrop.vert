@@ -20,5 +20,5 @@ void main()
     v_across    = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
     FragPos     = a_drop.xyz + sideways * v_across.x * a_drop.w
                 + along * v_across.y * (a_drop.w + speed * 0.012);
-    gl_Position = u_viewProj * vec4(FragPos, 1.0);
+    gl_Position = worldToClip(FragPos);
 }

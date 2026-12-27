@@ -5,8 +5,8 @@
 // Depth buffer value to distance along the camera's forward axis
 float linearizeDepth(float d, float nearZ, float farZ)
 {
-    float ndc = d * 2.0 - 1.0;
-    return (nearZ * farZ) / (farZ - ndc * (farZ - nearZ));
+    // Far away d is close to 1, so start from the difference, which is exact
+    return (nearZ * farZ) / (nearZ + 2.0 * (1.0 - d) * (farZ - nearZ));
 }
 
 // Distance along the camera's forward axis to depth buffer value, for ray cast surfaces.
@@ -18,15 +18,11 @@ float depthFromViewDistance(float viewDistance, mat4 proj)
     return ndc * 0.5 + 0.5;
 }
 
-vec3 reconstructWorldPos(vec2 uv, float rawDepth, mat4 invViewProj) {
-    vec4 ndc = vec4(
-        uv.x * 2.0 - 1.0,
-        uv.y * 2.0 - 1.0,
-        rawDepth * 2.0 - 1.0,
-        1.0
-    );
-    vec4 worldPosPadded = invViewProj * ndc;
-    return worldPosPadded.xyz / worldPosPadded.w;
+// Position of a pixel relative to the camera, in world directions
+vec3 fromCameraToPixel(vec2 uv, float viewDistance, mat4 proj, mat4 view)
+{
+    vec2 across = (uv * 2.0 - 1.0) / vec2(proj[0][0], proj[1][1]);
+    return vec3(across, -1.0) * viewDistance * mat3(view); // On this side, a matrix turns back
 }
 
 float schlickFresnel(float f0, float cosTheta)

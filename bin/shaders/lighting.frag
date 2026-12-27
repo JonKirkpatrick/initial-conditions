@@ -59,7 +59,7 @@ void main()
     float matMetallic           = mix(matA.metallic, matB.metallic, matBlend);
     float matSpecularReflectance = mix(matA.specularReflectance, matB.specularReflectance, matBlend);
     
-    vec3 worldPos      = reconstructWorldPos(v_uv, depth, u_invViewProj);
+    vec3 worldPos      = u_cameraPos + fromCameraToPixel(v_uv, linearizeDepth(depth, u_nearPlane, u_farPlane), u_proj, u_view);
     vec3 viewDir       = normalize(u_cameraPos - worldPos);
 
     vec3 sunDirNorm = normalize(u_sunDir);

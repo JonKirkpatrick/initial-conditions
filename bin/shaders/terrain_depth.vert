@@ -6,5 +6,5 @@
 invariant gl_Position; // must match terrain.vert exactly
 
 void main() {
-    gl_Position = u_viewProj * vec4(terrainPatchPosition(), 1.0);
+    gl_Position = worldToClip(terrainPatchPosition());
 }

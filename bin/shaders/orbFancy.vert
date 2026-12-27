@@ -21,5 +21,5 @@ void main()
     vec3 worldPos  = orb.centreAndSpeciesIdx.xyz + fancyBasis(orb) * local * orb.forwardAndRadius.w;
 
     v_orb          = orb;
-    gl_Position    = u_viewProj * vec4(worldPos, 1.0);
+    gl_Position    = worldToClip(worldPos);
 }

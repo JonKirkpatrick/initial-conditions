@@ -36,5 +36,5 @@ void main()
 
     v_restXZ    = xz;
     FragPos     = moved;
-    gl_Position = u_viewProj * vec4(moved, 1.0);
+    gl_Position = worldToClip(moved);
 }

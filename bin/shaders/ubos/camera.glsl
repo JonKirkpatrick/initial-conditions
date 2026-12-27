@@ -24,3 +24,10 @@ layout (std140) uniform CameraData {
     float u_nearPlane;
     float cameraData_padding;
 };
+
+// Goes by the way from the camera. World coordinates run into thousands of metres, and multiplying
+// those by u_viewProj loses enough precision to speckle distant hills with false shadows
+vec4 worldToClip(vec3 worldPos)
+{
+    return u_proj * vec4(mat3(u_view) * (worldPos - u_cameraPos), 1.0);
+}
