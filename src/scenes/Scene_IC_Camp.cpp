@@ -432,6 +432,15 @@ void Scene_IC_Camp::sRender()
     eb.skyExposure      = 5.0f;
     eb.windDirection    = glm::vec2(m_windDirection.x, m_windDirection.y);
     eb.windSpeed        = m_windSpeed;
+    const Astro::Eclipse& eclipse = m_astroState.eclipse;
+    eb.sunVisible       = eclipse.sunVisible;
+    eb.moonNorth        = m_astroState.moonNorth;
+    eb.daylight         = eclipse.daylight;
+    eb.earthShadow      = eclipse.earthShadow;
+    eb.umbraRadius      = eclipse.umbraRadius;
+    eb.penumbraRadius   = eclipse.penumbraRadius;
+    eb.sunDiscRadius    = eclipse.sunRadius;
+    eb.sunMoonNear      = eclipse.sunMoonNear;
     eb._padding         = 0.0f;
 
     AtmosphereBlock ab;
@@ -1612,7 +1621,7 @@ bool Scene_IC_Camp::shouldHeadlightsBeOn() const
         return true;
     case HeadlightState::Auto:
     default:
-        return m_astroState.sunDirection.y < 0.12f || m_sunIntensity < 0.5f;
+        return m_astroState.sunDirection.y < 0.12f || m_sunIntensity < 0.5f || m_astroState.eclipse.daylight < 0.3f;
     }
 }
 
@@ -2466,8 +2475,9 @@ void Scene_IC_Camp::initMoonTexture()
     glBindTexture(GL_TEXTURE_2D, m_moonTexture);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image.getSize().x, image.getSize().y, 0,
                  GL_RGBA, GL_UNSIGNED_BYTE, image.getPixelsPtr());
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenerateMipmap(GL_TEXTURE_2D); // The moon is much smaller on screen than its image
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -3580,6 +3590,18 @@ void Scene_IC_Camp::sGUI()
                 changed = true;
             }
             changed |= ImGui::SliderFloat("Latitude", &m_latitude, -90.0f, 90.0f);
+            changed |= ImGui::SliderFloat("Longitude", &m_longitude, -180.0f, 180.0f);
+            changed |= ImGui::InputInt("Year", &m_gameYear);
+            changed |= ImGui::SliderInt("Month", &m_gameMonth, 1, 12, "%d", ImGuiSliderFlags_AlwaysClamp);
+            const int daysInMonth = Astro::daysInMonth(m_gameMonth, m_gameYear);
+            changed |= ImGui::SliderInt("Day", &m_gameDayOfMonth, 1, daysInMonth, "%d", ImGuiSliderFlags_AlwaysClamp);
+            m_gameDayOfMonth = std::min(m_gameDayOfMonth, daysInMonth);
+
+            // Eclipse tables give universal time
+            const double universalTime = std::fmod(m_gameTimeOfDay - m_longitude / 15.0 + 48.0, 24.0);
+            const int    minutes       = static_cast<int>(universalTime * 60.0);
+            ImGui::Text("Universal time: %02d:%02d", minutes / 60, minutes % 60);
+            ImGui::Text("Sun uncovered: %.1f%%", m_astroState.eclipse.sunVisible * 100.0f);
             if (changed) {
                 updateAstronomySystem();
                 updateShadowSun();

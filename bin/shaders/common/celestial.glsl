@@ -1,5 +1,7 @@
+// Requires ubos/environment.glsl to be included beforehand.
+
 const float PI = 3.14159265;
-const float MOON_ANGULAR_RADIUS = 2.5 * PI / 180.0;
+const float MOON_ANGULAR_RADIUS = 2.5 * PI / 180.0; // Must match DRAWN_MOON_RADIUS in Astro.hpp
 
 struct DayNightFactors { float day, twilight, night; };
 
@@ -9,7 +11,7 @@ float sunElevationDegrees(vec3 sunDirNorm) {
 
 float dayLightingFactor(float elevationDeg)
 {
-    return smoothstep(-8.0, 12.0, elevationDeg);
+    return smoothstep(-8.0, 12.0, elevationDeg) * u_daylight;
 }
 
 DayNightFactors computeDayNightFactors(float elevationDeg)

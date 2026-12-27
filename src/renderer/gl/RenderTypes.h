@@ -44,7 +44,7 @@ struct alignas(16) CameraBlock {
 /**
  * @brief GPU environmental lighting parameters block aligned for std140 UBO layout.
  * 
- * Total size: 64 bytes (aligned to 16-byte boundaries).
+ * Total size: 112 bytes (aligned to 16-byte boundaries).
  */
 struct alignas(16) EnvironmentBlock {
     static constexpr unsigned int kBindingPoint = 1; ///< Uniform block slot for EnvironmentData.
@@ -59,6 +59,17 @@ struct alignas(16) EnvironmentBlock {
 
     glm::vec2 windDirection;        ///< Normalized 2D world space wind vector (8 bytes).
     float     windSpeed;            ///< Wind movement magnitude scalar (4 bytes).
+    float     sunVisible;           ///< Share of the sun's disc that the moon leaves uncovered (4 bytes).
+
+    glm::vec3 moonNorth;            ///< Unit vector that the top of the moon's image points along (12 bytes).
+    float     daylight;             ///< How bright a solar eclipse leaves the day, 1 without one (4 bytes).
+
+    glm::vec3 earthShadow;          ///< From the moon to the middle of Earth's shadow, in moon radii (12 bytes).
+    float     umbraRadius;          ///< Radius of Earth's full shadow, in moon radii (4 bytes).
+
+    float     penumbraRadius;       ///< Radius of the partial shadow around it, in moon radii (4 bytes).
+    float     sunDiscRadius;        ///< Radius of the sun's disc, in moon radii (4 bytes).
+    float     sunMoonNear;          ///< 0 on most days, 1 around a solar eclipse (4 bytes).
     float     _padding;             ///< Explicit 4-byte padding field for 16-byte alignment.
 };
 
@@ -83,7 +94,7 @@ struct alignas(16) AtmosphereBlock {
 static_assert(sizeof(CameraBlock) == 336, "CameraBlock layout changed");
 static_assert(alignof(CameraBlock) == 16, "CameraBlock must be 16-byte aligned");
 
-static_assert(sizeof(EnvironmentBlock) == 64, "EnvironmentBlock layout changed");
+static_assert(sizeof(EnvironmentBlock) == 112, "EnvironmentBlock layout changed");
 static_assert(alignof(EnvironmentBlock) == 16, "EnvironmentBlock must be 16-byte aligned");
 
 static_assert(sizeof(AtmosphereBlock) == 48, "AtmosphereBlock layout changed");

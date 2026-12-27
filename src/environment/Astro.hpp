@@ -4,14 +4,15 @@
  * @file Astro.hpp
  * @brief Astronomical mechanics, celestial positioning, and temporal tracking system.
  * 
- * Provides analytical routines for calculating solar position, lunar positions using 
- * truncated Meeus series, sidereal time (GMST/LST), starfield rotation matrices, 
- * and day/night light coloration curves.
+ * Provides analytical routines for calculating solar and lunar positions using 
+ * truncated Meeus series, eclipses, sidereal time (GMST/LST), starfield rotation
+ * matrices, and day/night light coloration curves.
  */
 
-#include <SFML/System.hpp>
-#include <array>
+#include <SFML/Graphics/Glsl.hpp>
+#include <algorithm>
 #include <cmath>
+#include <glm/glm.hpp>
 
 namespace Astro {
 
@@ -27,6 +28,20 @@ namespace Astro {
     };
 
     /**
+     * @brief How the sun, moon and Earth's shadow overlap, for the observer.
+     */
+    struct Eclipse
+    {
+        float sunVisible;     ///< Share of the sun's disc that the moon leaves uncovered [0, 1].
+        float daylight;       ///< How bright the day looks for it [0, 1]. Eyes adapt, so it falls slowly at first.
+        float sunMoonNear;    ///< Rises from 0 to 1 as the moon closes in on the sun, before they touch.
+        float sunRadius;      ///< Radius of the sun's disc, in moon radii.
+        glm::vec3 earthShadow;///< From the moon to the middle of Earth's shadow, in moon radii.
+        float umbraRadius;    ///< Radius of the full shadow at the moon, in moon radii.
+        float penumbraRadius; ///< Radius of the partial shadow around it, in moon radii.
+    };
+
+    /**
      * @brief Complete snapshot of celestial environment state for rendering.
      */
     struct State
@@ -34,17 +49,11 @@ namespace Astro {
         Time astroTime;                  ///< Astronomical time parameters.
         sf::Glsl::Vec3 sunDirection;     ///< Normalized unit vector pointing to the sun in world coordinates.
         sf::Glsl::Vec4 sunColor;         ///< Direct sunlight RGB color + intensity factor (W).
-        sf::Glsl::Vec3 moonDirection;    ///< Normalized unit vector pointing to the moon in world coordinates.
+        sf::Glsl::Vec3 moonDirection;    ///< Normalized unit vector pointing to where the moon is drawn (see drawnMoonDirection).
+        glm::vec3 moonNorth;             ///< Unit vector towards the north of the sky, which is the top of the moon's image.
+        Eclipse eclipse;                 ///< How the sun, moon and Earth's shadow overlap.
         float epochOffset;               ///< Calibrated epoch angle in radians for starfield alignment.
         float starRotationMatrix[9];     ///< 3x3 row-major transformation matrix for orientation of background star sphere.
-    };
-
-    /**
-     * @brief Horizontal coordinate system values (Altitude/Azimuth).
-     */
-    struct AltAz {
-        float elevationRad; ///< Elevation / Altitude angle in radians above the horizon.
-        float azimuthRad;   ///< Azimuth angle in radians measured eastwards from North.
     };
 
     /**
@@ -76,67 +85,6 @@ namespace Astro {
     inline double toDeg(double radians) 
     {
         return radians * 180.0 / PI;
-    }
-
-    /**
-     * @brief Computes Horizontal coordinates (Altitude/Azimuth) from Equatorial parameters.
-     * 
-     * @param haRad Hour angle in radians.
-     * @param decRad Declination in radians.
-     * @param latRad Geographic observer latitude in radians.
-     * @return Calculated `AltAz` structure.
-     */
-    inline AltAz computeAltAz(float haRad, float decRad, float latRad)
-    {
-        float sinElevation = std::sin(latRad) * std::sin(decRad) +
-                            std::cos(latRad) * std::cos(decRad) * std::cos(haRad);
-        sinElevation       = std::clamp(sinElevation, -1.0f, 1.0f);
-        float elevationRad = std::asin(sinElevation);
-
-        float azimuthRad = 0.0f;
-        if (std::abs(std::cos(elevationRad)) >= 0.0001f) {
-            float sinAz  = std::sin(haRad) * std::cos(decRad) / std::cos(elevationRad);
-            float cosAz  = (std::sin(decRad) - std::sin(latRad) * std::sin(elevationRad)) /
-                        (std::cos(latRad) * std::cos(elevationRad));
-            azimuthRad   = std::atan2(sinAz, cosAz);
-        }
-
-        return { elevationRad, azimuthRad };
-    }
-
-    /**
-     * @brief Approximates solar declination angle for a given calendar day.
-     * 
-     * @param month Current calendar month (1–12).
-     * @param dayOfMonth Current day of month (1–31).
-     * @return Solar declination angle in degrees.
-     */
-    inline float solarDeclination(int month, int dayOfMonth)
-    {
-        static constexpr int daysBeforeMonth[] = {0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
-        int dayOfYear = daysBeforeMonth[month] + dayOfMonth;
-        return 23.45f * std::sin((360.0f / 365.0f) * (dayOfYear - 81.0f) * PI / 180.0f);
-    }
-
-    /**
-     * @brief Converts horizontal spherical coordinates (Altitude/Azimuth) to a normalized 3D direction vector.
-     * 
-     * Mapping convention:
-     * - X: East-West axis
-     * - Y: Vertical / Up axis
-     * - Z: North-South axis
-     * 
-     * @param elevationRad Elevation angle in radians.
-     * @param azimuthRad Azimuth angle in radians.
-     * @return 3D normalized unit vector in world space.
-     */
-    inline sf::Glsl::Vec3 altAzToDirection(float elevationRad, float azimuthRad)
-    {
-        return sf::Glsl::Vec3(
-            -std::cos(elevationRad) * std::sin(azimuthRad),  // X (East-West)
-            std::sin(elevationRad),                         // Y (Up)
-            -std::cos(elevationRad) * std::cos(azimuthRad)   // Z (North-South)
-        );
     }
 
     /**
@@ -222,103 +170,197 @@ namespace Astro {
         outMatrix[8] = -std::cos(lon) * std::cos(lat);
     }
 
-    /**
-     * @brief Computes the 3D world direction vector pointing toward the Moon.
-     * 
-     * Uses a truncated Jean Meeus analytical series (*Astronomical Algorithms*, Ch. 47) 
-     * to evaluate lunar ecliptic coordinates, converts to equatorial RA/Dec, and maps 
-     * to local Alt/Az direction vectors.
-     * 
-     * @param astroTime Current astronomical time parameter context.
-     * @param latitude Observer geographic latitude in degrees.
-     * @return 3D normalized direction vector toward the moon.
-     */
-    inline sf::Glsl::Vec3 computeMoonDirection(const Time& astroTime, float latitude)
+    /** @brief Where a body is, as seen from the middle of the Earth. */
+    struct EclipticPosition
     {
-        double T = astroTime.julianCenturies;
+        double longitude; ///< Degrees along the ecliptic.
+        double latitude;  ///< Degrees north of the ecliptic.
+        double distance;  ///< Kilometres.
+    };
 
-        // == Fundamental arguments (Meeus chapter 47) ============================
-        double Lm = std::fmod(218.3164477 + 481267.88123421 * T, 360.0); // Moon's mean longitude
-        double M  = std::fmod(134.9633964 + 477198.8675055  * T, 360.0); // Moon's mean anomaly
-        double Ms = std::fmod(357.5291092 + 35999.0502909   * T, 360.0); // Sun's mean anomaly
-        double F  = std::fmod(93.2720950  + 483202.0175233  * T, 360.0); // Moon's argument of latitude
+    /**
+     * @brief Computes the position of the Sun to about 0.01 degrees (Meeus, *Astronomical Algorithms*, Ch. 25).
+     * @param T Julian centuries since J2000.0.
+     */
+    inline EclipticPosition computeSunPosition(double T)
+    {
+        const double meanLongitude = 280.46646 + 36000.76983 * T;
+        const double M             = toRad(357.52911 + 35999.05029 * T); // Mean anomaly
+        const double eccentricity  = 0.016708634 - 0.000042037 * T;
 
-        // Convert to radians for trig
-        double LmR = toRad(Lm);
-        double MR  = toRad(M);
-        double MsR = toRad(Ms);
-        double FR  = toRad(F);
+        const double centre = (1.914602 - 0.004817 * T) * std::sin(M)
+                            + 0.019993 * std::sin(2.0 * M)
+                            + 0.000289 * std::sin(3.0 * M);
 
-        // == Ecliptic longitude (degrees) — truncated Meeus series ===============
-        double dL = 6288774.0 * std::sin(MR)
-                  + 1274027.0 * std::sin(2.0 * LmR - MR)
-                  +  658314.0 * std::sin(2.0 * LmR)
-                  +  213618.0 * std::sin(2.0 * MR)
-                  -  185116.0 * std::sin(MsR)
-                  -  114332.0 * std::sin(2.0 * FR)
-                  +   58793.0 * std::sin(2.0 * LmR - 2.0 * MR)
-                  +   57066.0 * std::sin(2.0 * LmR - MsR - MR)
-                  +   53322.0 * std::sin(2.0 * LmR + MR)
-                  +   45758.0 * std::sin(2.0 * LmR - MsR)
-                  -   40923.0 * std::sin(MsR - MR)
-                  -   34720.0 * std::sin(LmR)
-                  -   30383.0 * std::sin(MsR + MR);
-        dL /= 1000000.0;
+        constexpr double KM_PER_AU  = 149597870.7;
+        constexpr double ABERRATION = 0.00569; // Degrees the Sun moves while its light travels here
+        const double distance = 1.000001018 * (1.0 - eccentricity * eccentricity)
+                              / (1.0 + eccentricity * std::cos(M + toRad(centre)));
 
-        // == Ecliptic latitude (degrees) ==========================================
-        double dB = 5128122.0 * std::sin(FR)
-                  +  280602.0 * std::sin(MR  + FR)
-                  +  277693.0 * std::sin(MR  - FR)
-                  +  173237.0 * std::sin(2.0 * LmR - FR)
-                  +   55413.0 * std::sin(2.0 * LmR - MR + FR)
-                  +   46271.0 * std::sin(2.0 * LmR - MR - FR)
-                  +   32573.0 * std::sin(2.0 * LmR + FR)
-                  +   17198.0 * std::sin(2.0 * MR  + FR)
-                  +    9266.0 * std::sin(2.0 * LmR + MR - FR)
-                  +    8822.0 * std::sin(2.0 * MR  - FR);
-        dB /= 1000000.0;
+        return { meanLongitude + centre - ABERRATION, 0.0, distance * KM_PER_AU };
+    }
 
-        double eclLonR = toRad(std::fmod(Lm + dL, 360.0));
-        double eclLatR = toRad(dB);
+    /**
+     * @brief Computes the position of the Moon to about 0.005 degrees, with the largest terms of Meeus Ch. 47.
+     * @param T Julian centuries since J2000.0.
+     */
+    inline EclipticPosition computeMoonPosition(double T)
+    {
+        const double meanLongitude = 218.3164477 + 481267.88123421 * T;
+        const double L  = toRad(meanLongitude);
+        const double D  = toRad(297.8501921 + 445267.1114034 * T); // Mean angle from the Sun
+        const double Ms = toRad(357.5291092 +  35999.0502909 * T); // Sun's mean anomaly
+        const double M  = toRad(134.9633964 + 477198.8675055 * T); // Moon's mean anomaly
+        const double F  = toRad( 93.2720950 + 483202.0175233 * T); // Moon's argument of latitude
 
-        // == Obliquity of ecliptic ================================================
-        double eps  = 23.439291111 - 0.013004167 * T;
-        double epsR = toRad(eps);
+        // How many times each angle above goes into a term, then its size in degrees and kilometres
+        struct Term { int d, ms, m, f; double angle, distance; };
+        static constexpr Term LONGITUDE_TERMS[] = {
+            {  0,  0,  1,  0,  6.288774, -20905.355 }, {  2,  0, -1,  0,  1.274027,  -3699.111 },
+            {  2,  0,  0,  0,  0.658314,  -2955.968 }, {  0,  0,  2,  0,  0.213618,   -569.925 },
+            {  0,  1,  0,  0, -0.185116,     48.888 }, {  0,  0,  0,  2, -0.114332,     -3.149 },
+            {  2,  0, -2,  0,  0.058793,    246.158 }, {  2, -1, -1,  0,  0.057066,   -152.138 },
+            {  2,  0,  1,  0,  0.053322,   -170.733 }, {  2, -1,  0,  0,  0.045758,   -204.586 },
+            {  0,  1, -1,  0, -0.040923,   -129.620 }, {  1,  0,  0,  0, -0.034720,    108.743 },
+            {  0,  1,  1,  0, -0.030383,    104.755 }, {  2,  0,  0, -2,  0.015327,     10.321 },
+            {  0,  0,  1,  2, -0.012528,      0.000 }, {  0,  0,  1, -2,  0.010980,     79.661 },
+            {  4,  0, -1,  0,  0.010675,    -34.782 }, {  0,  0,  3,  0,  0.010034,    -23.210 },
+            {  4,  0, -2,  0,  0.008548,    -21.636 }, {  2,  1, -1,  0, -0.007888,     24.208 },
+            {  2,  1,  0,  0, -0.006766,     30.824 }, {  1,  0, -1,  0, -0.005163,     -8.379 },
+            {  1,  1,  0,  0,  0.004987,    -16.675 }, {  2, -1,  1,  0,  0.004036,    -12.831 },
+            {  2,  0,  2,  0,  0.003994,    -10.445 }, {  4,  0,  0,  0,  0.003861,    -11.650 },
+            {  2,  0, -3,  0,  0.003665,     14.403 }, {  0,  1, -2,  0, -0.002689,     -7.003 },
+            {  2,  0, -1,  2, -0.002602,      0.000 }, {  2, -1, -2,  0,  0.002390,     10.056 },
+            {  1,  0,  1,  0, -0.002348,      6.322 }, {  2, -2,  0,  0,  0.002236,     -9.884 },
+        };
+        static constexpr Term LATITUDE_TERMS[] = {
+            {  0,  0,  0,  1,  5.128122 }, {  0,  0,  1,  1,  0.280602 }, {  0,  0,  1, -1,  0.277693 },
+            {  2,  0,  0, -1,  0.173237 }, {  2,  0, -1,  1,  0.055413 }, {  2,  0, -1, -1,  0.046271 },
+            {  2,  0,  0,  1,  0.032573 }, {  0,  0,  2,  1,  0.017198 }, {  2,  0,  1, -1,  0.009266 },
+            {  0,  0,  2, -1,  0.008822 }, {  2, -1,  0, -1,  0.008216 }, {  2,  0, -2, -1,  0.004324 },
+            {  2,  0,  1,  1,  0.004200 }, {  2,  1,  0, -1, -0.003359 }, {  2, -1, -1,  1,  0.002463 },
+            {  2, -1,  0,  1,  0.002211 }, {  2, -1, -1, -1,  0.002065 }, {  0,  1, -1, -1, -0.001870 },
+            {  4,  0, -1, -1,  0.001828 }, {  0,  1,  0,  1, -0.001794 }, {  0,  0,  0,  3, -0.001749 },
+            {  0,  1, -1,  1, -0.001565 }, {  1,  0,  0,  1, -0.001491 }, {  0,  1,  1,  1, -0.001475 },
+            {  0,  1,  1, -1, -0.001410 }, {  0,  1,  0, -1, -0.001344 }, {  1,  0,  0, -1, -0.001335 },
+        };
 
-        // == Ecliptic to equatorial (RA/Dec) ======================================
-        double sinDec = std::sin(eclLatR) * std::cos(epsR)
-                      + std::cos(eclLatR) * std::sin(epsR) * std::sin(eclLonR);
-        double decRad = std::asin(std::clamp(sinDec, -1.0, 1.0));
+        const auto angleOf = [&](const Term& term) { return term.d * D + term.ms * Ms + term.m * M + term.f * F; };
 
-        double y = std::sin(eclLonR) * std::cos(epsR) - std::tan(eclLatR) * std::sin(epsR);
-        double x = std::cos(eclLonR);
-        double raRad = std::atan2(y, x);
-        if (raRad < 0.0) {
-            raRad += 2.0 * PI;
+        // Terms that involve the Sun's anomaly weaken as the Earth's orbit gets rounder
+        const double roundness = 1.0 - 0.002516 * T;
+        const auto weight = [&](const Term& term) { return std::pow(roundness, std::abs(term.ms)); };
+
+        // The pull of Venus and the Earth's flattening come first
+        const double venus = toRad(119.75 + 131.849 * T);
+        double longitude   = 0.003958 * std::sin(venus) + 0.001962 * std::sin(L - F);
+        double latitude    = -0.002235 * std::sin(L);
+        double distance    = 385000.56;
+        for (const Term& term : LONGITUDE_TERMS)
+        {
+            longitude += term.angle * weight(term) * std::sin(angleOf(term));
+            distance  += term.distance * weight(term) * std::cos(angleOf(term));
         }
+        for (const Term& term : LATITUDE_TERMS)
+            latitude += term.angle * weight(term) * std::sin(angleOf(term));
 
-        // == RA/Dec to Hour Angle =================================================
-        double raDeg = toDeg(raRad);
-        double haDeg = std::fmod(astroTime.lst - raDeg + 360.0, 360.0);
-        float haRad  = static_cast<float>(toRad(haDeg));
+        return { meanLongitude + longitude, latitude, distance };
+    }
 
-        // == Hour Angle + Dec to Alt/Az ==========================================
-        AltAz altaz = computeAltAz(haRad, static_cast<float>(decRad), static_cast<float>(toRad(latitude)));
+    /**
+     * @brief Turns ecliptic coordinates into a unit vector in the world: X east, Y up, Z south.
+     * @param longitude Ecliptic longitude in degrees.
+     * @param latitude Ecliptic latitude in degrees.
+     * @param time When it is seen.
+     * @param observerLatitude Geographic latitude in degrees.
+     */
+    inline glm::dvec3 eclipticToWorld(double longitude, double latitude, const Time& time, double observerLatitude)
+    {
+        const double lon  = toRad(longitude);
+        const double lat  = toRad(latitude);
+        const double tilt = toRad(23.439291111 - 0.013004167 * time.julianCenturies);
 
-        // == Convert to World Vector ==============================================
-        return altAzToDirection(altaz.elevationRad, altaz.azimuthRad);
+        // Equatorial: X towards the spring equinox, Z towards the celestial north pole
+        const double x = std::cos(lat) * std::cos(lon);
+        const double y = std::cos(lat) * std::sin(lon) * std::cos(tilt) - std::sin(lat) * std::sin(tilt);
+        const double z = std::cos(lat) * std::sin(lon) * std::sin(tilt) + std::sin(lat) * std::cos(tilt);
+
+        // Turn with the Earth, so that X is where the celestial equator crosses due south
+        const double turn = toRad(time.lst);
+        const double overhead =  x * std::cos(turn) + y * std::sin(turn);
+        const double east     = -x * std::sin(turn) + y * std::cos(turn);
+
+        const double observer = toRad(observerLatitude);
+        return { east,
+                 z * std::sin(observer) + overhead * std::cos(observer),
+                 overhead * std::sin(observer) - z * std::cos(observer) };
+    }
+
+    /** @brief Angle between two unit vectors in radians, exact even when it is tiny. */
+    inline double angleBetween(const glm::dvec3& a, const glm::dvec3& b)
+    {
+        return std::atan2(glm::length(glm::cross(a, b)), glm::dot(a, b));
+    }
+
+    /**
+     * @brief Share of the sun's disc that the moon leaves uncovered.
+     * @param sun Radius of the sun.
+     * @param moon Radius of the moon.
+     * @param apart Distance between their middles, in the same unit.
+     */
+    inline double uncoveredShare(double sun, double moon, double apart)
+    {
+        if (apart >= sun + moon)            return 1.0;
+        if (apart <= std::abs(sun - moon))  return moon >= sun ? 0.0 : 1.0 - (moon * moon) / (sun * sun);
+
+        // Area of the lens where two circles overlap
+        const double sunAngle  = std::acos(std::clamp((apart * apart + sun * sun - moon * moon) / (2.0 * apart * sun), -1.0, 1.0));
+        const double moonAngle = std::acos(std::clamp((apart * apart + moon * moon - sun * sun) / (2.0 * apart * moon), -1.0, 1.0));
+        const double lens = sun  * sun  * (sunAngle  - 0.5 * std::sin(2.0 * sunAngle))
+                          + moon * moon * (moonAngle - 0.5 * std::sin(2.0 * moonAngle));
+        return 1.0 - lens / (PI * sun * sun);
+    }
+
+    /// Radius the moon is drawn with, about nine times its real one. Must match celestial.glsl.
+    constexpr double DRAWN_MOON_RADIUS = 2.5 * PI / 180.0;
+
+    /**
+     * @brief Where to draw the moon.
+     *
+     * As it is drawn larger than life, it would cover the sun for most of a day, and wherever the
+     * observer stood. Near the sun, the gap between them is therefore enlarged just as much, so that
+     * eclipses look right, start and end on time, and are total only where they should be.
+     *
+     * @param sun Unit vector towards the sun.
+     * @param moon Unit vector towards the moon.
+     * @param sunRadius Real angular radius of the sun in radians.
+     * @param moonRadius Real angular radius of the moon in radians.
+     */
+    inline glm::dvec3 drawnMoonDirection(const glm::dvec3& sun, const glm::dvec3& moon, double sunRadius, double moonRadius)
+    {
+        const double fullUntil = (sunRadius + moonRadius) * 1.1; // Just before they touch
+        const double noneFrom  = toRad(25.0);
+        const double apart     = angleBetween(sun, moon);
+        if (apart >= noneFrom || apart < 1e-9) return moon;
+
+        const double t     = std::clamp((apart - fullUntil) / (noneFrom - fullUntil), 0.0, 1.0);
+        const double share = 1.0 - t * t * (3.0 - 2.0 * t);
+        const double extra = (DRAWN_MOON_RADIUS / moonRadius - 1.0) * std::min(apart, fullUntil) * share;
+
+        const glm::dvec3 away = glm::normalize(moon - sun * glm::dot(sun, moon));
+        return sun * std::cos(apart + extra) + away * std::sin(apart + extra);
     }
 
     /**
      * @brief Computes complete astronomical system environment state for given date/time and location.
      * 
      * Evaluates sun position/color temperature, sidereal time parameters, celestial star matrix, 
-     * and analytical lunar direction vector.
+     * lunar position, and eclipses.
      * 
      * @param year Calendar year.
      * @param month Month (1–12).
      * @param dayOfMonth Day of month (1–31).
-     * @param timeOfDay Time of day in decimal hours [0.0, 24.0).
+     * @param timeOfDay Time of day in decimal hours [0.0, 24.0), as mean solar time at the longitude.
      * @param latitude Observer latitude in degrees.
      * @param longitude Observer longitude in degrees.
      * @return Fully populated `State` structure for sky rendering and directional lighting.
@@ -332,20 +374,59 @@ namespace Astro {
         state.astroTime   = timeResult.astroTime;
         state.epochOffset = timeResult.epochOffset;
 
-        // 2. Sun Direction & Intensity calculations
-        float declination = solarDeclination(month, dayOfMonth);
-        float haDeg       = (static_cast<float>(timeOfDay) / 24.0f - 0.5f) * 360.0f;
+        // 2. Sun and moon, first from the middle of the Earth and then from where the observer
+        //    stands on it. That shifts the moon by up to a degree, twice its own width
+        constexpr double EARTH_RADIUS = 6378.14, MOON_RADIUS = 1737.4, SUN_RADIUS = 696000.0; // Kilometres
+        constexpr double CLOCK_DRIFT  = 69.0 / 86400.0 / 36525.0; // The Earth's rotation lags steady time by 69 s
 
-        AltAz sunAltAz = computeAltAz(
-            static_cast<float>(toRad(haDeg)),
-            static_cast<float>(toRad(declination)),
-            static_cast<float>(toRad(latitude))
-        );
+        const double T = state.astroTime.julianCenturies + CLOCK_DRIFT;
+        const EclipticPosition sun  = computeSunPosition(T);
+        const EclipticPosition moon = computeMoonPosition(T);
+        const glm::dvec3 sunFromEarth  = eclipticToWorld(sun.longitude, sun.latitude, state.astroTime, latitude);
+        const glm::dvec3 moonFromEarth = eclipticToWorld(moon.longitude, moon.latitude, state.astroTime, latitude);
 
-        state.sunDirection = altAzToDirection(sunAltAz.elevationRad, sunAltAz.azimuthRad);
+        // The Earth is a little flattened, so its middle is not quite straight down
+        constexpr double FLATTENING = 1.0 / 298.257;
+        const double lat        = toRad(latitude);
+        const double slant      = FLATTENING * std::sin(2.0 * lat);
+        const double fromMiddle = EARTH_RADIUS * (1.0 - FLATTENING * std::sin(lat) * std::sin(lat));
+        const glm::dvec3 observer(0.0, fromMiddle * std::cos(slant), fromMiddle * std::sin(slant));
+
+        const glm::dvec3 toSun  = sunFromEarth * sun.distance - observer;
+        const glm::dvec3 toMoon = moonFromEarth * moon.distance - observer;
+        const glm::dvec3 sunDirection  = glm::normalize(toSun);
+        const glm::dvec3 moonDirection = glm::normalize(toMoon);
+        const double sunRadius  = std::asin(SUN_RADIUS / glm::length(toSun));
+        const double moonRadius = std::asin(MOON_RADIUS / glm::length(toMoon));
+
+        const glm::dvec3 drawnMoon = drawnMoonDirection(sunDirection, moonDirection, sunRadius, moonRadius);
+        state.sunDirection  = sf::Glsl::Vec3(sunDirection.x, sunDirection.y, sunDirection.z);
+        state.moonDirection = sf::Glsl::Vec3(drawnMoon.x, drawnMoon.y, drawnMoon.z);
+        state.moonNorth     = glm::vec3(eclipticToWorld(0.0, 90.0, state.astroTime, latitude));
+
+        // 3. Eclipses. The moon passes through the Earth's shadow at the same moment for everyone,
+        //    so that part is worked out from the middle of the Earth
+        Eclipse& eclipse     = state.eclipse;
+        const double visible = uncoveredShare(sunRadius, moonRadius, angleBetween(sunDirection, moonDirection));
+        eclipse.sunVisible   = static_cast<float>(visible);
+        eclipse.daylight     = static_cast<float>(0.14 + 0.86 * std::pow(visible, 0.4));
+        eclipse.sunRadius    = static_cast<float>(sunRadius / moonRadius);
+
+        const double gap     = toDeg(angleBetween(sunDirection, moonDirection));
+        const double near    = std::clamp((3.0 - gap) / (3.0 - 0.8), 0.0, 1.0);
+        eclipse.sunMoonNear  = static_cast<float>(near * near * (3.0 - 2.0 * near));
+
+        const double moonParallax = std::asin(EARTH_RADIUS / moon.distance);
+        const double sunParallax  = std::asin(EARTH_RADIUS / sun.distance);
+        const double sunSize      = std::asin(SUN_RADIUS / sun.distance);
+        const double moonSize     = std::asin(MOON_RADIUS / moon.distance);
+        constexpr double AIR      = 1.02; // The atmosphere makes the shadow a little larger
+        eclipse.umbraRadius    = static_cast<float>(AIR * (moonParallax + sunParallax - sunSize) / moonSize);
+        eclipse.penumbraRadius = static_cast<float>(AIR * (moonParallax + sunParallax + sunSize) / moonSize);
+        eclipse.earthShadow    = glm::vec3((-sunFromEarth - moonFromEarth) / moonSize);
 
         // Sun Color & Warming curve
-        float elevationDeg    = static_cast<float>(toDeg(sunAltAz.elevationRad));
+        float elevationDeg    = static_cast<float>(toDeg(std::asin(sunDirection.y)));
         float sunHeightFactor = std::clamp((elevationDeg + 12.0f) / 90.0f, 0.0f, 1.0f);
         float warmth          = 1.0f - sunHeightFactor * 0.75f;
 
@@ -356,13 +437,18 @@ namespace Astro {
             sunHeightFactor * 1.25f + 0.25f
         );
 
-        // 3. Starfield Background Orientation matrix
+        // 4. Starfield Background Orientation matrix
         computeStarRotationMatrix(latitude, longitude, state.epochOffset, state.starRotationMatrix);
 
-        // 4. Analytical Lunar Positioning
-        state.moonDirection = computeMoonDirection(state.astroTime, latitude);
-
         return state;
+    }
+
+    /** @brief Number of days in a month (1–12) of a year. */
+    inline int daysInMonth(int month, int year)
+    {
+        static constexpr int days[] = { 0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+        const bool leapYear = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+        return days[month] + ((leapYear && month == 2) ? 1 : 0);
     }
 
     /**
@@ -386,11 +472,7 @@ namespace Astro {
             gameTime -= 24.0;
             day++;
             
-            static const int daysInMonth[] = { 0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-            bool leapYear = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
-            int daysThisMonth = daysInMonth[month] + ((leapYear && month == 2) ? 1 : 0);
-
-            if (day > daysThisMonth) {
+            if (day > daysInMonth(month, year)) {
                 day = 1;
                 month++;
                 if (month > 12) {
