@@ -1,0 +1,26 @@
+{
+    "styles": {
+        "Picket": {
+            "straight": ["PicketStraightA", "PicketStraightB", "PicketStraightC"], "straightLength": 2.0,
+            "corner": "PicketCorner", "end": "PicketEnd",
+            "gateFrame": "PicketGatePosts", "gate": "PicketGate", "gateLength": 1.75, "hinge": 0.09
+        },
+        "Rural": {
+            "straight": ["RuralStraightA", "RuralStraightB", "RuralStraightC"], "straightLength": 3.0,
+            "corner": "RuralCorner", "end": "RuralEnd",
+            "gateFrame": "RuralGateFrame", "gate": "RuralGate", "gateLength": 4.5, "hinge": 0.2
+        }
+    },
+    "fences": [
+        {
+            "style": "Picket", "closed": true,
+            "points": [[10436, 9705], [10447, 9703], [10452, 9709], [10450, 9717], [10436, 9717]],
+            "gates": [{ "x": 10436, "z": 9711, "open": 80 }]
+        },
+        {
+            "style": "Rural", "closed": true,
+            "points": [[10346, 9688], [10386, 9684], [10392, 9702], [10384, 9721], [10346, 9721]],
+            "gates": [{ "x": 10362, "z": 9721, "open": 80 }]
+        }
+    ]
+}

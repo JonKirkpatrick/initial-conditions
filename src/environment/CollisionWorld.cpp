@@ -63,12 +63,13 @@ void CollisionWorld::forEachPropContact(const glm::vec3& centre, float radius,
         for (const std::uint32_t index : it->second)
         {
             const Shape& shape = m_props[index];
-            if (centre.y - radius >= shape.top || centre.y + radius <= shape.bottom) continue;
+            const float height = centre.y - shape.riseAt(flat);
+            if (height - radius >= shape.top || height + radius <= shape.bottom) continue;
             if (std::find(seen.begin(), seen.end(), index) != seen.end()) continue;
             seen.push_back(index);
 
             const Nearest side  = nearestTo(shape.outline, flat);
-            const float   above = centre.y - shape.top, below = shape.bottom - centre.y;
+            const float   above = height - shape.top, below = shape.bottom - height;
             const float   end   = std::max(above, below); // Negative between the bottom and top
             const glm::vec3 sideways(side.outward.x, 0.0f, side.outward.y);
             const glm::vec3 endways(0.0f, above > below ? 1.0f : -1.0f, 0.0f);
@@ -168,13 +169,20 @@ void CollisionWorld::addProp(const ModelCollider& shape, const ModelInstance& in
     Shape world;
     world.bottom = origin.y + shape.bottom * scale;
     world.top    = origin.y + shape.top * scale;
+    const float stretch = instance.stretchAndRise.x;
+    const glm::vec3 along = rotation * glm::vec3(1.0f, 0.0f, 0.0f);
+    world.slope  = glm::vec2(along.x, along.z) * (instance.stretchAndRise.y / stretch);
+    world.anchor = { origin.x, origin.z };
     glm::vec2 min(std::numeric_limits<float>::max()), max(-std::numeric_limits<float>::max());
     for (const glm::vec2& corner : shape.outline)
     {
-        const glm::vec3 p = origin + rotation * glm::vec3(corner.x, 0.0f, corner.y) * scale;
+        const glm::vec3 p = origin + rotation * glm::vec3(corner.x * stretch, 0.0f, corner.y) * scale;
         world.outline.emplace_back(p.x, p.z);
         min = glm::min(min, world.outline.back());
         max = glm::max(max, world.outline.back());
+
+        const float rise = glm::dot(world.slope, world.outline.back() - world.anchor);
+        world.riseLimits = { std::min(world.riseLimits.x, rise), std::max(world.riseLimits.y, rise) };
     }
 
     const auto index = static_cast<std::uint32_t>(m_props.size());
@@ -194,7 +202,8 @@ bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::v
         bool moved = false;
         const auto leave = [&](const Shape& shape)
         {
-            if (body.feet >= shape.top || body.head <= shape.bottom) return;
+            const float rise = shape.riseAt(position);
+            if (body.feet >= shape.top + rise || body.head <= shape.bottom + rise) return;
 
             const glm::vec2 push = separation(shape, position, body.radius);
             const float distance = glm::length(push);

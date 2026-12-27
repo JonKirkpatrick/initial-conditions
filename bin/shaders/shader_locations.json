@@ -158,6 +158,7 @@
             { "glsl":           "a_material",   "location": 2 },
             { "glsl":           "a_instancePosScale", "location": 3 },
             { "glsl":           "a_instanceRotation", "location": 4 },
+            { "glsl":           "a_instanceStretchRise", "location": 5 },
 
             { "glsl":           "outAlbedo",    "location": 0 },
             { "glsl":           "outNormal",    "location": 1 },
@@ -169,6 +170,7 @@
             { "glsl":           "a_position",   "location": 0 },
             { "glsl":           "a_instancePosScale", "location": 3 },
             { "glsl":           "a_instanceRotation", "location": 4 },
+            { "glsl":           "a_instanceStretchRise", "location": 5 },
 
             { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],

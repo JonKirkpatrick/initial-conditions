@@ -96,6 +96,28 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 `x` and `z` are world metres, and the height comes from the terrain. `yaw` (degrees, counter-clockwise from above, 0 facing north) and `scale` are optional. To find a position in game, press F12, then F, and point at the ground: the Debug tab shows it as "World pos". Starting a New Game rereads the file. "Draw Debug" in the same tab outlines the collision shapes.
 
+## Building fences
+
+Fences are listed in `bin/fences.json`. Give the points where a fence starts, turns and ends, and where its gates go; the game fills in the posts, corners and ends, and slants the pieces to follow the ground.
+
+```json
+"fences": [
+    {
+        "style": "Rural",
+        "closed": true,
+        "points": [[10346, 9688], [10386, 9684], [10392, 9702], [10384, 9721], [10346, 9721]],
+        "gates": [{ "x": 10362, "z": 9721, "open": 80 }]
+    }
+]
+```
+
+- `points` are world X and Z in metres, the same as in `props.json`. The front of the fence is on the left when following them, so list them clockwise as seen from above to have the front face outwards.
+- `closed` joins the last point to the first. Leave it out for a fence with two ends.
+- `gates` go to the nearest place on the fence. `open` is in degrees and swings the gate towards the back; leave it out for a shut gate. An open gate tilts up if the ground rises under it. The gateway stays level, so put gates where the ground is fairly flat.
+- `styles`, in the same file, names the models each kind of fence is made of and gives their sizes in metres. Straight pieces are stretched a little so that they fit exactly.
+
+A level names its fence file with a `Fences` line, as in `bin/open_world.txt`.
+
 ## Tuning how orbs move
 
 Orbs near the player wander about by bouncing, and roll down slopes on their way. Birds and wasps fly, and land to rest. `bin/orb_movement.json` sets how, under the names used in `species.json` and `orb_fancy.json`:

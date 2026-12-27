@@ -1,5 +1,6 @@
 #include <GL/glew.h>
 #include "scenes/Scene_IC_Camp.h"
+#include "environment/FencePlacements.h"
 #include "environment/Heading.h"
 #include "core/WorldCoordinates.hpp"
 #include "core/GameEngine.h"
@@ -923,6 +924,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_propsPath;
         }
+        else if (str == "Fences")
+        {
+            file >> m_fencesPath;
+        }
         else if (str == "OrbMovement")
         {
             file >> m_orbMovementPath;
@@ -1201,7 +1206,14 @@ void Scene_IC_Camp::spawnDebugFancy(int count)
 
 void Scene_IC_Camp::loadProps()
 {
-    if (m_propsPath.empty()) return;
+    PropPlacements props;
+    if (!m_propsPath.empty()) props = loadPropPlacements(m_propsPath);
+    if (!m_fencesPath.empty())
+    {
+        for (auto& [name, pieces] : loadFences(m_fencesPath))
+            props[name].insert(props[name].end(), pieces.begin(), pieces.end());
+    }
+    if (props.empty()) return;
 
     const TerrainManifest& manifest = m_terrainStreamer->getManifest();
     constexpr float TILE_SIZE = WCS::kTexelSizeM * WCS::kTileResolution;
@@ -1210,32 +1222,55 @@ void Scene_IC_Camp::loadProps()
         (manifest.tileBoundsLowerRight.row - manifest.tileBoundsUpperLeft.row + 1) * TILE_SIZE);
 
     std::size_t total = 0;
-    for (auto& [name, placements] : loadPropPlacements(m_propsPath))
+    for (auto& [name, placements] : props)
     {
         const Model* model = Assets::Instance().getModel(name);
         if (model == nullptr)
         {
-            std::cerr << m_propsPath << ": no model named " << name << " in assets.txt" << std::endl;
+            std::cerr << "Props: no model named " << name << " in assets.txt" << std::endl;
             continue;
         }
 
         const std::size_t outside = std::erase_if(placements, [&](const PropPlacement& p)
         {
-            return p.position.x < 0.0f || p.position.x >= worldSize.x
-                || p.position.y < 0.0f || p.position.y >= worldSize.y;
+            const auto isOutside = [&](sf::Vector2f point)
+            {
+                return point.x < 0.0f || point.x >= worldSize.x || point.y < 0.0f || point.y >= worldSize.y;
+            };
+            return isOutside(p.position)
+                || (p.footing != PropPlacement::Footing::Point && (isOutside(p.ends[0]) || isOutside(p.ends[1])));
         });
         if (outside > 0)
         {
-            std::cerr << m_propsPath << ": skipped " << outside << " " << name
+            std::cerr << "Props: skipped " << outside << " " << name
                       << " outside the map" << std::endl;
         }
 
         total += placements.size();
         m_propGroups.push_back({ model, std::make_unique<ModelBatch>(*model), {}, std::move(placements) });
     }
-    std::cout << "Loaded " << total << " props from " << m_propsPath << std::endl;
+    std::cout << "Loaded " << total << " props" << std::endl;
 
     placeWaitingProps();
+}
+
+float Scene_IC_Camp::gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const
+{
+    float length = 0.0f;
+    for (const ModelCollider& shape : gate.colliders())
+        for (const glm::vec2& corner : shape.outline) length = std::max(length, corner.x);
+
+    // The gap below the gate is enough for bumps close to the hinge
+    constexpr int SAMPLES = 8, FIRST = 2;
+    const float angle = glm::radians(yaw);
+    float tilt = 0.0f;
+    for (int i = FIRST; i <= SAMPLES; ++i)
+    {
+        const float along  = length * static_cast<float>(i) / SAMPLES;
+        const float ground = heightAt(hinge.x + std::cos(angle) * along, hinge.z - std::sin(angle) * along);
+        if (along > 0.0f) tilt = std::max(tilt, (ground - hinge.y) / along);
+    }
+    return tilt;
 }
 
 void Scene_IC_Camp::placeWaitingProps()
@@ -1247,13 +1282,39 @@ void Scene_IC_Camp::placeWaitingProps()
         const std::size_t placed = std::erase_if(group.waiting, [&](const PropPlacement& p)
         {
             const auto [x, z] = p.position;
-            if (m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile(p.position, originTile)) == nullptr)
-                return false;
+            const auto hasTerrain = [&](sf::Vector2f point)
+            {
+                return m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile(point, originTile)) != nullptr;
+            };
+            if (!hasTerrain(p.position)) return false;
+
+            float height = heightAt(x, z), rise = 0.0f;
+            if (p.footing != PropPlacement::Footing::Point)
+            {
+                const auto& [from, to] = p.ends;
+                if (!hasTerrain(from) || !hasTerrain(to)) return false;
+
+                const sf::Vector2f middle = (from + to) * 0.5f;
+                const float start = heightAt(from.x, from.y), end = heightAt(to.x, to.y);
+                if (p.footing == PropPlacement::Footing::Slanted) rise = (end - start) / p.length;
+                else
+                {
+                    height = std::max({ start, end, heightAt(middle.x, middle.y) });
+                    float depth = 0.0f; // How far it reaches into the ground
+                    for (const ModelCollider& shape : group.model->colliders()) depth = std::max(depth, -shape.bottom);
+                    if (depth > 0.0f && height - std::min(start, end) > depth)
+                    {
+                        std::cerr << "Props: the ground at " << middle.x << ", " << middle.y
+                                  << " is too steep for a gate, so a post hangs in the air" << std::endl;
+                    }
+                    if (p.footing == PropPlacement::Footing::Hinged) rise = gateTilt(*group.model, { x, height, z }, p.yaw);
+                }
+            }
 
             group.placed.push_back(ModelInstance::make(
-                { x, heightAt(x, z), z },
+                { x, height, z },
                 glm::angleAxis(glm::radians(p.yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
-                p.scale));
+                p.scale, p.stretch, rise));
             for (const ModelCollider& shape : group.model->colliders())
                 m_collision.addProp(shape, group.placed.back());
             return true;

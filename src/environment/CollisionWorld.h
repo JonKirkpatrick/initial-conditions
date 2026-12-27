@@ -63,6 +63,17 @@ private:
         float margin = 0.0f;            ///< Distance the shape extends beyond its outline.
         float bottom = 0.0f;
         float top    = 0.0f;
+
+        // Fences on a slope are higher at one end
+        glm::vec2 slope{ 0.0f };      ///< Metres the bottom and top rise per metre in world X and Z.
+        glm::vec2 anchor{ 0.0f };     ///< Where they are as given above.
+        glm::vec2 riseLimits{ 0.0f }; ///< Least and most rise at the corners of the outline.
+
+        /// How much higher it is near a point.
+        float riseAt(glm::vec2 point) const
+        {
+            return glm::clamp(glm::dot(slope, point - anchor), riseLimits.x, riseLimits.y);
+        }
     };
 
     static constexpr float CELL_SIZE = 8.0f;

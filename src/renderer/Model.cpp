@@ -311,10 +311,12 @@ ModelBatch::ModelBatch(const Model& model)
     glBindBuffer(GL_ARRAY_BUFFER, m_instanceBuffer);
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, positionAndScale)));
     glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, rotation)));
+    glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, stretchAndRise)));
     glVertexAttribDivisor(3, 1); // Advance once per copy, not once per vertex
     glVertexAttribDivisor(4, 1);
+    glVertexAttribDivisor(5, 1);
 
-    for (GLuint location = 0; location <= 4; ++location) glEnableVertexAttribArray(location);
+    for (GLuint location = 0; location <= 5; ++location) glEnableVertexAttribArray(location);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, model.indexBuffer());
 
     glBindVertexArray(0);

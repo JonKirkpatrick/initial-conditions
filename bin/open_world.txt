@@ -1,5 +1,6 @@
 Terrain ./stjohns_manifest.json
 Props ./props.json
+Fences ./fences.json
 OrbMovement ./orb_movement.json
 Camera 45.0 1.0 5000.0
 Player 2.0 4.5 1.72 0.20 6948 2127

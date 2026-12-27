@@ -299,6 +299,7 @@ protected:
     };
 
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
+    std::string            m_fencesPath; ///< Fence file named by the level, or empty.
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
@@ -414,6 +415,14 @@ protected:
 
     /** @brief Stands waiting props on the ground once the terrain under them has loaded. */
     void placeWaitingProps();
+
+    /**
+     * @brief How steeply a gate must tilt up to pass over the ground it points across.
+     * @param hinge World position of its origin.
+     * @param yaw Degrees, as in PropPlacement.
+     * @return Metres up per metre along it. Zero where the ground is level or falls away.
+     */
+    float gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const;
 
     /** @brief Constructs HUD layout components. */
     void buildHud();

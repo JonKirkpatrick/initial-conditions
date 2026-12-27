@@ -81,13 +81,16 @@ private:
 struct ModelInstance {
     glm::vec4 positionAndScale; ///< XYZ world position of the model's origin + W uniform scale.
     glm::vec4 rotation;         ///< Unit quaternion as XYZW.
+    glm::vec4 stretchAndRise;   ///< X scale along the model's X axis + Y metres it rises per metre of that axis, before stretching. ZW spare.
 
-    static ModelInstance make(const glm::vec3& position, const glm::quat& rotation, float scale)
+    static ModelInstance make(const glm::vec3& position, const glm::quat& rotation, float scale,
+                              float stretch = 1.0f, float rise = 0.0f)
     {
-        return { glm::vec4(position, scale), glm::vec4(rotation.x, rotation.y, rotation.z, rotation.w) };
+        return { glm::vec4(position, scale), glm::vec4(rotation.x, rotation.y, rotation.z, rotation.w),
+                 glm::vec4(stretch, rise, 0.0f, 0.0f) };
     }
 };
-static_assert(sizeof(ModelInstance) == 32, "ModelInstance must be tightly packed");
+static_assert(sizeof(ModelInstance) == 48, "ModelInstance must be tightly packed");
 
 /**
  * @brief Draws every copy of one model with a single instanced call. The model must outlive it.

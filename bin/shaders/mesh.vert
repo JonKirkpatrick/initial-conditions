@@ -15,7 +15,7 @@ void main()
     // World coordinates are large, so subtract the camera first to keep precision
     vec3 fromCamera = (a_instancePosScale.xyz - u_cameraPos) + instanceOffset(a_position);
 
-    v_normal    = rotateByInstance(a_normal);
+    v_normal    = instanceNormal(a_normal);
     v_material  = a_material;
     gl_Position = u_proj * vec4(mat3(u_view) * fromCamera, 1.0);
 }
