@@ -29,9 +29,9 @@ const FeatureList = [
   },
   {
     number: '05',
-    title: 'Renderer design',
-    description: 'Review the backend-boundary decision and the OpenGL-to-Vulkan roadmap.',
-    to: '/docs/loose-documents/ADR-001-renderer-backend-boundary',
+    title: 'G-buffer layout',
+    description: 'See how the deferred renderer packs surface data into its render targets.',
+    to: '/docs/loose-documents/G-Buffer_Layout',
   },
   {
     number: '06',

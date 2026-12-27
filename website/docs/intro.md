@@ -23,10 +23,10 @@ occlusion.
   main thread owns the cache and GPU updates. Learn how this works in
   [TerrainStreamer](./EnvironmentalSystems/TerrainStreamer.md) and
   [World Coordinates](./EnvironmentalSystems/WorldCoords.md).
-- **A real-time rendering pipeline.** The current renderer uses OpenGL and
-  GLSL shaders for terrain, the ocean, atmosphere, shadows, and screen-space
-  ambient occlusion. The renderer is part of the working game today; Vulkan is
-  a planned direction, not an implemented backend.
+- **A real-time rendering pipeline.** The renderer uses OpenGL 4.1 and GLSL
+  shaders for terrain, the ocean, atmosphere, shadows, and screen-space
+  ambient occlusion. OpenGL 4.1 is the newest version macOS supports, so the
+  same renderer runs on Linux and macOS.
 - **A sky that follows time and place.** Astronomy code calculates celestial
   positions and lighting from the configured date, time, and location. See the
   [Astro system](./EnvironmentalSystems/AstroNamespace.md).
@@ -39,18 +39,15 @@ occlusion.
 
 The documentation mixes explanations of existing systems with design notes
 about work that is still ahead. The **Core Modules** and
-**Environmental Systems** pages describe current parts of the codebase. The
-[renderer backend decision](./loose-documents/ADR-001-renderer-backend-boundary.md)
-and [Vulkan migration roadmap](./loose-documents/Renderer_Vulkan_Migration_Roadmap.md)
-describe intended future work; they should not be read as evidence that the
-migration is complete. For generated class, namespace, and source-file
-details, browse the [C++ API reference](./api/index_classes.md).
+**Environmental Systems** pages describe current parts of the codebase. For
+generated class, namespace, and source-file details, browse the
+[C++ API reference](./api/index_classes.md).
 
 ## Current scope
 
 This is a work in progress, not a finished or general-purpose game engine.
 The project is evolving through its needs: a small open-world experience first,
 with the underlying systems made understandable and documented as they grow.
-The current renderer is OpenGL, and the coastal camp is the main playable
+The renderer is OpenGL, and the coastal camp is the main playable
 setting. The docs aim to make both the implementation and the longer-term
 design direction easier to explore.
