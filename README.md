@@ -81,9 +81,10 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 1. Model in metres, with the origin at ground level and the front facing +Y.
 2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same.
-3. Put the prop in its own collection and add a glTF exporter to it (Collection properties > Exporters), with +Y Up and Apply Modifiers on and Compression off.
-4. Add a line to `bin/assets.txt`: `Model <Name> models/<file>.glb`.
-5. Place copies of it in `bin/props.json`, under the name used in `assets.txt`:
+3. To make it solid, add a simple mesh such as a cylinder or box and name it `col_` something, like `col_trunk`. The game keeps the player outside its outline seen from above, over the height it covers, and never draws it. Use several for an L-shaped prop. A prop without one can be walked through.
+4. Put the prop, with its `col_` shapes, in its own collection and add a glTF exporter to it (Collection properties > Exporters), with +Y Up and Apply Modifiers on and Compression off.
+5. Add a line to `bin/assets.txt`: `Model <Name> models/<file>.glb`.
+6. Place copies of it in `bin/props.json`, under the name used in `assets.txt`:
 
 ```json
 {
@@ -93,7 +94,7 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 }
 ```
 
-`x` and `z` are world metres, and the height comes from the terrain. `yaw` (degrees, counter-clockwise from above, 0 facing north) and `scale` are optional. To find a position in game, press F12, then F, and point at the ground: the Debug tab shows it as "World pos". Starting a New Game rereads the file.
+`x` and `z` are world metres, and the height comes from the terrain. `yaw` (degrees, counter-clockwise from above, 0 facing north) and `scale` are optional. To find a position in game, press F12, then F, and point at the ground: the Debug tab shows it as "World pos". Starting a New Game rereads the file. "Draw Debug" in the same tab outlines the collision shapes.
 
 ## Documentation
 

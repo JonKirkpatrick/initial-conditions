@@ -15,6 +15,7 @@
 #include "renderer/TerrainPatches.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
+#include "environment/PropColliders.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "ecs/SoAEntityManager.hpp"
@@ -286,6 +287,7 @@ protected:
     /** @brief Every copy of one kind of prop. */
     struct PropGroup
     {
+        const Model*                model = nullptr;
         std::unique_ptr<ModelBatch> batch;
         std::vector<ModelInstance>  placed;  ///< Copies standing on the terrain.
         std::vector<PropPlacement>  waiting; ///< Copies whose terrain has not loaded yet, so their height is unknown.
@@ -293,6 +295,7 @@ protected:
 
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
+    PropColliders          m_propColliders; ///< Collision shapes of every placed prop.
 
 
     // =========================================================================

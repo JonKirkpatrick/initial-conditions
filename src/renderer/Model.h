@@ -24,6 +24,15 @@ struct ModelVertex {
 static_assert(sizeof(ModelVertex) == 28, "ModelVertex must be tightly packed");
 
 /**
+ * @brief Upright shape that blocks movement, in the model's own space.
+ */
+struct ModelCollider {
+    std::vector<glm::vec2> outline; ///< Convex X and Z outline, wound so that (edge.y, -edge.x) points outwards.
+    float bottom = 0.0f;            ///< Lowest Y.
+    float top    = 0.0f;            ///< Highest Y.
+};
+
+/**
  * @brief Geometry of one .glb file, merged into a single vertex and index buffer.
  *
  * Every vertex carries its material index, so a model takes one draw call however many
@@ -42,8 +51,9 @@ public:
     /**
      * @brief Loads a .glb or .gltf file and uploads its triangles.
      *
-     * Reads every mesh in the default scene with its node transforms applied. Textures,
-     * skins and animations are ignored for now.
+     * Reads every mesh in the default scene with its node transforms applied. Objects whose
+     * names start with "col_" become collision shapes and are not drawn. Textures, skins and
+     * animations are ignored for now.
      * @return `false`, after printing the reason, if the file cannot be used.
      */
     bool loadFromFile(const std::string& path, const MaterialResolver& resolveMaterial);
@@ -52,10 +62,17 @@ public:
     GLuint  indexBuffer()  const { return m_ebo; }
     GLsizei indexCount()   const { return m_indexCount; }
 
+    /// Indices that draw the collision shapes; they follow the visible ones in the buffer.
+    GLsizei colliderIndexCount() const { return m_colliderIndexCount; }
+
+    const std::vector<ModelCollider>& colliders() const { return m_colliders; }
+
 private:
     GLuint  m_vbo = 0;
     GLuint  m_ebo = 0;
     GLsizei m_indexCount = 0;
+    GLsizei m_colliderIndexCount = 0;
+    std::vector<ModelCollider> m_colliders;
 };
 
 /**
@@ -88,9 +105,13 @@ public:
     /// Draws with the current program.
     void draw() const;
 
+    /// Draws the collision shapes with the current program, for debugging.
+    void drawColliders() const;
+
 private:
     GLuint  m_vao = 0;
     GLuint  m_instanceBuffer = 0;
     GLsizei m_indexCount = 0;
+    GLsizei m_colliderIndexCount = 0;
     GLsizei m_instanceCount = 0;
 };

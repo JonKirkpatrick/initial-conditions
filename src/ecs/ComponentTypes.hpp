@@ -158,6 +158,10 @@ struct CPhysics
     float standingHeight  = 1.8f;   ///< Collider/camera height when fully standing (meters).
     float crouchHeight    = 0.9f;   ///< Collider/camera height when crouching (meters).
 
+    /// Collider radius (meters). The camera cuts away anything nearer than 0.5 m, or 0.65 m at the
+    /// corners of the screen, so a thinner player would see through whatever it bumps into.
+    float colliderRadius  = 0.65f;
+
     CPhysics() = default;
 };
 

@@ -4,10 +4,13 @@
 #include "thirdparty/cgltf/cgltf.h"
 
 #include <glm/gtc/type_ptr.hpp>
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <iostream>
 #include <memory>
+#include <string_view>
 
 namespace {
 
@@ -48,6 +51,46 @@ const char* describe(cgltf_result result)
     case cgltf_result_io_error:       return "could not read the file";
     default:                          return "could not be parsed";
     }
+}
+
+bool isCollider(const cgltf_node& node)
+{
+    constexpr std::string_view PREFIX = "col_";
+    if (node.name == nullptr) return false;
+    const std::string_view name(node.name);
+    return name.size() >= PREFIX.size()
+        && std::equal(PREFIX.begin(), PREFIX.end(), name.begin(),
+                      [](char a, char b) { return a == std::tolower(static_cast<unsigned char>(b)); });
+}
+
+/// Outline seen from above around a set of points. Has fewer than 3 corners if they are in line.
+std::vector<glm::vec2> convexOutline(std::vector<glm::vec2> points)
+{
+    const auto before = [](glm::vec2 a, glm::vec2 b) { return a.x != b.x ? a.x < b.x : a.y < b.y; };
+    std::sort(points.begin(), points.end(), before);
+
+    const auto turnsLeft = [](glm::vec2 a, glm::vec2 b, glm::vec2 c)
+    {
+        constexpr float MIN_AREA = 1e-6f; // Drops repeated corners and ones along a straight side
+        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > MIN_AREA;
+    };
+
+    // Andrew's monotone chain: along one side in sorted order, then back along the other
+    std::vector<glm::vec2> outline;
+    const auto walk = [&](auto begin, auto end)
+    {
+        const std::size_t start = outline.size();
+        for (auto it = begin; it != end; ++it)
+        {
+            while (outline.size() >= start + 2
+                   && !turnsLeft(outline[outline.size() - 2], outline.back(), *it)) outline.pop_back();
+            outline.push_back(*it);
+        }
+        if (!outline.empty()) outline.pop_back(); // The other side starts with this corner
+    };
+    walk(points.begin(), points.end());
+    walk(points.rbegin(), points.rend());
+    return outline;
 }
 
 struct MeshBuilder
@@ -149,6 +192,7 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     if (scene == nullptr) return fail("it contains no scene");
 
     MeshBuilder builder;
+    std::vector<ModelCollider> colliders;
     const char* error = nullptr;
 
     const std::function<void(const cgltf_node&)> visit = [&](const cgltf_node& node)
@@ -158,10 +202,19 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
             glm::mat4 toModel(1.0f);
             cgltf_node_transform_world(&node, glm::value_ptr(toModel));
 
+            const bool collider = isCollider(node);
+            MeshBuilder shape;
+
             for (std::size_t i = 0; i < node.mesh->primitives_count && error == nullptr; ++i)
             {
                 const cgltf_primitive& primitive = node.mesh->primitives[i];
                 if (primitive.type != cgltf_primitive_type_triangles) continue; // Loose edges and points
+
+                if (collider)
+                {
+                    error = shape.append(primitive, toModel, 0);
+                    continue;
+                }
 
                 const cgltf_material* material = primitive.material;
                 const std::string name = material != nullptr && material->name != nullptr
@@ -170,6 +223,23 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
                 error = index < 0 ? "the material table is full"
                                   : builder.append(primitive, toModel, static_cast<std::uint32_t>(index));
             }
+
+            if (collider && !shape.vertices.empty())
+            {
+                ModelCollider result;
+                result.bottom = result.top = shape.vertices.front().position.y;
+                std::vector<glm::vec2> points;
+                for (const ModelVertex& v : shape.vertices)
+                {
+                    points.emplace_back(v.position.x, v.position.z);
+                    result.bottom = std::min(result.bottom, v.position.y);
+                    result.top    = std::max(result.top, v.position.y);
+                }
+                result.outline = convexOutline(std::move(points));
+                if (result.outline.size() >= 3) colliders.push_back(std::move(result));
+                else std::cerr << path << ": ignored collision shape " << node.name
+                               << ", which has no width seen from above" << std::endl;
+            }
         }
         for (std::size_t i = 0; i < node.children_count && error == nullptr; ++i) visit(*node.children[i]);
     };
@@ -177,6 +247,32 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
 
     if (error != nullptr) return fail(error);
     if (builder.indices.empty()) return fail("it contains no triangles");
+
+    // Append the sides of each collision shape, so they can be drawn for debugging
+    const std::size_t visibleIndices = builder.indices.size();
+    if (!colliders.empty())
+    {
+        MaterialData marker{};
+        marker.albedoTint = { 4.0f, 0.0f, 4.0f, 1.0f }; // Over-bright, to show up in shadow
+        const int material = std::max(0, resolveMaterial("ColliderMarker", marker));
+
+        for (const ModelCollider& c : colliders)
+        {
+            for (std::size_t i = 0; i < c.outline.size(); ++i)
+            {
+                const glm::vec2 a = c.outline[i], b = c.outline[(i + 1) % c.outline.size()];
+                const glm::vec2 outward = glm::normalize(glm::vec2(b.y - a.y, a.x - b.x));
+                const auto base = static_cast<std::uint32_t>(builder.vertices.size());
+                for (const glm::vec3& p : { glm::vec3(a.x, c.bottom, a.y), glm::vec3(a.x, c.top, a.y),
+                                            glm::vec3(b.x, c.top, b.y), glm::vec3(b.x, c.bottom, b.y) })
+                {
+                    builder.vertices.push_back({ p, glm::vec3(outward.x, 0.0f, outward.y),
+                                                 static_cast<std::uint32_t>(material) });
+                }
+                for (std::uint32_t corner : { 0u, 1u, 2u, 0u, 2u, 3u }) builder.indices.push_back(base + corner);
+            }
+        }
+    }
 
     if (m_vbo == 0) glGenBuffers(1, &m_vbo);
     if (m_ebo == 0) glGenBuffers(1, &m_ebo);
@@ -187,14 +283,18 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
     glBufferData(GL_ARRAY_BUFFER, builder.vertices.size() * sizeof(ModelVertex), builder.vertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
-    m_indexCount = static_cast<GLsizei>(builder.indices.size());
+    m_indexCount = static_cast<GLsizei>(visibleIndices);
+    m_colliderIndexCount = static_cast<GLsizei>(builder.indices.size() - visibleIndices);
+    m_colliders = std::move(colliders);
 
-    std::cout << "Loaded model: " << path << " (" << builder.indices.size() / 3 << " triangles)" << std::endl;
+    std::cout << "Loaded model: " << path << " (" << visibleIndices / 3 << " triangles, "
+              << m_colliders.size() << " collision shapes)" << std::endl;
     return true;
 }
 
 ModelBatch::ModelBatch(const Model& model)
     : m_indexCount(model.indexCount())
+    , m_colliderIndexCount(model.colliderIndexCount())
 {
     glGenVertexArrays(1, &m_vao);
     glGenBuffers(1, &m_instanceBuffer);
@@ -240,5 +340,14 @@ void ModelBatch::draw() const
     if (m_instanceCount == 0) return;
     glBindVertexArray(m_vao);
     glDrawElementsInstanced(GL_TRIANGLES, m_indexCount, GL_UNSIGNED_INT, nullptr, m_instanceCount);
+    glBindVertexArray(0);
+}
+
+void ModelBatch::drawColliders() const
+{
+    if (m_instanceCount == 0 || m_colliderIndexCount == 0) return;
+    glBindVertexArray(m_vao);
+    glDrawElementsInstanced(GL_TRIANGLES, m_colliderIndexCount, GL_UNSIGNED_INT,
+                            reinterpret_cast<const void*>(m_indexCount * sizeof(std::uint32_t)), m_instanceCount);
     glBindVertexArray(0);
 }

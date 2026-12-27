@@ -548,7 +548,18 @@ void Scene_IC_Camp::sMovement(float dt)
         if (!p.onGround)
             t.velocity.y -= p.gravity * dt;
 
+        const sf::Vector2f start(t.pos.x, t.pos.z);
         t.pos += t.velocity * dt;
+
+        const PropColliders::Body body{
+            .radius = p.colliderRadius,
+            .feet   = t.pos.y,
+            .head   = t.pos.y + (p.isCrouching ? p.crouchHeight : p.standingHeight)
+        };
+        glm::vec3 velocity = toGLMVec3(t.velocity);
+        const sf::Vector2f end = m_propColliders.slide(start, { t.pos.x, t.pos.z }, body, velocity);
+        t.pos      = { end.x, t.pos.y, end.y };
+        t.velocity = { velocity.x, velocity.y, velocity.z };
 
         float friction = p.onGround ? p.groundFriction : p.airFriction;
         t.velocity.x *= std::max(0.0f, 1.0f - friction * dt);
@@ -1175,7 +1186,7 @@ void Scene_IC_Camp::loadProps()
         }
 
         total += placements.size();
-        m_propGroups.push_back({ std::make_unique<ModelBatch>(*model), {}, std::move(placements) });
+        m_propGroups.push_back({ model, std::make_unique<ModelBatch>(*model), {}, std::move(placements) });
     }
     std::cout << "Loaded " << total << " props from " << m_propsPath << std::endl;
 
@@ -1198,6 +1209,8 @@ void Scene_IC_Camp::placeWaitingProps()
                 { x, heightAt(x, z), z },
                 glm::angleAxis(glm::radians(p.yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
                 p.scale));
+            for (const ModelCollider& shape : group.model->colliders())
+                m_propColliders.add(shape, group.placed.back());
             return true;
         });
         if (placed > 0) group.batch->setInstances(group.placed);
@@ -2396,6 +2409,16 @@ void Scene_IC_Camp::renderProps()
     Uniforms::useProgram(m_meshProgram);
     glDisable(GL_CULL_FACE); // mesh.frag lights both sides
     for (const PropGroup& group : m_propGroups) group.batch->draw();
+
+    if (m_drawCollision)
+    {
+        // Wireframes over everything drawn so far
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        glDepthFunc(GL_ALWAYS);
+        for (const PropGroup& group : m_propGroups) group.batch->drawColliders();
+        glDepthFunc(GL_LEQUAL);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    }
     Uniforms::useProgram(0);
 }
 
