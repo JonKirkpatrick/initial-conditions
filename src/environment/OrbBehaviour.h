@@ -7,6 +7,7 @@
 #include "environment/OrbPhysics.h"
 #include <random>
 
+class CollisionWorld;
 struct COrb;
 struct OrbMovement;
 
@@ -16,6 +17,7 @@ public:
     struct World {
         const OrbPhysics::GroundQuery& ground;
         float seaLevel;
+        const CollisionWorld& props;
     };
 
     /// Lets one orb of the simulation decide what to do next.
@@ -23,6 +25,9 @@ public:
 
     /// Sends an orb somewhere. It has arrived once within the given distance.
     static void setGoal(COrb& orb, glm::vec2 goal, float arrivalDistance);
+
+    /// The same for one that flies. It lands there.
+    static void setFlightGoal(OrbPhysics& physics, int index, COrb& orb, glm::vec2 goal);
 
 private:
     /// Gets an orb that came to rest at an angle back on its feet.
@@ -34,6 +39,17 @@ private:
 
     void wander(const OrbBody& body, COrb& orb, const OrbMovement& movement, const World& world);
     void stop(COrb& orb, const OrbMovement& movement);
+
+    // In OrbFlight.cpp
+    static bool isLandingPlace(glm::vec2 place, float radius, const World& world);
+    void chooseLeg(const OrbBody& body, COrb& orb, const OrbMovement& movement, const World& world);
+    void takeOff(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world);
+    static void spring(OrbPhysics& physics, int index);
+    void land(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement);
+    void fly(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
+    void glide(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world);
+    void hover(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
+
     float random(float low, float high);
 
     std::mt19937 m_rng{ 7 };

@@ -301,7 +301,7 @@ struct CInput
 /// @{
 
 /** @brief What an orb is up to. */
-enum class OrbMood { Resting, Bouncing, Rolling };
+enum class OrbMood { Resting, Bouncing, Rolling, Flying, Landing };
 
 /**
  * @brief An orb's journey to a goal. Belongs to OrbBehaviour.
@@ -322,6 +322,17 @@ struct OrbTrip
     int       detourHops = 0;           ///< Bounces left before it heads for the goal again.
     float     looseTime = 0.0f;         ///< Seconds it has tumbled out of control.
     float     brakeTime = 0.0f;         ///< Seconds left in which spinning is no reason to let go.
+
+    // For flyers, whose trips have several legs
+    int       legs = 0;                 ///< Legs left after this one. The last ends in a landing.
+    float     legLength = 1.0f;         ///< Metres.
+    float     legTime = 0.0f;           ///< Seconds since this leg began.
+    float     legHeight = 1.0f;         ///< Share of the usual height to fly at.
+    bool      swoops = false;           ///< Dives along this leg.
+    float     pause = -1.0f;            ///< Seconds left to hang in the air, or negative if not decided yet.
+    glm::vec2 look{ 0.0f };             ///< Direction a hovering orb turns to.
+    glm::vec2 looking{ 0.0f };          ///< Direction it has turned to so far, or zero if it has yet to start.
+    float     lookTime = 0.0f;          ///< Seconds until it looks elsewhere.
 };
 
 /**
@@ -336,7 +347,7 @@ struct COrb
     sf::Vector3f up      = { 0.0f, 1.0f, 0.0f }; ///< Explicit up orientation vector.
 
     int          speciesIdx     = 6;     ///< Visual texture/species palette index, or character index for an orb fancy.
-    float        hover          = 0.0f;  ///< Extra height above the ground, for flying characters.
+    float        hover          = 0.0f;  ///< Extra height above the ground for flyers, while too far away for OrbPhysics.
     int          body           = -1;    ///< Index in OrbPhysics, or -1 while too far away to take part.
     float        getUpDelay     = -1.0f; ///< Seconds until a fallen orb gets up, or negative if it has not fallen.
     OrbTrip      trip;                   ///< Where it is going, and how.

@@ -1,5 +1,6 @@
 #include <GL/glew.h>
 #include "scenes/Scene_IC_Camp.h"
+#include "environment/Heading.h"
 #include "core/WorldCoordinates.hpp"
 #include "core/GameEngine.h"
 #include "core/Assets.h"
@@ -558,8 +559,7 @@ void Scene_IC_Camp::sMovement(float dt)
                 close.push_back(i);
             }
 
-            // Flyers hover until they learn to fly, even while others can bounce off them
-            if (shape.hover > 0.0f || (shape.body < 0 && !joins))
+            if (shape.body < 0 && !joins)
             {
                 t.pos += t.velocity * dt;
                 updateOrbBobbing(orb, dt);
@@ -2753,18 +2753,28 @@ void Scene_IC_Camp::startOrbPhysics(SoAEntityHandle e, bool fancy)
     body.velocity = toGLMVec3(t.velocity);
     body.orientation = t.orientation();
     body.parts    = fancy ? &m_orbFancyParts[orb.speciesIdx] : &m_orbParts;
-    body.carried  = orb.hover > 0.0f;
     t.velocity    = { 0.0f, 0.0f, 0.0f }; // The physics keeps its own from here on
 
     // Caps and hair stick out past the body. Wings are left out, or flyers would be far too wide
-    const float sideways = fancy && !body.carried
+    const bool  flies    = fancy && m_orbFancyMovements[orb.speciesIdx].flight != OrbFlight::None;
+    const float sideways = fancy && !flies
         ? Assets::Instance().getOrbFancyShape(orb.speciesIdx).boundsHalfSize.y : 1.0f;
     body.radius       = orb.radius * std::max(sideways, 1.0f);
     body.groundRadius = orb.radius;
-    body.playerRadius = std::max(body.radius, orb.radius * 1.15f); // Just outside addOrbCollider()'s sphere
+    // Just outside addOrbCollider()'s sphere. Flyers are slim, so only their true shape counts
+    body.playerRadius = flies ? 0.0f : std::max(body.radius, orb.radius * 1.15f);
     body.inverseMass  = 1.0f / (orb.radius * orb.radius); // True weights differ so much that piles get crushed
 
     orb.body = m_orbPhysics.add(body);
+
+    if (flies)
+    {
+        // It was hovering, so let it come down where it is
+        orb.trip = OrbTrip{};
+        orb.trip.mood = OrbMood::Landing;
+        orb.trip.goal = { t.pos.x, t.pos.z };
+        m_orbPhysics.holdAttitude(orb.body, t.orientation(), true);
+    }
 }
 
 void Scene_IC_Camp::updateOrbPhysics(float dt)
@@ -2787,18 +2797,11 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
         if (i < static_cast<int>(bodies.size())) m_entityManager.getOrb(bodies[i].owner).body = i;
     }
 
-    for (OrbBody& body : bodies)
-    {
-        if (!body.carried) continue;
-        const sf::Vector3f& pos = m_entityManager.getTransform(body.owner).pos;
-        body.position = body.previous = { pos.x, pos.y, pos.z };
-    }
-
     const OrbPhysics::GroundQuery ground = [this](float x, float z) -> OrbPhysics::Ground
     {
         return { heightAt(x, z), toGLMVec3(normalAt(x, z)) };
     };
-    const OrbBehaviour::World world{ ground, m_seaLevel };
+    const OrbBehaviour::World world{ ground, m_seaLevel, m_collision };
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
         COrb& orb = m_entityManager.getOrb(bodies[i].owner);
@@ -2814,7 +2817,6 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
 
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
-        if (bodies[i].carried) continue;
         const glm::dvec3 p = m_orbPhysics.drawPosition(i);
         auto& t = m_entityManager.getTransform(bodies[i].owner);
         t.pos = sf::Vector3f(float(p.x), float(p.y), float(p.z));
@@ -2851,22 +2853,31 @@ void Scene_IC_Camp::loadOrbMovement()
     for (int i = 0; i < SPECIES_COUNT; ++i) m_orbMovements.push_back(take(assets.getSpeciesName(i)));
     for (int i = 0; i < assets.getOrbFancyUBO().count(); ++i)
     {
-        // Flyers do not use these yet
-        const bool flies = assets.getOrbFancyHover(i) > 0.0f;
-        m_orbFancyMovements.push_back(flies ? OrbMovement{} : take(assets.getOrbFancyName(i)));
+        m_orbFancyMovements.push_back(take(assets.getOrbFancyName(i)));
     }
     for (const auto& [name, movement] : loaded)
-        std::cerr << m_orbMovementPath << ": nothing on the ground is called " << name << std::endl;
+        std::cerr << m_orbMovementPath << ": there is no orb called " << name << std::endl;
 }
 
 void Scene_IC_Camp::callOrbs(float distance)
 {
     const sf::Vector3f& pos = m_entityManager.getTransform(m_player).pos;
-    for (const OrbBody& body : m_orbPhysics.bodies())
+    for (int i = 0; i < static_cast<int>(m_orbPhysics.bodies().size()); ++i)
     {
-        if (body.carried || glm::distance(body.position, glm::dvec3(pos.x, pos.y, pos.z)) > distance) continue;
+        const OrbBody& body = m_orbPhysics.bodies()[i];
+        if (glm::distance(body.position, glm::dvec3(pos.x, pos.y, pos.z)) > distance) continue;
+
         constexpr float ROOM = 2.5f; // Metres to leave around the player
-        OrbBehaviour::setGoal(m_entityManager.getOrb(body.owner), { pos.x, pos.z }, ROOM + body.radius);
+        COrb& orb = m_entityManager.getOrb(body.owner);
+        const bool flies = body.parts != &m_orbParts && m_orbFancyMovements[orb.speciesIdx].flight != OrbFlight::None;
+        if (flies)
+        {
+            // Beside the player rather than on top, on the side it comes from
+            const glm::vec2 from = Heading::flat(body.position) - glm::vec2(pos.x, pos.z);
+            const float     away = std::max(glm::length(from), 0.1f);
+            OrbBehaviour::setFlightGoal(m_orbPhysics, i, orb, glm::vec2(pos.x, pos.z) + from / away * (ROOM * 2.0f));
+        }
+        else OrbBehaviour::setGoal(orb, { pos.x, pos.z }, ROOM + body.radius);
     }
 }
 
@@ -3172,14 +3183,15 @@ void Scene_IC_Camp::sGUI()
             if (ImGui::Button("Drop 200 orbs ahead")) dropOrbs(200);
 
             ImGui::Separator();
-            int bouncing = 0, rolling = 0;
+            int bouncing = 0, rolling = 0, flying = 0;
             for (const OrbBody& body : m_orbPhysics.bodies())
             {
                 const OrbMood mood = m_entityManager.getOrb(body.owner).trip.mood;
                 bouncing += mood == OrbMood::Bouncing;
                 rolling  += mood == OrbMood::Rolling;
+                flying   += mood == OrbMood::Flying || mood == OrbMood::Landing;
             }
-            ImGui::Text("On their way: %d bouncing, %d rolling", bouncing, rolling);
+            ImGui::Text("On their way: %d bouncing, %d rolling, %d flying", bouncing, rolling, flying);
             if (ImGui::Button("Call orbs within 100 m")) callOrbs(100.0f);
             if (ImGui::Button("Reload movement settings")) loadOrbMovement();
             ImGui::EndTabItem();

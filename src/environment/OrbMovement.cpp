@@ -14,6 +14,15 @@ OrbMovement parseMovement(const nlohmann::json& entry)
     OrbMovement m;
     for (const auto& [key, value] : entry.items())
     {
+        if (key == "flight")
+        {
+            const std::string style = value.get<std::string>();
+            if      (style == "glide") m.flight = OrbFlight::Glide;
+            else if (style == "hover") m.flight = OrbFlight::Hover;
+            else throw std::runtime_error("flight must be \"glide\" or \"hover\"");
+            continue;
+        }
+
         const auto read = [&](float& setting, float lowest, float highest)
         {
             setting = value.get<float>();
@@ -27,6 +36,10 @@ OrbMovement parseMovement(const nlohmann::json& entry)
         else if (key == "rollSlope") read(m.rollSlope, 0.0f, 90.0f);
         else if (key == "roam")      read(m.roam, 1.0f, 500.0f);
         else if (key == "rest")      read(m.rest, 0.0f, 3600.0f);
+        else if (key == "speed")     read(m.speed, 0.5f, 25.0f);
+        else if (key == "height")    read(m.height, 1.0f, 200.0f);
+        else if (key == "bank")      read(m.bank, 5.0f, 75.0f);
+        else if (key == "swoop")     read(m.swoop, 0.0f, 100.0f);
         else throw std::runtime_error("unknown setting \"" + key + "\"");
     }
     return m;

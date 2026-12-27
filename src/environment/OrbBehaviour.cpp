@@ -1,10 +1,13 @@
 #include "environment/OrbBehaviour.h"
 #include "ecs/ComponentTypes.hpp"
+#include "environment/Heading.h"
 #include "environment/OrbMovement.h"
 
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
+
+using namespace Heading;
 
 namespace {
 
@@ -29,20 +32,6 @@ glm::quat upright(const glm::quat& orientation)
     const float tilt = std::acos(glm::clamp(up.y, -1.0f, 1.0f));
     return glm::normalize(glm::angleAxis(tilt, glm::normalize(axis)) * orientation);
 }
-
-/// Upright and looking in a direction, given as world X and Z.
-glm::quat facing(glm::vec2 direction)
-{
-    return glm::angleAxis(std::atan2(-direction.x, -direction.y), glm::vec3(0.0f, 1.0f, 0.0f));
-}
-
-glm::vec2 rotated(glm::vec2 v, float angle)
-{
-    const float c = std::cos(angle), s = std::sin(angle);
-    return { c * v.x - s * v.y, s * v.x + c * v.y };
-}
-
-glm::vec2 flat(const glm::dvec3& v) { return { static_cast<float>(v.x), static_cast<float>(v.z) }; }
 
 /// Straight up, just high enough to turn over.
 glm::vec3 hopToTurn(const OrbPhysics& physics, const OrbBody& body)
@@ -76,14 +65,14 @@ float OrbBehaviour::random(float low, float high)
 void OrbBehaviour::update(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement,
                           const World& world, float dt)
 {
-    if (physics.bodies()[index].carried) return;
-
     orb.trip.sincePush += dt;
     switch (orb.trip.mood)
     {
         case OrbMood::Resting:  rest(physics, index, orb, movement, world, dt);   break;
         case OrbMood::Bouncing: bounce(physics, index, orb, movement, world, dt); break;
         case OrbMood::Rolling:  roll(physics, index, orb, world, dt);             break;
+        case OrbMood::Flying:
+        case OrbMood::Landing:  fly(physics, index, orb, movement, world, dt);    break;
     }
 }
 
@@ -110,9 +99,20 @@ void OrbBehaviour::rest(OrbPhysics& physics, int index, COrb& orb, const OrbMove
     if (orb.trip.restTime < 0.0f) orb.trip.restTime = movement.rest * random(0.0f, 1.5f);
 
     const OrbBody& body = physics.bodies()[index];
+    const bool flies = movement.flight != OrbFlight::None;
+    if (flies && !body.holdsAttitude && !body.asleep && body.supported)
+    {
+        // Something shoved it, so it is off
+        constexpr float SHOVED = 0.5f; // Metres per second
+        if (glm::length(body.velocity) > SHOVED) takeOff(physics, index, orb, movement, world);
+        return;
+    }
+
     if (!body.asleep || orb.getUpDelay >= 0.0f) return;
     orb.trip.restTime -= dt;
-    if (orb.trip.restTime <= 0.0f) wander(body, orb, movement, world);
+    if (orb.trip.restTime > 0.0f) return;
+    if (flies) takeOff(physics, index, orb, movement, world);
+    else       wander(body, orb, movement, world);
 }
 
 void OrbBehaviour::wander(const OrbBody& body, COrb& orb, const OrbMovement& movement, const World& world)

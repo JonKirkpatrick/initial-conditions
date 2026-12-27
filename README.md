@@ -98,7 +98,7 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ## Tuning how orbs move
 
-Orbs near the player wander about by bouncing, and roll down slopes on their way. `bin/orb_movement.json` sets how, under the names used in `species.json` and `orb_fancy.json`:
+Orbs near the player wander about by bouncing, and roll down slopes on their way. Birds and wasps fly, and land to rest. `bin/orb_movement.json` sets how, under the names used in `species.json` and `orb_fancy.json`:
 
 | Setting | Meaning |
 | --- | --- |
@@ -109,7 +109,17 @@ Orbs near the player wander about by bouncing, and roll down slopes on their way
 | `roam` | Furthest it wanders at a time, in metres |
 | `rest` | Average seconds between wanders |
 
-The values are for an orb of 1 m radius. Smaller ones bounce shorter and quicker to match. To try out changes, press F12 and use "Reload movement settings" in the Orb Physics tab.
+Anything with a `flight` setting flies instead. It uses `roam` for each leg of a flight, and `rest`, along with:
+
+| Setting | Meaning |
+| --- | --- |
+| `flight` | `"glide"` always moves forward and banks to turn; `"hover"` moves any way it likes, or not at all |
+| `speed` | Usual speed, in metres per second |
+| `height` | Usual height above the ground, in metres |
+| `bank` | Furthest it leans, in degrees; gliders turn tighter the higher this is |
+| `swoop` | How far a glider dives on the way, in metres |
+
+The values are for an orb of 1 m radius, except for `height` and `swoop`. Smaller ones move shorter and quicker to match. To try out changes, press F12 and use "Reload movement settings" in the Orb Physics tab.
 
 ## Documentation
 

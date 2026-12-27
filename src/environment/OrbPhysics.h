@@ -34,6 +34,7 @@ struct OrbBody {
     glm::vec3  spin{0.0f};     ///< Axis times radians per second.
     glm::quat  attitude{1.0f, 0.0f, 0.0f, 0.0f}; ///< Orientation to turn to, if it holds one.
     glm::vec3  turning{0.0f};  ///< Like spin, but by the orb's own effort. Does not make it roll.
+    glm::vec3  effort{0.0f};   ///< Acceleration by its own effort, such as flying. Only while it holds an attitude.
     const std::vector<OrbPart>* parts = nullptr; ///< True shape, or null for a plain sphere.
     float radius       = 1.0f; ///< Against other orbs and props.
     float groundRadius = 1.0f; ///< Against the terrain. Scales the parts, if there are any.
@@ -44,7 +45,6 @@ struct OrbBody {
     bool  softLanding = false; ///< Lands without bouncing back up.
     bool  tucked      = false; ///< Rolls on purpose, so with much less drag.
     bool  supported   = false; ///< Rests on or just hit something below it.
-    bool  carried   = false;   ///< Moved by something else, such as hovering. Solid, but never pushed.
     bool  asleep    = false;   ///< Resting, so skipped until something disturbs it.
     bool  disturbed = false;   ///< Just woken, and about to wake whatever it touches.
     bool  restless  = false;   ///< Touches something that may move away, so must not sleep.
@@ -99,6 +99,9 @@ public:
 
     /// Lets go like releaseAttitude(), and rolls far more easily until it next holds an attitude.
     void tuck(int index);
+
+    /// Makes an orb accelerate itself until told otherwise. Holding still in the air takes as much as gravity.
+    void setEffort(int index, const glm::vec3& acceleration);
 
     /// Adds to an orb's velocity, as if it kicked off from whatever it rests on.
     void pushOff(int index, const glm::vec3& velocity);

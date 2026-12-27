@@ -89,13 +89,18 @@ void OrbPhysics::releaseAttitude(int index)
     m_bodies[index].holdsAttitude = false;
     m_bodies[index].softLanding   = false;
     m_bodies[index].tucked        = false;
-    m_bodies[index].turning = glm::vec3(0.0f);
+    m_bodies[index].turning = m_bodies[index].effort = glm::vec3(0.0f);
 }
 
 void OrbPhysics::tuck(int index)
 {
     releaseAttitude(index);
     m_bodies[index].tucked = true;
+}
+
+void OrbPhysics::setEffort(int index, const glm::vec3& acceleration)
+{
+    m_bodies[index].effort = acceleration;
 }
 
 void OrbPhysics::pushOff(int index, const glm::vec3& velocity)
@@ -129,12 +134,12 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
 
     for (OrbBody& body : m_bodies)
     {
-        if (body.carried || glm::distance(body.position, centre) > distance) continue;
+        if (glm::distance(body.position, centre) > distance) continue;
         const float a = angle(rng), s = speed * strength(rng);
         body.velocity  = { std::cos(a) * s * 0.5f, s, std::sin(a) * s * 0.5f };
         wake(body);
         body.holdsAttitude = body.softLanding = body.tucked = false;
-        body.turning = glm::vec3(0.0f);
+        body.turning = body.effort = glm::vec3(0.0f);
     }
 }
 
@@ -169,7 +174,6 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
     for (int i = 0; i < static_cast<int>(m_bodies.size()); ++i)
     {
         OrbBody& body = m_bodies[i];
-        if (body.carried) continue;
         if (body.asleep && isPushed(body, player)) wake(body);
         if (body.asleep) continue;
 
@@ -177,6 +181,12 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
         body.previousOrientation = body.orientation;
         body.restless = body.supported = false;
         body.velocity.y -= settings.gravity * STEP;
+        if (body.effort != glm::vec3(0.0f))
+        {
+            constexpr float STEADYING = 4.0f; // Per second. In the air nothing else would stop a spin
+            body.velocity += body.effort * STEP;
+            body.spin     *= 1.0f - STEADYING * STEP;
+        }
         const float speed = glm::length(body.velocity);
         if (speed > MAX_SPEED) body.velocity *= MAX_SPEED / speed;
         if (body.holdsAttitude) turnToAttitude(body);
@@ -312,9 +322,8 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
                 if (distanceSquared >= (reach + CLOSE) * (reach + CLOSE)) continue;
 
                 const OrbBody& otherBody = m_bodies[other.index];
-                const bool otherLooks = !otherBody.asleep && !otherBody.carried;
+                const bool otherLooks = !otherBody.asleep;
                 if (otherLooks && other.index < index) continue; // It reports this contact itself
-                if (otherBody.carried) body.restless = true;
 
                 const float distance = std::sqrt(distanceSquared);
                 const glm::vec3 normal = distance > 0.0f ? offset / distance : glm::vec3(0.0f, 1.0f, 0.0f);
@@ -344,7 +353,7 @@ float OrbPhysics::movableInverseMass(int index) const
 {
     if (index < 0) return 0.0f;
     const OrbBody& body = m_bodies[index];
-    return body.asleep || body.carried ? 0.0f : body.inverseMass;
+    return body.asleep ? 0.0f : body.inverseMass;
 }
 
 float OrbPhysics::movableInverseInertia(int index) const
@@ -475,7 +484,7 @@ void OrbPhysics::updateSleep()
     {
         if (c.b < 0) continue;
         OrbBody &a = m_bodies[c.a], &b = m_bodies[c.b];
-        if (!b.asleep && !b.carried && b.stillTime == 0.0f) a.restless = true;
+        if (!b.asleep && b.stillTime == 0.0f) a.restless = true;
         if (a.stillTime == 0.0f) b.restless = true;
     }
 
