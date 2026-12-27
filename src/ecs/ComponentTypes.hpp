@@ -313,6 +313,7 @@ struct COrb
     int          speciesIdx     = 6;     ///< Visual texture/species palette index, or character index for an orb fancy.
     float        hover          = 0.0f;  ///< Extra height above the ground, for flying characters.
     int          body           = -1;    ///< Index in OrbPhysics, or -1 while too far away to take part.
+    float        getUpDelay     = -1.0f; ///< Seconds until a fallen orb gets up, or negative if it has not fallen.
 
     COrb() = default;
 

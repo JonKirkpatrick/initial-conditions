@@ -17,6 +17,7 @@
 #include "ui/HUD.h"
 #include "environment/CollisionWorld.h"
 #include "environment/OrbPhysics.h"
+#include "environment/OrbBehaviour.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "ecs/SoAEntityManager.hpp"
@@ -298,6 +299,7 @@ protected:
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
+    OrbBehaviour           m_orbBehaviour; ///< What those orbs decide to do.
     float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
     std::vector<OrbPart>   m_orbParts;   ///< True shape of every orb creature.
     std::vector<std::vector<OrbPart>> m_orbFancyParts; ///< True shape of each fancy character.

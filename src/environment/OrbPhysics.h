@@ -32,12 +32,15 @@ struct OrbBody {
     glm::quat  orientation{1.0f, 0.0f, 0.0f, 0.0f};
     glm::quat  previousOrientation{1.0f, 0.0f, 0.0f, 0.0f};
     glm::vec3  spin{0.0f};     ///< Axis times radians per second.
+    glm::quat  attitude{1.0f, 0.0f, 0.0f, 0.0f}; ///< Orientation to turn to, if it holds one.
+    glm::vec3  turning{0.0f};  ///< Like spin, but by the orb's own effort. Does not make it roll.
     const std::vector<OrbPart>* parts = nullptr; ///< True shape, or null for a plain sphere.
     float radius       = 1.0f; ///< Against other orbs and props.
     float groundRadius = 1.0f; ///< Against the terrain. Scales the parts, if there are any.
     float playerRadius = 1.0f; ///< Against the player.
     float inverseMass  = 1.0f;
     float stillTime    = 0.0f; ///< Seconds spent resting.
+    bool  holdsAttitude = false; ///< Keeps itself at an attitude, and awake. Otherwise it rolls freely.
     bool  carried   = false;   ///< Moved by something else, such as hovering. Solid, but never pushed.
     bool  asleep    = false;   ///< Resting, so skipped until something disturbs it.
     bool  disturbed = false;   ///< Just woken, and about to wake whatever it touches.
@@ -86,6 +89,13 @@ public:
     glm::dvec3 drawPosition(int index) const;
     glm::quat  drawOrientation(int index) const;
 
+    /// Makes an orb turn itself to an orientation and stay there until released.
+    void holdAttitude(int index, const glm::quat& attitude);
+    void releaseAttitude(int index);
+
+    /// Adds to an orb's velocity, as if it kicked off from whatever it rests on.
+    void pushOff(int index, const glm::vec3& velocity);
+
     /// Throws every orb within a distance into the air.
     void toss(const glm::dvec3& centre, float distance, float speed);
 
@@ -118,6 +128,8 @@ private:
         std::int32_t index;
     };
 
+    static void wake(OrbBody& body);
+    static void turnToAttitude(OrbBody& body);
     void step(const GroundQuery& ground, const CollisionWorld& props, const Player& player);
     void buildGrid();
     void findContacts(int index, const GroundQuery& ground, const CollisionWorld& props,

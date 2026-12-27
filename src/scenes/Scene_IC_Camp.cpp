@@ -2789,6 +2789,9 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
         body.position = body.previous = { pos.x, pos.y, pos.z };
     }
 
+    for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
+        m_orbBehaviour.update(m_orbPhysics, i, m_entityManager.getOrb(bodies[i].owner), dt);
+
     const auto ground = [this](float x, float z) -> OrbPhysics::Ground
     {
         return { heightAt(x, z), toGLMVec3(normalAt(x, z)) };

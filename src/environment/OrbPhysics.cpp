@@ -61,6 +61,53 @@ glm::quat OrbPhysics::drawOrientation(int index) const
     return glm::slerp(body.previousOrientation, body.orientation, m_unspentTime / STEP);
 }
 
+void OrbPhysics::wake(OrbBody& body)
+{
+    body.asleep    = false;
+    body.stillTime = 0.0f;
+    body.disturbed = true;
+    body.previous  = body.position;
+    body.previousOrientation = body.orientation;
+}
+
+void OrbPhysics::holdAttitude(int index, const glm::quat& attitude)
+{
+    OrbBody& body = m_bodies[index];
+    if (body.asleep) wake(body);
+    body.attitude      = attitude;
+    body.holdsAttitude = true;
+}
+
+void OrbPhysics::releaseAttitude(int index)
+{
+    m_bodies[index].holdsAttitude = false;
+    m_bodies[index].turning = glm::vec3(0.0f);
+}
+
+void OrbPhysics::pushOff(int index, const glm::vec3& velocity)
+{
+    OrbBody& body = m_bodies[index];
+    if (body.asleep) wake(body);
+    body.velocity += velocity;
+    body.stillTime = 0.0f;
+    body.disturbed = true;
+}
+
+void OrbPhysics::turnToAttitude(OrbBody& body)
+{
+    // A spring that overshoots a little. Large orbs take longer
+    constexpr float DAMPING = 0.7f;
+    const float pull = glm::clamp(10.0f / std::sqrt(body.groundRadius), 8.0f, 16.0f);
+
+    glm::quat rest = body.attitude * glm::conjugate(body.orientation);
+    if (rest.w < 0.0f) rest = -rest; // The short way round
+    const glm::vec3 axis(rest.x, rest.y, rest.z);
+    const float sine = glm::length(axis);
+    const glm::vec3 left = sine > 1e-6f ? axis * (2.0f * std::atan2(sine, rest.w) / sine) : glm::vec3(0.0f);
+
+    body.turning += (left * (pull * pull) - body.turning * (2.0f * DAMPING * pull)) * STEP;
+}
+
 void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
 {
     static std::mt19937 rng(99);
@@ -71,9 +118,9 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
         if (body.carried || glm::distance(body.position, centre) > distance) continue;
         const float a = angle(rng), s = speed * strength(rng);
         body.velocity  = { std::cos(a) * s * 0.5f, s, std::sin(a) * s * 0.5f };
-        body.asleep    = false;
-        body.disturbed = true;
-        body.stillTime = 0.0f;
+        wake(body);
+        body.holdsAttitude = false;
+        body.turning = glm::vec3(0.0f);
     }
 }
 
@@ -92,6 +139,7 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
         body.velocity.y -= settings.gravity * STEP;
         const float speed = glm::length(body.velocity);
         if (speed > MAX_SPEED) body.velocity *= MAX_SPEED / speed;
+        if (body.holdsAttitude) turnToAttitude(body);
         m_awake.push_back(i);
     }
     if (m_awake.empty()) return;
@@ -246,11 +294,7 @@ void OrbPhysics::wakeTouched()
         if (!mover.disturbed && glm::length(mover.velocity) < WAKE_SPEED) continue;
 
         OrbBody& sleeper = m_bodies[c.b];
-        sleeper.asleep    = false;
-        sleeper.stillTime = 0.0f;
-        sleeper.disturbed = true;
-        sleeper.previous  = sleeper.position;
-        sleeper.previousOrientation = sleeper.orientation;
+        wake(sleeper);
     }
     for (const int i : m_awake) m_bodies[i].disturbed = false; // The newly woken get their turn next step
 }
@@ -324,10 +368,12 @@ void OrbPhysics::solveVelocities()
                 b->spin     -= glm::cross(c.normal, rub) * (c.armB * turnB);
             }
 
-            // Soft ground resists rolling, or orbs would never stop
+            // Soft ground resists rolling, or orbs would never stop. One that holds its attitude digs in
+            const bool  digsIn   = a.holdsAttitude || (b && b->holdsAttitude);
+            const float rollDrag = digsIn ? std::max(settings.grip, settings.rollDrag) : settings.rollDrag;
             const glm::vec3 turning = b ? a.spin - b->spin : a.spin;
             const glm::vec3 drag = shortened(c.drag - turning / (turnA + turnB),
-                                             settings.rollDrag * c.impulse * c.armA);
+                                             rollDrag * c.impulse * c.armA);
             const glm::vec3 twist = drag - c.drag;
             c.drag = drag;
             a.spin += twist * turnA;
@@ -343,9 +389,10 @@ void OrbPhysics::move()
         OrbBody& body = m_bodies[i];
         body.position += glm::dvec3(body.velocity * STEP);
 
-        const float speed = glm::length(body.spin);
+        const glm::vec3 rotation = body.spin + body.turning;
+        const float speed = glm::length(rotation);
         if (speed > 0.0f)
-            body.orientation = glm::normalize(glm::angleAxis(speed * STEP, body.spin / speed) * body.orientation);
+            body.orientation = glm::normalize(glm::angleAxis(speed * STEP, rotation / speed) * body.orientation);
     }
 
     // Ease overlaps apart directly, without adding speed
@@ -366,7 +413,7 @@ void OrbPhysics::updateSleep()
     {
         OrbBody& body = m_bodies[i];
         const bool still = glm::length(body.velocity) < SLEEP_SPEED
-                        && glm::length(body.spin) * body.groundRadius < SLEEP_SPEED;
+                        && glm::length(body.spin + body.turning) * body.groundRadius < SLEEP_SPEED;
         body.stillTime = still ? body.stillTime + STEP : 0.0f;
     }
 
@@ -382,7 +429,7 @@ void OrbPhysics::updateSleep()
     for (const int i : m_awake)
     {
         OrbBody& body = m_bodies[i];
-        if (body.stillTime < SLEEP_DELAY || body.restless) continue;
+        if (body.stillTime < SLEEP_DELAY || body.restless || body.holdsAttitude) continue;
         body.asleep   = true;
         body.velocity = body.spin = glm::vec3(0.0f);
         body.previous = body.position;
