@@ -6,6 +6,11 @@
         { "cppNamespace": "SkyShared",      "cppSymbol": "StarRotationMatrix",      "glsl": "u_starRotationMatrix" },
         { "cppNamespace": "SkyShared",      "cppSymbol": "UseSkyCubemap",           "glsl": "u_useSkyCubemap" },
         { "cppNamespace": "SkyShared",      "cppSymbol": "MoonTexture",             "glsl": "u_moonTexture" },
+        { "cppNamespace": "SkyShared",      "cppSymbol": "CloudImage",              "glsl": "u_cloudImage" },
+
+        { "cppNamespace": "CloudShared",    "cppSymbol": "Weather",                 "glsl": "u_cloudWeather" },
+        { "cppNamespace": "CloudShared",    "cppSymbol": "Shape",                   "glsl": "u_cloudShape" },
+        { "cppNamespace": "CloudShared",    "cppSymbol": "ShadowMap",               "glsl": "u_cloudShadowMap" },
 
         { "cppNamespace": "Shadows",        "cppSymbol": "LightViewProj",           "glsl": "u_lightViewProj" },
         { "cppNamespace": "Shadows",        "cppSymbol": "TexelWorldSize",          "glsl": "u_texelWorldSize" },
@@ -206,12 +211,22 @@
         "Ocean": 
         [
             { "glsl":           "a_pos",        "location": 0 },
-            { "glsl":           "a_texCoords",  "location": 1 },
 
             { "cppNamespace":   "Ocean",        "cppSymbol": "Model",               "glsl": "u_model" },
-            { "cppNamespace":   "Ocean",        "cppSymbol": "NormalMatrix",        "glsl": "u_normalMatrix" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SkyMap",              "glsl": "u_skyMap" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Ripples",             "glsl": "u_ripples" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "Time",                "glsl": "u_time" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
+        ],
+        "Clouds":
+        [
+        ],
+        "SkyMap":
+        [
+        ],
+        "CloudShadow":
+        [
+            { "glsl": "outLight", "location": 0 }
         ],
         "Sky": [],
         "TerrainDepth": [

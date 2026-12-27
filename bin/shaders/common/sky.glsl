@@ -1,7 +1,8 @@
 #ifndef COMMON_SKY_GLSL
 #define COMMON_SKY_GLSL
 
-#include "common/celestial.glsl"
+#include "common/skyColour.glsl"
+#include "common/clouds.glsl"
 #include "common/fog.glsl"
 
 uniform samplerCube u_skyCubemap;
@@ -90,7 +91,9 @@ vec3 corona(vec3 rayDir, vec3 sunDir, float sunRadius)
     return glow * vec3(0.93, 0.96, 1.0) + rim * vec3(1.0, 0.25, 0.35) * 0.6;
 }
 
-vec3 evaluateSkyColor(vec3 rayDir)
+// Clouds are their light, and in A the share of the sky that shows through them. Discs are those of
+// the sun and moon
+vec3 evaluateSkyColor(vec3 rayDir, vec4 clouds, bool discs)
 {
     float height       = rayDir.y;
     vec3  sunDirNorm   = normalize(u_sunDir);
@@ -98,33 +101,10 @@ vec3 evaluateSkyColor(vec3 rayDir)
     float sunDot       = max(dot(rayDir, sunDirNorm), 0.0);
     float sunElevation = sunElevationDegrees(sunDirNorm);
 
-    // ================== BLEND FACTORS ==================
-    DayNightFactors f    = computeDayNightFactors(sunElevation);
-    float dayFactor      = f.day * u_daylight;
-    float nightFactor    = f.night;
-    float twilightFactor = f.twilight * mix(0.35, 1.0, u_daylight);
-    float eclipseFactor  = f.day * (1.0 - u_daylight);
-
-    // ================== SKY COLORS ==================
-    vec3 dayZenith       = vec3(0.18, 0.42, 0.92);
-    vec3 dayHorizon      = vec3(0.68, 0.78, 0.95);
-    vec3 twilightZenith  = vec3(0.38, 0.22, 0.55);
-    vec3 twilightHorizon = vec3(0.92, 0.48, 0.32);
-    vec3 nightZenith     = vec3(0.008, 0.006, 0.035);
-    vec3 nightHorizon    = vec3(0.025, 0.018, 0.055);
-
-    float t = pow(clamp((height + 1.0) * 0.5, 0.0, 1.0), 1.35);
-
-    vec3 daySky      = mix(dayHorizon, dayZenith, t);
-    vec3 twilightSky = mix(twilightHorizon, twilightZenith, t);
-    vec3 nightSky    = mix(nightHorizon, nightZenith, t);
-    vec3 skyColor    = daySky * dayFactor + twilightSky * twilightFactor + nightSky * nightFactor;
-
-    // In the moon's shadow the sky overhead goes dark, while daylight from beyond it still shows
-    // all around the horizon
-    vec3 shadowZenith  = vec3(0.035, 0.050, 0.120);
-    vec3 shadowHorizon = vec3(0.62, 0.36, 0.20);
-    skyColor += mix(shadowZenith, shadowHorizon, pow(1.0 - clamp(height, 0.0, 1.0), 7.0)) * eclipseFactor;
+    SkyLight light       = currentSkyLight(sunElevation);
+    float dayFactor      = light.day;
+    float twilightFactor = light.twilight;
+    vec3  skyColor       = clearSkyColour(height, light);
 
     // ================== SUN GLOW & DISC ==================
     MoonView moon    = viewMoon(rayDir, moonDirNorm);
@@ -136,7 +116,7 @@ vec3 evaluateSkyColor(vec3 rayDir)
     float discEdge  = clamp(fwidth(sunAngle), 0.00002, 0.005);
     float cleanDisc = 1.0 - smoothstep(sunRadius - discEdge, sunRadius + discEdge, sunAngle);
     float sunDisc   = mix(pow(sunDot, 16000.0), cleanDisc, u_sunMoonNear) * (1.0 - moon.cover);
-    skyColor += sunDisc * vec3(1.05, 0.98, 0.85) * 3.0 * discFactor;
+    if (discs) skyColor += sunDisc * vec3(1.05, 0.98, 0.85) * 3.0 * discFactor;
 
     // The glare is in the air in front of the moon, and fades as the sun is covered
     float glare   = mix(1.0, 0.5 * u_sunVisible, u_sunMoonNear * (1.0 - smoothstep(0.8, 1.0, u_sunVisible)));
@@ -174,25 +154,28 @@ vec3 evaluateSkyColor(vec3 rayDir)
         // The moon hides the stars behind it, but not the air in front of it
         vec3 toneMapped = stars / (stars + vec3(1.0)) * (1.0 - moon.cover);
         skyColor  = mix(skyColor, toneMapped, nightSkyFactor * 0.95);
-        skyColor += toneMapped * totality * f.day * 0.6;
+        skyColor += toneMapped * totality * smoothstep(-2.0, 12.0, sunElevation) * 0.6;
     }
 
     // ================== MOON ==================
     vec3 moonAlbedo = texture(u_moonTexture, moon.uv).rgb;
-    if (moon.cover > 0.0)
+    if (discs && moon.cover > 0.0)
     {
         float skyBrightness = clamp(dayFactor + twilightFactor * 0.8, 0.0, 1.0);
-        vec3  light = moonlight(moon, moonAlbedo, moonDirNorm, sunDirNorm, skyBrightness);
+        vec3  shine = moonlight(moon, moonAlbedo, moonDirNorm, sunDirNorm, skyBrightness);
 
         // Air takes the blue out of it, more so when the moon is low
         float airmass      = 1.0 / max(moonDirNorm.y, 0.01);
         vec3  rayleighBeta = vec3(0.051, 0.100, 0.275);
-        light *= exp(-rayleighBeta * airmass) * smoothstep(0.0, 0.02, moonDirNorm.y);
+        shine *= exp(-rayleighBeta * airmass) * smoothstep(0.0, 0.02, moonDirNorm.y);
 
         // The sky is in front of the moon, so moonlight can only add to it. Its dark side is
         // therefore exactly as bright as the sky around it
-        skyColor = 1.0 - (1.0 - min(skyColor, 1.0)) * (1.0 - clamp(light, 0.0, 1.0) * moon.cover);
+        skyColor = 1.0 - (1.0 - min(skyColor, 1.0)) * (1.0 - clamp(shine, 0.0, 1.0) * moon.cover);
     }
+
+    // ================== CLOUDS ==================
+    skyColor = skyColor * clouds.a + clouds.rgb;
 
     // ================== HORIZON HAZE ==================
     float haze = pow(1.0 - clamp(height, -0.1, 1.0), 7.0) * 0.12;
@@ -208,7 +191,7 @@ vec3 evaluateSkyColor(vec3 rayDir)
     );
 
     float dayLightFactor = dayLightingFactor(sunElevation);
-    vec3  fogColor       = mix(u_fogColorNight.rgb, u_fogColorDay.rgb, dayLightFactor);
+    vec3  fogColor       = cloudyFog(mix(u_fogColorNight.rgb, u_fogColorDay.rgb, dayLightFactor));
     skyColor             = mix(skyColor, fogColor, fogAmount);
 
     return skyColor;

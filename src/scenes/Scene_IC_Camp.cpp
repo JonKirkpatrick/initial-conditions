@@ -120,6 +120,8 @@ void Scene_IC_Camp::update()
     Astro::advanceCalendar(dt, kRealSecondsPerGameHour, m_gameTimeOfDay, 
                            m_gameDayOfMonth, m_gameMonth, m_gameYear);
 
+    m_clouds->drift(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed);
+
     // 4. Systems Phase Updates
     sMovement(dt);
     sGaitAndFootsteps(dt);
@@ -281,6 +283,8 @@ void Scene_IC_Camp::initGraphicsPipelines()
     initSSAOKernel();
     initSSAOFramebuffers();
     initUBOs();
+    m_clouds = std::make_unique<Clouds>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
+    m_waterSurface = std::make_unique<WaterSurface>();
 }
 
 void Scene_IC_Camp::initLevelState() 
@@ -346,6 +350,8 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
 
     m_propGroups.clear();
     m_terrainPatches.reset();
+    m_clouds.reset();
+    m_waterSurface.reset();
     if (m_fullscreenVAO != 0) {
         glDeleteVertexArrays(1, &m_fullscreenVAO);
         m_fullscreenVAO = 0;
@@ -424,7 +430,7 @@ void Scene_IC_Camp::sRender()
     cb.nearPlane        = camData.nearPlane;
     cb._padding         = 0.0f;
     
-    EnvironmentBlock eb;
+    EnvironmentBlock eb{};
     eb.sunColor         = toGLMVec4(m_astroState.sunColor);
     eb.sunDirection     = toGLMVec3(m_astroState.sunDirection);
     eb.ambientStrength  = m_sunIntensity;
@@ -441,7 +447,10 @@ void Scene_IC_Camp::sRender()
     eb.penumbraRadius   = eclipse.penumbraRadius;
     eb.sunDiscRadius    = eclipse.sunRadius;
     eb.sunMoonNear      = eclipse.sunMoonNear;
-    eb._padding         = 0.0f;
+    eb.cloudCover       = m_cloudCover;
+    eb.cloudOffset      = m_clouds->offset();
+    eb.cloudShadowCentre = Clouds::shadowCentre(cb.cameraPos, glm::normalize(eb.sunDirection));
+    eb.cloudRise        = m_clouds->rise();
 
     AtmosphereBlock ab;
     ab.fogColorDay      = glm::vec4(0.7f, 0.8f, 1.0f, 1.0f);
@@ -497,6 +506,12 @@ void Scene_IC_Camp::sRender()
 
     // --- SSAO Blur Pass ---
     runSSAOBlurPass();
+
+    // --- Clouds ---
+    m_clouds->render(m_gDepthTex, m_fullscreenVAO);
+
+    // --- Sky for the Sea to Reflect ---
+    renderSkyMap();
 
     // --- Sky Pass ---
     renderSky();
@@ -968,6 +983,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
                  >> m_playerConfig.EYE_OFFSET
                  >> m_playerConfig.POSITION_X
                  >> m_playerConfig.POSITION_Z;
+        }
+        else if (str == "CloudCover")
+        {
+            file >> m_cloudCover;
         }
         else if (str == "DateTimePlace")
         {
@@ -2710,6 +2729,8 @@ void Scene_IC_Camp::deferredLighting()
     glBindTexture(GL_TEXTURE_2D, m_ssaoPipeline.blurTex);
     glUniform1i(Uniforms::Lighting::SSAOTex, 6);
 
+    m_clouds->bind(7, 8);
+
     // =========================================================================
     // Forward Light Projection & Cascade Specifics
     // =========================================================================
@@ -2741,7 +2762,7 @@ void Scene_IC_Camp::deferredLighting()
     glBindVertexArray(0);
     Uniforms::useProgram(0);
     
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 9; ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
@@ -2819,16 +2840,59 @@ void Scene_IC_Camp::renderSky()
     glBindTexture(GL_TEXTURE_2D, m_moonTexture);
     glUniform1i(Uniforms::SkyShared::MoonTexture, 1);
 
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, m_clouds->image());
+    glUniform1i(Uniforms::SkyShared::CloudImage, 2);
+
     // 3. Procedural Draw Call
     glBindVertexArray(m_fullscreenVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
     // Cleanup active bindings
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    Uniforms::useProgram(0);
+}
+
+void Scene_IC_Camp::renderSkyMap()
+{
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+
+    m_waterSurface->beginSkyMap();
+    glUniform1i(Uniforms::SkyShared::UseSkyCubemap, m_skyCubemapReady);
+    glUniformMatrix3fv(Uniforms::SkyShared::StarRotationMatrix, 1, GL_FALSE, &m_astroState.starRotationMatrix[0]);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, m_skyCubemapReady ? m_skyCubemapHandle : 0);
+    glUniform1i(Uniforms::SkyShared::Cubemap, 0);
+
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
+    glUniform1i(Uniforms::SkyShared::MoonTexture, 1);
+
+    m_clouds->bindShapes(2, 3);
+
+    glBindVertexArray(m_fullscreenVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_3D, 0);
+    for (int unit = 2; unit >= 1; --unit) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+
+    m_waterSurface->endSkyMap();
     Uniforms::useProgram(0);
 }
 
@@ -2856,10 +2920,8 @@ void Scene_IC_Camp::renderOceanGrid()
     float snappedZ = std::floor(camPos.z / vertexSpacing) * vertexSpacing;
 
     glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(snappedX, m_seaLevel, snappedZ));
-    glm::mat3 normalMatrix = glm::mat3(glm::transpose(glm::inverse(model)));
     
     glUniformMatrix4fv(Uniforms::Ocean::Model, 1, GL_FALSE, &model[0][0]);
-    glUniformMatrix3fv(Uniforms::Ocean::NormalMatrix, 1, GL_FALSE, &normalMatrix[0][0]);
     glUniform1f(Uniforms::Ocean::Time, m_game.getElapsedClock().getElapsedTime().asSeconds());
 
     // =========================================================================
@@ -2874,16 +2936,8 @@ void Scene_IC_Camp::renderOceanGrid()
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_shadowDepthTexArray);
     glUniform1i(Uniforms::Shadows::ShadowMapArray, 1);
 
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, m_skyCubemapHandle);
-    glUniform1i(Uniforms::SkyShared::Cubemap, 2);
-
-    glUniform1i(Uniforms::SkyShared::UseSkyCubemap, m_skyCubemapReady);
-    glUniformMatrix3fv(Uniforms::SkyShared::StarRotationMatrix, 1, GL_FALSE, &m_astroState.starRotationMatrix[0]);
-    
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
-    glUniform1i(Uniforms::SkyShared::MoonTexture, 3);
+    m_waterSurface->bind(2, 3);
+    m_clouds->bind(4, 5);
 
     // =========================================================================
     // Feed Cascade Uniform Matrices and Configurations
@@ -2913,10 +2967,10 @@ void Scene_IC_Camp::renderOceanGrid()
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    for (int unit = 2; unit <= 5; ++unit) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
     
     // Core profiles only accept GL_FRONT_AND_BACK here
     glPolygonMode(GL_FRONT_AND_BACK, previousPolygonMode[0]);
@@ -3499,9 +3553,17 @@ void Scene_IC_Camp::sGUI()
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Wind Tuning"))
+        if (ImGui::BeginTabItem("Wind and Clouds"))
         {
             ImGui::SliderFloat("Wind Speed", &m_windSpeed, 0.0f, 10.0f);
+            float blowsTowards = glm::degrees(std::atan2(m_windDirection.x, -m_windDirection.y));
+            if (blowsTowards < 0.0f) blowsTowards += 360.0f;
+            if (ImGui::SliderFloat("Blows Towards (degrees)", &blowsTowards, 0.0f, 359.0f, "%.0f"))
+            {
+                const float angle = glm::radians(blowsTowards);
+                m_windDirection = { std::sin(angle), -std::cos(angle) };
+            }
+            ImGui::SliderFloat("Cloud Cover", &m_cloudCover, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::Separator();
             ImGui::EndTabItem();
         }

@@ -18,5 +18,8 @@ layout (std140) uniform EnvironmentData {
     float u_penumbraRadius; // Partial shadow around it, in moon radii
     float u_sunDiscRadius;  // In moon radii
     float u_sunMoonNear;    // 0 on most days, 1 around a solar eclipse
-    float envdata_padding;
+    float u_cloudCover;     // Share of the sky that clouds fill
+    vec2  u_cloudOffset;    // How far the wind has carried them, in metres
+    vec2  u_cloudShadowCentre; // Middle of their shadow map, at sea level
+    float u_cloudRise;      // How far their billows have risen, in metres
 };

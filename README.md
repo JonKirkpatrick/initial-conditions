@@ -9,8 +9,8 @@ This is a work in progress. The renderer targets OpenGL 4.1, the newest version 
 - **Entity-component system.** Structure-of-arrays storage with sparse-dense packing, generational handles, and deferred spawn/destroy queues. Components of one type sit in contiguous arrays for cache locality.
 - **Terrain streaming.** `TerrainStreamer` keeps a window of tiles around the camera, loads them on a background thread, and uploads them to GL texture arrays through pixel buffer objects so the render loop doesn't stall.
 - **Real elevation data.** `terrain_generation/generate_tileset.py` builds the tiles from a Copernicus DEM of the St. John's area.
-- **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
-- **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`).
+- **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
+- **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`, along with how cloudy it is).
 - **UI and audio.** Dear ImGui overlays, a compass HUD, and SFML audio.
 
 ## Layout

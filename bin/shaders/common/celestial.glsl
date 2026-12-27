@@ -1,3 +1,6 @@
+#ifndef CELESTIAL_GLSL
+#define CELESTIAL_GLSL
+
 // Requires ubos/environment.glsl to be included beforehand.
 
 const float PI = 3.14159265;
@@ -23,3 +26,5 @@ DayNightFactors computeDayNightFactors(float elevationDeg)
 
     return factors;
 }
+
+#endif // CELESTIAL_GLSL

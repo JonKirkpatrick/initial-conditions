@@ -10,6 +10,8 @@
 #pragma once
 #include <GL/glew.h>
 #include "scenes/Scene.h"
+#include "renderer/Clouds.h"
+#include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
 #include "renderer/OrbInstanceBuffer.h"
 #include "renderer/TerrainPatches.h"
@@ -149,6 +151,13 @@ protected:
     float               m_windSpeed                                 = 2.0f;     ///< World wind speed magnitude.
 
     // =========================================================================
+    // Clouds
+    // =========================================================================
+
+    float                   m_cloudCover                            = 0.4f;     ///< Share of the sky that clouds fill [0, 1].
+    std::unique_ptr<Clouds> m_clouds;                                           ///< Draws them and their shadow.
+
+    // =========================================================================
     // Rendering — OpenGL Programs
     // =========================================================================
 
@@ -183,6 +192,7 @@ protected:
     GLuint              m_oceanVBO                                  = 0;    ///< Ocean vertex buffer object.
     GLuint              m_oceanEBO                                  = 0;    ///< Ocean element index buffer object.
     GLuint              m_oceanIndexCount                           = 0;    ///< Total index count for rendering ocean grid mesh.
+    std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
     // terrain pipeline
     std::unique_ptr<TerrainPatches> m_terrainPatches;                       ///< Terrain mesh, drawn as patches.
@@ -644,6 +654,9 @@ protected:
 
     /** @brief Blits final scene render target texture to default screen framebuffer. */
     void blitToScreen(GLuint tex);
+
+    /** @brief Draws the sky and clouds into the picture that the sea reflects. */
+    void renderSkyMap();
 
     /** @brief Renders ocean mesh grid with procedural dynamic wave displacement. */
     void renderOceanGrid();

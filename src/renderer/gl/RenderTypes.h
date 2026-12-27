@@ -44,7 +44,7 @@ struct alignas(16) CameraBlock {
 /**
  * @brief GPU environmental lighting parameters block aligned for std140 UBO layout.
  * 
- * Total size: 112 bytes (aligned to 16-byte boundaries).
+ * Total size: 144 bytes (aligned to 16-byte boundaries).
  */
 struct alignas(16) EnvironmentBlock {
     static constexpr unsigned int kBindingPoint = 1; ///< Uniform block slot for EnvironmentData.
@@ -70,7 +70,13 @@ struct alignas(16) EnvironmentBlock {
     float     penumbraRadius;       ///< Radius of the partial shadow around it, in moon radii (4 bytes).
     float     sunDiscRadius;        ///< Radius of the sun's disc, in moon radii (4 bytes).
     float     sunMoonNear;          ///< 0 on most days, 1 around a solar eclipse (4 bytes).
-    float     _padding;             ///< Explicit 4-byte padding field for 16-byte alignment.
+    float     cloudCover;           ///< Share of the sky that clouds fill (4 bytes).
+
+    glm::vec2 cloudOffset;          ///< How far the wind has carried the clouds, in metres (8 bytes).
+    glm::vec2 cloudShadowCentre;    ///< Middle of their shadow map, at sea level (8 bytes).
+
+    float     cloudRise;            ///< How far their billows have risen, in metres (4 bytes).
+    float     _padding[3];          ///< Explicit 12-byte padding field for 16-byte alignment.
 };
 
 /**
@@ -94,7 +100,7 @@ struct alignas(16) AtmosphereBlock {
 static_assert(sizeof(CameraBlock) == 336, "CameraBlock layout changed");
 static_assert(alignof(CameraBlock) == 16, "CameraBlock must be 16-byte aligned");
 
-static_assert(sizeof(EnvironmentBlock) == 112, "EnvironmentBlock layout changed");
+static_assert(sizeof(EnvironmentBlock) == 144, "EnvironmentBlock layout changed");
 static_assert(alignof(EnvironmentBlock) == 16, "EnvironmentBlock must be 16-byte aligned");
 
 static_assert(sizeof(AtmosphereBlock) == 48, "AtmosphereBlock layout changed");

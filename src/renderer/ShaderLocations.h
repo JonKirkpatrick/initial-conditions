@@ -273,6 +273,13 @@ namespace SkyShared {
     UNIFORM_LOCATION(SkyShared, StarRotationMatrix);
     UNIFORM_LOCATION(SkyShared, UseSkyCubemap);
     UNIFORM_LOCATION(SkyShared, MoonTexture);
+    UNIFORM_LOCATION(SkyShared, CloudImage);
+}
+
+namespace CloudShared {
+    UNIFORM_LOCATION(CloudShared, Weather);
+    UNIFORM_LOCATION(CloudShared, Shape);
+    UNIFORM_LOCATION(CloudShared, ShadowMap);
 }
 
 namespace Shadows {
@@ -365,7 +372,8 @@ namespace SSAOBlur {
 
 namespace Ocean {
     UNIFORM_LOCATION(Ocean, Model);
-    UNIFORM_LOCATION(Ocean, NormalMatrix);
+    UNIFORM_LOCATION(Ocean, SkyMap);
+    UNIFORM_LOCATION(Ocean, Ripples);
     UNIFORM_LOCATION(Ocean, Time);
     UNIFORM_LOCATION(Ocean, NightAmbientFloor);
 }

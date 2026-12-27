@@ -6,6 +6,7 @@
 #include "ubos/species.glsl"
 #include "ubos/material.glsl"
 #include "common/celestial.glsl"
+#include "common/clouds.glsl"
 #include "common/shadows.glsl"
 #include "common/optics.glsl"
 #include "common/fog.glsl"
@@ -68,7 +69,7 @@ void main()
     vec3 dayFloor        = vec3(0.04, 0.06, 0.09);
     vec3 nightFloor      = u_nightAmbientFloor; 
     vec3 ambientFloor    = mix(nightFloor, dayFloor, dayLightingFactor);
-    vec3 skyColor        = u_sunColor.rgb * 0.15 * dayLightingFactor + ambientFloor;
+    vec3 skyColor        = (u_sunColor.rgb * 0.15 + cloudAmbient()) * dayLightingFactor + ambientFloor;
     vec3 ambientLight    = skyColor * albedo * matAlbedoTint.rgb * ssao;
 
     // 2. Diffuse Sun Light Calculation
@@ -76,7 +77,7 @@ void main()
     float sunLambert   = max(dot(normal, sunDirection), 0.0);
     
     int cascade                 = selectCascade(worldPos);
-    float shadowContribution    = computeShadow(worldPos, normal, sunDirection, cascade);
+    float shadowContribution    = computeShadow(worldPos, normal, sunDirection, cascade) * cloudShadow(worldPos, sunDirection);
 
     // --- SPECULAR REFLECTION (Data-Driven via Blended Material) ---
     vec3 halfDir      = normalize(sunDirection + viewDir);
@@ -149,7 +150,7 @@ void main()
         u_fogHeightFalloff
     );
 
-    vec3 fogColor   = mix(u_fogColorNight.rgb, u_fogColorDay.rgb, dayLightingFactor);
+    vec3 fogColor   = cloudyFog(mix(u_fogColorNight.rgb, u_fogColorDay.rgb, dayLightingFactor));
     vec3 finalColor = ambientLight + diffuseLight + retroContribution;
     finalColor      = mix(finalColor, fogColor, fogAmount);
 
