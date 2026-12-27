@@ -24,7 +24,13 @@ GameEngine::~GameEngine()
     // ImGui-SFML keeps its font texture in a global. Left until exit, that texture is
     // destroyed after SFML's own globals and the program aborts.
     if constexpr (enableImGui)
+    {
+        // Shutdown also frees the cursor ImGui gave the window. On X11 the window sets its
+        // last cursor again as it closes, so switch it to one that is still valid.
+        if (m_defaultCursor)
+            m_window.setMouseCursor(*m_defaultCursor);
         ImGui::SFML::Shutdown();
+    }
 }
 
 void GameEngine::init(const std::string & path)

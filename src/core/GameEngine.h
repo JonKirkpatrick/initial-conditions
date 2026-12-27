@@ -7,6 +7,7 @@
            
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -38,6 +39,8 @@ class GameEngine
 {
 
 protected:
+    /// Cursor the window falls back to at shutdown. Declared before the window so it outlives it.
+    std::optional<sf::Cursor> m_defaultCursor = sf::Cursor::createFromSystem(sf::Cursor::Type::Arrow);
     sf::RenderWindow        m_window;           ///< The main SFML rendering window.
     std::unique_ptr<Renderer2D> m_renderer2D;   ///< Shader-based renderer for menus and the HUD.
     std::string             m_currentScene;     ///< Key identifier for the currently active scene.
