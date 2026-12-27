@@ -6,19 +6,16 @@
 #include <glm/gtc/constants.hpp>
 #include <limits>
 
-glm::vec2 CollisionWorld::separation(const Shape& shape, glm::vec2 centre, float radius)
+CollisionWorld::Nearest CollisionWorld::nearestTo(const std::vector<glm::vec2>& outline, glm::vec2 point)
 {
     constexpr float ON_EDGE = 0.0001f; // Too close to the edge to take a direction from it
-    const std::vector<glm::vec2>& outline = shape.outline;
-    radius += shape.margin;
 
     if (outline.size() == 1)
     {
-        const glm::vec2 offset = centre - outline[0];
+        const glm::vec2 offset = point - outline[0];
         const float distance = glm::length(offset);
-        if (distance >= radius)  return glm::vec2(0.0f);
-        if (distance <= ON_EDGE) return glm::vec2(radius, 0.0f);
-        return offset * ((radius - distance) / distance);
+        if (distance <= ON_EDGE) return { glm::vec2(1.0f, 0.0f), 0.0f };
+        return { offset / distance, distance };
     }
 
     float     nearestDistance = std::numeric_limits<float>::max();
@@ -32,18 +29,64 @@ glm::vec2 CollisionWorld::separation(const Shape& shape, glm::vec2 centre, float
         const glm::vec2 edge = outline[(i + 1) % outline.size()] - a;
         const glm::vec2 outward = glm::normalize(glm::vec2(edge.y, -edge.x));
 
-        const float side = glm::dot(centre - a, outward);
+        const float side = glm::dot(point - a, outward);
         if (side > innermost) { innermost = side; exit = outward; }
 
-        const float along = glm::clamp(glm::dot(centre - a, edge) / glm::dot(edge, edge), 0.0f, 1.0f);
-        const glm::vec2 offset = centre - (a + edge * along);
+        const float along = glm::clamp(glm::dot(point - a, edge) / glm::dot(edge, edge), 0.0f, 1.0f);
+        const glm::vec2 offset = point - (a + edge * along);
         const float distance = glm::length(offset);
         if (distance < nearestDistance) { nearestDistance = distance; nearest = offset; }
     }
 
-    if (innermost <= ON_EDGE)      return exit * (radius - innermost); // The centre is inside
-    if (nearestDistance >= radius) return glm::vec2(0.0f);
-    return nearest * ((radius - nearestDistance) / nearestDistance);
+    if (innermost <= ON_EDGE) return { exit, innermost }; // Inside
+    return { nearest / nearestDistance, nearestDistance };
+}
+
+glm::vec2 CollisionWorld::separation(const Shape& shape, glm::vec2 centre, float radius)
+{
+    const Nearest nearest = nearestTo(shape.outline, centre);
+    return nearest.outward * std::max(radius + shape.margin - nearest.distance, 0.0f);
+}
+
+void CollisionWorld::forEachPropContact(const glm::vec3& centre, float radius,
+                                        const std::function<void(const glm::vec3&, float)>& touch) const
+{
+    if (m_props.empty()) return;
+
+    const glm::vec2 flat(centre.x, centre.z);
+    std::vector<std::uint32_t> seen; // Large props are listed in several cells
+    forEachCell(flat - radius, flat + radius, [&](std::uint64_t cell)
+    {
+        const auto it = m_cells.find(cell);
+        if (it == m_cells.end()) return;
+
+        for (const std::uint32_t index : it->second)
+        {
+            const Shape& shape = m_props[index];
+            if (centre.y - radius >= shape.top || centre.y + radius <= shape.bottom) continue;
+            if (std::find(seen.begin(), seen.end(), index) != seen.end()) continue;
+            seen.push_back(index);
+
+            const Nearest side  = nearestTo(shape.outline, flat);
+            const float   above = centre.y - shape.top, below = shape.bottom - centre.y;
+            const float   end   = std::max(above, below); // Negative between the bottom and top
+            const glm::vec3 sideways(side.outward.x, 0.0f, side.outward.y);
+            const glm::vec3 endways(0.0f, above > below ? 1.0f : -1.0f, 0.0f);
+
+            glm::vec3 normal;
+            float     distance;
+            if (side.distance > 0.0f && end > 0.0f) // Past the rim
+            {
+                const glm::vec3 offset = sideways * side.distance + endways * end;
+                distance = glm::length(offset);
+                normal   = offset / distance;
+            }
+            else if (side.distance > end) { normal = sideways; distance = side.distance; }
+            else                          { normal = endways;  distance = end; }
+
+            if (distance < radius) touch(normal, radius - distance);
+        }
+    });
 }
 
 void CollisionWorld::slice(const Ellipsoid& e, const Body& body, std::vector<Shape>& shapes)

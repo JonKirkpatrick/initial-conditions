@@ -6,6 +6,7 @@
 #pragma once
 #include <SFML/System/Vector2.hpp>
 #include <cstdint>
+#include <functional>
 #include <glm/glm.hpp>
 #include <unordered_map>
 #include <vector>
@@ -49,6 +50,13 @@ public:
      */
     sf::Vector2f slide(sf::Vector2f from, sf::Vector2f to, float dt, const Body& body, glm::vec3& velocity) const;
 
+    /**
+     * @brief Reports every prop that a sphere touches.
+     * @param touch Receives the direction out of the prop and the overlap in metres.
+     */
+    void forEachPropContact(const glm::vec3& centre, float radius,
+                            const std::function<void(const glm::vec3& normal, float depth)>& touch) const;
+
 private:
     struct Shape {
         std::vector<glm::vec2> outline; ///< Convex, in world X and Z. A single point makes a circle.
@@ -61,6 +69,13 @@ private:
 
     template <typename Visit>
     static void forEachCell(glm::vec2 min, glm::vec2 max, Visit&& visit);
+
+    /// Where a point lies in relation to an outline.
+    struct Nearest {
+        glm::vec2 outward;  ///< Unit direction away from the outline.
+        float     distance; ///< Negative inside.
+    };
+    static Nearest nearestTo(const std::vector<glm::vec2>& outline, glm::vec2 point);
 
     /// How far a circle must move to stop touching a shape, or zero if it is clear.
     static glm::vec2 separation(const Shape& shape, glm::vec2 centre, float radius);

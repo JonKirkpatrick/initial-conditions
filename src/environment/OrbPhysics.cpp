@@ -1,0 +1,330 @@
+#include "environment/OrbPhysics.h"
+#include "environment/CollisionWorld.h"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <omp.h>
+#include <random>
+
+namespace {
+
+constexpr float MAX_SPEED     = 30.0f;  // Metres per second; keeps small orbs from skipping through things
+constexpr float CLOSE         = 0.02f;  // Orbs this near count as touching when one wakes the other
+constexpr float SLOP          = 0.005f; // Overlap left alone, so that resting contacts stay in contact
+constexpr float WAKE_SPEED    = 0.4f;
+constexpr float BOUNCE_SPEED  = 0.6f;   // Slower impacts do not bounce, or orbs would never settle
+constexpr float SLEEP_SPEED   = 0.12f;
+constexpr float SLEEP_DELAY   = 0.5f;   // Seconds
+constexpr int   MAX_STEPS     = 8;      // Per frame
+constexpr int   ITERATIONS    = 8;
+constexpr int   PARALLEL_FROM = 512;    // Bodies; fewer are not worth waking the other threads for
+
+} // namespace
+
+int OrbPhysics::add(const OrbBody& body)
+{
+    m_bodies.push_back(body);
+    m_bodies.back().previous = body.position;
+    return static_cast<int>(m_bodies.size()) - 1;
+}
+
+void OrbPhysics::remove(int index)
+{
+    m_bodies[index] = m_bodies.back();
+    m_bodies.pop_back();
+    m_awake.clear(); // Holds indices, and is rebuilt by the next step
+    m_contacts.clear();
+}
+
+void OrbPhysics::update(float dt, const GroundQuery& ground, const CollisionWorld& props, const Player& player)
+{
+    m_unspentTime = std::min(m_unspentTime + dt, MAX_STEPS * STEP);
+    while (m_unspentTime >= STEP)
+    {
+        m_unspentTime -= STEP;
+        step(ground, props, player);
+    }
+}
+
+glm::dvec3 OrbPhysics::drawPosition(int index) const
+{
+    const OrbBody& body = m_bodies[index];
+    return glm::mix(body.previous, body.position, static_cast<double>(m_unspentTime / STEP));
+}
+
+void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
+{
+    static std::mt19937 rng(99);
+    std::uniform_real_distribution<float> angle(0.0f, glm::two_pi<float>()), strength(0.6f, 1.0f);
+
+    for (OrbBody& body : m_bodies)
+    {
+        if (body.carried || glm::distance(body.position, centre) > distance) continue;
+        const float a = angle(rng), s = speed * strength(rng);
+        body.velocity  = { std::cos(a) * s * 0.5f, s, std::sin(a) * s * 0.5f };
+        body.asleep    = false;
+        body.disturbed = true;
+        body.stillTime = 0.0f;
+    }
+}
+
+void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, const Player& player)
+{
+    m_awake.clear();
+    m_contacts.clear();
+    for (int i = 0; i < static_cast<int>(m_bodies.size()); ++i)
+    {
+        OrbBody& body = m_bodies[i];
+        if (body.asleep || body.carried) continue;
+
+        body.previous = body.position;
+        body.restless = false;
+        body.velocity.y -= settings.gravity * STEP;
+        const float speed = glm::length(body.velocity);
+        if (speed > MAX_SPEED) body.velocity *= MAX_SPEED / speed;
+        m_awake.push_back(i);
+    }
+    if (m_awake.empty()) return;
+
+    buildGrid();
+
+    const int count = static_cast<int>(m_awake.size());
+    m_threadContacts.resize(omp_get_max_threads());
+    #pragma omp parallel if (count >= PARALLEL_FROM)
+    {
+        std::vector<Contact>& found = m_threadContacts[omp_get_thread_num()];
+        found.clear();
+        #pragma omp for schedule(static)
+        for (int i = 0; i < count; ++i) findContacts(m_awake[i], ground, props, player, found);
+    }
+    // Each thread took one run of bodies, so joining the lists restores their order
+    for (std::vector<Contact>& found : m_threadContacts)
+    {
+        m_contacts.insert(m_contacts.end(), found.begin(), found.end());
+        found.clear();
+    }
+
+    wakeTouched();
+    solveVelocities();
+    move();
+    updateSleep();
+}
+
+glm::ivec2 OrbPhysics::cellOf(const glm::vec3& position) const
+{
+    return { static_cast<int>(std::floor(position.x / m_cellSize)),
+             static_cast<int>(std::floor(position.z / m_cellSize)) };
+}
+
+std::uint32_t OrbPhysics::bucketOf(glm::ivec2 cell) const
+{
+    const std::uint32_t hash = static_cast<std::uint32_t>(cell.x) * 73856093u
+                             ^ static_cast<std::uint32_t>(cell.y) * 19349663u;
+    return hash & static_cast<std::uint32_t>(m_bucketStart.size() - 2);
+}
+
+void OrbPhysics::buildGrid()
+{
+    const int count = static_cast<int>(m_bodies.size());
+    float largest = 0.0f;
+    for (const OrbBody& body : m_bodies) largest = std::max(largest, body.radius);
+
+    // Two touching orbs are then never more than one cell apart
+    m_cellSize = largest * 2.0f + CLOSE;
+    m_origin   = glm::floor(m_bodies.front().position);
+
+    // A power of two, plus one to hold the end of the last bucket
+    const std::size_t buckets = std::bit_ceil(static_cast<std::size_t>(count) * 2);
+    m_bucketStart.assign(buckets + 1, 0);
+    m_bucket.resize(count);
+    m_entries.resize(count);
+
+    #pragma omp parallel for schedule(static) if (count >= PARALLEL_FROM * 8)
+    for (int i = 0; i < count; ++i)
+        m_bucket[i] = bucketOf(cellOf(glm::vec3(m_bodies[i].position - m_origin)));
+
+    // Counting sort. Filling backwards leaves each start pointing at its first entry
+    for (const std::uint32_t bucket : m_bucket) ++m_bucketStart[bucket];
+    for (std::size_t i = 1; i <= buckets; ++i) m_bucketStart[i] += m_bucketStart[i - 1];
+    for (int i = count - 1; i >= 0; --i)
+    {
+        const glm::vec3 position(m_bodies[i].position - m_origin);
+        m_entries[--m_bucketStart[m_bucket[i]]] = { position, m_bodies[i].radius, cellOf(position), i };
+    }
+}
+
+void OrbPhysics::findContacts(int index, const GroundQuery& ground, const CollisionWorld& props,
+                              const Player& player, std::vector<Contact>& contacts)
+{
+    OrbBody& body = m_bodies[index];
+    const glm::vec3 local(body.position - m_origin);
+    const glm::vec3 world(body.position);
+
+    // Terrain, taken as flat around the point below the orb
+    const Ground below = ground(world.x, world.z);
+    const float groundDepth = body.groundRadius
+        - (static_cast<float>(body.position.y) - below.height) * below.normal.y;
+    if (groundDepth > 0.0f) contacts.push_back({ index, -1, below.normal, groundDepth });
+
+    // The player is a capsule, so that nothing can balance on their head
+    const float top = player.height - player.radius;
+    glm::vec3 fromPlayer(body.position - player.feet);
+    fromPlayer.y -= glm::clamp(fromPlayer.y, std::min(player.radius, top), top);
+    const float playerDistance = glm::length(fromPlayer);
+    const float playerDepth    = body.playerRadius + player.radius - playerDistance;
+    if (playerDepth > -CLOSE)
+    {
+        body.restless = true;
+        if (playerDepth > 0.0f && playerDistance > 0.0f)
+            contacts.push_back({ index, -1, fromPlayer / playerDistance, playerDepth });
+    }
+
+    props.forEachPropContact(world, body.radius, [&](const glm::vec3& normal, float depth)
+    {
+        contacts.push_back({ index, -1, normal, depth });
+    });
+
+    const glm::ivec2 cell = cellOf(local);
+    for (int z = cell.y - 1; z <= cell.y + 1; ++z)
+    {
+        for (int x = cell.x - 1; x <= cell.x + 1; ++x)
+        {
+            const glm::ivec2 neighbour(x, z);
+            const std::uint32_t bucket = bucketOf(neighbour);
+            for (std::uint32_t i = m_bucketStart[bucket]; i < m_bucketStart[bucket + 1]; ++i)
+            {
+                const Entry& other = m_entries[i];
+                if (other.index == index || other.cell != neighbour) continue; // Cells can share a bucket
+
+                const glm::vec3 offset = local - other.position;
+                const float reach = body.radius + other.radius;
+                const float distanceSquared = glm::dot(offset, offset);
+                if (distanceSquared >= (reach + CLOSE) * (reach + CLOSE)) continue;
+
+                const OrbBody& otherBody = m_bodies[other.index];
+                const bool otherLooks = !otherBody.asleep && !otherBody.carried;
+                if (otherLooks && other.index < index) continue; // It reports this contact itself
+                if (otherBody.carried) body.restless = true;
+
+                const float distance = std::sqrt(distanceSquared);
+                const glm::vec3 normal = distance > 0.0f ? offset / distance : glm::vec3(0.0f, 1.0f, 0.0f);
+                contacts.push_back({ index, other.index, normal, reach - distance });
+            }
+        }
+    }
+}
+
+void OrbPhysics::wakeTouched()
+{
+    for (const Contact& c : m_contacts)
+    {
+        if (c.b < 0 || !m_bodies[c.b].asleep) continue;
+
+        const OrbBody& mover = m_bodies[c.a];
+        // Any quick movement counts, as an orb leaving may be what held the other one up
+        if (!mover.disturbed && glm::length(mover.velocity) < WAKE_SPEED) continue;
+
+        OrbBody& sleeper = m_bodies[c.b];
+        sleeper.asleep    = false;
+        sleeper.stillTime = 0.0f;
+        sleeper.disturbed = true;
+        sleeper.previous  = sleeper.position;
+    }
+    for (const int i : m_awake) m_bodies[i].disturbed = false; // The newly woken get their turn next step
+}
+
+float OrbPhysics::movableInverseMass(int index) const
+{
+    if (index < 0) return 0.0f;
+    const OrbBody& body = m_bodies[index];
+    return body.asleep || body.carried ? 0.0f : body.inverseMass;
+}
+
+void OrbPhysics::solveVelocities()
+{
+    std::erase_if(m_contacts, [](const Contact& c) { return c.depth <= 0.0f; });
+
+    const auto relativeVelocity = [&](const Contact& c)
+    {
+        return c.b < 0 ? m_bodies[c.a].velocity : m_bodies[c.a].velocity - m_bodies[c.b].velocity;
+    };
+    const auto push = [&](const Contact& c, const glm::vec3& impulse)
+    {
+        m_bodies[c.a].velocity += impulse * movableInverseMass(c.a);
+        if (c.b >= 0) m_bodies[c.b].velocity -= impulse * movableInverseMass(c.b);
+    };
+
+    for (Contact& c : m_contacts)
+    {
+        const float approach = -glm::dot(relativeVelocity(c), c.normal);
+        c.bounce = approach > BOUNCE_SPEED ? approach * settings.bounciness : 0.0f;
+    }
+
+    // Settling one contact disturbs its neighbours, so go round a few times
+    for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+    {
+        for (Contact& c : m_contacts)
+        {
+            const float wanted  = c.bounce - glm::dot(relativeVelocity(c), c.normal);
+            const float impulse = wanted / (movableInverseMass(c.a) + movableInverseMass(c.b));
+            const float total   = std::max(c.impulse + impulse, 0.0f); // Contacts push but never pull
+            push(c, c.normal * (total - c.impulse));
+            c.impulse = total;
+        }
+    }
+
+    for (const Contact& c : m_contacts)
+    {
+        const glm::vec3 velocity = relativeVelocity(c);
+        const glm::vec3 sliding  = velocity - c.normal * glm::dot(velocity, c.normal);
+        const float speed = glm::length(sliding);
+        if (speed <= 0.0f) continue;
+        const float stopping = speed / (movableInverseMass(c.a) + movableInverseMass(c.b));
+        push(c, sliding * (-std::min(stopping, settings.grip * c.impulse) / speed));
+    }
+}
+
+void OrbPhysics::move()
+{
+    for (const int i : m_awake) m_bodies[i].position += glm::dvec3(m_bodies[i].velocity * STEP);
+
+    // Ease overlaps apart directly, without adding speed
+    constexpr float SHARE = 0.25f;
+    for (const Contact& c : m_contacts)
+    {
+        if (c.depth <= SLOP) continue;
+        const float massA = movableInverseMass(c.a), massB = movableInverseMass(c.b);
+        const glm::vec3 correction = c.normal * ((c.depth - SLOP) * SHARE / (massA + massB));
+        m_bodies[c.a].position += glm::dvec3(correction * massA);
+        if (c.b >= 0) m_bodies[c.b].position -= glm::dvec3(correction * massB);
+    }
+}
+
+void OrbPhysics::updateSleep()
+{
+    for (const int i : m_awake)
+    {
+        OrbBody& body = m_bodies[i];
+        body.stillTime = glm::length(body.velocity) < SLEEP_SPEED ? body.stillTime + STEP : 0.0f;
+    }
+
+    // An orb leaning on one that still moves has to wait for it
+    for (const Contact& c : m_contacts)
+    {
+        if (c.b < 0) continue;
+        OrbBody &a = m_bodies[c.a], &b = m_bodies[c.b];
+        if (!b.asleep && !b.carried && b.stillTime == 0.0f) a.restless = true;
+        if (a.stillTime == 0.0f) b.restless = true;
+    }
+
+    for (const int i : m_awake)
+    {
+        OrbBody& body = m_bodies[i];
+        if (body.stillTime < SLEEP_DELAY || body.restless) continue;
+        body.asleep   = true;
+        body.velocity = glm::vec3(0.0f);
+        body.previous = body.position;
+    }
+}

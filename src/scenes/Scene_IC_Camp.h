@@ -16,6 +16,7 @@
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
 #include "environment/CollisionWorld.h"
+#include "environment/OrbPhysics.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "ecs/SoAEntityManager.hpp"
@@ -296,6 +297,9 @@ protected:
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
+    OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
+    float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
+    static constexpr float ORB_PHYSICS_RANGE = 1000.0f; ///< Metres from the player. Orbs further off only bob.
 
 
     // =========================================================================
@@ -479,6 +483,15 @@ protected:
 
     /** @brief Updates movement head-bobbing animation offsets for entity. */
     void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
+
+    /** @brief Hands an orb over to the physics, from where it is now. */
+    void startOrbPhysics(SoAEntityHandle e, bool fancy);
+
+    /** @brief Runs the orb physics and moves the orbs to match. */
+    void updateOrbPhysics(float dt);
+
+    /** @brief Drops new orb creatures in front of the player, to try out the physics. */
+    void dropOrbs(int count);
 
     /** @brief Adds an orb creature or orb fancy to this frame's collisions. */
     void addOrbCollider(SoAEntityHandle e, bool fancy);

@@ -517,17 +517,18 @@ void Scene_IC_Camp::sMovement(float dt)
         handlePlayerMovement(m_player, dt);
     }
 
-    // 2. PARALLEL: Kinematic Orbs (Bulk processing)
-    // Pull the orb collection directly so we don't do string lookups in parallel
+    // 2. PARALLEL: Orbs. Those near the player are left to the physics; the rest bob in place
     m_collision.clearMovers();
     const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
-    for (const char* tag : { "orb", "orbFancy" })
+    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
+    std::vector<SoAEntityHandle> nearby[2]; // Creatures, then fancies
+    for (const bool fancy : { false, true })
     {
         // Further than the player can sprint in the longest frame plus the reach of the largest orb
         constexpr float NEARBY = 8.0f;
-        std::vector<int> nearby;
+        std::vector<int> close, joining;
 
-        const auto& orbEntities = m_entityManager.getEntities(tag);
+        const auto& orbEntities = m_entityManager.getEntities(fancy ? "orbFancy" : "orb");
         const int numOrbs = static_cast<int>(orbEntities.size());
 
         #pragma omp parallel for schedule(static)
@@ -537,23 +538,44 @@ void Scene_IC_Camp::sMovement(float dt)
             if (!m_entityManager.hasTransform(orb)) continue;
 
             auto& t = m_entityManager.getTransform(orb);
-            
-            // Kinematic movement
-            t.pos += t.velocity * dt;
-
-            // Orb bobbing math
-            updateOrbBobbing(orb, dt);
+            const COrb& shape = m_entityManager.getOrb(orb);
 
             const float dx = t.pos.x - playerPos.x, dz = t.pos.z - playerPos.z;
-            if (dx * dx + dz * dz < NEARBY * NEARBY)
+            const float distanceSquared = dx * dx + dz * dz;
+            const bool  joins = shape.body < 0 && distanceSquared < ORB_PHYSICS_RANGE * ORB_PHYSICS_RANGE
+                // Without its terrain, an orb would fall to height 0
+                && m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ t.pos.x, t.pos.z }, originTile));
+            if (joins)
             {
                 #pragma omp critical
-                nearby.push_back(i);
+                joining.push_back(i);
+            }
+            if (distanceSquared < NEARBY * NEARBY)
+            {
+                #pragma omp critical
+                close.push_back(i);
+            }
+
+            // Flyers hover until they learn to fly, even while others can bounce off them
+            if (shape.hover > 0.0f || (shape.body < 0 && !joins))
+            {
+                t.pos += t.velocity * dt;
+                updateOrbBobbing(orb, dt);
             }
         }
 
-        std::sort(nearby.begin(), nearby.end()); // Threads add them in any order
-        for (const int i : nearby) addOrbCollider(orbEntities[i], tag == std::string_view("orbFancy"));
+        // Threads add them in any order
+        std::sort(joining.begin(), joining.end());
+        std::sort(close.begin(), close.end());
+        for (const int i : joining) startOrbPhysics(orbEntities[i], fancy);
+        for (const int i : close)   nearby[fancy].push_back(orbEntities[i]);
+    }
+
+    updateOrbPhysics(dt);
+
+    for (const bool fancy : { false, true })
+    {
+        for (const SoAEntityHandle orb : nearby[fancy]) addOrbCollider(orb, fancy);
     }
 
     // 3. PARALLEL: Physics Entities (SoA / CPhysics)
@@ -2714,6 +2736,112 @@ void Scene_IC_Camp::renderOceanGrid()
 // Orb Updates
 // =========================================================================
 
+void Scene_IC_Camp::startOrbPhysics(SoAEntityHandle e, bool fancy)
+{
+    auto& t   = m_entityManager.getTransform(e);
+    auto& orb = m_entityManager.getOrb(e);
+
+    OrbBody body;
+    body.owner    = e;
+    body.position = { t.pos.x, t.pos.y, t.pos.z };
+    body.velocity = toGLMVec3(t.velocity);
+    body.carried  = orb.hover > 0.0f;
+    t.velocity    = { 0.0f, 0.0f, 0.0f }; // The physics keeps its own from here on
+
+    // Caps and hair stick out past the body. Wings are left out, or flyers would be far too wide
+    const float sideways = fancy && !body.carried
+        ? Assets::Instance().getOrbFancyShape(orb.speciesIdx).boundsHalfSize.y : 1.0f;
+    body.radius       = orb.radius * std::max(sideways, 1.0f);
+    body.groundRadius = orb.radius;
+    body.playerRadius = std::max(body.radius, orb.radius * 1.15f); // Just outside addOrbCollider()'s sphere
+    body.inverseMass  = 1.0f / (orb.radius * orb.radius); // True weights differ so much that piles get crushed
+
+    orb.body = m_orbPhysics.add(body);
+}
+
+void Scene_IC_Camp::updateOrbPhysics(float dt)
+{
+    const sf::Clock clock;
+    const auto& player = m_entityManager.getTransform(m_player);
+    const auto& stance = m_entityManager.getPhysics(m_player);
+    std::vector<OrbBody>& bodies = m_orbPhysics.bodies();
+
+    // Orbs are let go a little further out than they join, so none keeps switching at the edge
+    constexpr double LEAVE_RANGE = ORB_PHYSICS_RANGE * 1.1;
+    for (int i = static_cast<int>(bodies.size()) - 1; i >= 0; --i)
+    {
+        const bool exists = m_entityManager.hasOrb(bodies[i].owner); // The debug overlay can destroy orbs
+        const glm::dvec2 offset(bodies[i].position.x - player.pos.x, bodies[i].position.z - player.pos.z);
+        if (exists && glm::dot(offset, offset) < LEAVE_RANGE * LEAVE_RANGE) continue;
+
+        if (exists) m_entityManager.getOrb(bodies[i].owner).body = -1;
+        m_orbPhysics.remove(i);
+        if (i < static_cast<int>(bodies.size())) m_entityManager.getOrb(bodies[i].owner).body = i;
+    }
+
+    for (OrbBody& body : bodies)
+    {
+        if (!body.carried) continue;
+        const sf::Vector3f& pos = m_entityManager.getTransform(body.owner).pos;
+        body.position = body.previous = { pos.x, pos.y, pos.z };
+    }
+
+    const auto ground = [this](float x, float z) -> OrbPhysics::Ground
+    {
+        return { heightAt(x, z), toGLMVec3(normalAt(x, z)) };
+    };
+    m_orbPhysics.update(dt, ground, m_collision, {
+        .feet   = { player.pos.x, player.pos.y, player.pos.z },
+        .radius = stance.colliderRadius,
+        .height = stance.isCrouching ? stance.crouchHeight : stance.standingHeight });
+
+    for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
+    {
+        if (bodies[i].carried) continue;
+        const glm::dvec3 p = m_orbPhysics.drawPosition(i);
+        m_entityManager.getTransform(bodies[i].owner).pos = sf::Vector3f(float(p.x), float(p.y), float(p.z));
+    }
+
+    m_orbPhysicsMs = std::lerp(m_orbPhysicsMs, clock.getElapsedTime().asMicroseconds() / 1000.0f, 0.05f);
+}
+
+void Scene_IC_Camp::dropOrbs(int count)
+{
+    constexpr float DISTANCE = 15.0f; // Metres in front of the player
+    constexpr float SPREAD   = 5.0f;
+
+    static std::mt19937 rng(2024);
+    std::uniform_real_distribution<float> offset(-SPREAD, SPREAD), radiusDist(0.2f, 1.2f);
+    std::uniform_real_distribution<float> yaw(0.0f, 360.0f), gaze(-0.7f, 0.7f);
+    std::uniform_int_distribution<int>    species(0, 6);
+
+    const auto& player = m_entityManager.getTransform(m_player);
+    const glm::vec3 forward = player.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
+    const glm::vec2 ahead   = glm::normalize(glm::vec2(forward.x, forward.z)) * DISTANCE;
+
+    for (int i = 0; i < count; ++i)
+    {
+        const float x = player.pos.x + ahead.x + offset(rng);
+        const float z = player.pos.z + ahead.y + offset(rng);
+        CTransform3D t(sf::Vector3f(x, heightAt(x, z) + 5.0f + i * 0.15f, z));
+        t.setRotation(0.0f, yaw(rng), 0.0f);
+
+        const COrb orb(radiusDist(rng));
+        CEyes eyes;
+        eyes.gazeDirection = { gaze(rng), gaze(rng) };
+        const int look = species(rng);
+
+        m_entityManager.queueSpawn("orb", [=](SoAEntityHandle e, EntityManager& em)
+        {
+            em.addTransform(e, t);
+            em.addOrb(e, orb);
+            em.addBob(e, CBob(0.5f, 0.1f, 0.0f));
+            em.addEyes(e, eyes);
+            em.getOrb(e).speciesIdx = look;
+        });
+    }
+}
+
 void Scene_IC_Camp::addOrbCollider(SoAEntityHandle e, bool fancy)
 {
     const auto& t   = m_entityManager.getTransform(e);
@@ -2942,6 +3070,22 @@ void Scene_IC_Camp::sGUI()
             ImGui::SliderFloat("SSAO Bias", &m_debugSSAOBias, 0.0001f, 1.0f);
             ImGui::SliderInt("SSAO Sample Count", &m_sampleCount, 1, m_ssaoKernelSize);
             ImGui::Separator();
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Orb Physics"))
+        {
+            ImGui::Text("Orbs taking part: %d", static_cast<int>(m_orbPhysics.bodies().size()));
+            ImGui::Text("Awake: %d, contacts: %d", m_orbPhysics.awakeCount(), m_orbPhysics.contactCount());
+            ImGui::Text("Time per frame: %.2f ms", m_orbPhysicsMs);
+            ImGui::SliderFloat("Bounciness", &m_orbPhysics.settings.bounciness, 0.0f, 0.95f);
+            ImGui::SliderFloat("Grip", &m_orbPhysics.settings.grip, 0.0f, 1.0f);
+            if (ImGui::Button("Toss orbs within 60 m"))
+            {
+                const sf::Vector3f& pos = m_entityManager.getTransform(m_player).pos;
+                m_orbPhysics.toss({ pos.x, pos.y, pos.z }, 60.0f, 10.0f);
+            }
+            if (ImGui::Button("Drop 200 orbs ahead")) dropOrbs(200);
             ImGui::EndTabItem();
         }
 
