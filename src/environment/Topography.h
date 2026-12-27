@@ -27,12 +27,6 @@ namespace Topography {
         sf::Vector2f           worldSize; ///< Total extents (width, height) of active terrain area in world units.
     };
 
-    /** @brief Grid resolution dimension for terrain sampling mesh grid. */
-    constexpr int GRID_RESOLUTION = 2304;
-
-    /** @brief Grid resolution of the terrain mesh drawn into shadow cascades. */
-    constexpr int SHADOW_GRID_RESOLUTION = 1152;
-
     /** @brief Total side length extent in world units for the $9 \times 9$ subgrid region. */
     constexpr float BASE_SIZE = 1024.0f * 9.0f;
 

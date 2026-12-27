@@ -264,6 +264,7 @@ void Scene_IC_Camp::initSceneConfiguration()
 
 void Scene_IC_Camp::initGraphicsPipelines() 
 {
+    glGenVertexArrays(1, &m_fullscreenVAO);
     initializeGBuffer(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     initializeSkyCubemap();
     generateOceanMesh(m_oceanSize, m_oceanResolution, m_oceanVAO, m_oceanVBO, m_oceanEBO, m_oceanIndexCount);
@@ -286,9 +287,7 @@ void Scene_IC_Camp::initLevelState()
     m_entityManager.update();
     initializeOrbShaderStorage();
 
-    buildTerrainGrid(Topography::GRID_RESOLUTION, m_gridVAO, m_gridVBO, m_gridEBO, m_gridIndexCount);
-    buildTerrainGrid(Topography::SHADOW_GRID_RESOLUTION,
-                     m_shadowGridVAO, m_shadowGridVBO, m_shadowGridEBO, m_shadowGridIndexCount);
+    m_terrainPatches = std::make_unique<TerrainPatches>();
     buildHud();
     
     updateHUDData();
@@ -335,30 +334,10 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_atmoUBO = 0;
     }
 
-    if (m_gridVAO != 0) {
-        glDeleteVertexArrays(1, &m_gridVAO);
-        m_gridVAO = 0;
-    }
-    if (m_gridVBO != 0) {
-        glDeleteBuffers(1, &m_gridVBO);
-        m_gridVBO = 0;
-    }
-    if (m_gridEBO != 0) {
-        glDeleteBuffers(1, &m_gridEBO);
-        m_gridEBO = 0;
-    }
-
-    if (m_shadowGridVAO != 0) {
-        glDeleteVertexArrays(1, &m_shadowGridVAO);
-        m_shadowGridVAO = 0;
-    }
-    if (m_shadowGridVBO != 0) {
-        glDeleteBuffers(1, &m_shadowGridVBO);
-        m_shadowGridVBO = 0;
-    }
-    if (m_shadowGridEBO != 0) {
-        glDeleteBuffers(1, &m_shadowGridEBO);
-        m_shadowGridEBO = 0;
+    m_terrainPatches.reset();
+    if (m_fullscreenVAO != 0) {
+        glDeleteVertexArrays(1, &m_fullscreenVAO);
+        m_fullscreenVAO = 0;
     }
 
     if (m_cubeVAO != 0) {
@@ -1173,63 +1152,6 @@ bool Scene_IC_Camp::shouldHeadlightsBeOn() const
     }
 }
 
-void Scene_IC_Camp::buildTerrainGrid(int resolution, GLuint& vao, GLuint& vbo, GLuint& ebo, GLuint& indexCount)
-{
-    const int W = resolution;
-    const int H = resolution;
-
-    std::vector<float> verts;
-    verts.reserve(W * H * 2);
-
-    for (int row = 0; row < H; ++row) {
-        for (int col = 0; col < W; ++col) {
-            float u = col / float(W - 1);
-            float v = row / float(H - 1);
-            
-            verts.push_back(u);
-            verts.push_back(v);
-        }
-    }
-
-    std::vector<unsigned int> indices;
-    indices.reserve((W - 1) * (H - 1) * 6);
-
-    for (int row = 0; row < H - 1; ++row) {
-        for (int col = 0; col < W - 1; ++col) {
-            unsigned int tl = row * W + col;
-            unsigned int tr = tl + 1;
-            unsigned int bl = tl + W;
-            unsigned int br = bl + 1;
-            
-            indices.push_back(tl);
-            indices.push_back(bl);
-            indices.push_back(tr);
-            indices.push_back(tr);
-            indices.push_back(bl);
-            indices.push_back(br);
-        }
-    }
-
-    indexCount = static_cast<GLuint>(indices.size());
-
-    glGenVertexArrays(1, &vao);
-    glGenBuffers(1, &vbo);
-    glGenBuffers(1, &ebo);
-
-    glBindVertexArray(vao);
-
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float), verts.data(), GL_STATIC_DRAW);
-
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
-
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-
-    glBindVertexArray(0);
-}
-
 void Scene_IC_Camp::buildVertexCube()
 {
     static const float cubeVerts[] = {
@@ -1588,11 +1510,9 @@ void Scene_IC_Camp::runShadowPass()
         glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
         
-        // The fine mesh matches the visible terrain exactly, so it cannot cause false shadows.
-        const bool fineMesh = cascade < NUM_FINE_SHADOW_CASCADES;
-        glBindVertexArray(fineMesh ? m_gridVAO : m_shadowGridVAO);
-        glDrawElements(GL_TRIANGLES, fineMesh ? m_gridIndexCount : m_shadowGridIndexCount, GL_UNSIGNED_INT, 0);
-        glBindVertexArray(0);
+        const int stride = cascade < NUM_FINE_SHADOW_CASCADES ? 1 : 2;
+        m_terrainPatches->select(*m_terrainStreamer, m_lightViewProjCascades[cascade], stride);
+        m_terrainPatches->draw();
 
         // --- 2. ORB SHADOWS ---
         if (cascade != NUM_CASCADES - 1)
@@ -1809,7 +1729,7 @@ void Scene_IC_Camp::runSSAOPass()
     glUniform1i(Uniforms::SSAO::SampleCount, static_cast<GLint>(m_sampleCount));
 
     // 3. Procedural Screen-Space Triangle Draw Call (Zero allocation overhead)
-    glBindVertexArray(m_gridVAO); // Reusing your existing valid VAO
+    glBindVertexArray(m_fullscreenVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
     
@@ -1839,7 +1759,7 @@ void Scene_IC_Camp::runSSAOBlurPass()
     glUniform1i(Uniforms::GBuffer::GDepthTex, 2);
 
     // 2. Procedural Fullscreen Draw Call (Zero allocation overhead)
-    glBindVertexArray(m_gridVAO); 
+    glBindVertexArray(m_fullscreenVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
@@ -2008,7 +1928,10 @@ void Scene_IC_Camp::runTerrainPass()
     constexpr float kTileWorldSize =
         WorldCoordinates::Square::kTexelSizeM * WorldCoordinates::Square::kTileResolution;
 
-    glBindVertexArray(m_gridVAO);
+    const glm::mat4 viewProj =
+        glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data()) *
+        glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
+    m_terrainPatches->select(*m_terrainStreamer, viewProj, 1);
 
     if (terrainDepthPrePass)
     {
@@ -2033,7 +1956,7 @@ void Scene_IC_Camp::runTerrainPass()
         glDepthMask(GL_TRUE);
         glDepthFunc(GL_LEQUAL);
 
-        glDrawElements(GL_TRIANGLES, m_gridIndexCount, GL_UNSIGNED_INT, 0);
+        m_terrainPatches->draw();
     }
 
     // =========================================================================
@@ -2085,7 +2008,7 @@ void Scene_IC_Camp::runTerrainPass()
     glDepthMask(terrainDepthPrePass ? GL_FALSE : GL_TRUE);
     glDepthFunc(GL_LEQUAL);
 
-    glDrawElements(GL_TRIANGLES, m_gridIndexCount, GL_UNSIGNED_INT, 0);
+    m_terrainPatches->draw();
 
     // =========================================================================
     // Cleanup / Restore Render State
@@ -2093,7 +2016,6 @@ void Scene_IC_Camp::runTerrainPass()
     glDepthMask(GL_TRUE);      // Restore default depth writing state
     glDepthFunc(GL_LEQUAL);    // Restore default depth test function
 
-    glBindVertexArray(0);
     // glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, 0); // Cleanup Unit 3
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
@@ -2176,7 +2098,7 @@ void Scene_IC_Camp::updateMinimapTexture()
     glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81, m_terrainStreamer->getActiveSliceUniforms().data());
 
     // Draw fullscreen triangle using the zero-attribute VAO trick
-    glBindVertexArray(m_gridVAO); 
+    glBindVertexArray(m_fullscreenVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
@@ -2416,7 +2338,7 @@ void Scene_IC_Camp::renderSky()
     glUniform1i(Uniforms::SkyShared::MoonTexture, 1);
 
     // 3. Procedural Draw Call
-    glBindVertexArray(m_gridVAO); 
+    glBindVertexArray(m_fullscreenVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 

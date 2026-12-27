@@ -19,7 +19,6 @@ uniform sampler2DArray u_terrainDiffuseArray;
 uniform sampler2DArray u_terrainNormalArray;
 
 in vec2 v_worldXZ;
-in vec2 v_normalXZ;
 in float v_worldY;
 
 layout(location = X) out vec4 outAlbedo;
@@ -54,9 +53,9 @@ struct MaterialSample {
 // ==============================================================================
 
 vec3 computeNormal() {
-    vec2 nxz = v_normalXZ;
-    float ny = sqrt(max(0.0, 1.0 - dot(nxz, nxz)));
-    return normalize(vec3(nxz.x, ny, nxz.y));
+    vec2 gridUV;
+    worldXZToGridUV(v_worldXZ, gridUV);
+    return terrainNormal(gridUV);
 }
 
 // ==============================================================================

@@ -58,4 +58,34 @@ int calculateTerrainSliceIndex(vec2 worldXZ, out vec2 texUV)
     return layer;
 }
 
+// -----------------------------------------------------------------------------
+// Terrain height at a full-grid UV, or 0 outside the grid and in unloaded tiles.
+// -----------------------------------------------------------------------------
+float terrainHeight(vec2 gridUV)
+{
+    if (any(lessThan(gridUV, vec2(0.0))) || any(greaterThanEqual(gridUV, vec2(0.99999))))
+    {
+        return 0.0;
+    }
+
+    int layer; vec2 texUV;
+    resolveTileSample(gridUV, layer, texUV);
+    if (u_terrainSliceValid[layer] == 0) return 0.0;
+    return textureLod(u_terrainHeightArray, vec3(texUV, float(layer)), 0.0).r;
+}
+
+// -----------------------------------------------------------------------------
+// Surface normal from the height data, so lighting does not depend on the mesh.
+// -----------------------------------------------------------------------------
+vec3 terrainNormal(vec2 gridUV)
+{
+    float hL = terrainHeight(gridUV + vec2(-kGridTexelSize.x, 0.0));
+    float hR = terrainHeight(gridUV + vec2( kGridTexelSize.x, 0.0));
+    float hD = terrainHeight(gridUV + vec2(0.0, -kGridTexelSize.y));
+    float hU = terrainHeight(gridUV + vec2(0.0,  kGridTexelSize.y));
+
+    float texelWorldSize = u_terrainTileWorldSize / float(kTileResolution);
+    return normalize(vec3(hL - hR, 2.0 * texelWorldSize, hD - hU));
+}
+
 #endif // COMMON_TERRAIN_GLSL

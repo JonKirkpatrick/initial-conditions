@@ -11,6 +11,7 @@
 #include <GL/glew.h>
 #include "scenes/Scene.h"
 #include "renderer/OrbInstanceBuffer.h"
+#include "renderer/TerrainPatches.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
 #include "environment/Topography.h"
@@ -170,14 +171,8 @@ protected:
     GLuint              m_oceanIndexCount                           = 0;    ///< Total index count for rendering ocean grid mesh.
 
     // terrain pipeline
-    GLuint              m_gridVAO                                   = 0;    ///< Terrain mesh vertex array object.
-    GLuint              m_gridVBO                                   = 0;    ///< Terrain mesh vertex buffer object.
-    GLuint              m_gridEBO                                   = 0;    ///< Terrain mesh element index buffer object.
-    GLuint              m_gridIndexCount                            = 0;    ///< Total index count for terrain rendering.
-    GLuint              m_shadowGridVAO                             = 0;    ///< Coarser terrain mesh for shadow cascades.
-    GLuint              m_shadowGridVBO                             = 0;    ///< Vertex buffer for the shadow terrain mesh.
-    GLuint              m_shadowGridEBO                             = 0;    ///< Index buffer for the shadow terrain mesh.
-    GLuint              m_shadowGridIndexCount                      = 0;    ///< Index count for the shadow terrain mesh.
+    std::unique_ptr<TerrainPatches> m_terrainPatches;                       ///< Terrain mesh, drawn as patches.
+    GLuint              m_fullscreenVAO                             = 0;    ///< Empty vertex array for full-screen passes that need no vertex data.
 
     // sphere impostor pipeline
     GLuint              m_cubeVAO                                   = 0;    ///< Impostor cube vertex array object.
@@ -227,7 +222,7 @@ protected:
     GLuint                  m_shadowDepthTexArray                   = 0;     ///< 2D Texture Array (`GL_TEXTURE_2D_ARRAY`) for CSM cascade depth maps.
     unsigned int            m_shadowMapSize                         = 2048;  ///< Resolution dimension per cascade shadow slice.
     static constexpr int    NUM_CASCADES                            = 5;     ///< Total number of active shadow map cascades.
-    static constexpr int    NUM_FINE_SHADOW_CASCADES                = 0;     ///< Nearest cascades drawn with the full-resolution terrain mesh. Raise if terrain shows false shadows up close.
+    static constexpr int    NUM_FINE_SHADOW_CASCADES                = 0;     ///< Nearest cascades drawn with full-detail terrain, the rest at half. Raise if terrain shows false shadows up close.
 
     float                   m_cascadeSplits[NUM_CASCADES] = {};              ///< Calculated view-space split distance thresholds.
     glm::mat4               m_lightViewProjCascades[NUM_CASCADES]   = {};    ///< Light View-Projection matrices per shadow cascade.
@@ -351,9 +346,6 @@ protected:
 
     /** @brief Constructs HUD layout components. */
     void buildHud();
-
-    /** @brief Builds terrain grid rendering buffers and geometry layout. */
-    void buildTerrainGrid(int resolution, GLuint& vao, GLuint& vbo, GLuint& ebo, GLuint& indexCount);
 
     /** @brief Builds unit vertex cube geometry for sphere impostors. */
     void buildVertexCube();

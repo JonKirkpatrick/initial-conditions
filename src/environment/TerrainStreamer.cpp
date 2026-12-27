@@ -74,6 +74,7 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
     m_tileStorage.assign(floatsPerTile * slotCount, 0.0f);
     m_roadStorage.assign(floatsPerTile * slotCount, 1.0f);
 
+    m_slotHeightRanges.assign(slotCount, TileHeightRanges{});
     m_slotWorldCoord.assign(slotCount, TileCoord{});
     m_slotValid.assign(slotCount, false);
 
@@ -338,6 +339,7 @@ void TerrainStreamer::workerThreadMain()
                                            request.coord,
                                            result.heightBuffer.data(),
                                            result.roadBuffer.data());
+        result.heightRanges = computeHeightRanges(result.heightBuffer.data());
 
         {
             std::lock_guard<std::mutex> lock(m_completionQueueMutex);
@@ -372,6 +374,7 @@ void TerrainStreamer::drainCompletionQueue()
         std::memcpy(slotData(result.slotIndex), result.heightBuffer.data(), bytesPerTile);
         std::memcpy(slotRoadData(result.slotIndex), result.roadBuffer.data(), bytesPerTile);
 
+        m_slotHeightRanges[result.slotIndex] = result.heightRanges;
         m_slotWorldCoord[result.slotIndex] = result.coord;
         m_slotValid[result.slotIndex]      = result.success;
 
@@ -575,6 +578,47 @@ GLuint TerrainStreamer::getOrUploadRoadArrayTexture()
 
     m_roadSubgridDirty = false;
     return m_roadArrayTexture;
+}
+
+TerrainStreamer::TileHeightRanges TerrainStreamer::computeHeightRanges(const float* heights)
+{
+    using namespace WorldCoordinates::Square;
+    constexpr int kTexSide      = kTileResolution + kApronTexels;
+    constexpr int kSectionTexels = kTileResolution / kHeightRangesPerTile;
+
+    TileHeightRanges ranges{};
+    for (int i = 0; i < static_cast<int>(ranges.size()); ++i)
+    {
+        const int firstRow = (i / kHeightRangesPerTile) * kSectionTexels;
+        const int firstCol = (i % kHeightRangesPerTile) * kSectionTexels;
+
+        HeightRange& range = ranges[i];
+        range.min = range.max = heights[firstRow * kTexSide + firstCol];
+        for (int row = firstRow; row <= firstRow + kSectionTexels; ++row)
+        {
+            const float* begin = heights + row * kTexSide + firstCol;
+            const auto [low, high] = std::minmax_element(begin, begin + kSectionTexels + 1);
+            range.min = std::min(range.min, *low);
+            range.max = std::max(range.max, *high);
+        }
+    }
+    return ranges;
+}
+
+TerrainStreamer::HeightRange TerrainStreamer::getVisibleHeightRange(int row, int col) const
+{
+    using namespace WorldCoordinates::Square;
+    constexpr int kHalfVisible = kVisibleGridDim / 2;
+
+    const TileCoord coord{ m_centerTileCoord.row - kHalfVisible + row / kHeightRangesPerTile,
+                           m_centerTileCoord.col - kHalfVisible + col / kHeightRangesPerTile };
+    const int slot = slotIndexForTile(coord);
+    if (!m_slotValid[slot] || m_slotWorldCoord[slot] != coord)
+    {
+        return {};
+    }
+    return m_slotHeightRanges[slot][(row % kHeightRangesPerTile) * kHeightRangesPerTile
+                                    + col % kHeightRangesPerTile];
 }
 
 sf::Vector2f TerrainStreamer::getVisibleGridWorldOrigin() const

@@ -50,7 +50,8 @@
         ],
         "Terrain": 
         [
-            { "glsl":           "a_uv",         "location": 0 },
+            { "glsl":           "a_patchVertex", "location": 0 },
+            { "glsl":           "a_patch",      "location": 1 },
 
             { "glsl":           "outAlbedo",    "location": 0 },
             { "glsl":           "outNormal",    "location": 1 },
@@ -68,7 +69,8 @@
         ],
         "PaperTerrain": 
         [
-            { "glsl":           "a_uv",         "location": 0 },
+            { "glsl":           "a_patchVertex", "location": 0 },
+            { "glsl":           "a_patch",      "location": 1 },
 
             { "glsl":           "outAlbedo",    "location": 0 },
             { "glsl":           "outNormal",    "location": 1 },
@@ -86,7 +88,8 @@
         ],
         "TerrainShadow": 
         [
-            { "glsl":           "a_uv",         "location": 0 },
+            { "glsl":           "a_patchVertex", "location": 0 },
+            { "glsl":           "a_patch",      "location": 1 },
 
             { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
@@ -159,7 +162,8 @@
         ],
         "Sky": [],
         "TerrainDepth": [
-            { "glsl":           "a_uv",         "location": 0 }
+            { "glsl":           "a_patchVertex", "location": 0 },
+            { "glsl":           "a_patch",      "location": 1 }
         ]
     }
 }

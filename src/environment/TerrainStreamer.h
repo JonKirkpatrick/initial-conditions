@@ -207,6 +207,20 @@ public:
      */
     GLuint getOrUploadRoadArrayTexture();
 
+    /// @brief Lowest and highest terrain height within an area, in meters.
+    struct HeightRange
+    {
+        float min = 0.0f;
+        float max = 0.0f;
+    };
+
+    /// Height ranges kept along each side of a tile.
+    static constexpr int kHeightRangesPerTile = 4;
+
+    /// @brief Get the height range of one tile section, by its row and column in the
+    ///        visible grid. Returns 0 to 0 if the tile is not loaded.
+    HeightRange getVisibleHeightRange(int row, int col) const;
+
     /// @brief Get the world-space origin (in meters) of the visible tile grid.
     sf::Vector2f getVisibleGridWorldOrigin() const;
 
@@ -260,6 +274,12 @@ private:
     /// @brief Recompute m_activeSliceUniforms from the current slot validity state.
     void refreshActiveSliceUniforms();
 
+    /// Height ranges of one tile in row-major order.
+    using TileHeightRanges = std::array<HeightRange, kHeightRangesPerTile * kHeightRangesPerTile>;
+
+    /// @brief Find the height ranges of a tile, including the edges it shares with neighbors.
+    static TileHeightRanges computeHeightRanges(const float* heights);
+
     /// @brief A single pending tile-load request handed to the worker thread.
     struct LoadRequest  
     { 
@@ -280,6 +300,8 @@ private:
         bool success;
         /// Freshly loaded heightfield samples for this tile.
         std::vector<float> heightBuffer;
+        /// Height ranges of heightBuffer.
+        TileHeightRanges heightRanges{};
         /// Freshly loaded road-SDF samples for this tile.
         std::vector<float> roadBuffer;
     };
@@ -333,6 +355,8 @@ private:
     std::vector<float>     m_tileStorage;
     /// Flat storage for all slots' road-SDF data (tileAllocFloatCount() floats per slot).
     std::vector<float>     m_roadStorage;
+    /// Height ranges of each slot's tile.
+    std::vector<TileHeightRanges> m_slotHeightRanges;
     /// Absolute tile coordinate currently occupying each slot.
     std::vector<TileCoord> m_slotWorldCoord;
     /// Whether each slot's data is currently loaded and up to date.
