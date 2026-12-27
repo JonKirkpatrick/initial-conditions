@@ -1,6 +1,7 @@
 #version 410 core
 #include "ubos/camera.glsl"
 #include "common/gBuffer.glsl"
+#include "common/optics.glsl"
 
 out float FragColor;
 in vec2 v_uv;
@@ -13,8 +14,7 @@ uniform sampler2D u_ssaoInput;
 // Linearize the raw depth so we are working with actual world units (meters)
 float getLinearDepth(vec2 uv) {
     float depth = texture(u_gDepth, uv).r;
-    float zNDC = depth * 2.0 - 1.0; 
-    return (2.0 * u_nearPlane * u_farPlane) / (u_farPlane + u_nearPlane - zNDC * (u_farPlane - u_nearPlane));
+    return linearizeDepth(depth, u_nearPlane, u_farPlane);
 }
 
 void main() {

@@ -6,6 +6,7 @@
 #include "ubos/orbFancy.glsl"
 #include "orb/orbFancyCompound.glsl"
 #include "ubos/camera.glsl"
+#include "common/optics.glsl"
 
 flat in OrbData v_orb;
 
@@ -96,7 +97,6 @@ void main()
     FancyHit hit   = intersectOrbFancy(local, shape);
     if (hit.type == FANCY_NONE) discard;
 
-    vec3  worldPos  = ray.origin + hit.t * ray.dir;
     vec3  bodyScale = shape.bodyScaleAndEyeRadius.xyz;
     vec3  viewLocal = -normalize(local.dir);
 
@@ -167,8 +167,7 @@ void main()
     }
 
     // The surface is ray cast rather than a mesh, so depth has to be written explicitly
-    vec4 clipPos  = u_viewProj * vec4(worldPos, 1.0);
-    gl_FragDepth  = (clipPos.z / clipPos.w) * 0.5 + 0.5;
+    gl_FragDepth  = depthFromViewDistance(hit.t * dot(ray.dir, u_cameraForward), u_proj);
 
     outAlbedo     = vec4(albedo, 1.0);
     outNormal     = vec4(normalize(basis * normal), 1.0);

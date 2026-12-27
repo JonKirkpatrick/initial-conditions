@@ -1,6 +1,7 @@
 #version 410 core
 #include "ubos/camera.glsl"
 #include "common/gBuffer.glsl"
+#include "common/optics.glsl"
 
 out float FragColor;
 in vec2 v_uv;
@@ -23,8 +24,7 @@ vec3 getPositionInViewSpace(vec2 uv) {
     float depth = texture(u_gDepth, uv).r;
     
     // 1. Get standard linear view-space depth (Z)
-    float zNDC = depth * 2.0 - 1.0; 
-    float linearDepth = (2.0 * u_nearPlane * u_farPlane) / (u_farPlane + u_nearPlane - zNDC * (u_farPlane - u_nearPlane));
+    float linearDepth = linearizeDepth(depth, u_nearPlane, u_farPlane);
     
     // 2. Reconstruct X and Y directly from the Projection Matrix components
     // This turns screen UVs into a pristine View-Space Ray completely independent of world rotation!

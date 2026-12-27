@@ -5,6 +5,7 @@
 #include "ubos/species.glsl"
 #include "orb/orbCompound.glsl"
 #include "ubos/camera.glsl"
+#include "common/optics.glsl"
 
 // ==============================================================================
 // == Varyings ===================================================================
@@ -363,9 +364,7 @@ void main()
     MaterialSample mat  = resolveMaterial(geo, orb);
 
     // Since this is a ray cast sphere and not a proper mesh, the depth buffer write needs to be explicit.
-    vec4 clipPos        = u_viewProj * vec4(geo.pos, 1.0);
-    float ndcZ          = clipPos.z / clipPos.w;
-    gl_FragDepth        = ndcZ * 0.5 + 0.5;
+    gl_FragDepth        = depthFromViewDistance(geo.depth * dot(ray.dir, u_cameraForward), u_proj);
 
     outAlbedo           = vec4(mat.albedo, 1.0);
     outNormal           = vec4(geo.normal, 1.0);
