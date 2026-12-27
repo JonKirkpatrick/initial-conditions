@@ -11,6 +11,7 @@
 #include <GL/glew.h>
 #include "scenes/Scene.h"
 #include "renderer/Clouds.h"
+#include "renderer/SeaPatches.h"
 #include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
 #include "renderer/OrbInstanceBuffer.h"
@@ -139,8 +140,6 @@ protected:
     // Ocean
     // =========================================================================
 
-    float               m_oceanSize                                 = 10000.0f; ///< Total side length scale for ocean mesh plane.
-    float               m_oceanResolution                           = 200.0f;   ///< Grid resolution step count for ocean mesh generation.
     float               m_seaLevel                                  = 4.5f;     ///< World height elevation defining sea level plane.
 
     // =========================================================================
@@ -188,10 +187,7 @@ protected:
     unsigned int        m_minimapTextureSize                        = 256;  ///< Resolution dimension for minimap texture.
 
     // ocean pipeline
-    GLuint              m_oceanVAO                                  = 0;    ///< Ocean vertex array object.
-    GLuint              m_oceanVBO                                  = 0;    ///< Ocean vertex buffer object.
-    GLuint              m_oceanEBO                                  = 0;    ///< Ocean element index buffer object.
-    GLuint              m_oceanIndexCount                           = 0;    ///< Total index count for rendering ocean grid mesh.
+    std::unique_ptr<SeaPatches>   m_seaPatches;                         ///< Mesh of the sea around the camera.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
     // terrain pipeline
@@ -481,17 +477,6 @@ protected:
 
     /** @brief Builds unit vertex cube geometry for sphere impostors. */
     void buildVertexCube();
-
-    /**
-     * @brief Generates procedural ocean surface grid mesh geometry.
-     * @param size Grid side length in world space units.
-     * @param resolution Grid division resolution count.
-     * @param[out] vao Destination VAO handle.
-     * @param[out] vbo Destination VBO handle.
-     * @param[out] ebo Destination EBO handle.
-     * @param[out] indexCount Destination total element index count.
-     */
-    void generateOceanMesh(float size, int resolution, unsigned int& vao, unsigned int& vbo, unsigned int& ebo, unsigned int& indexCount);
 
     /** @brief Loads and uploads sky cubemap textures to OpenGL context. */
     void initializeSkyCubemap();

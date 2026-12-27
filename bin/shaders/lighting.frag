@@ -32,6 +32,9 @@ void main()
         discard; 
     }
 
+    // Leaves the depth of the land in the window, so that the sea behind it is skipped
+    gl_FragDepth = depth;
+
     // Unpack surface properties from G-Buffer
     vec4 albedoSample  = texture(u_gAlbedo, v_uv);
     vec3 normal        = normalize(texture(u_gNormal, v_uv).xyz);

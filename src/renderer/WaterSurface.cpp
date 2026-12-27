@@ -9,9 +9,50 @@
 #include <random>
 #include <vector>
 
+namespace {
+
+constexpr double GRAVITY = 9.81;
+constexpr double CIRCLE  = 6.283185307179586;
+
+/// Always gives the same numbers, so that every machine has the same sea.
+double randomShare(int i, int seed)
+{
+    const double x = std::sin(i * 127.1 + seed * 311.7) * 43758.5453;
+    return x - std::floor(x);
+}
+
+glm::dvec2 turned(const glm::dvec2& v, double angle)
+{
+    const double s = std::sin(angle), c = std::cos(angle);
+    return { v.x * c - v.y * s, v.x * s + v.y * c };
+}
+
+/// Round cells packed together: distance to the edge between them, 0 on it. Repeats after `cells`.
+float cellEdge(float x, float y, int cells, int seed)
+{
+    x *= cells;
+    y *= cells;
+    const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
+    float nearest = 9.0f, second = 9.0f;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx)
+        {
+            const int   id = ((cy + dy + cells) % cells) * cells + (cx + dx + cells) % cells;
+            const float px = cx + dx + static_cast<float>(randomShare(id, seed));
+            const float py = cy + dy + static_cast<float>(randomShare(id, seed + 1));
+            const float d  = std::hypot(px - x, py - y);
+            if (d < nearest) { second = nearest; nearest = d; }
+            else second = std::min(second, d);
+        }
+    return second - nearest;
+}
+
+} // namespace
+
 WaterSurface::WaterSurface()
     : m_skyMapProgram(Assets::Instance().getGLProgram("SkyMap"))
 {
+    for (int i = 0; i < WAVES; ++i) m_waves[i].phase = CIRCLE * randomShare(i, 9);
     makeRipples();
     makeSkyMap();
 }
@@ -25,7 +66,7 @@ WaterSurface::~WaterSurface()
 
 void WaterSurface::makeRipples()
 {
-    constexpr int   WAVES  = 72;
+    constexpr int   COUNT  = 72;
     constexpr float CIRCLE = 6.2831853f;
 
     // Each wave fits the tile a whole number of times. They run roughly along x, within about 60
@@ -35,7 +76,7 @@ void WaterSurface::makeRipples()
     const auto share = [&random] { return static_cast<float>(random() >> 8) / 16777216.0f; };
 
     std::vector<Ripple> ripples;
-    while (ripples.size() < WAVES)
+    while (ripples.size() < COUNT)
     {
         const float count   = 3.0f * std::pow(12.0f, share()); // 3 to 36 to a tile
         const float heading = (share() + share() - 1.0f) * 1.1f;
@@ -44,7 +85,7 @@ void WaterSurface::makeRipples()
         const float length  = std::hypot(static_cast<float>(x), static_cast<float>(y));
 
         // Together their slopes have a mean square of 1
-        const float slope = std::sqrt(2.0f / WAVES);
+        const float slope = std::sqrt(2.0f / COUNT);
         ripples.push_back({ x, y, slope * x / length, slope * y / length, CIRCLE * share() });
     }
 
@@ -65,7 +106,11 @@ void WaterSurface::makeRipples()
             pixel[0] = slopeX;
             pixel[1] = slopeY;
             pixel[2] = slopeX * slopeX + slopeY * slopeY;
-            pixel[3] = 1.0f;
+
+            // Foam is a lace of bubbles, thickest along the edges between them
+            const float u = (x + 0.5f) / RIPPLES_SIZE, v = (y + 0.5f) / RIPPLES_SIZE;
+            const float lace = 0.6f * cellEdge(u, v, 9, 3) + 0.4f * cellEdge(u, v, 23, 5);
+            pixel[3] = std::clamp(1.0f - 1.6f * lace, 0.0f, 1.0f);
         }
 
     glGenTextures(1, &m_ripples);
@@ -108,6 +153,75 @@ void WaterSurface::makeSkyMap()
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSpeed, const glm::vec2& cameraXZ)
+{
+    // 1. The wind that the sea feels follows the real one after a few seconds
+    constexpr float CALM = 0.05f; // Keeps its direction meaningful without wind
+    const float     length = glm::length(windDirection);
+    const glm::vec2 wind   = (length > 0.001f ? windDirection / length : glm::vec2(1.0f, 0.0f)) * std::max(windSpeed, CALM);
+    m_wind    = m_started ? glm::mix(wind, m_wind, std::exp(-dt / 4.0f)) : wind;
+    m_started = true;
+
+    const double     speed   = std::max(glm::length(m_wind), 0.01f);
+    const glm::dvec2 heading = glm::dvec2(m_wind) / speed;
+
+    // 2. Count from the camera from now on
+    const glm::dvec2 moved = glm::dvec2(cameraXZ) - glm::dvec2(m_origin);
+    m_origin = cameraXZ;
+    for (Wave& wave : m_waves) wave.phase += glm::dot(wave.vector, moved);
+    for (Layer& layer : m_layers)
+        layer.offset += glm::dvec2(glm::dot(moved, layer.across), glm::dot(moved, glm::dvec2(-layer.across.y, layer.across.x)));
+
+    // 3. Swell comes in from the open Atlantic, whatever the wind does here
+    const auto setWave = [&](Wave& wave, const glm::dvec2& direction, double waveLength, double height) {
+        const double k = CIRCLE / waveLength;
+        wave.vector = direction * k;
+        wave.height = height;
+        wave.phase  = std::fmod(wave.phase - std::sqrt(GRAVITY * k) * dt, CIRCLE); // Long waves are faster
+    };
+    const glm::dvec2 swell(-0.94, 0.34);
+    setWave(m_waves[0], swell, 67.0, 0.24);
+    setWave(m_waves[1], turned(swell, 0.35), 43.0, 0.13);
+
+    // 4. Waves that the wind has raised here, each standing for a band of the Pierson-Moskowitz
+    // spectrum of a sea that has settled down to this wind
+    constexpr double LONGEST = 95.0, SHORTEST = 1.9;
+    constexpr int    BANDS   = WAVES - SWELLS;
+    const double     ratio   = std::pow(SHORTEST / LONGEST, 1.0 / BANDS);
+    const double     peak    = 0.855 * GRAVITY / speed;
+    double           slopes  = 0.0; // Mean square, of all of them
+    for (int i = 0; i < BANDS; ++i)
+    {
+        const double longer     = LONGEST * std::pow(ratio, i);
+        const double waveLength = longer * std::pow(ratio, 0.25 + 0.5 * randomShare(i, 1));
+        const double low        = std::sqrt(GRAVITY * CIRCLE / longer);
+        const double high       = std::sqrt(GRAVITY * CIRCLE / (longer * ratio));
+        const double omega      = std::sqrt(GRAVITY * CIRCLE / waveLength);
+        const double energy     = 0.0081 * GRAVITY * GRAVITY / std::pow(omega, 5.0) * std::exp(-1.25 * std::pow(peak / omega, 4.0));
+        const double height     = std::sqrt(2.0 * energy * (high - low));
+
+        // Short waves stray further from the wind than long ones
+        const double stray = (2.0 * randomShare(i, 2) - 1.0) * (0.35 + 0.65 * i / BANDS);
+        setWave(m_waves[SWELLS + i], turned(heading, stray), waveLength, height);
+        slopes += 0.5 * std::pow(height * CIRCLE / waveLength, 2.0);
+    }
+
+    // 5. Ripples make up for the rest of the slopes. Measured at sea, their mean square grows evenly
+    // with the wind
+    m_rippleStrength = static_cast<float>(std::sqrt(std::max(0.0005 + 0.005 * speed - slopes, 0.0004) / LAYERS));
+    m_whitecaps      = glm::smoothstep(3.5f, 9.0f, static_cast<float>(speed));
+
+    constexpr double TILES[LAYERS]  = { 31.0, 11.3, 3.7 };
+    constexpr double ANGLES[LAYERS] = { 0.25, -0.45, 0.10 };
+    for (int i = 0; i < LAYERS; ++i)
+    {
+        const double pace = std::sqrt(GRAVITY * TILES[i] / 8.0 / CIRCLE); // Most of their waves are 1/8 of a tile
+        m_layers[i].across    = turned(heading, ANGLES[i]) / TILES[i];
+        m_layers[i].offset.x -= pace * dt / TILES[i];
+        m_layers[i].offset   -= glm::floor(m_layers[i].offset);
+    }
+}
+
 void WaterSurface::beginSkyMap()
 {
     glBindFramebuffer(GL_FRAMEBUFFER, m_skyMapFBO);
@@ -133,4 +247,16 @@ void WaterSurface::bind(int skyMapUnit, int ripplesUnit) const
     glActiveTexture(GL_TEXTURE0 + ripplesUnit);
     glBindTexture(GL_TEXTURE_2D, m_ripples);
     glUniform1i(Uniforms::Ocean::Ripples, ripplesUnit);
+
+    std::array<glm::vec4, WAVES>  waves;
+    std::array<glm::vec4, LAYERS> layers;
+    std::transform(m_waves.begin(), m_waves.end(), waves.begin(),
+                   [](const Wave& wave) { return glm::vec4(glm::dvec4(wave.vector, wave.height, wave.phase)); });
+    std::transform(m_layers.begin(), m_layers.end(), layers.begin(),
+                   [](const Layer& layer) { return glm::vec4(glm::dvec4(layer.across, layer.offset)); });
+    glUniform4fv(Uniforms::Ocean::Waves, WAVES, &waves[0].x);
+    glUniform4fv(Uniforms::Ocean::RippleLayers, LAYERS, &layers[0].x);
+    glUniform2f(Uniforms::Ocean::WaveOrigin, m_origin.x, m_origin.y);
+    glUniform1f(Uniforms::Ocean::RippleStrength, m_rippleStrength);
+    glUniform1f(Uniforms::Ocean::Whitecaps, m_whitecaps);
 }

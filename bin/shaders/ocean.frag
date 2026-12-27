@@ -6,57 +6,82 @@
 #include "common/celestial.glsl"
 #include "common/shadows.glsl"
 #include "common/clouds.glsl"
+#include "common/terrain.glsl"
 #include "common/water.glsl"
 #include "common/optics.glsl"
 #include "common/fog.glsl"
 #include "common/gBuffer.glsl"
 
 in vec3 FragPos;
+in vec2 v_restXZ; // Where this bit of water would be without waves
 
 out vec4 FragColor;
 
 uniform vec3      u_nightAmbientFloor;
-uniform float     u_time;
 uniform sampler2D u_skyMap;  // See common/water.glsl
-uniform sampler2D u_ripples; // RG: slope of small waves that run along x, B: slope squared
+uniform sampler2D u_ripples; // RG: slope of small waves that run along x, B: slope squared, A: lace of foam
+uniform vec4      u_rippleLayers[3]; // xy = heading divided by tile size, zw = offset at u_waveOrigin
+uniform float     u_rippleStrength;
+uniform float     u_whitecaps;       // 0 in light wind, 1 in strong wind
 
 // ================== SURFACE ==================
 
 struct Surface {
     vec2  slope;     // Rise per metre along x and z
     float roughness; // Mean square of the slopes too small to see here
+    float squeeze;   // How far crests bunch up: 0 on flat water, 1 where they would fold over
 };
-
-void addRipples(inout Surface surface, vec2 xz, float tile, float angle, float strength)
-{
-    vec2  heading = turned(windHeading(), angle);
-    float speed   = 0.5 * sqrt(9.81 * tile / 8.0 / 6.2831853); // Most of their waves are 1/8 of a tile
-    vec2  place   = vec2(dot(xz, heading) - speed * u_time, dot(xz, vec2(-heading.y, heading.x))) / tile;
-
-    vec3 ripples = texture(u_ripples, place).rgb;
-    surface.slope     += strength * (heading * ripples.x + vec2(-heading.y, heading.x) * ripples.y);
-    surface.roughness += strength * strength * max(ripples.z - dot(ripples.xy, ripples.xy), 0.0);
-}
 
 // What is too fine for the pixel turns from slope into roughness, so that far water shimmers less
 // and reflects a wider part of the sky
-Surface seaSurface(vec2 xz)
+Surface seaSurface(vec2 xz, float shelter)
 {
-    Surface surface = Surface(vec2(0.0), 0.0004);
+    Surface surface = Surface(vec2(0.0), 0.0004, 0.0);
+    vec2 acrossPixel = dFdx(xz), downPixel = dFdy(xz);
     for (int i = 0; i < WAVES; ++i) {
-        Wave  wave   = seaWave(i);
-        float across = fwidth(dot(wave.direction, xz)) / wave.waveLength; // Waves per pixel
-        float seen   = 1.0 - smoothstep(0.12, 0.5, across);
-        surface.slope     += wave.direction * wave.steepness * cos(wavePhase(wave, xz, u_time)) * seen;
-        surface.roughness += 0.5 * wave.steepness * wave.steepness * (1.0 - seen * seen);
-    }
+        vec2  wave      = u_waves[i].xy;
+        float k         = length(wave);
+        float steepness = u_waves[i].z * k * shelter;
+        float perPixel  = (abs(dot(wave, acrossPixel)) + abs(dot(wave, downPixel))) / 6.2831853;
+        float seen      = 1.0 - smoothstep(0.12, 0.5, perPixel);
+        surface.roughness += 0.5 * steepness * steepness * (1.0 - seen * seen);
+        if (seen <= 0.0) continue;
 
-    // Measured at sea, the mean square slope grows evenly with the wind
-    float strength = sqrt((0.0005 + 0.005 * u_windSpeed) / 3.0);
-    addRipples(surface, xz, 31.0,  0.25, strength);
-    addRipples(surface, xz, 11.3, -0.45, strength);
-    addRipples(surface, xz,  3.7,  0.10, strength);
+        float phase      = wavePhase(i, xz);
+        surface.slope   += wave / k * steepness * cos(phase) * seen;
+        surface.squeeze += steepness * sin(phase) * seen;
+    }
+    surface.slope /= max(1.0 - surface.squeeze, 0.3);
+
+    for (int i = 0; i < 3; ++i) {
+        vec2 across  = u_rippleLayers[i].xy;
+        vec2 place   = xz - u_waveOrigin;
+        place        = vec2(dot(place, across), dot(place, vec2(-across.y, across.x))) + u_rippleLayers[i].zw;
+        vec3 ripples = texture(u_ripples, place).rgb;
+
+        vec2 heading = normalize(across);
+        surface.slope     += u_rippleStrength * (heading * ripples.x + vec2(-heading.y, heading.x) * ripples.y);
+        surface.roughness += u_rippleStrength * u_rippleStrength * max(ripples.z - dot(ripples.xy, ripples.xy), 0.0);
+    }
     return surface;
+}
+
+// Share of the water that foam covers: where crests spill over in strong wind, and where waves
+// reach the shore
+float foamCover(Surface surface, float bed)
+{
+    float crest = FragPos.y - u_seaLevel;
+    float depth = max(FragPos.y - bed, 0.0);
+
+    float whitecaps = smoothstep(0.10, 0.34, surface.squeeze) * u_whitecaps;
+    float breaking  = smoothstep(0.15, 0.6, crest / max(depth, 0.15)) * (1.0 - smoothstep(1.5, 3.5, depth));
+    float edge      = mix(0.35, 0.75, smoothstep(-0.12, 0.15, crest)) * (1.0 - smoothstep(0.1, 0.7, depth));
+    float amount    = clamp(max(whitecaps, max(breaking, edge)), 0.0, 1.0);
+    if (amount <= 0.0) return 0.0;
+
+    // The lace moves along with the water. It fills in as foam gets thicker
+    float lace = 0.6 * texture(u_ripples, v_restXZ / 5.3).a + 0.4 * texture(u_ripples, v_restXZ.yx / 1.9).a;
+    return smoothstep(1.0 - amount, 1.35 - amount, lace) * min(amount * 2.0, 1.0);
 }
 
 // ================== REFLECTION ==================
@@ -80,8 +105,7 @@ vec4 reflectSky(Surface surface, vec3 viewDir)
     for (int i = 0; i < 4; ++i) {
         vec2  slope  = surface.slope - towards * spread * OFFSET[i];
         vec3  normal = normalize(vec3(-slope.x, 1.0, -slope.y));
-        float facing = dot(normal, viewDir);
-        if (facing <= 0.0) continue; // Hidden behind the wave's own crest
+        float facing = max(dot(normal, viewDir), 0.02); // Some lie behind the wave's own crest
 
         vec3 direction = reflect(-viewDir, normal);
         direction.y    = abs(direction.y); // Bounces off the next wave
@@ -107,14 +131,10 @@ float glitter(Surface surface, vec3 viewDir, vec3 lightDir)
 
 void main()
 {
-    // 1. Manual depth discard check
+    // 1. Depth of what lies behind the water. Water behind land never gets here
     vec2 screenUV = gl_FragCoord.xy / u_viewportSize;
     float terrainDepth = texture(u_gDepth, screenUV).r;
     float waterDepth = gl_FragCoord.z;
-    if (terrainDepth + 0.00001 < waterDepth) 
-    {
-        discard;
-    }
 
     // 2. Thickness & Shoreline Fade
     float terrainLinear   = linearizeDepth(terrainDepth, u_nearPlane, u_farPlane);
@@ -127,7 +147,8 @@ void main()
     float sunElevation     = sunElevationDegrees(sunDirNorm);
 
     vec3 viewDir     = normalize(u_cameraPos - FragPos);
-    Surface surface  = seaSurface(FragPos.xz);
+    float restDepth  = seaDepth(v_restXZ);
+    Surface surface  = seaSurface(v_restXZ, shoreShelter(restDepth));
     vec3 norm        = normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
 
     DayNightFactors factors = computeDayNightFactors(sunElevation);
@@ -150,6 +171,10 @@ void main()
     float sunlight           = shadowContribution * cloudShadow(FragPos, sunDirNorm);
     vec3 diffuseLight        = u_sunColor.rgb * sunLambert * waterAlbedo * sunlight * dayLightingFactor;
 
+    // Low sun shines through the crests of waves in front of it
+    float throughCrest = max(FragPos.y - u_seaLevel + 0.2, 0.0) * pow(max(dot(-viewDir, sunDirNorm), 0.0), 3.0);
+    diffuseLight      += u_sunColor.rgb * vec3(0.01, 0.16, 0.14) * min(throughCrest, 1.0) * sunlight * dayLightingFactor;
+
     // 5. Sky Reflection. Land that shades the water also hides some of the sky from it
     vec4 reflection = reflectSky(surface, viewDir);
     reflection.rgb *= mix(0.6, 1.0, shadowContribution);
@@ -161,6 +186,12 @@ void main()
     vec3 sparkle     = light.direct * 3.0 * glitter(surface, viewDir, light.direction)
                      * reaches * smoothstep(-0.02, 0.04, light.direction.y);
     finalColor      += min(sparkle, vec3(1.5));
+
+    // 7. Foam
+    float foam      = foamCover(surface, restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0);
+    float foamSun   = max(dot(normalize(vec3(-surface.slope.x, 2.0, -surface.slope.y)), sunDirNorm), 0.0);
+    vec3  foamLight = skyAmbient * 1.5 + u_sunColor.rgb * foamSun * sunlight * dayLightingFactor;
+    finalColor      = mix(finalColor, vec3(0.80, 0.85, 0.88) * foamLight, foam);
 
     // 8. Exponential Height Fog Pass
     vec3 rayDir               = normalize(FragPos - u_cameraPos);
@@ -177,7 +208,8 @@ void main()
     vec3 fogColor   = cloudyFog(mix(u_fogColorNight.rgb, u_fogColorDay.rgb, dayLightingFactor));
     finalColor      = mix(finalColor, fogColor, fogAmount);
 
-    // The bed shows through shallow water, but not through a reflection
-    float bodyOpacity = mix(0.85, 0.98, smoothstep(2.0, 12.0, depthDifference));
-    FragColor = vec4(finalColor, mix(bodyOpacity, 1.0, reflection.a) * shoreFade);
+    // The bed shows through shallow water, but not through a reflection or foam. Away from the coast
+    // it is only a flat floor, which must stay hidden
+    float bodyOpacity = mix(0.85, 1.0, max(smoothstep(2.0, 12.0, depthDifference), smoothstep(0.5, 0.9, restDepth / u_seaLevel)));
+    FragColor = vec4(finalColor, mix(mix(bodyOpacity, 1.0, reflection.a) * shoreFade, 1.0, foam * smoothstep(0.0, 0.1, depthDifference)));
 }

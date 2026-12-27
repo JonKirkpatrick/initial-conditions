@@ -210,12 +210,17 @@
         ],
         "Ocean": 
         [
-            { "glsl":           "a_pos",        "location": 0 },
+            { "glsl":           "a_patchVertex", "location": 0 },
+            { "glsl":           "a_patch",      "location": 1 },
 
-            { "cppNamespace":   "Ocean",        "cppSymbol": "Model",               "glsl": "u_model" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Waves",               "glsl": "u_waves" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "WaveOrigin",          "glsl": "u_waveOrigin" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "RippleLayers",        "glsl": "u_rippleLayers" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "RippleStrength",      "glsl": "u_rippleStrength" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Whitecaps",           "glsl": "u_whitecaps" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "SkyMap",              "glsl": "u_skyMap" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "Ripples",             "glsl": "u_ripples" },
-            { "cppNamespace":   "Ocean",        "cppSymbol": "Time",                "glsl": "u_time" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
         ],
         "Clouds":

@@ -2,28 +2,39 @@
 
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
+#include "common/terrain.glsl"
 #include "common/water.glsl"
 
-layout(location = X) in vec3 a_pos;
+layout(location = X) in vec2 a_patchVertex; // Whole quads from the patch origin
+layout(location = X) in vec3 a_patch;       // xy = world position of the origin, z = metres per quad
 
 out vec3 FragPos;
-
-uniform mat4 u_model;
-uniform float u_time;
+out vec2 v_restXZ; // Where this bit of water would be without waves
 
 void main()
 {
-    vec4 worldPos = u_model * vec4(a_pos, 1.0);
-    vec2 gridPos  = worldPos.xz;
+    // Odd vertices slide onto their even neighbours before the next coarser patches take over.
+    // Must match SeaPatches.cpp
+    vec2  xz       = a_patch.xy + a_patchVertex * a_patch.z;
+    float away     = distance(xz, u_cameraPos.xz);
+    float morph    = clamp((away / a_patch.z - 61.0) / 15.0, 0.0, 1.0);
+    xz            -= mod(a_patchVertex, 2.0) * a_patch.z * morph;
 
+    // Only waves that span a few quads are given shape. This depends on nothing but distance, so
+    // that neighbouring patches agree. ocean.frag shades the rest
+    float quad    = max(0.5, distance(xz, u_cameraPos.xz) / 30.5);
+    float shelter = shoreShelter(seaDepth(xz));
+
+    vec3 moved = vec3(xz.x, u_seaLevel, xz.y);
     for (int i = 0; i < WAVES; ++i) {
-        Wave  wave   = seaWave(i);
-        float phase  = wavePhase(wave, gridPos, u_time);
-        float height = wave.steepness * wave.waveLength / (2.0 * 3.14159265);
-        worldPos.xz += wave.direction * height * cos(phase);
-        worldPos.y  += height * sin(phase);
+        float waveLength = 6.2831853 / length(u_waves[i].xy);
+        float height     = u_waves[i].z * shelter * smoothstep(2.5, 5.0, waveLength / quad);
+        float phase      = wavePhase(i, xz);
+        moved.xz += normalize(u_waves[i].xy) * height * cos(phase);
+        moved.y  += height * sin(phase);
     }
 
-    FragPos     = worldPos.xyz;
-    gl_Position = u_proj * u_view * worldPos;
+    v_restXZ    = xz;
+    FragPos     = moved;
+    gl_Position = u_viewProj * vec4(moved, 1.0);
 }

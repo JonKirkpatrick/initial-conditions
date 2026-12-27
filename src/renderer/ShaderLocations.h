@@ -371,10 +371,14 @@ namespace SSAOBlur {
 }
 
 namespace Ocean {
-    UNIFORM_LOCATION(Ocean, Model);
+    UNIFORM_LOCATION(Ocean, Waves);
+    UNIFORM_LOCATION(Ocean, WaveOrigin);
+    UNIFORM_LOCATION(Ocean, RippleLayers);
+    UNIFORM_LOCATION(Ocean, RippleStrength);
+    UNIFORM_LOCATION(Ocean, Whitecaps);
+    UNIFORM_LOCATION(Ocean, SeaLevel);
     UNIFORM_LOCATION(Ocean, SkyMap);
     UNIFORM_LOCATION(Ocean, Ripples);
-    UNIFORM_LOCATION(Ocean, Time);
     UNIFORM_LOCATION(Ocean, NightAmbientFloor);
 }
 

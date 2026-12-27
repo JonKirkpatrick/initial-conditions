@@ -121,6 +121,8 @@ void Scene_IC_Camp::update()
                            m_gameDayOfMonth, m_gameMonth, m_gameYear);
 
     m_clouds->drift(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed);
+    const sf::Vector3f cameraPos = m_entityManager.getTransform(m_camera).pos;
+    m_waterSurface->update(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed, { cameraPos.x, cameraPos.z });
 
     // 4. Systems Phase Updates
     sMovement(dt);
@@ -277,7 +279,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
     glGenVertexArrays(1, &m_fullscreenVAO);
     initializeGBuffer(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     initializeSkyCubemap();
-    generateOceanMesh(m_oceanSize, m_oceanResolution, m_oceanVAO, m_oceanVBO, m_oceanEBO, m_oceanIndexCount);
+    m_seaPatches = std::make_unique<SeaPatches>();
     initializeShadowMap(m_shadowMapSize);
     initSSAONoiseTexture();
     initSSAOKernel();
@@ -392,18 +394,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_lightingVBO = 0;
     }
 
-    if (m_oceanVAO != 0) {
-        glDeleteVertexArrays(1, &m_oceanVAO);
-        m_oceanVAO = 0;
-    }
-    if (m_oceanVBO != 0) {
-        glDeleteBuffers(1, &m_oceanVBO);
-        m_oceanVBO = 0;
-    }
-    if (m_oceanEBO != 0) {
-        glDeleteBuffers(1, &m_oceanEBO);
-        m_oceanEBO = 0;
-    }
+    m_seaPatches.reset();
 }
 
 void Scene_IC_Camp::sRender() 
@@ -523,10 +514,10 @@ void Scene_IC_Camp::sRender()
     } else
     {
         deferredLighting();
-    }
 
-    // --- Ocean Grid Pass ---
-    renderOceanGrid();
+        // --- Ocean Pass ---
+        renderOceanGrid(); // Relies on the depth that the lighting leaves behind
+    }
 
     // --- HUD / UI Pass ---
     const sf::Vector2u windowSize = window.getSize();
@@ -1700,91 +1691,6 @@ void Scene_IC_Camp::buildVertexCube()
     glBindVertexArray(0);
 }
 
-void Scene_IC_Camp::generateOceanMesh(float size, int resolution, unsigned int& vao, unsigned int& vbo, unsigned int& ebo, unsigned int& indexCount)
-{
-    std::vector<float> vertices;
-    std::vector<unsigned int> indices;
-
-    float halfSize = size / 2.0f;
-    float step = size / (float)resolution;
-
-    // 1. Generate vertices (Positions, Normals, TexCoords)
-    for (int z = 0; z <= resolution; z++)
-    {
-        for (int x = 0; x <= resolution; x++)
-        {
-            float posX = -halfSize + (float)x * step;
-            float posZ = -halfSize + (float)z * step;
-            float posY = 0.0f; // Flat to begin with
-
-            // Position
-            vertices.push_back(posX);
-            vertices.push_back(posY);
-            vertices.push_back(posZ);
-
-            // Normal (pointing straight up initially)
-            vertices.push_back(0.0f);
-            vertices.push_back(1.0f);
-            vertices.push_back(0.0f);
-
-            // TexCoords
-            vertices.push_back((float)x / (float)resolution);
-            vertices.push_back((float)z / (float)resolution);
-        }
-    }
-
-    // 2. Generate indices for triangles
-    for (int z = 0; z < resolution; z++)
-    {
-        for (int x = 0; x < resolution; x++)
-        {
-            unsigned int topLeft     = z * (resolution + 1) + x;
-            unsigned int topRight    = topLeft + 1;
-            unsigned int bottomLeft  = (z + 1) * (resolution + 1) + x;
-            unsigned int bottomRight = bottomLeft + 1;
-
-            // Triangle 1
-            indices.push_back(topLeft);
-            indices.push_back(bottomLeft);
-            indices.push_back(topRight);
-
-            // Triangle 2
-            indices.push_back(topRight);
-            indices.push_back(bottomLeft);
-            indices.push_back(bottomRight);
-        }
-    }
-
-    indexCount = static_cast<unsigned int>(indices.size());
-
-    // 3. Bind buffers to OpenGL
-    glGenVertexArrays(1, &vao);
-    glGenBuffers(1, &vbo);
-    glGenBuffers(1, &ebo);
-
-    glBindVertexArray(vao);
-
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
-
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
-
-    // Vertex Positions (location = 0)
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
-
-    // Vertex Normals (location = 1)
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3 * sizeof(float)));
-
-    // Vertex Texture Coordinates (location = 2)
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(6 * sizeof(float)));
-
-    glBindVertexArray(0);
-}
-
 void Scene_IC_Camp::initializeSkyCubemap()
 {
 
@@ -2677,7 +2583,9 @@ void Scene_IC_Camp::deferredLighting()
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     sf::Vector2u windowSize = m_game.window().getSize();
     glViewport(0, 0, windowSize.x, windowSize.y);
-    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_DEPTH_TEST); // Only to write it, for the sea
+    glDepthFunc(GL_ALWAYS);
+    glDepthMask(GL_TRUE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -2757,6 +2665,8 @@ void Scene_IC_Camp::deferredLighting()
     // =========================================================================
     glBindVertexArray(m_lightingVAO);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+    glDepthFunc(GL_LEQUAL);
+    glDisable(GL_DEPTH_TEST);
 
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
@@ -2901,28 +2811,18 @@ void Scene_IC_Camp::renderOceanGrid()
     GLint previousPolygonMode[2];
     glGetIntegerv(GL_POLYGON_MODE, previousPolygonMode);
 
+    // The window's own depth buffer holds the land by now, and waves hide what is behind them
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE); 
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
 
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
     Uniforms::useProgram(m_oceanProgram);
     
-    float vertexSpacing = m_oceanSize / static_cast<float>(m_oceanResolution);
-
-    auto& cameraTransform = m_entityManager.getTransform(m_camera);
-    glm::vec3 camPos = toGLMVec3(cameraTransform.pos);
-
-    float snappedX = std::floor(camPos.x / vertexSpacing) * vertexSpacing;
-    float snappedZ = std::floor(camPos.z / vertexSpacing) * vertexSpacing;
-
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(snappedX, m_seaLevel, snappedZ));
-    
-    glUniformMatrix4fv(Uniforms::Ocean::Model, 1, GL_FALSE, &model[0][0]);
-    glUniform1f(Uniforms::Ocean::Time, m_game.getElapsedClock().getElapsedTime().asSeconds());
+    glUniform1f(Uniforms::Ocean::SeaLevel, m_seaLevel);
 
     // =========================================================================
     // Bind Textures for Ocean Pass
@@ -2939,6 +2839,14 @@ void Scene_IC_Camp::renderOceanGrid()
     m_waterSurface->bind(2, 3);
     m_clouds->bind(4, 5);
 
+    const sf::Vector2f gridOrigin = m_terrainStreamer->getVisibleGridWorldOrigin();
+    glActiveTexture(GL_TEXTURE6);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
+    glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 6);
+    glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
+    glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, static_cast<float>(WCS::kTileResolution) * WCS::kTexelSizeM);
+    glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81, m_terrainStreamer->getActiveSliceUniforms().data());
+
     // =========================================================================
     // Feed Cascade Uniform Matrices and Configurations
     // =========================================================================
@@ -2953,8 +2861,11 @@ void Scene_IC_Camp::renderOceanGrid()
     GLboolean cullWasEnabled = glIsEnabled(GL_CULL_FACE);
     glDisable(GL_CULL_FACE);
 
-    glBindVertexArray(m_oceanVAO);
-    glDrawElements(GL_TRIANGLES, m_oceanIndexCount, GL_UNSIGNED_INT, 0);
+    auto& cameraTransform = m_entityManager.getTransform(m_camera);
+    const glm::mat4 viewProj = glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data()) *
+        glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
+    m_seaPatches->select(viewProj, toGLMVec3(cameraTransform.pos), m_seaLevel);
+    m_seaPatches->draw();
     
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
@@ -2966,6 +2877,8 @@ void Scene_IC_Camp::renderOceanGrid()
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     for (int unit = 2; unit <= 5; ++unit) {
         glActiveTexture(GL_TEXTURE0 + unit);

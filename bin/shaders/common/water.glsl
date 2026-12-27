@@ -1,50 +1,40 @@
 #ifndef WATER_GLSL
 #define WATER_GLSL
 
-// Requires ubos/environment.glsl to be included beforehand.
+#ifdef COMMON_TERRAIN_GLSL // Only the sea itself needs its waves
 
 // ================== WAVES ==================
-// The mesh of the sea is far too coarse to show these, so ocean.frag works out their slopes for
-// each pixel
+// WaterSurface.cpp works these out from the wind. Their phase is counted from a point near the
+// camera, which keeps it precise anywhere in the world
 
-const int WAVES = 5;
+const int WAVES = 14; // Must match WaterSurface.h
 
-struct Wave { vec2 direction; float steepness; float waveLength; };
+uniform vec4  u_waves[WAVES]; // xy = direction times radians per metre, z = height, w = phase at u_waveOrigin
+uniform vec2  u_waveOrigin;
+uniform float u_seaLevel;
 
-vec2 turned(vec2 v, float angle)
+float wavePhase(int i, vec2 xz)
 {
-    float s = sin(angle);
-    float c = cos(angle);
-    return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+    return dot(u_waves[i].xy, xz - u_waveOrigin) + u_waves[i].w;
 }
 
-vec2 windHeading()
+// ================== SHORE ==================
+
+// Metres of still water at a place. The height data knows nothing below the real sea, so away from
+// the coast this is always the same few metres
+float seaDepth(vec2 xz)
 {
-    return length(u_windDirection) > 0.001 ? normalize(u_windDirection) : vec2(1.0, 0.0);
+    vec2 gridUV;
+    return u_seaLevel - (worldXZToGridUV(xz, gridUV) ? terrainHeight(gridUV) : 0.0);
 }
 
-Wave seaWave(int i)
+// Share of their height that waves keep. That few metres counts as the open sea
+float shoreShelter(float depth)
 {
-    vec2 wind = windHeading();
-
-    // Low wind makes long calm swells, high wind steep and sharp waves
-    float windFactor  = clamp(u_windSpeed / 10.0, 0.1, 2.5);
-    float swellFactor = clamp(u_windSpeed / 15.0, 0.3, 1.8);
-
-    if (i == 0) return Wave(turned(wind,  0.1), 0.12 * swellFactor, 45.0);
-    if (i == 1) return Wave(turned(wind, -0.2), 0.08 * swellFactor, 25.0);
-    if (i == 2) return Wave(wind,               0.15 * windFactor,  12.0);
-    if (i == 3) return Wave(turned(wind,  0.4), 0.18 * windFactor,   4.0);
-    return             Wave(turned(wind, -0.5), 0.15 * windFactor,   1.8);
+    return mix(0.3, 1.0, smoothstep(0.0, u_seaLevel * 0.95, depth));
 }
 
-// Radians along a wave at a place and time
-float wavePhase(Wave wave, vec2 xz, float time)
-{
-    float k     = 2.0 * 3.14159265 / wave.waveLength;
-    float speed = sqrt(9.81 / k); // Set by gravity: long waves are faster
-    return k * (dot(wave.direction, xz) - speed * time * 0.5);
-}
+#endif // COMMON_TERRAIN_GLSL
 
 // ================== REFLECTED SKY ==================
 // The whole sky above the camera in one round picture, straight up in the middle and the horizon

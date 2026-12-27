@@ -1,14 +1,16 @@
 /**
  * @file WaterSurface.h
- * @brief Ripples on the sea, and a picture of the sky for it to reflect.
+ * @brief Waves and ripples on the sea, and a picture of the sky for it to reflect.
  */
 
 #pragma once
 
 #include <GL/glew.h>
+#include <array>
+#include <glm/glm.hpp>
 
 /**
- * @brief Holds the textures that ocean.frag needs to look like water.
+ * @brief Works out the waves from the wind, and holds the textures that ocean.frag needs.
  *
  * Must be created and destroyed while the window's OpenGL context is active.
  */
@@ -22,21 +24,54 @@ public:
     WaterSurface(const WaterSurface&) = delete;
     WaterSurface& operator=(const WaterSurface&) = delete;
 
+    /**
+     * @brief Moves the waves, and lets a change of wind build up over a few seconds.
+     * @param dt Time since the last frame in seconds.
+     * @param windDirection Way the wind blows, as X and Z.
+     * @param windSpeed Speed of the wind in metres per second.
+     * @param cameraXZ Where the waves stay in step while the wind turns them.
+     */
+    void update(float dt, const glm::vec2& windDirection, float windSpeed, const glm::vec2& cameraXZ);
+
     /** @brief Starts drawing the reflected sky, and makes its program current. */
     void beginSkyMap();
 
     /** @brief Finishes it by making the blurred versions that rough water reflects. */
     void endSkyMap();
 
-    /** @brief Gives the current program both textures. */
+    /** @brief Gives the current program both textures, the waves and the ripples. */
     void bind(int skyMapUnit, int ripplesUnit) const;
 
 private:
+    static constexpr int WAVES        = 14; ///< Must match common/water.glsl
+    static constexpr int SWELLS       = 2;  ///< Those of them that come from storms far away.
+    static constexpr int LAYERS       = 3;  ///< Of ripples. Must match ocean.frag
     static constexpr int SKY_MAP_SIZE = 256;
     static constexpr int RIPPLES_SIZE = 256;
 
+    struct Wave
+    {
+        glm::dvec2 vector{0.0}; ///< Direction times radians per metre.
+        double     height = 0.0;///< Metres from the middle to the crest.
+        double     phase  = 0.0;///< Radians along the wave at m_origin.
+    };
+
+    struct Layer
+    {
+        glm::dvec2 across{0.0}; ///< Direction divided by the size of a tile.
+        glm::dvec2 offset{0.0}; ///< Place in the tile at m_origin.
+    };
+
     void makeRipples();
     void makeSkyMap();
+
+    std::array<Wave, WAVES>   m_waves;
+    std::array<Layer, LAYERS> m_layers;
+    glm::vec2 m_origin{0.0f};     ///< Where phases are counted from.
+    glm::vec2 m_wind{0.0f};       ///< The wind as the sea feels it, in metres per second.
+    bool      m_started = false;
+    float     m_rippleStrength = 0.0f;
+    float     m_whitecaps = 0.0f; ///< 0 in light wind, 1 in strong wind.
 
     GLuint m_skyMapProgram = 0;
     GLuint m_ripples       = 0; ///< Slopes of small waves, which repeat without a seam.
