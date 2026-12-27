@@ -18,6 +18,7 @@
 #include "environment/CollisionWorld.h"
 #include "environment/OrbPhysics.h"
 #include "environment/EyeBehaviour.h"
+#include "environment/EyeReactions.h"
 #include "environment/OrbBehaviour.h"
 #include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
@@ -306,6 +307,8 @@ protected:
     std::vector<OrbMovement> m_orbFancyMovements; ///< By character.
     OrbBehaviour           m_orbBehaviour; ///< What those orbs decide to do.
     EyeBehaviour           m_eyeBehaviour; ///< Blinking, looking and expressions.
+    EyeReactions           m_eyeReactions; ///< What they look at, and in what mood.
+    bool                   m_orbsReact = true;        ///< Lets m_eyeReactions decide. The overlay turns it off to try things out.
     bool                   m_orbsWatchPlayer = false; ///< Orbs near the player keep looking at them. Set in the overlay.
     float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
     std::vector<OrbPart>   m_orbParts;   ///< True shape of every orb creature.

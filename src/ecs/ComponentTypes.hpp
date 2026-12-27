@@ -312,6 +312,7 @@ struct OrbTrip
     OrbMood   mood = OrbMood::Resting;
     float     restTime = -1.0f;         ///< Seconds until it wanders off, or negative if not decided yet.
     glm::vec2 goal{ 0.0f };             ///< World X and Z.
+    std::optional<glm::vec3> aim;       ///< Where in the world its next bounce or its flight should end.
     float     arrivalDistance = 1.0f;   ///< Close enough to the goal, in metres.
     float     closest = std::numeric_limits<float>::max(); ///< Nearest it has been to the goal.
     float     stuckTime = 0.0f;         ///< Seconds since it last got nearer.
@@ -384,6 +385,13 @@ struct CEyes
     float        upperLid       = 0.0f;           ///< Eyelid closure without the blinking.
     float        nextBlink      = -1.0f;          ///< Seconds until the next blink, or negative before the first update.
     float        blinkTime      = 0.0f;           ///< Seconds into a blink.
+
+    // For EyeReactions
+    float        frightTime     = 0.0f;           ///< Seconds until it gets over a fright.
+    glm::vec3    frightFrom{ 0.0f };              ///< Where the fright came from.
+    float        glanceTime     = 0.0f;           ///< Seconds left of a look at the player.
+    float        glanceWait     = 1.0f;           ///< Seconds until the next one.
+    float        bedtime        = -1.0f;          ///< Daylight below which it gets sleepy, or negative if not decided yet.
 
     CEyes() = default;
 };

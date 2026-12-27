@@ -123,7 +123,9 @@ The values are for an orb of 1 m radius, except for `height` and `swoop`. Smalle
 
 ## Orb eyes
 
-Orbs blink, and their pupils widen as it gets dark. `EyeBehaviour` can also point their eyes at a place in the world and give them a mood: calm, scared, surprised, angry, sad, happy, suspicious or sleepy. To try these out, press F12 and open the Eyes tab. Its sliders change the chosen look for as long as the game runs; the lasting values are at the top of the `EyeBehaviour` constructor in `src/environment/EyeBehaviour.cpp`.
+Orbs blink, and their pupils widen as it gets dark. `EyeBehaviour` can also point their eyes at a place in the world and give them a mood: calm, scared, surprised, angry, sad, happy, suspicious or sleepy. `EyeReactions` decides when: orbs look where they are about to jump or fly, glance at the player walking by, get scared when shoved, tossed or hit, and rest with sleepy eyes at night.
+
+To try out moods, press F12 and open the Eyes tab. Using it stops the reactions until "React by themselves" is ticked again. Its sliders change the chosen look for as long as the game runs; the lasting values are at the top of the `EyeBehaviour` constructor in `src/environment/EyeBehaviour.cpp`.
 
 ## Documentation
 

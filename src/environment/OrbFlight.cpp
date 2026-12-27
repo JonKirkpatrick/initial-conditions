@@ -150,6 +150,10 @@ void OrbBehaviour::fly(OrbPhysics& physics, int index, COrb& orb, const OrbMovem
         chooseLeg(body, orb, movement, world);
     }
 
+    const bool  landing = trip.mood == OrbMood::Landing;
+    const float height  = landing ? world.ground(trip.goal.x, trip.goal.y).height : static_cast<float>(body.position.y);
+    trip.aim = glm::vec3(trip.goal.x, height, trip.goal.y);
+
     if (movement.flight == OrbFlight::Glide) glide(physics, index, orb, movement, world);
     else                                     hover(physics, index, orb, movement, world, dt);
 }

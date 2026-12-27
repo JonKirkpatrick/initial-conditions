@@ -47,6 +47,8 @@ struct OrbBody {
     bool  supported   = false; ///< Rests on or just hit something below it.
     bool  asleep    = false;   ///< Resting, so skipped until something disturbs it.
     bool  disturbed = false;   ///< Just woken, and about to wake whatever it touches.
+    bool  startled  = false;   ///< Tossed, shoved by the player or hit by another orb. Stays set until cleared.
+    glm::dvec3 startledFrom{0.0}; ///< Where that came from.
     bool  restless  = false;   ///< Touches something that may move away, so must not sleep.
 };
 
@@ -149,6 +151,7 @@ private:
     static bool      isPushed(const OrbBody& body, const Player& player);
 
     static void wake(OrbBody& body);
+    static void startle(OrbBody& body, const glm::dvec3& from);
     static void turnToAttitude(OrbBody& body);
     void step(const GroundQuery& ground, const CollisionWorld& props, const Player& player);
     void buildGrid();

@@ -2923,7 +2923,7 @@ template<typename F>
 void Scene_IC_Camp::forEachEyesWithin(float distance, F&& touch)
 {
     const sf::Vector3f& player = m_entityManager.getTransform(m_player).pos;
-    for (const OrbBody& body : m_orbPhysics.bodies())
+    for (OrbBody& body : m_orbPhysics.bodies())
     {
         const glm::dvec3 offset = body.position - glm::dvec3(player.x, player.y, player.z);
         if (glm::dot(offset, offset) < distance * distance) touch(body, m_entityManager.getEyes(body.owner));
@@ -2952,7 +2952,14 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
     const float sunHeight = glm::degrees(std::asin(glm::clamp(m_astroState.sunDirection.y, -1.0f, 1.0f)));
     const float daylight  = glm::smoothstep(-8.0f, 12.0f, sunHeight);
 
-    forEachEyesWithin(EYES_DISTANCE, [&](const OrbBody& body, CEyes& eyes)
+    constexpr float WALKING_SPEED = 0.5f;
+    const sf::Vector3f& velocity = m_entityManager.getTransform(m_player).velocity;
+    const EyeReactions::World world{
+        .playerFace  = playerFace(),
+        .playerWalks = std::hypot(velocity.x, velocity.z) > WALKING_SPEED,
+        .daylight    = daylight };
+
+    forEachEyesWithin(EYES_DISTANCE, [&](OrbBody& body, CEyes& eyes)
     {
         const auto& t   = m_entityManager.getTransform(body.owner);
         const auto& orb = m_entityManager.getOrb(body.owner);
@@ -2964,9 +2971,13 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
             const glm::vec4& eye = Assets::Instance().getOrbFancyShape(orb.speciesIdx).eyeCentreAndSpecies;
             between = { 0.0f, eye.z, -eye.x };
         }
+        if (m_orbsReact) m_eyeReactions.update(eyes, orb, body, world, dt);
         const glm::quat orientation = t.orientation();
         m_eyeBehaviour.update(eyes, toGLMVec3(t.pos) + orientation * between * orb.radius, orientation, daylight, dt);
     });
+
+    // What nobody reacted to by now is old news
+    for (OrbBody& body : m_orbPhysics.bodies()) body.startled = false;
 }
 
 void Scene_IC_Camp::addOrbCollider(SoAEntityHandle e, bool fancy)
@@ -3251,17 +3262,23 @@ void Scene_IC_Camp::sGUI()
         if (ImGui::BeginTabItem("Eyes"))
         {
             constexpr float DISTANCE = 100.0f;
-            if (ImGui::Checkbox("Orbs within 100 m watch me", &m_orbsWatchPlayer) && !m_orbsWatchPlayer)
+            if (ImGui::Checkbox("React by themselves", &m_orbsReact)) m_orbsWatchPlayer = false;
+            ImGui::TextDisabled("Anything below turns that off");
+
+            if (ImGui::Checkbox("Orbs within 100 m watch me", &m_orbsWatchPlayer))
+            {
+                m_orbsReact = false;
                 forEachEyesWithin(2.0f * ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
+            }
             if (ImGui::Button("Look at where I am standing"))
             {
-                m_orbsWatchPlayer = false;
+                m_orbsReact = m_orbsWatchPlayer = false;
                 forEachEyesWithin(DISTANCE, [face = playerFace()](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAt(eyes, face); });
             }
             ImGui::SameLine();
             if (ImGui::Button("Look ahead"))
             {
-                m_orbsWatchPlayer = false;
+                m_orbsReact = m_orbsWatchPlayer = false;
                 forEachEyesWithin(2.0f * ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
             }
 
@@ -3271,7 +3288,10 @@ void Scene_IC_Camp::sGUI()
             {
                 if (i % 4 != 0) ImGui::SameLine();
                 if (ImGui::RadioButton(m_eyeBehaviour.expressions[i].name, &mood, i))
+                {
+                    m_orbsReact = false;
                     forEachEyesWithin(DISTANCE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::setMood(eyes, static_cast<EyeMood>(mood)); });
+                }
             }
 
             // Changes last until the game is closed; the defaults are in EyeBehaviour.cpp

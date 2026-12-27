@@ -112,6 +112,12 @@ void OrbPhysics::pushOff(int index, const glm::vec3& velocity)
     body.disturbed = true;
 }
 
+void OrbPhysics::startle(OrbBody& body, const glm::dvec3& from)
+{
+    body.startled     = true;
+    body.startledFrom = from;
+}
+
 void OrbPhysics::turnToAttitude(OrbBody& body)
 {
     // A spring that overshoots a little. Large orbs take longer
@@ -138,6 +144,7 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
         const float a = angle(rng), s = speed * strength(rng);
         body.velocity  = { std::cos(a) * s * 0.5f, s, std::sin(a) * s * 0.5f };
         wake(body);
+        startle(body, centre);
         body.holdsAttitude = body.softLanding = body.tucked = false;
         body.turning = body.effort = glm::vec3(0.0f);
     }
@@ -290,6 +297,7 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
     if (gap.depth > 0.0f) contacts.push_back({ index, -1, gap.normal, gap.depth, gap.reach });
     if (isPushed(body, player))
     {
+        startle(body, player.feet + glm::dvec3(0.0, player.height, 0.0));
         // The heavier the orb, the slower the player can walk it along
         constexpr float HEAVINESS = 0.3f;
         const glm::vec3 along = glm::normalize(glm::vec3(gap.normal.x, 0.0f, gap.normal.z));
@@ -385,6 +393,16 @@ void OrbPhysics::solveVelocities()
         const float approach = -glm::dot(relativeVelocity(c), c.normal);
         const bool  bounces  = approach > BOUNCE_SPEED && !(lands && lands->softLanding);
         c.bounce = bounces ? approach * settings.bounciness : 0.0f;
+
+        // The slower one did not see it coming
+        constexpr float STARTLING_SPEED = 3.0f;
+        if (c.b >= 0 && approach > STARTLING_SPEED)
+        {
+            OrbBody& a = m_bodies[c.a];
+            OrbBody& b = m_bodies[c.b];
+            const bool aIsSlower = glm::length(a.velocity) < glm::length(b.velocity);
+            startle(aIsSlower ? a : b, (aIsSlower ? b : a).position);
+        }
     }
 
     const auto shortened = [](const glm::vec3& v, float longest)

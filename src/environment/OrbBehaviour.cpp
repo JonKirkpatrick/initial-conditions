@@ -82,6 +82,7 @@ void OrbBehaviour::setGoal(COrb& orb, glm::vec2 goal, float arrivalDistance)
     orb.trip.mood = OrbMood::Bouncing;
     orb.trip.goal = goal;
     orb.trip.arrivalDistance = arrivalDistance;
+    orb.trip.sincePush = 0.0f; // Takes a look before the first bounce
 }
 
 void OrbBehaviour::stop(COrb& orb, const OrbMovement& movement)
@@ -176,6 +177,15 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
         return;
     }
 
+    const float gravity  = physics.settings.gravity;
+    const float strength = movement.strength * size;
+    const float flatRange = strength * strength * std::sin(2.0f * glm::radians(movement.angle)) / gravity;
+    if (body.supported)
+    {
+        const glm::vec2 next = here + direction * std::min(flatRange, distance);
+        trip.aim = glm::vec3(next.x, world.ground(next.x, next.y).height, next.y);
+    }
+
     if (!body.supported || trip.sincePush < size / movement.rate) return;
 
     // Landed much too soon: something is in the way, so go around it
@@ -204,8 +214,6 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
         const glm::vec2 there = here + direction * ahead;
         return (world.ground(there.x, there.y).height - ground.height) / ahead;
     };
-    const float gravity  = physics.settings.gravity;
-    const float strength = movement.strength * size;
 
     // Rolling saves effort where it is downhill for a while, and straight towards the goal
     constexpr float WORTH_ROLLING = 8.0f; // Metres
@@ -225,7 +233,6 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
     }
 
     // Aim relative to the slope, and no harder than it takes to reach the goal
-    const float flatRange = strength * strength * std::sin(2.0f * glm::radians(movement.angle)) / gravity;
     const float slope = climb(std::max(std::min(flatRange, distance), 0.1f));
     const float usual = glm::radians(movement.angle);
     const float furthest = glm::quarter_pi<float>() + std::atan(slope) * 0.5f; // Any steeper only loses distance
@@ -246,6 +253,7 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
     }
 
     physics.pushOff(index, glm::vec3(direction.x * along, up, direction.y * along) * speed - body.velocity);
+    trip.aim         = glm::vec3(landing.x, landingHeight, landing.y);
     trip.pushedFrom  = here;
     trip.expectedHop = hop;
 }
