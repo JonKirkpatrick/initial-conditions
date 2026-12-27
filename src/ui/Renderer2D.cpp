@@ -173,10 +173,8 @@ void Renderer2D::draw(const sf::Shape& shape)
 
 void Renderer2D::draw(const sf::Text& text)
 {
-    // Loading a glyph can replace the font's texture, so draw anything that uses the
-    // old one first and load every glyph before asking for the texture.
-    flush();
-
+    // Loading a glyph can replace the font's texture, so load every glyph before
+    // asking for it.
     const sf::Font& font = text.getFont();
     const unsigned int size = text.getCharacterSize();
     const sf::String& string = text.getString();
@@ -213,6 +211,10 @@ void Renderer2D::draw(const sf::Text& text)
         }
         x += glyph.advance + letterSpacing;
     }
+
+    // Draw now: the caller may load more glyphs, even just by measuring the next text,
+    // and that can delete the texture this text uses.
+    flush();
 }
 
 void Renderer2D::drawRenderedTexture(const sf::CircleShape& circle, GLuint texture, sf::Vector2u textureSize)
