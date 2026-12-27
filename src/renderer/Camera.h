@@ -5,8 +5,8 @@
  * @brief Camera transformations, projection matrix routines, and 3D coordinate mapping.
  * 
  * Provides vector and matrix transformation functions for converting between World, 
- * Camera, and Screen spaces, computing view/projection matrices, directional basis vectors, 
- * and frustum bounding spheres for view culling and cascading shadow maps.
+ * Camera, and Screen spaces, computing view/projection matrices, and directional
+ * basis vectors.
  */
 
 #include <SFML/System/Vector2.hpp>
@@ -154,21 +154,4 @@ namespace Camera
      * @return Flat column-major array of 16 float matrix elements.
      */
     std::array<float, 16> getOrthoMatrix(float left, float right, float bottom, float top, float zNear, float zFar);
-
-    /**
-     * @brief Computes a minimal bounding sphere enclosing a sub-frustum slice.
-     * 
-     * Useful for constructing tight bounding volumes for cascading shadow mapping (CSM) 
-     * and view-frustum culling.
-     * 
-     * @param camTransform 3D camera transform.
-     * @param camData Camera projection parameters.
-     * @param splitNear Near boundary distance of the frustum split segment.
-     * @param splitFar Far boundary distance of the frustum split segment.
-     * @param[out] outCentroid Receives calculated 3D world centroid position of bounding sphere.
-     * @param[out] outRadius Receives calculated bounding sphere radius.
-     */
-    void getFrustumBoundingSphere(const CTransform3D& camTransform, const CCamera& camData, 
-                                  float splitNear, float splitFar, 
-                                  sf::Vector3f& outCentroid, float& outRadius);
 }

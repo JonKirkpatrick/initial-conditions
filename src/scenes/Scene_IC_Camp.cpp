@@ -12,6 +12,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <algorithm>
 #include <cmath>
 #include "thirdparty/imgui/imgui.h"
 #include "renderer/Camera.h"
@@ -1622,13 +1623,14 @@ void Scene_IC_Camp::buildVertexCube()
         -1,-1, 1,  1,-1, 1,  1, 1, 1, -1, 1, 1, // front face
     };
 
+    // Every face is counterclockwise from outside, so that back faces can be culled
     static const unsigned int cubeIndices[] = {
-        0,1,2,  2,3,0, // back
+        0,2,1,  2,0,3, // back
         4,5,6,  6,7,4, // front
         0,4,7,  7,3,0, // left
-        1,5,6,  6,2,1, // right
+        1,6,5,  6,1,2, // right
         3,7,6,  6,2,3, // top
-        0,4,5,  5,1,0  // bottom
+        0,5,4,  5,0,1  // bottom
     };
 
     glGenVertexArrays(1, &m_cubeVAO);
@@ -1802,144 +1804,65 @@ void Scene_IC_Camp::destroyShadowMap()
     }
 }
 
-float Scene_IC_Camp::computeDistanceToMapFarCorner(const glm::vec3& camPos) const 
+void Scene_IC_Camp::fitCascade(int cascade)
 {
-    glm::vec2 camPosXZ(camPos.x, camPos.z);
-    glm::vec2 mapMin(m_topdownWorldMin.x, m_topdownWorldMin.y);
-    glm::vec2 mapMax = mapMin + glm::vec2(m_topdownWorldSize.x, m_topdownWorldSize.y);
+    const auto& camTransform = m_entityManager.getTransform(m_camera);
+    const auto& camData      = m_entityManager.getCamera(m_camera);
+    const glm::dvec3 eye(camTransform.pos.x, camTransform.pos.y, camTransform.pos.z);
+    const glm::dvec3 forward(toGLMVec3(camTransform.forward()));
 
-    glm::vec2 corners[4] = {
-        { mapMin.x, mapMin.y }, { mapMax.x, mapMin.y },
-        { mapMin.x, mapMax.y }, { mapMax.x, mapMax.y }
-    };
+    // The smallest sphere around the view as far as the cascade's end. Its size depends only on the
+    // lens. Were it to change with the camera, so would the texels, and shadow edges would crawl.
+    // The far cascade is centred on the camera instead, so that turning round does not move it.
+    const bool   isFar   = cascade == FAR_CASCADE;
+    const double end     = CASCADE_ENDS[cascade];
+    const double tangent = std::tan(camData.fovY * 0.5);
+    const double corner  = tangent * tangent * (1.0 + double(camData.aspectRatio) * camData.aspectRatio);
+    const double ahead   = isFar ? 0.0 : end * std::min(1.0, 0.5 * (1.0 + corner));
+    const double toEdge  = std::sqrt((end - ahead) * (end - ahead) + corner * end * end);
 
-    float maxDist = 0.0f;
-    for (auto& c : corners) {
-        maxDist = std::max(maxDist, glm::length(c - camPosXZ));
-    }
-    return maxDist;
-}
+    constexpr double SPARE_TEXELS = 4.0; // On each side, for the filter and for snapping
+    const double radius = (isFar ? end : std::max(toEdge, ahead)) * (1.0 + 2.0 * SPARE_TEXELS / m_shadowMapSize);
+    const double texel  = radius * 2.0 / m_shadowMapSize;
 
-void Scene_IC_Camp::computeCascadeSplits(float camNear, float camFar) 
-{
-    for (int i = 0; i < NUM_CASCADES; ++i) {
-        float p = float(i + 1) / float(NUM_CASCADES);
-        float logSplit     = camNear * std::pow(camFar / camNear, p);
-        float uniformSplit = camNear + (camFar - camNear) * p;
-        m_cascadeSplits[i] = m_cascadeSplitLambda * logSplit
-                           + (1.0f - m_cascadeSplitLambda) * uniformSplit;
-    }
+    // Rows are the light's right, up and backward directions. Doubles, as world coordinates are large
+    const glm::dvec3 away  = -glm::dvec3(m_shadowSunDirection);
+    const glm::dvec3 hint  = std::abs(away.y) > 0.99 ? glm::dvec3(0.0, 0.0, 1.0) : glm::dvec3(0.0, 1.0, 0.0);
+    const glm::dvec3 right = glm::normalize(glm::cross(away, hint));
+    const glm::dmat3 toLight = glm::transpose(glm::dmat3(right, glm::cross(right, away), -away));
 
-    auto& camTransform = m_entityManager.getTransform(m_camera);
-    float mapEdgeDist  = computeDistanceToMapFarCorner(toGLMVec3(camTransform.pos));
+    // Moving in whole texels keeps the texels in the same places on the ground. The far cascade
+    // moves in larger steps, so that it seldom has to be drawn again
+    constexpr double FAR_STEP = 64.0; // Texels
+    const double step = isFar ? texel * FAR_STEP : texel;
+    const glm::dvec3 centre = glm::floor(toLight * (eye + forward * ahead) / step) * step;
 
-    m_cascadeSplits[NUM_CASCADES - 1] =
-        std::max(mapEdgeDist, m_cascadeSplits[NUM_CASCADES - 2] + 1.0f);
-}
+    // Reaches far towards the sun, so that hills there still cast their shadows
+    const double towardsSun = isFar ? 4000.0 : 2000.0;
+    const double depthRange = radius * 2.0 + towardsSun;
 
-glm::mat4 Scene_IC_Camp::computeLightViewProjForRange(float splitNear, float splitFar, float& lightDepthRange, float& texelWorldSize) const 
-{
-    glm::vec3 sunDir  = m_shadowSunDirection;
-    glm::vec3 worldUp = (std::abs(sunDir.y) > 0.99f) ? glm::vec3(0.f, 0.f, 1.f) : glm::vec3(0.f, 1.f, 0.f);
-    glm::mat4 lightView = glm::lookAt(glm::vec3(0.0f), -sunDir, worldUp);
+    // From positions relative to the camera, as floats are too coarse for world coordinates
+    const glm::dvec3 eyeOffset = toLight * eye - centre;
+    const glm::dvec3 scale(1.0 / radius, 1.0 / radius, -2.0 / depthRange);
+    glm::dmat4 lightViewProj(glm::dmat3(glm::scale(glm::dmat4(1.0), scale)) * toLight);
+    lightViewProj[3] = glm::dvec4(eyeOffset * scale, 1.0);
+    lightViewProj[3].z += (radius + towardsSun) * 2.0 / depthRange - 1.0;
 
-    auto& camTransform = m_entityManager.getTransform(m_camera);
-    auto& camData      = m_entityManager.getCamera(m_camera);
-
-    // Call your native custom tracking code cleanly
-    sf::Vector3f centroidSF;
-    float radius;
-    Camera::getFrustumBoundingSphere(camTransform, camData, splitNear, splitFar, centroidSF, radius);
-    radius += m_shadowFrustumPadding;
-
-    glm::vec3 centroid = glm::vec3(centroidSF.x, centroidSF.y, centroidSF.z);
-
-    // Snapping logic remains exactly the same
-    float worldUnitsPerTexel = (radius * 2.0f) / float(m_shadowMapSize);
-    texelWorldSize = worldUnitsPerTexel; 
-
-    glm::vec3 centroidLS = glm::vec3(lightView * glm::vec4(centroid, 1.0f));
-    centroidLS.x = std::floor(centroidLS.x / worldUnitsPerTexel) * worldUnitsPerTexel;
-    centroidLS.y = std::floor(centroidLS.y / worldUnitsPerTexel) * worldUnitsPerTexel;
-
-    float nearExtension = m_shadowFrustumPadding * 20.0f;
-    centroidLS.z += radius + nearExtension;
-
-    glm::vec3 eyeWorldPos    = glm::vec3(glm::inverse(lightView) * glm::vec4(centroidLS, 1.0f));
-    glm::mat4 finalLightView = glm::lookAt(eyeWorldPos, eyeWorldPos - sunDir, worldUp);
-
-    float farDist   = radius * 2.0f + nearExtension;
-    lightDepthRange = farDist;
-
-    // Fetch the raw flat orthographic matrix array and cast to GLM instantly via make_mat4
-    std::array<float, 16> orthoProjRaw = Camera::getOrthoMatrix(-radius, radius, -radius, radius, 0.0f, farDist);
-    return glm::make_mat4(orthoProjRaw.data()) * finalLightView;
-}
-
-glm::mat4 Scene_IC_Camp::computeLightViewProjForMapBounds(float& lightDepthRange, float& texelWorldSize) const 
-{
-    glm::vec3 sunDir  = m_shadowSunDirection;
-    glm::vec3 worldUp = (std::abs(sunDir.y) > 0.99f) ? glm::vec3(0.f, 0.f, 1.f) : glm::vec3(0.f, 1.f, 0.f);
-    glm::mat4 lightView = glm::lookAt(glm::vec3(0.0f), -sunDir, worldUp);
-
-    glm::vec2 mapMin(m_topdownWorldMin.x, m_topdownWorldMin.y);
-    glm::vec2 mapMax(mapMin.x + m_topdownWorldSize.x, mapMin.y + m_topdownWorldSize.y);
-    float heightMin = 0.0f;
-    float heightMax = m_topdownMaxHeight;
-
-    glm::vec3 worldCorners[8] = {
-        { mapMin.x, heightMin, mapMin.y }, { mapMax.x, heightMin, mapMin.y },
-        { mapMax.x, heightMin, mapMax.y }, { mapMin.x, heightMin, mapMax.y },
-        { mapMin.x, heightMax, mapMin.y }, { mapMax.x, heightMax, mapMin.y },
-        { mapMax.x, heightMax, mapMax.y }, { mapMin.x, heightMax, mapMax.y },
-    };
-
-    glm::vec3 centroid(0.0f);
-    for (auto& c : worldCorners) centroid += c;
-    centroid /= 8.0f;
-
-    float radius = 0.0f;
-    for (auto& c : worldCorners) {
-        radius = std::max(radius, glm::length(c - centroid));
-    }
-    radius += m_shadowFrustumPadding;
-
-    float worldUnitsPerTexel = (radius * 2.0f) / float(m_shadowMapSize);
-    texelWorldSize = worldUnitsPerTexel;
-
-    glm::vec3 centroidLS = glm::vec3(lightView * glm::vec4(centroid, 1.0f));
-    centroidLS.x = std::floor(centroidLS.x / worldUnitsPerTexel) * worldUnitsPerTexel;
-    centroidLS.y = std::floor(centroidLS.y / worldUnitsPerTexel) * worldUnitsPerTexel;
-
-    float nearExtension = m_shadowFrustumPadding * 20.0f;
-    centroidLS.z += radius + nearExtension;
-
-    glm::vec3 eyeWorldPos    = glm::vec3(glm::inverse(lightView) * glm::vec4(centroidLS, 1.0f));
-    glm::mat4 finalLightView = glm::lookAt(eyeWorldPos, eyeWorldPos - sunDir, worldUp);
-
-    float farDist   = radius * 2.0f + nearExtension;
-    lightDepthRange = farDist;
-
-    std::array<float, 16> orthoProjRaw = Camera::getOrthoMatrix(-radius, radius, -radius, radius, 0.0f, farDist);
-    return glm::make_mat4(orthoProjRaw.data()) * finalLightView;
+    m_lightViewProjCascades[cascade] = glm::mat4(lightViewProj);
+    m_cascadeCentres[cascade]        = centre;
+    m_texelWorldSize[cascade]        = static_cast<float>(texel);
 }
 
 void Scene_IC_Camp::runShadowPass() 
 {
-    auto& camData = m_entityManager.getCamera(m_camera);
-    
-    // 1. Calculate cascade distributions based on our camera properties
-    float clampedFar = std::min(camData.farPlane, m_shadowMaxDistance);
-    computeCascadeSplits(camData.nearPlane, clampedFar);
-
-    // 2. Setup Render State for Shadow Maps
+    // 1. Setup Render State for Shadow Maps
     Uniforms::useProgram(m_terrainShadowProgram);
     glBindFramebuffer(GL_FRAMEBUFFER, m_shadowFBO);
     glViewport(0, 0, m_shadowMapSize, m_shadowMapSize);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
-    glCullFace(GL_FRONT);
+    glCullFace(GL_BACK);
 
     sf::Vector2f gridOrigin = m_terrainStreamer->getVisibleGridWorldOrigin();
     glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin,
@@ -1957,20 +1880,17 @@ void Scene_IC_Camp::runShadowPass()
                 m_terrainStreamer->getActiveSliceUniforms().data());
 
     const glm::vec3 cameraPos = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
-    float splitNear = camData.nearPlane;
+    const glm::dmat4 relativeToCamera = glm::translate(glm::dmat4(1.0), -glm::dvec3(cameraPos));
 
     for (int cascade = 0; cascade < NUM_CASCADES; ++cascade) {
-        float splitFar = m_cascadeSplits[cascade];
-
-        // Compute the light space matrices for this slice
-        if (cascade == NUM_CASCADES - 1) {
-            m_lightViewProjCascades[cascade] = computeLightViewProjForMapBounds(
-                m_lightDepthRange[cascade], m_texelWorldSize[cascade]);
-        } else {
-            m_lightViewProjCascades[cascade] = computeLightViewProjForRange(
-                splitNear, splitFar, m_lightDepthRange[cascade], m_texelWorldSize[cascade]);
+        fitCascade(cascade);
+        if (cascade == FAR_CASCADE)
+        {
+            const FarShadowSource source{ m_cascadeCentres[cascade], m_shadowSunDirection, gridOrigin,
+                                          m_terrainStreamer->getActiveSliceUniforms() };
+            if (source == m_farShadowSource) continue;
+            m_farShadowSource = source;
         }
-        splitNear = splitFar; // Next cascade picks up where this one left off
 
         // Target the specific layer array slice on the FBO
         glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
@@ -1984,28 +1904,29 @@ void Scene_IC_Camp::runShadowPass()
                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
         
         const int finestLevel = cascade < NUM_FINE_SHADOW_CASCADES ? 0 : 1;
-        m_terrainPatches->select(*m_terrainStreamer, m_lightViewProjCascades[cascade], cameraPos, finestLevel);
+        const glm::mat4 fromWorld(glm::dmat4(m_lightViewProjCascades[cascade]) * relativeToCamera);
+        m_terrainPatches->select(*m_terrainStreamer, fromWorld, cameraPos, finestLevel);
         m_terrainPatches->draw();
 
         // --- 2. ORB SHADOWS ---
-        if (cascade != NUM_CASCADES - 1)
+        if (cascade != FAR_CASCADE)
         {
             Uniforms::useProgram(m_orbShadowProgram);
-            glEnable(GL_CULL_FACE);
+            glEnable(GL_CULL_FACE); // Its shader starts from where light enters the box
 
             glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                             1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
             glBindVertexArray(m_cubeVAO);
-            glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_orbInstances.count());
+            glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_orbCasters[cascade]);
 
             // --- 3. ORB FANCY SHADOWS ---
             Uniforms::useProgram(m_orbFancyShadowProgram);
-            glDisable(GL_CULL_FACE); // The cube's faces are not wound consistently
+            glDisable(GL_CULL_FACE); // Its shader works from any face of the box
             Assets::Instance().getOrbFancyUBO().bind();
             glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                             1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
             glBindVertexArray(m_fancyVAO);
-            glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyInstances.count());
+            glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyCasters[cascade]);
             glBindVertexArray(0);
 
             // --- 4. PROP SHADOWS ---
@@ -2016,7 +1937,7 @@ void Scene_IC_Camp::runShadowPass()
         }
     }
 
-    // 3. Reset Global Pipeline State
+    // 2. Reset Global Pipeline State
     Uniforms::useProgram(0);
     glDisable(GL_CULL_FACE);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -2338,12 +2259,12 @@ void Scene_IC_Camp::initializeOrbShaderStorage()
 
 void Scene_IC_Camp::updateOrbShaderStorage()
 {
-    streamOrbInstances("orb",      m_orbStagingBuffer,   m_orbInstances,   MAX_ORB_CAPACITY);
-    streamOrbInstances("orbFancy", m_fancyStagingBuffer, m_fancyInstances, MAX_FANCY_CAPACITY);
+    streamOrbInstances("orb",      m_orbStagingBuffer,   m_orbInstances,   MAX_ORB_CAPACITY,   m_orbCasters);
+    streamOrbInstances("orbFancy", m_fancyStagingBuffer, m_fancyInstances, MAX_FANCY_CAPACITY, m_fancyCasters);
 }
 
 void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbData>& staging,
-                                       OrbInstanceBuffer& instances, std::size_t capacity)
+                                       OrbInstanceBuffer& instances, std::size_t capacity, CasterCounts& casters)
 {
     static constexpr float  RADIUS           = 3072.0f;
     static constexpr float  OFFSET_DIST      = 2048.0f;
@@ -2359,8 +2280,21 @@ void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbDa
     const auto& orbEntities = m_entityManager.getEntities(tag);
     const int numOrbs = static_cast<int>(orbEntities.size());
 
-    // Per-thread local buffers to avoid contention on the shared vector
-    std::vector<std::vector<OrbData>> threadLocalBuffers;
+    // How far away an orb can be and still shade each cascade. A low sun makes long shadows
+    constexpr float HIGHEST = 15.0f;  // Metres above the ground its shadow falls on
+    constexpr float LONGEST = 150.0f; // Metres. Shadows longer than this may be cut short
+    constexpr float MARGIN  = 10.0f;  // Metres, for the size of the orb
+    const float sunHeight = std::max(m_shadowSunDirection.y, 0.01f);
+    const float shadowLength = std::min(HIGHEST * std::sqrt(1.0f - sunHeight * sunHeight) / sunHeight, LONGEST);
+    std::array<float, FAR_CASCADE> reachSquared;
+    for (int i = 0; i < FAR_CASCADE; ++i)
+    {
+        const float reach = CASCADE_ENDS[i] + shadowLength + MARGIN;
+        reachSquared[i] = reach * reach;
+    }
+
+    // Per-thread local buffers to avoid contention on the shared vector, one for each cascade
+    std::vector<std::array<std::vector<OrbData>, NUM_CASCADES>> threadLocalBuffers;
 
     #pragma omp parallel
     {
@@ -2370,7 +2304,6 @@ void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbDa
         }
 
         auto& localBuf = threadLocalBuffers[omp_get_thread_num()];
-        localBuf.reserve(numOrbs / omp_get_num_threads() / 4);
 
         #pragma omp for schedule(static)
         for (int i = 0; i < numOrbs; ++i)
@@ -2387,7 +2320,10 @@ void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbDa
             const auto& r = t.right();
             const auto& u = t.up();
 
-            localBuf.push_back(OrbData{
+            const float dx = t.pos.x - playerPos.x, dz = t.pos.z - playerPos.z;
+            const auto  nearest = std::upper_bound(reachSquared.begin(), reachSquared.end(), dx * dx + dz * dz);
+
+            localBuf[nearest - reachSquared.begin()].push_back(OrbData{
                 .centreAndSpeciesIdx = { t.pos.x, t.pos.y, t.pos.z, static_cast<float>(c.speciesIdx) },
                 .forwardAndRadius    = { f.x, f.y, f.z, c.radius },
                 .rightPadded         = { r.x, r.y, r.z, eyes.lowerLid },
@@ -2398,14 +2334,15 @@ void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbDa
     }
 
     // Merge thread-local results into the shared staging buffer, respecting the cap
-    for (auto& buf : threadLocalBuffers)
+    for (int cascade = 0; cascade < NUM_CASCADES; ++cascade)
     {
-        if (staging.size() >= capacity) break;
-
-        size_t room = capacity - staging.size();
-        size_t toCopy = std::min(room, buf.size());
-
-        staging.insert(staging.end(), buf.begin(), buf.begin() + toCopy);
+        for (const auto& buffers : threadLocalBuffers)
+        {
+            const auto& buf = buffers[cascade];
+            const std::size_t toCopy = std::min(capacity - staging.size(), buf.size());
+            staging.insert(staging.end(), buf.begin(), buf.begin() + toCopy);
+        }
+        casters[cascade] = static_cast<int>(staging.size());
     }
 
     instances.update(staging.data(), staging.size());
@@ -2768,7 +2705,7 @@ void Scene_IC_Camp::deferredLighting()
     // =========================================================================
     glUniformMatrix4fv(Uniforms::Shadows::LightViewProj, NUM_CASCADES, GL_FALSE, &m_lightViewProjCascades[0][0][0]);
     glUniform1fv(Uniforms::Shadows::TexelWorldSize, NUM_CASCADES, m_texelWorldSize);
-    glUniform1fv(Uniforms::Shadows::CascadeSplitDepths, NUM_CASCADES, m_cascadeSplits);
+    glUniform1fv(Uniforms::Shadows::CascadeSplitDepths, NUM_CASCADES, CASCADE_ENDS);
 
     // =========================================================================
     // Bind Species & Material Tables
@@ -2945,7 +2882,7 @@ void Scene_IC_Camp::renderOceanGrid()
     glUniformMatrix4fv(Uniforms::Shadows::LightViewProj,
                         NUM_CASCADES, GL_FALSE, &m_lightViewProjCascades[0][0][0]);
     glUniform1fv(Uniforms::Shadows::TexelWorldSize, NUM_CASCADES, m_texelWorldSize);
-    glUniform1fv(Uniforms::Shadows::CascadeSplitDepths, NUM_CASCADES, m_cascadeSplits);
+    glUniform1fv(Uniforms::Shadows::CascadeSplitDepths, NUM_CASCADES, CASCADE_ENDS);
 
     glUniform3fv(Uniforms::Ocean::NightAmbientFloor, 1, &m_nightAmbientFloor[0]);
 
@@ -3428,7 +3365,6 @@ void Scene_IC_Camp::sGUI()
             ImGui::Checkbox("Draw Textures", &m_drawTextures);
             ImGui::Checkbox("Draw Debug", &m_drawCollision);
             ImGui::Checkbox("Draw Shadows", &m_debugShowShadowMap);
-            ImGui::Checkbox("Disable Texel Snap", &m_debugDisableTexelSnap);
             ImGui::Checkbox("Show Cascade Colors", &m_debugShowCascadeColors);
             sf::Vector2i mousePos = m_cachedMousePos;
             sf::Vector2f mouseScreen(float(mousePos.x), float(mousePos.y));

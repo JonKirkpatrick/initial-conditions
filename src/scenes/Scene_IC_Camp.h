@@ -236,19 +236,30 @@ protected:
     GLuint                  m_shadowFBO                             = 0;     ///< Shadow map depth generation framebuffer.
     GLuint                  m_shadowDepthTexArray                   = 0;     ///< 2D Texture Array (`GL_TEXTURE_2D_ARRAY`) for CSM cascade depth maps.
     unsigned int            m_shadowMapSize                         = 2048;  ///< Resolution dimension per cascade shadow slice.
-    static constexpr int    NUM_CASCADES                            = 5;     ///< Total number of active shadow map cascades.
-    static constexpr int    NUM_FINE_SHADOW_CASCADES                = 0;     ///< Nearest cascades drawn with full-detail terrain, the rest at half. Raise if terrain shows false shadows up close.
+    static constexpr int    NUM_CASCADES                            = 5;     ///< Total number of active shadow map cascades. Must match shadows.glsl.
+    static constexpr int    FAR_CASCADE                             = NUM_CASCADES - 1; ///< Holds terrain only, and is kept from frame to frame.
+    static constexpr int    NUM_FINE_SHADOW_CASCADES                = 2;     ///< Nearest cascades drawn with full-detail terrain, the rest at half. Raise if terrain shows false shadows up close.
 
-    float                   m_cascadeSplits[NUM_CASCADES] = {};              ///< Calculated view-space split distance thresholds.
-    glm::mat4               m_lightViewProjCascades[NUM_CASCADES]   = {};    ///< Light View-Projection matrices per shadow cascade.
-    float                   m_lightDepthRange[NUM_CASCADES]         = {};    ///< Orthographic depth bounds per cascade.
+    /// Metres from the camera to where each cascade ends. Closer ends give sharper shadows.
+    static constexpr float  CASCADE_ENDS[NUM_CASCADES]              = { 14.0f, 42.0f, 130.0f, 400.0f, 4600.0f };
+
+    glm::mat4               m_lightViewProjCascades[NUM_CASCADES]   = {};    ///< Light View-Projection matrices per shadow cascade, from positions relative to the camera.
+    glm::dvec3              m_cascadeCentres[NUM_CASCADES]          = {};    ///< Middle of each cascade, on axes that point along the light.
     float                   m_texelWorldSize[NUM_CASCADES]          = {};    ///< Texel side length in world space per cascade.
-    float                   m_cascadeSplitLambda                    = 0.1f;  ///< Logarithmic vs uniform split interpolation factor $[0, 1]$.
-    float                   m_shadowFrustumPadding                  = 10.0f; ///< Frustum padding margin to prevent edge clipping artifacts.
-    float                   m_shadowMaxDistance                     = 500.0f;///< Maximum shadow rendering distance cut-off.
+
+    /** @brief What the far cascade was last drawn from. It is only drawn again when this changes. */
+    struct FarShadowSource
+    {
+        glm::dvec3            centre{0.0};
+        glm::vec3             sunDirection{0.0f};
+        sf::Vector2f          gridOrigin;
+        std::array<GLint, 81> loadedTiles{};
+
+        bool operator==(const FarShadowSource&) const = default;
+    };
+    FarShadowSource         m_farShadowSource;
 
     bool                    m_debugShowShadowMap                    = false;///< Debug flag to display shadow map texture array on HUD.
-    bool                    m_debugDisableTexelSnap                 = false;///< Debug flag disabling shadow matrix texel snapping.
     bool                    m_debugShowCascadeColors                = false;///< Debug flag tinting terrain fragments by cascade index.
 
     // =========================================================================
@@ -281,6 +292,11 @@ protected:
      */
     static constexpr std::size_t    MAX_ORB_CAPACITY = 256000;          ///< Maximum GPU capacity for orb creature instance buffer.
     OrbInstanceBuffer               m_orbInstances{MAX_ORB_CAPACITY};   ///< Per-instance vertex buffer for orbs.
+    /// How many orbs from the start of an instance buffer can cast a shadow into each cascade.
+    using CasterCounts = std::array<int, NUM_CASCADES>;
+    CasterCounts                    m_orbCasters{};                     ///< For orb creatures.
+    CasterCounts                    m_fancyCasters{};                   ///< For orb fancies.
+
     std::vector<OrbData>            m_orbStagingBuffer;                 ///< CPU staging vector for packing active orb instances.
 
     static constexpr std::size_t    MAX_FANCY_CAPACITY = 16384;             ///< Maximum GPU capacity for orb fancy instance buffer.
@@ -570,24 +586,8 @@ protected:
     /** @brief Updates vertical bobbing oscillation for orb fauna entity. */
     void updateOrbBobbing(SoAEntityHandle e, float dt);
 
-    /**
-     * @brief Computes Light View-Projection matrix for a specific camera frustum slice.
-     * @param splitNear Near boundary of current cascade split.
-     * @param splitFar Far boundary of current cascade split.
-     * @param[out] lightDepthRange Output depth span range for orthographic projection.
-     * @param[out] texelWorldSize Output texel side length in world space.
-     * @return 4x4 Light View-Projection matrix.
-     */
-    glm::mat4 computeLightViewProjForRange(float splitNear, float splitFar, float& lightDepthRange, float& texelWorldSize) const;
-
-    /** @brief Computes bounding light matrix for full world map extent. */
-    glm::mat4 computeLightViewProjForMapBounds(float& lightDepthRange, float& texelWorldSize) const;
-
-    /** @brief Calculates maximum distance from camera to furthest visible world corner. */
-    float computeDistanceToMapFarCorner(const glm::vec3& cameraPos) const;
-
-    /** @brief Calculates split distance thresholds for cascading shadow maps (CSM). */
-    void computeCascadeSplits(float camNear, float camFar);
+    /** @brief Fits a shadow cascade around the camera's view, and works out its light matrix. */
+    void fitCascade(int cascade);
 
     /** @brief Uploads view frustum corner rays to specified shader program. */
     void uploadViewRays(GLuint shaderProgram);
@@ -657,13 +657,16 @@ protected:
 
     /**
      * @brief Packs the entities with a given tag that are near the player's view and uploads them.
+     *
+     * Those that can shade the nearest cascade come first, then the next, and so on.
      * @param tag Entity tag to collect.
      * @param staging CPU buffer to pack into; its previous contents are discarded.
      * @param instances GPU buffer to fill.
      * @param capacity Maximum number of instances to upload.
+     * @param[out] casters How many of them each cascade needs.
      */
     void streamOrbInstances(const std::string& tag, std::vector<OrbData>& staging,
-                            OrbInstanceBuffer& instances, std::size_t capacity);
+                            OrbInstanceBuffer& instances, std::size_t capacity, CasterCounts& casters);
 
     // =========================================================================
     // Terrain Query Helpers

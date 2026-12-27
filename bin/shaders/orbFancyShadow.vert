@@ -1,5 +1,6 @@
 #version 410 core
 
+#include "ubos/camera.glsl"
 #include "orb/orbData.glsl"
 #include "orb/orbAttributes.glsl"
 #include "common/raySphere.glsl"
@@ -23,5 +24,5 @@ void main()
 
     v_worldPos    = worldPos;
     v_orb         = orb;
-    gl_Position   = u_lightViewProj * vec4(worldPos, 1.0);
+    gl_Position   = u_lightViewProj * vec4(worldPos - u_cameraPos, 1.0);
 }

@@ -3,7 +3,8 @@
 #include "common/raySphere.glsl"
 #include "orb/orbData.glsl"
 #include "orb/orbCompound.glsl"
-#include "ubos/environment.glsl"
+#include "ubos/camera.glsl"
+#include "common/lightDirection.glsl"
 
 flat in OrbData v_orb;
 in vec3 v_worldPos;
@@ -22,13 +23,13 @@ void main()
     OrbEyeGeometry eyes = deriveOrbEyeGeometry(centre, forward, right, up, radius);
 
     Ray ray;
-    ray.dir    = -normalize(u_sunDir); // Using the UBO sun direction variable now!
+    ray.dir    = lightDirection(u_lightViewProj);
     ray.origin = v_worldPos + ray.dir * 0.01;
 
     OrbCompoundHit compound = intersectOrbCompound(ray, centre, radius, eyes);
 
     if (!compound.hit.hit) discard;
 
-    vec4 clipPos = u_lightViewProj * vec4(compound.hit.pos, 1.0);
+    vec4 clipPos = u_lightViewProj * vec4(compound.hit.pos - u_cameraPos, 1.0);
     gl_FragDepth = (clipPos.z / clipPos.w) * 0.5 + 0.5;
 }
