@@ -28,6 +28,14 @@
 // File-Local Static Helper Utilities
 // =========================================================================
 
+/// Whether to draw the terrain's depth first so that hidden pixels are never shaded.
+/// Apple GPUs already skip hidden pixels in hardware, so there it only adds geometry work.
+#ifdef __APPLE__
+static constexpr bool terrainDepthPrePass = false;
+#else
+static constexpr bool terrainDepthPrePass = true;
+#endif
+
 static glm::vec3 toGLMVec3(const sf::Vector3f& v) 
 {
     return glm::vec3(v.x, v.y, v.z);
@@ -278,7 +286,9 @@ void Scene_IC_Camp::initLevelState()
     m_entityManager.update();
     initializeOrbShaderStorage();
 
-    buildTerrainGrid();
+    buildTerrainGrid(Topography::GRID_RESOLUTION, m_gridVAO, m_gridVBO, m_gridEBO, m_gridIndexCount);
+    buildTerrainGrid(Topography::SHADOW_GRID_RESOLUTION,
+                     m_shadowGridVAO, m_shadowGridVBO, m_shadowGridEBO, m_shadowGridIndexCount);
     buildHud();
     
     updateHUDData();
@@ -336,6 +346,19 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     if (m_gridEBO != 0) {
         glDeleteBuffers(1, &m_gridEBO);
         m_gridEBO = 0;
+    }
+
+    if (m_shadowGridVAO != 0) {
+        glDeleteVertexArrays(1, &m_shadowGridVAO);
+        m_shadowGridVAO = 0;
+    }
+    if (m_shadowGridVBO != 0) {
+        glDeleteBuffers(1, &m_shadowGridVBO);
+        m_shadowGridVBO = 0;
+    }
+    if (m_shadowGridEBO != 0) {
+        glDeleteBuffers(1, &m_shadowGridEBO);
+        m_shadowGridEBO = 0;
     }
 
     if (m_cubeVAO != 0) {
@@ -1150,10 +1173,10 @@ bool Scene_IC_Camp::shouldHeadlightsBeOn() const
     }
 }
 
-void Scene_IC_Camp::buildTerrainGrid() 
+void Scene_IC_Camp::buildTerrainGrid(int resolution, GLuint& vao, GLuint& vbo, GLuint& ebo, GLuint& indexCount)
 {
-    const int W = Topography::GRID_RESOLUTION;
-    const int H = Topography::GRID_RESOLUTION;
+    const int W = resolution;
+    const int H = resolution;
 
     std::vector<float> verts;
     verts.reserve(W * H * 2);
@@ -1187,18 +1210,18 @@ void Scene_IC_Camp::buildTerrainGrid()
         }
     }
 
-    m_gridIndexCount = static_cast<GLuint>(indices.size());
+    indexCount = static_cast<GLuint>(indices.size());
 
-    glGenVertexArrays(1, &m_gridVAO);
-    glGenBuffers(1, &m_gridVBO);
-    glGenBuffers(1, &m_gridEBO);
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
 
-    glBindVertexArray(m_gridVAO);
+    glBindVertexArray(vao);
 
-    glBindBuffer(GL_ARRAY_BUFFER, m_gridVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float), verts.data(), GL_STATIC_DRAW);
 
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_gridEBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
 
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
@@ -1565,8 +1588,10 @@ void Scene_IC_Camp::runShadowPass()
         glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
         
-        glBindVertexArray(m_gridVAO);
-        glDrawElements(GL_TRIANGLES, m_gridIndexCount, GL_UNSIGNED_INT, 0);
+        // The fine mesh matches the visible terrain exactly, so it cannot cause false shadows.
+        const bool fineMesh = cascade < NUM_FINE_SHADOW_CASCADES;
+        glBindVertexArray(fineMesh ? m_gridVAO : m_shadowGridVAO);
+        glDrawElements(GL_TRIANGLES, fineMesh ? m_gridIndexCount : m_shadowGridIndexCount, GL_UNSIGNED_INT, 0);
         glBindVertexArray(0);
 
         // --- 2. ORB SHADOWS ---
@@ -1985,28 +2010,31 @@ void Scene_IC_Camp::runTerrainPass()
 
     glBindVertexArray(m_gridVAO);
 
-    // =========================================================================
-    // PASS 1: LIGHTWEIGHT DEPTH PRE-PASS
-    // =========================================================================
-    Uniforms::useProgram(m_terrainDepthProgram);
+    if (terrainDepthPrePass)
+    {
+        // =========================================================================
+        // PASS 1: LIGHTWEIGHT DEPTH PRE-PASS
+        // =========================================================================
+        Uniforms::useProgram(m_terrainDepthProgram);
 
-    // Height Map Array required for vertex displacement
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
-    glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 0);
+        // Height Map Array required for vertex displacement
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
+        glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 0);
 
-    // Terrain Streaming Uniforms
-    glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
-    glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, kTileWorldSize);
-    glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81,
-                m_terrainStreamer->getActiveSliceUniforms().data());
+        // Terrain Streaming Uniforms
+        glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
+        glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, kTileWorldSize);
+        glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81,
+                    m_terrainStreamer->getActiveSliceUniforms().data());
 
-    // Disable G-Buffer color writes, enable depth write
-    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_LEQUAL);
+        // Disable G-Buffer color writes, enable depth write
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LEQUAL);
 
-    glDrawElements(GL_TRIANGLES, m_gridIndexCount, GL_UNSIGNED_INT, 0);
+        glDrawElements(GL_TRIANGLES, m_gridIndexCount, GL_UNSIGNED_INT, 0);
+    }
 
     // =========================================================================
     // PASS 2: FULL SHADING / G-BUFFER FILL
@@ -2052,9 +2080,9 @@ void Scene_IC_Camp::runTerrainPass()
     glUniform3f(Uniforms::Terrain::GridColour, m_gridColour.r / 255.f, m_gridColour.g / 255.f, m_gridColour.b / 255.f);
     glUniform1i(Uniforms::Terrain::DrawHexGrid, static_cast<int>(m_drawHexGrid));
 
-    // Enable G-Buffer writes, freeze depth buffer, test EQUAL to skip overdraw
+    // Enable G-Buffer writes. After a pre-pass the depth buffer is already final.
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glDepthMask(GL_FALSE);
+    glDepthMask(terrainDepthPrePass ? GL_FALSE : GL_TRUE);
     glDepthFunc(GL_LEQUAL);
 
     glDrawElements(GL_TRIANGLES, m_gridIndexCount, GL_UNSIGNED_INT, 0);

@@ -174,6 +174,10 @@ protected:
     GLuint              m_gridVBO                                   = 0;    ///< Terrain mesh vertex buffer object.
     GLuint              m_gridEBO                                   = 0;    ///< Terrain mesh element index buffer object.
     GLuint              m_gridIndexCount                            = 0;    ///< Total index count for terrain rendering.
+    GLuint              m_shadowGridVAO                             = 0;    ///< Coarser terrain mesh for shadow cascades.
+    GLuint              m_shadowGridVBO                             = 0;    ///< Vertex buffer for the shadow terrain mesh.
+    GLuint              m_shadowGridEBO                             = 0;    ///< Index buffer for the shadow terrain mesh.
+    GLuint              m_shadowGridIndexCount                      = 0;    ///< Index count for the shadow terrain mesh.
 
     // sphere impostor pipeline
     GLuint              m_cubeVAO                                   = 0;    ///< Impostor cube vertex array object.
@@ -223,6 +227,7 @@ protected:
     GLuint                  m_shadowDepthTexArray                   = 0;     ///< 2D Texture Array (`GL_TEXTURE_2D_ARRAY`) for CSM cascade depth maps.
     unsigned int            m_shadowMapSize                         = 2048;  ///< Resolution dimension per cascade shadow slice.
     static constexpr int    NUM_CASCADES                            = 5;     ///< Total number of active shadow map cascades.
+    static constexpr int    NUM_FINE_SHADOW_CASCADES                = 0;     ///< Nearest cascades drawn with the full-resolution terrain mesh. Raise if terrain shows false shadows up close.
 
     float                   m_cascadeSplits[NUM_CASCADES] = {};              ///< Calculated view-space split distance thresholds.
     glm::mat4               m_lightViewProjCascades[NUM_CASCADES]   = {};    ///< Light View-Projection matrices per shadow cascade.
@@ -348,7 +353,7 @@ protected:
     void buildHud();
 
     /** @brief Builds terrain grid rendering buffers and geometry layout. */
-    void buildTerrainGrid();
+    void buildTerrainGrid(int resolution, GLuint& vao, GLuint& vbo, GLuint& ebo, GLuint& indexCount);
 
     /** @brief Builds unit vertex cube geometry for sphere impostors. */
     void buildVertexCube();
