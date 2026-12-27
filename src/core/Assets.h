@@ -8,6 +8,7 @@
 #include "renderer/SpeciesUBO.h"
 #include "renderer/OrbFancyUBO.h"
 #include "renderer/MaterialUBO.h"
+#include "renderer/Model.h"
            
 #include <map>
 #include <cassert>
@@ -111,6 +112,9 @@ class Assets
     GLuint                                              m_terrainNormalArray = 0;  ///< GL handle for terrain normal 2D texture array.
     SpeciesUBO                                          m_speciesUBO;          ///< Uniform Buffer Object for species data.
     MaterialUBO                                         m_materialUBO;         ///< Uniform Buffer Object for material data.
+    std::vector<MaterialData>                           m_materials;           ///< CPU copy of the material table.
+    std::map<std::string, int>                          m_materialIdMap;       ///< Maps material names to table indices.
+    std::map<std::string, std::unique_ptr<Model>>       m_modelMap;            ///< Map of loaded models.
     GLuint                                              m_speciesDiffuseArray = 0; ///< GL handle for species diffuse 2D texture array.
     GLuint                                              m_speciesNormalArray = 0;  ///< GL handle for species normal 2D texture array.
     std::map<std::string, int>                          m_speciesIdMap;        ///< Maps species string identifiers to numeric IDs.
@@ -131,6 +135,8 @@ class Assets
     void addMusic(const std::string& musicName, const std::string& path);
     void addShader(const std::string& shaderName, const std::string& path);
     void addGLProgram(const std::string& name, const std::string& vertPath, const std::string& fragPath);
+    void addModel(const std::string& name, const std::string& path);
+    int  addMaterial(const std::string& name, const MaterialData& data);
     void addSpecies(const std::string& speciesName, const SpeciesData& speciesData);
 
     Assets() = default;
@@ -282,6 +288,13 @@ public:
      * @return OpenGL program handle (`GLuint`).
      */
     GLuint getGLProgram(const std::string& name) const;
+
+    /**
+     * @brief Retrieves a model by name.
+     * @param name Name given to the model in assets.txt.
+     * @return The model, or `nullptr` if it is missing or failed to load.
+     */
+    const Model* getModel(const std::string& name) const;
 
     /// @}
 

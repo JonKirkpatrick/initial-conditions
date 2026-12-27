@@ -10,6 +10,7 @@
 #pragma once
 #include <GL/glew.h>
 #include "scenes/Scene.h"
+#include "renderer/Model.h"
 #include "renderer/OrbInstanceBuffer.h"
 #include "renderer/TerrainPatches.h"
 #include "renderer/gl/RenderTypes.h"
@@ -154,6 +155,8 @@ protected:
     GLuint              m_orbShadowProgram      = Assets::Instance().getGLProgram("OrbShadow");     ///< Shader program for orb creature shadow depth render.
     GLuint              m_orbFancyProgram       = Assets::Instance().getGLProgram("OrbFancy");      ///< Shader program for instanced orb fancy characters.
     GLuint              m_orbFancyShadowProgram = Assets::Instance().getGLProgram("OrbFancyShadow");///< Shader program for orb fancy shadow depth render.
+    GLuint              m_meshProgram           = Assets::Instance().getGLProgram("Mesh");          ///< Shader program for instanced models.
+    GLuint              m_meshShadowProgram     = Assets::Instance().getGLProgram("MeshShadow");    ///< Shader program for model shadow depth render.
     GLuint              m_oceanProgram          = Assets::Instance().getGLProgram("Ocean");         ///< Shader program for dynamic ocean surface waves.
     GLuint              m_terrainDepthProgram   = Assets::Instance().getGLProgram("TerrainDepth");  ///< Shader program for terrain depth pre-pass.
 
@@ -275,6 +278,12 @@ protected:
     OrbInstanceBuffer               m_fancyInstances{MAX_FANCY_CAPACITY};   ///< Per-instance vertex buffer for orb fancies.
     std::vector<OrbData>            m_fancyStagingBuffer;                   ///< CPU staging vector for packing active orb fancy instances.
 
+    // =========================================================================
+    // Rendering — Props
+    // =========================================================================
+
+    std::vector<std::unique_ptr<ModelBatch>> m_propBatches; ///< One entry per kind of prop, holding all its copies.
+
 
     // =========================================================================
     // Rendering — HUD
@@ -367,6 +376,9 @@ protected:
 
     /** @brief Spawns every orb fancy character in a row facing the player, then scatters the rest nearby. */
     void spawnDebugFancy(int count);
+
+    /** @brief Places a small stand of evergreens around the player's start. */
+    void spawnDebugTrees();
 
     /** @brief Constructs HUD layout components. */
     void buildHud();
@@ -511,6 +523,9 @@ protected:
 
     /** @brief Renders instanced orb fancy characters into the G-Buffer. */
     void renderOrbFancy();
+
+    /** @brief Renders all static props into the G-Buffer. */
+    void renderProps();
 
     /** @brief Renders celestial skybox, star field, sun, and moon dome into the window. */
     void renderSky();

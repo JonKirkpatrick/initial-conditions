@@ -297,6 +297,12 @@ void Assets::loadFromFile(const std::string& path)
             addCubemap(name, folderPath);
             std::cout << "Loaded cubemap: " << name << " from " << folderPath << std::endl;
         }
+        else if (str == "Model")
+        {
+            std::string name, path;
+            file >> name >> path;
+            addModel(name, path);
+        }
         else if (str == "GLProgram")
         {
             std::string name, vertPath, fragPath;
@@ -333,8 +339,8 @@ void Assets::loadFromMaterialJSON(const std::string& path)
         return;
     }
 
-    std::vector<MaterialData> materials;
-    materials.reserve(j.size());
+    m_materials.clear();
+    m_materialIdMap.clear();
 
     m_terrainTexturePaths.clear();
     m_terrainTexturePaths.reserve(j.size());
@@ -356,7 +362,8 @@ void Assets::loadFromMaterialJSON(const std::string& path)
         if (entry.contains("uvOffset"))
             m.uvOffset = { entry["uvOffset"]["x"], entry["uvOffset"]["y"] };
 
-        materials.push_back(m);
+        m_materialIdMap[name] = static_cast<int>(m_materials.size());
+        m_materials.push_back(m);
 
         // --- Store Texture Paths for sampler2DArray ---
         TerrainTexturePaths texPaths{};
@@ -368,14 +375,54 @@ void Assets::loadFromMaterialJSON(const std::string& path)
         }
         m_terrainTexturePaths.push_back(texPaths);
 
-        std::cout << "Loaded material: " << name << " (index " << materials.size() - 1 << ")" << std::endl;
+        std::cout << "Loaded material: " << name << " (index " << m_materials.size() - 1 << ")" << std::endl;
     }
 
     // 1. Upload packed struct array to GPU UBO
-    m_materialUBO.upload(materials);
+    m_materialUBO.upload(m_materials);
 
     // 2. Build GPU sampler2DArray textures (Layer i corresponds directly to Material Index i)
     buildTerrainTextureArrays();
+}
+
+int Assets::addMaterial(const std::string& name, const MaterialData& data)
+{
+    if (const auto it = m_materialIdMap.find(name); it != m_materialIdMap.end())
+    {
+        const MaterialData& existing = m_materials[it->second];
+        if (existing.albedoTint != data.albedoTint || existing.roughness != data.roughness
+            || existing.metallic != data.metallic)
+        {
+            std::cerr << "Material " << name << " is defined twice with different settings; "
+                      << "keeping the first" << std::endl;
+        }
+        return it->second;
+    }
+
+    if (m_materials.size() >= MaterialUBO::kMaxEntries) return -1;
+
+    const int index = static_cast<int>(m_materials.size());
+    m_materialIdMap[name] = index;
+    m_materials.push_back(data);
+    m_materialUBO.upload(m_materials);
+    std::cout << "Loaded material: " << name << " (index " << index << ")" << std::endl;
+    return index;
+}
+
+void Assets::addModel(const std::string& name, const std::string& path)
+{
+    auto model = std::make_unique<Model>();
+    if (model->loadFromFile(path, [this](const std::string& material, const MaterialData& data)
+                                  { return addMaterial(material, data); }))
+    {
+        m_modelMap[name] = std::move(model);
+    }
+}
+
+const Model* Assets::getModel(const std::string& name) const
+{
+    const auto it = m_modelMap.find(name);
+    return it != m_modelMap.end() ? it->second.get() : nullptr;
 }
 
 void Assets::loadFromSpeciesJSON(const std::string& path)

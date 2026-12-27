@@ -101,8 +101,9 @@ void GameEngine::init(const std::string & path)
     glGetIntegerv(GL_VIEWPORT, vp);
     std::cout << "viewport: " << vp[2] << "x" << vp[3] << "\n";
 
-    Assets::Instance().loadFromFile(path);
+    // Models add their materials after the fixed ones, whose indices the shaders rely on
     Assets::Instance().loadFromMaterialJSON("materials.json");
+    Assets::Instance().loadFromFile(path);
     Assets::Instance().loadFromSpeciesJSON("species.json");
     Assets::Instance().loadFromOrbFancyJSON("orb_fancy.json");
     Assets::Instance().finalizeSpeciesBuffer();

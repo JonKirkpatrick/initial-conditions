@@ -286,6 +286,7 @@ void Scene_IC_Camp::initLevelState()
     spawnCamera();
     spawnDebugOrbs(128000);
     spawnDebugFancy(1000);
+    spawnDebugTrees();
     m_entityManager.update();
     initializeOrbShaderStorage();
 
@@ -334,6 +335,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_atmoUBO = 0;
     }
 
+    m_propBatches.clear();
     m_terrainPatches.reset();
     if (m_fullscreenVAO != 0) {
         glDeleteVertexArrays(1, &m_fullscreenVAO);
@@ -465,6 +467,9 @@ void Scene_IC_Camp::sRender()
 
     // --- Orb Fancy ---
     renderOrbFancy();
+
+    // --- Props ---
+    renderProps();
 
     // --- Shadow Pass ---
     runShadowPass();
@@ -1133,6 +1138,39 @@ void Scene_IC_Camp::spawnDebugFancy(int count)
     std::cout << "Spawned " << spawned << " orb fancies" << std::endl;
 }
 
+void Scene_IC_Camp::spawnDebugTrees()
+{
+    const Model* tree = Assets::Instance().getModel("EvergreenTree");
+    if (tree == nullptr) return;
+
+    // Metres right of and ahead of the player, who starts out looking towards -Z
+    static constexpr glm::vec2 OFFSETS[] = {
+        {  -7.0f,  9.0f }, {   8.0f, 10.0f }, { -14.0f, 17.0f }, {  -8.0f, 21.0f },
+        {  -2.0f, 19.0f }, {   5.0f, 22.0f }, {  12.0f, 18.0f }, {  18.0f, 24.0f },
+        { -18.0f, 27.0f }, {   0.0f, 29.0f }, {  10.0f, 31.0f }, {  -9.0f, 33.0f },
+    };
+
+    std::mt19937 rng(77);
+    std::uniform_real_distribution<float> yawDist(0.0f, glm::two_pi<float>());
+    std::uniform_real_distribution<float> scaleDist(0.8f, 1.3f);
+
+    const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
+    std::vector<ModelInstance> trees;
+    for (const glm::vec2& offset : OFFSETS)
+    {
+        const float x = playerPos.x + offset.x;
+        const float z = playerPos.z - offset.y;
+        const float ground = heightAt(x, z);
+        const float yaw    = yawDist(rng);
+        const float scale  = scaleDist(rng);
+        if (ground <= m_seaLevel) continue;
+
+        trees.push_back(ModelInstance::make({ x, ground, z },
+                                            glm::angleAxis(yaw, glm::vec3(0.0f, 1.0f, 0.0f)), scale));
+    }
+    m_propBatches.push_back(std::make_unique<ModelBatch>(*tree, trees));
+}
+
 void Scene_IC_Camp::updateCamera(float dt) 
 {
     auto& camTransform = m_entityManager.getTransform(m_camera);
@@ -1639,6 +1677,12 @@ void Scene_IC_Camp::runShadowPass()
             glBindVertexArray(m_fancyVAO);
             glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyInstances.count());
             glBindVertexArray(0);
+
+            // --- 4. PROP SHADOWS ---
+            Uniforms::useProgram(m_meshShadowProgram);
+            glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
+                            1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
+            for (const auto& batch : m_propBatches) batch->draw();
         }
     }
 
@@ -2312,6 +2356,14 @@ void Scene_IC_Camp::renderOrbFancy()
     glBindVertexArray(0);
     Uniforms::useProgram(0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+}
+
+void Scene_IC_Camp::renderProps()
+{
+    Uniforms::useProgram(m_meshProgram);
+    glDisable(GL_CULL_FACE); // mesh.frag lights both sides
+    for (const auto& batch : m_propBatches) batch->draw();
+    Uniforms::useProgram(0);
 }
 
 void Scene_IC_Camp::deferredLighting()

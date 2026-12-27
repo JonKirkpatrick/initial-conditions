@@ -16,6 +16,8 @@ Font        Good            fonts/good-timing-bd.otf
 
 Cubemap     NightSky        images/skymap
 
+Model       EvergreenTree   models/evergreen_tree.glb
+
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
 GLProgram   MiniMap         shaders/minimap_topo.vert shaders/minimap_topo.frag
@@ -27,6 +29,8 @@ GLProgram   OrbCreature     shaders/orbCreature.vert shaders/orbCreature.frag
 GLProgram   OrbShadow       shaders/orbShadow.vert shaders/orbShadow.frag
 GLProgram   OrbFancy        shaders/orbFancy.vert shaders/orbFancy.frag
 GLProgram   OrbFancyShadow  shaders/orbFancyShadow.vert shaders/orbFancyShadow.frag
+GLProgram   Mesh            shaders/mesh.vert shaders/mesh.frag
+GLProgram   MeshShadow      shaders/meshShadow.vert shaders/meshShadow.frag
 GLProgram   Lighting        shaders/lighting.vert shaders/lighting.frag
 GLProgram   SSAO            shaders/ssao.vert shaders/ssao.frag
 GLProgram   SSAOBlur        shaders/ssao_blur.vert shaders/ssao_blur.frag

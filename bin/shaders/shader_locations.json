@@ -151,6 +151,27 @@
 
             { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
+        "Mesh": 
+        [
+            { "glsl":           "a_position",   "location": 0 },
+            { "glsl":           "a_normal",     "location": 1 },
+            { "glsl":           "a_material",   "location": 2 },
+            { "glsl":           "a_instancePosScale", "location": 3 },
+            { "glsl":           "a_instanceRotation", "location": 4 },
+
+            { "glsl":           "outAlbedo",    "location": 0 },
+            { "glsl":           "outNormal",    "location": 1 },
+            { "glsl":           "outIndices",   "location": 2 },
+            { "glsl":           "outRetro",     "location": 3 }
+        ],
+        "MeshShadow": 
+        [
+            { "glsl":           "a_position",   "location": 0 },
+            { "glsl":           "a_instancePosScale", "location": 3 },
+            { "glsl":           "a_instanceRotation", "location": 4 },
+
+            { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
+        ],
         "Lighting": 
         [
             { "glsl":           "a_pos",        "location": 0 },
