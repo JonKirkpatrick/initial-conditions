@@ -5,6 +5,7 @@
 #include <bit>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
+#include <limits>
 #include <omp.h>
 #include <random>
 
@@ -18,6 +19,8 @@ constexpr float BOUNCE_SPEED  = 0.6f;   // Slower impacts do not bounce, or orbs
 constexpr float SLEEP_SPEED   = 0.12f;
 constexpr float SLEEP_DELAY   = 0.5f;   // Seconds
 constexpr float TUCKED_DRAG   = 0.3f;   // Share of the rolling drag left for an orb that rolls on purpose
+constexpr float PUSH_REACH    = 0.05f;  // Metres. The player stops just short of an orb, and still has to push it
+constexpr float PUSH_STRENGTH = 14.0f;  // The weight of an orb of 1 m radius is 9.81
 constexpr int   MAX_STEPS     = 8;      // Per frame
 constexpr int   ITERATIONS    = 8;
 constexpr int   PARALLEL_FROM = 512;    // Bodies; fewer are not worth waking the other threads for
@@ -135,6 +138,30 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
     }
 }
 
+OrbPhysics::PlayerGap OrbPhysics::playerGap(const OrbBody& body, const Player& player)
+{
+    // A capsule, so that nothing can balance on the player's head. It reaches right down to the
+    // feet, as CollisionWorld keeps the player as far from small orbs as from large ones
+    glm::vec3 offset(body.position - player.feet);
+    offset.y -= glm::clamp(offset.y, 0.0f, player.height - player.radius);
+    const float distance = glm::length(offset);
+    const glm::vec3 normal = distance > 0.0f ? offset / distance : glm::vec3(0.0f, 1.0f, 0.0f);
+
+    // Hair and caps can stick out further than the sphere
+    constexpr float FURTHEST = 3.0f; // Radii; no part reaches beyond this
+    float reach = body.playerRadius;
+    if (distance < body.groundRadius * FURTHEST + player.radius)
+        reach = std::max(reach, reachAgainst(body, normal));
+    return { normal, reach, reach + player.radius - distance };
+}
+
+bool OrbPhysics::isPushed(const OrbBody& body, const Player& player)
+{
+    if (player.walking == glm::vec2(0.0f)) return false;
+    const PlayerGap gap = playerGap(body, player);
+    return gap.depth > -PUSH_REACH && glm::dot(player.walking, glm::vec2(gap.normal.x, gap.normal.z)) > 0.0f;
+}
+
 void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, const Player& player)
 {
     m_awake.clear();
@@ -142,7 +169,9 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
     for (int i = 0; i < static_cast<int>(m_bodies.size()); ++i)
     {
         OrbBody& body = m_bodies[i];
-        if (body.asleep || body.carried) continue;
+        if (body.carried) continue;
+        if (body.asleep && isPushed(body, player)) wake(body);
+        if (body.asleep) continue;
 
         body.previous = body.position;
         body.previousOrientation = body.orientation;
@@ -222,14 +251,14 @@ void OrbPhysics::buildGrid()
     }
 }
 
-float OrbPhysics::reachDown(const OrbBody& body, const glm::vec3& up)
+float OrbPhysics::reachAgainst(const OrbBody& body, const glm::vec3& normal)
 {
     if (!body.parts) return body.groundRadius;
 
-    const glm::vec3 down = -(glm::conjugate(body.orientation) * up); // In the orb's own axes
+    const glm::vec3 direction = -(glm::conjugate(body.orientation) * normal); // In the orb's own axes
     float reach = 0.0f;
     for (const OrbPart& part : *body.parts)
-        reach = std::max(reach, glm::dot(part.centre, down) + glm::length(down * part.semiAxes));
+        reach = std::max(reach, glm::dot(part.centre, direction) + glm::length(direction * part.semiAxes));
     return reach * body.groundRadius;
 }
 
@@ -242,21 +271,22 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
 
     // Terrain, taken as flat around the point below the orb
     const Ground below = ground(world.x, world.z);
-    const float groundReach = reachDown(body, below.normal);
+    const float groundReach = reachAgainst(body, below.normal);
     const float groundDepth = groundReach - (static_cast<float>(body.position.y) - below.height) * below.normal.y;
     if (groundDepth > 0.0f) contacts.push_back({ index, -1, below.normal, groundDepth, groundReach });
 
-    // The player is a capsule, so that nothing can balance on their head
-    const float top = player.height - player.radius;
-    glm::vec3 fromPlayer(body.position - player.feet);
-    fromPlayer.y -= glm::clamp(fromPlayer.y, std::min(player.radius, top), top);
-    const float playerDistance = glm::length(fromPlayer);
-    const float playerDepth    = body.playerRadius + player.radius - playerDistance;
-    if (playerDepth > -CLOSE)
+    const PlayerGap gap = playerGap(body, player);
+    if (gap.depth > -PUSH_REACH) body.restless = true;
+    if (gap.depth > 0.0f) contacts.push_back({ index, -1, gap.normal, gap.depth, gap.reach });
+    if (isPushed(body, player))
     {
-        body.restless = true;
-        if (playerDepth > 0.0f && playerDistance > 0.0f)
-            contacts.push_back({ index, -1, fromPlayer / playerDistance, playerDepth, body.playerRadius });
+        // The heavier the orb, the slower the player can walk it along
+        constexpr float HEAVINESS = 0.3f;
+        const glm::vec3 along = glm::normalize(glm::vec3(gap.normal.x, 0.0f, gap.normal.z));
+        Contact push{ index, -1, along, SLOP, gap.reach };
+        push.bounce  = glm::dot(player.walking, glm::vec2(along.x, along.z)) / (1.0f + HEAVINESS / body.inverseMass);
+        push.pushing = true;
+        contacts.push_back(push);
     }
 
     props.forEachPropContact(world, body.radius, [&](const glm::vec3& normal, float depth)
@@ -335,6 +365,8 @@ void OrbPhysics::solveVelocities()
 
     for (Contact& c : m_contacts)
     {
+        if (c.pushing) continue;
+
         constexpr float BELOW = 0.5f; // Contacts up to 60 degrees off straight down can carry an orb
         OrbBody* lands = nullptr;
         if (c.normal.y > BELOW)                    lands = &m_bodies[c.a];
@@ -364,11 +396,13 @@ void OrbPhysics::solveVelocities()
 
             // Push apart. Contacts push but never pull
             const float wanted = c.bounce - glm::dot(relativeVelocity(c), c.normal);
-            const float total  = std::max(c.impulse + wanted / (massA + massB), 0.0f);
+            const float strongest = c.pushing ? PUSH_STRENGTH * STEP : std::numeric_limits<float>::max();
+            const float total  = glm::clamp(c.impulse + wanted / (massA + massB), 0.0f, strongest);
             const glm::vec3 push = c.normal * (total - c.impulse);
             c.impulse = total;
             a.velocity += push * massA;
             if (b) b->velocity -= push * massB;
+            if (c.pushing) continue; // Hands slip, so that the orb can roll
 
             // Friction works on the surfaces where they touch, so it turns sliding into rolling
             glm::vec3 slip = relativeVelocity(c) - glm::cross(a.spin, c.normal) * c.armA;

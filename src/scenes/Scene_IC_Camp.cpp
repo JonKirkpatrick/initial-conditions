@@ -2809,7 +2809,8 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     m_orbPhysics.update(dt, ground, m_collision, {
         .feet   = { player.pos.x, player.pos.y, player.pos.z },
         .radius = stance.colliderRadius,
-        .height = stance.isCrouching ? stance.crouchHeight : stance.standingHeight });
+        .height = stance.isCrouching ? stance.crouchHeight : stance.standingHeight,
+        .walking = { player.velocity.x, player.velocity.z } });
 
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {

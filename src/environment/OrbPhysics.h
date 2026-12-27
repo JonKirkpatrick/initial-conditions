@@ -71,11 +71,12 @@ public:
     };
     using GroundQuery = std::function<Ground(float x, float z)>;
 
-    /// Upright capsule the orbs bounce off.
+    /// Upright capsule that orbs bounce off, and that can push them along.
     struct Player {
         glm::dvec3 feet;
         float radius;
         float height;
+        glm::vec2 walking{0.0f}; ///< World X and Z velocity it is trying to move at.
     };
 
     static constexpr float STEP = 1.0f / 120.0f; ///< Seconds per step.
@@ -121,6 +122,7 @@ private:
         float     armA;    ///< Distance from the centre of a to the contact.
         float     armB    = 0.0f;
         float     bounce  = 0.0f; ///< Separation speed to reach.
+        bool      pushing = false; ///< The player leaning on a, at a limited strength.
         float     impulse = 0.0f;
         glm::vec3 friction{0.0f}; ///< Impulse along the surface so far.
         glm::vec3 drag{0.0f};     ///< Angular impulse against rolling so far.
@@ -133,6 +135,15 @@ private:
         glm::ivec2   cell;
         std::int32_t index;
     };
+
+    /// The player's reach towards an orb: direction to it, and overlap in metres (negative if apart).
+    struct PlayerGap {
+        glm::vec3 normal;
+        float     reach; ///< From the orb's centre to its surface.
+        float     depth;
+    };
+    static PlayerGap playerGap(const OrbBody& body, const Player& player);
+    static bool      isPushed(const OrbBody& body, const Player& player);
 
     static void wake(OrbBody& body);
     static void turnToAttitude(OrbBody& body);
@@ -149,7 +160,8 @@ private:
     std::uint32_t bucketOf(glm::ivec2 cell) const;
     float         movableInverseMass(int index) const;
     float         movableInverseInertia(int index) const;
-    static float  reachDown(const OrbBody& body, const glm::vec3& up);
+    /// How far an orb's true shape extends on the side facing a surface with this normal.
+    static float  reachAgainst(const OrbBody& body, const glm::vec3& normal);
 
     std::vector<OrbBody> m_bodies;
     std::vector<int>     m_awake;
