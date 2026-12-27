@@ -17,6 +17,13 @@ Font        Good            fonts/good-timing-bd.otf
 Cubemap     NightSky        images/skymap
 
 Model       EvergreenTree   models/evergreen_tree.glb
+Model       PicketStraightA models/picket_straight_a.glb
+Model       PicketStraightB models/picket_straight_b.glb
+Model       PicketStraightC models/picket_straight_c.glb
+Model       PicketCorner    models/picket_corner.glb
+Model       PicketEnd       models/picket_end.glb
+Model       PicketGatePosts models/picket_gate_posts.glb
+Model       PicketGate      models/picket_gate.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
