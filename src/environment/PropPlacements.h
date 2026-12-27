@@ -27,6 +27,7 @@ struct PropPlacement {
         Hinged   ///< As level, but tilts up from its origin where the ground rises in the way of its far end.
     };
     Footing footing = Footing::Point;
+    float swing = 0.0f;                 ///< Degrees a hinged prop is turned clockwise from its yaw.
     std::array<sf::Vector2f, 2> ends{}; ///< World X and Z, unless it stands on a point.
     float length = 1.0f;                ///< Of the model from one end to the other, in metres. Only if slanted.
 };

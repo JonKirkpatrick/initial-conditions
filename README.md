@@ -59,7 +59,7 @@ The game must run from `bin/`, since it loads `assets.txt` and other files relat
 | Space | Jump |
 | C | Crouch |
 | Left Shift | Sprint |
-| E | Interact |
+| E | Open or close the gate you are looking at |
 | H | Toggle headlight |
 | F | Toggle mouse look |
 | F12 | Toggle the ImGui overlay |
@@ -113,7 +113,7 @@ Fences are listed in `bin/fences.json`. Give the points where a fence starts, tu
 
 - `points` are world X and Z in metres, the same as in `props.json`. The front of the fence is on the left when following them, so list them clockwise as seen from above to have the front face outwards.
 - `closed` joins the last point to the first. Leave it out for a fence with two ends.
-- `gates` go to the nearest place on the fence. `open` is in degrees and swings the gate towards the back; leave it out for a shut gate. An open gate tilts up if the ground rises under it. The gateway stays level, so put gates where the ground is fairly flat.
+- `gates` go to the nearest place on the fence. `open` is in degrees and swings the gate towards the back; leave it out for a shut gate. The player can open and close it with E. An open gate tilts up if the ground rises under it. The gateway stays level, so put gates where the ground is fairly flat.
 - `styles`, in the same file, names the models each kind of fence is made of and gives their sizes in metres. Straight pieces are stretched a little so that they fit exactly.
 
 A level names its fence file with a `Fences` line, as in `bin/open_world.txt`.

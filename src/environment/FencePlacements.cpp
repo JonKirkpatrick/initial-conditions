@@ -131,7 +131,7 @@ PropPlacements buildFence(const FenceStyle& style, const FenceRun& run)
 
             PropPlacement leaf = frame;
             leaf.position = side.at(start + style.hinge);
-            leaf.yaw     -= gate->open;
+            leaf.swing    = gate->open;
             leaf.footing  = PropPlacement::Footing::Hinged;
             pieces[style.gate].push_back(leaf);
         }

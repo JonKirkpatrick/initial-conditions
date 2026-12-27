@@ -33,8 +33,21 @@ public:
         glm::mat3 semiAxes; ///< Columns point from the centre to the surface, at right angles to each other.
     };
 
-    /// Adds one collision shape of a placed prop.
-    void addProp(const ModelCollider& shape, const ModelInstance& instance);
+    /// Adds one collision shape of a placed prop. Returns a number to move it by.
+    std::uint32_t addProp(const ModelCollider& shape, const ModelInstance& instance);
+
+    /**
+     * @brief Turns a prop's shape about the prop's origin, as when a gate swings.
+     * @param instance Where the prop is now.
+     * @param spin How fast it is turning, in radians per second counter-clockwise from above.
+     */
+    void moveProp(std::uint32_t prop, const ModelCollider& shape, const ModelInstance& instance, float spin);
+
+    /// How far a body standing at a world X and Z overlaps one prop, in metres.
+    float overlap(std::uint32_t prop, sf::Vector2f position, const Body& body) const;
+
+    /// How far a sphere overlaps one prop, in metres.
+    float overlap(std::uint32_t prop, const glm::vec3& centre, float radius) const;
 
     void clearMovers() { m_movers.clear(); }
     void addMover(const Ellipsoid& mover) { m_movers.push_back(mover); }
@@ -52,10 +65,11 @@ public:
 
     /**
      * @brief Reports every prop that a sphere touches.
-     * @param touch Receives the direction out of the prop and the overlap in metres.
+     * @param touch Receives the direction out of the prop, the overlap in metres, and the speed at
+     *              which the prop's surface moves in that direction.
      */
     void forEachPropContact(const glm::vec3& centre, float radius,
-                            const std::function<void(const glm::vec3& normal, float depth)>& touch) const;
+                            const std::function<void(const glm::vec3& normal, float depth, float speed)>& touch) const;
 
 private:
     struct Shape {
@@ -66,8 +80,10 @@ private:
 
         // Fences on a slope are higher at one end
         glm::vec2 slope{ 0.0f };      ///< Metres the bottom and top rise per metre in world X and Z.
-        glm::vec2 anchor{ 0.0f };     ///< Where they are as given above.
+        glm::vec2 anchor{ 0.0f };     ///< The prop's origin, where they are as given above.
         glm::vec2 riseLimits{ 0.0f }; ///< Least and most rise at the corners of the outline.
+
+        float spin = 0.0f; ///< Radians per second about the anchor, counter-clockwise from above.
 
         /// How much higher it is near a point.
         float riseAt(glm::vec2 point) const
@@ -87,6 +103,19 @@ private:
         float     distance; ///< Negative inside.
     };
     static Nearest nearestTo(const std::vector<glm::vec2>& outline, glm::vec2 point);
+
+    static Shape makeShape(const ModelCollider& shape, const ModelInstance& instance);
+
+    /// Calls `visit` with every grid cell that a prop's outline may lie in.
+    template <typename Visit>
+    static void forEachCellOf(const Shape& shape, Visit&& visit);
+
+    /// Direction out of a prop towards the centre of a sphere, and the overlap (negative if apart).
+    struct Touch {
+        glm::vec3 normal;
+        float     depth;
+    };
+    static Touch touchOf(const Shape& shape, const glm::vec3& centre, float radius);
 
     /// How far a circle must move to stop touching a shape, or zero if it is clear.
     static glm::vec2 separation(const Shape& shape, glm::vec2 centre, float radius);

@@ -152,6 +152,14 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
     }
 }
 
+void OrbPhysics::disturb(const glm::dvec3& centre, float distance)
+{
+    for (OrbBody& body : m_bodies)
+    {
+        if (body.asleep && glm::distance(body.position, centre) < distance + body.radius) wake(body);
+    }
+}
+
 OrbPhysics::PlayerGap OrbPhysics::playerGap(const OrbBody& body, const Player& player)
 {
     // A capsule, so that nothing can balance on the player's head. It reaches right down to the
@@ -311,9 +319,11 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
         contacts.push_back(push);
     }
 
-    props.forEachPropContact(world, body.radius, [&](const glm::vec3& normal, float depth)
+    props.forEachPropContact(world, body.radius, [&](const glm::vec3& normal, float depth, float speed)
     {
-        contacts.push_back({ index, -1, normal, depth, body.radius });
+        Contact contact{ index, -1, normal, depth, body.radius };
+        contact.approach = speed;
+        contacts.push_back(contact);
     });
 
     const glm::ivec2 cell = cellOf(local);
@@ -394,9 +404,9 @@ void OrbPhysics::solveVelocities()
         else if (c.b >= 0 && c.normal.y < -BELOW) lands = &m_bodies[c.b];
         if (lands) lands->supported = true;
 
-        const float approach = -glm::dot(relativeVelocity(c), c.normal);
+        const float approach = c.approach - glm::dot(relativeVelocity(c), c.normal);
         const bool  bounces  = approach > BOUNCE_SPEED && !(lands && lands->softLanding);
-        c.bounce = bounces ? approach * settings.bounciness : 0.0f;
+        c.bounce = c.approach + (bounces ? approach * settings.bounciness : 0.0f);
 
         constexpr float HARD_LANDING = 3.5f;
         if (c.b < 0 && lands && approach > HARD_LANDING) m_landings.push_back({ c.a, approach });

@@ -118,6 +118,9 @@ public:
     /// Throws every orb within a distance into the air.
     void toss(const glm::dvec3& centre, float distance, float speed);
 
+    /// Wakes every orb that reaches within a distance of a point, as something there is about to move.
+    void disturb(const glm::dvec3& centre, float distance);
+
     std::vector<OrbBody>&       bodies()       { return m_bodies; }
     const std::vector<OrbBody>& bodies() const { return m_bodies; }
     const std::vector<Landing>& landings() const { return m_landings; } ///< During the last update().
@@ -136,6 +139,7 @@ private:
         float     armB    = 0.0f;
         float     bounce  = 0.0f; ///< Separation speed to reach.
         bool      pushing = false; ///< The player leaning on a, at a limited strength.
+        float     approach = 0.0f; ///< Speed at which something fixed itself moves towards a, like a gate.
         float     impulse = 0.0f;
         glm::vec3 friction{0.0f}; ///< Impulse along the surface so far.
         glm::vec3 drag{0.0f};     ///< Angular impulse against rolling so far.

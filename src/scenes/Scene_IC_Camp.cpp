@@ -187,7 +187,10 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::Jump)         { input.jump     = true; }
         else if (action.name() == InputAction::Crouch)       { input.crouch   = true; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = true; }
-        else if (action.name() == InputAction::Interact)     { input.interact = true; }
+        else if (action.name() == InputAction::Interact) {
+            if (!input.interact) useGate(); // Holding the key down may repeat it
+            input.interact = true;
+        }
         else if (action.name() == InputAction::ShowGui)      { m_showGUI = !m_showGUI; }
         else if (action.name() == InputAction::ToggleHeadlight) {
             if (m_headlightState == HeadlightState::Off) {
@@ -290,7 +293,7 @@ void Scene_IC_Camp::initLevelState()
     spawnPlayer();
     spawnCamera();
     spawnDebugOrbs(128000);
-    spawnDebugFancy(1000);
+    spawnDebugFancy(128000);
     loadProps();
     m_entityManager.update();
     initializeOrbShaderStorage();
@@ -574,6 +577,7 @@ void Scene_IC_Camp::sMovement(float dt)
         for (const int i : close)   nearby[fancy].push_back(orbEntities[i]);
     }
 
+    updateGates(dt);
     updateOrbPhysics(dt);
     updateOrbEyes(dt);
 
@@ -1262,23 +1266,175 @@ void Scene_IC_Camp::loadProps()
     placeWaitingProps();
 }
 
-float Scene_IC_Camp::gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const
+/// How far a model's collision shapes reach along its X axis, in metres.
+static float lengthOf(const Model& model)
 {
     float length = 0.0f;
-    for (const ModelCollider& shape : gate.colliders())
+    for (const ModelCollider& shape : model.colliders())
         for (const glm::vec2& corner : shape.outline) length = std::max(length, corner.x);
+    return length;
+}
+
+/// World X and Z direction in which something with this yaw in degrees points along its X axis.
+static glm::vec2 directionOf(float yaw)
+{
+    return { std::cos(glm::radians(yaw)), -std::sin(glm::radians(yaw)) };
+}
+
+float Scene_IC_Camp::gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const
+{
+    const float length = lengthOf(gate);
 
     // The gap below the gate is enough for bumps close to the hinge
     constexpr int SAMPLES = 8, FIRST = 2;
-    const float angle = glm::radians(yaw);
+    const glm::vec2 direction = directionOf(yaw);
     float tilt = 0.0f;
     for (int i = FIRST; i <= SAMPLES; ++i)
     {
         const float along  = length * static_cast<float>(i) / SAMPLES;
-        const float ground = heightAt(hinge.x + std::cos(angle) * along, hinge.z - std::sin(angle) * along);
+        const float ground = heightAt(hinge.x + direction.x * along, hinge.z + direction.y * along);
         if (along > 0.0f) tilt = std::max(tilt, (ground - hinge.y) / along);
     }
     return tilt;
+}
+
+void Scene_IC_Camp::useGate()
+{
+    constexpr float REACH   = 3.0f; // Metres
+    constexpr float IN_VIEW = 0.6f; // Cosine of the angle from straight ahead
+    constexpr float OPEN    = 90.0f;
+
+    const auto& player = m_entityManager.getTransform(m_player);
+    const glm::vec2 position(player.pos.x, player.pos.z);
+    const sf::Vector3f forward = forwardFromTransform(player);
+    const glm::vec2 ahead = glm::normalize(glm::vec2(forward.x, forward.z));
+
+    Gate* nearest = nullptr;
+    float nearestDistance = REACH;
+    for (Gate& gate : m_gates)
+    {
+        if (std::abs(player.pos.y - gate.hinge.y) > REACH) continue;
+
+        const glm::vec2 direction = directionOf(gate.closedYaw - gate.angle);
+        constexpr int SAMPLES = 16;
+        for (int i = 0; i <= SAMPLES; ++i)
+        {
+            const float     along    = gate.length * static_cast<float>(i) / SAMPLES;
+            const glm::vec2 offset   = glm::vec2(gate.hinge.x, gate.hinge.z) + direction * along - position;
+            const float     distance = glm::length(offset);
+            if (distance >= nearestDistance || glm::dot(offset, ahead) < distance * IN_VIEW) continue;
+            nearest = &gate;
+            nearestDistance = distance;
+        }
+    }
+    if (nearest == nullptr) return;
+
+    if (nearest->target != 0.0f) nearest->target = 0.0f;
+    else if (std::abs(nearest->angle) > 1.0f)
+    {
+        // It had not quite closed, so back the way it came
+        nearest->target = std::copysign(OPEN, nearest->angle);
+    }
+    else
+    {
+        // Away from the player
+        const glm::vec2 back = directionOf(nearest->closedYaw - 90.0f);
+        const bool behind = glm::dot(position - glm::vec2(nearest->hinge.x, nearest->hinge.z), back) > 0.0f;
+        nearest->target = behind ? -OPEN : OPEN;
+    }
+}
+
+void Scene_IC_Camp::turnGate(Gate& gate, float angle, float turning)
+{
+    PropGroup& group = m_propGroups[gate.group];
+    const float yaw  = gate.closedYaw - angle;
+
+    ModelInstance& instance = group.placed[gate.index];
+    instance = ModelInstance::make(gate.hinge, glm::angleAxis(glm::radians(yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
+                                   instance.positionAndScale.w, instance.stretchAndRise.x,
+                                   gateTilt(*group.model, gate.hinge, yaw));
+    for (std::size_t i = 0; i < gate.shapes.size(); ++i)
+        m_collision.moveProp(gate.shapes[i], group.model->colliders()[i], instance, -glm::radians(turning));
+    gate.angle = angle;
+}
+
+void Scene_IC_Camp::updateGates(float dt)
+{
+    constexpr float FAR_END_SPEED = 2.5f;        // Metres per second
+    constexpr float SPEED_UP_TIME = 0.4f;        // Seconds. It slows down again just as quickly
+    constexpr float LONGEST_STEP  = 1.0f / 30.0f; // A slow frame must not swing a gate past an orb
+    dt = std::min(dt, LONGEST_STEP);
+
+    const auto& player = m_entityManager.getTransform(m_player);
+    const auto& stance = m_entityManager.getPhysics(m_player);
+    const sf::Vector2f playerPosition(player.pos.x, player.pos.z);
+    const CollisionWorld::Body body{
+        .radius = stance.colliderRadius,
+        .feet   = player.pos.y,
+        .head   = player.pos.y + (stance.isCrouching ? stance.crouchHeight : stance.standingHeight) };
+
+    for (Gate& gate : m_gates)
+    {
+        if (gate.angle == gate.target) continue;
+
+        const float fastest      = glm::degrees(FAR_END_SPEED / gate.length);
+        const float acceleration = fastest / SPEED_UP_TIME;
+        const float left         = std::abs(gate.target - gate.angle);
+        gate.speed = std::min({ gate.speed + acceleration * dt, fastest,
+                                std::sqrt(2.0f * acceleration * left) + acceleration * dt });
+
+        const float before  = gate.angle;
+        const float step    = std::min(gate.speed * dt, left);
+        const float turning = std::copysign(gate.speed, gate.target - gate.angle);
+        const bool  arrives = step == left;
+
+        // Orbs resting against it or in its way have to notice
+        m_orbPhysics.disturb(gate.hinge, gate.length);
+
+        const auto playerOverlap = [&]
+        {
+            float most = 0.0f;
+            for (const std::uint32_t shape : gate.shapes)
+                most = std::max(most, m_collision.overlap(shape, playerPosition, body));
+            return most;
+        };
+        const auto orbOverlap = [&](const OrbBody& orb)
+        {
+            float most = 0.0f;
+            for (const std::uint32_t shape : gate.shapes)
+                most = std::max(most, m_collision.overlap(shape, glm::vec3(orb.position), orb.radius));
+            return most;
+        };
+
+        // Only what it runs into counts, not what already overlaps and is on its way out
+        std::vector<std::pair<const OrbBody*, float>> orbs;
+        for (const OrbBody& orb : m_orbPhysics.bodies())
+        {
+            if (glm::distance(orb.position, glm::dvec3(gate.hinge)) < gate.length + orb.radius)
+                orbs.emplace_back(&orb, orbOverlap(orb));
+        }
+        const float playerBefore = playerOverlap();
+        turnGate(gate, arrives ? gate.target : before + std::copysign(step, turning), arrives ? 0.0f : turning);
+
+        constexpr float TOUCHING = 0.002f; // As in CollisionWorld, or it would nudge the player along
+        constexpr float JAMMED   = 0.12f; // More than an orb that is free to move ever overlaps
+        const float now = playerOverlap();
+        const bool blocked = (now > TOUCHING && now > playerBefore)
+            || std::any_of(orbs.begin(), orbs.end(), [&](const auto& orb)
+            {
+                const float overlap = orbOverlap(*orb.first);
+                return overlap > JAMMED && overlap > orb.second;
+            });
+        if (blocked)
+        {
+            turnGate(gate, before, 0.0f);
+            gate.speed = 0.0f;
+        }
+        else if (arrives) gate.speed = 0.0f;
+
+        const PropGroup& group = m_propGroups[gate.group];
+        group.batch->setInstances(group.placed);
+    }
 }
 
 void Scene_IC_Camp::placeWaitingProps()
@@ -1315,16 +1471,30 @@ void Scene_IC_Camp::placeWaitingProps()
                         std::cerr << "Props: the ground at " << middle.x << ", " << middle.y
                                   << " is too steep for a gate, so a post hangs in the air" << std::endl;
                     }
-                    if (p.footing == PropPlacement::Footing::Hinged) rise = gateTilt(*group.model, { x, height, z }, p.yaw);
+                    if (p.footing == PropPlacement::Footing::Hinged) rise = gateTilt(*group.model, { x, height, z }, p.yaw - p.swing);
                 }
             }
 
             group.placed.push_back(ModelInstance::make(
                 { x, height, z },
-                glm::angleAxis(glm::radians(p.yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
+                glm::angleAxis(glm::radians(p.yaw - p.swing), glm::vec3(0.0f, 1.0f, 0.0f)),
                 p.scale, p.stretch, rise));
+            std::vector<std::uint32_t> shapes;
             for (const ModelCollider& shape : group.model->colliders())
-                m_collision.addProp(shape, group.placed.back());
+                shapes.push_back(m_collision.addProp(shape, group.placed.back()));
+
+            if (p.footing == PropPlacement::Footing::Hinged)
+            {
+                m_gates.push_back({
+                    .group     = static_cast<std::size_t>(&group - m_propGroups.data()),
+                    .index     = group.placed.size() - 1,
+                    .shapes    = std::move(shapes),
+                    .hinge     = { x, height, z },
+                    .length    = lengthOf(*group.model),
+                    .closedYaw = p.yaw,
+                    .angle     = p.swing,
+                    .target    = p.swing });
+            }
             return true;
         });
         if (placed > 0) group.batch->setInstances(group.placed);

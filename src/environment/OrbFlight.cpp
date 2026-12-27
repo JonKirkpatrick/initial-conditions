@@ -38,7 +38,7 @@ glm::vec2 awayFromProps(const OrbBehaviour::World& world, glm::vec2 point, float
 {
     glm::vec2 away(0.0f);
     const glm::vec3 trunk(point.x, world.ground(point.x, point.y).height + 1.0f, point.y);
-    world.props.forEachPropContact(trunk, distance, [&](const glm::vec3& normal, float depth)
+    world.props.forEachPropContact(trunk, distance, [&](const glm::vec3& normal, float depth, float)
     {
         away += flat(normal) * depth;
     });

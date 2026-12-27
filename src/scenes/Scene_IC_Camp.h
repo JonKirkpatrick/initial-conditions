@@ -303,6 +303,21 @@ protected:
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
+
+    /** @brief A gate that the player can open and close. */
+    struct Gate
+    {
+        std::size_t group;     ///< In m_propGroups.
+        std::size_t index;     ///< In that group's placed copies.
+        std::vector<std::uint32_t> shapes; ///< In m_collision, one per collider of its model.
+        glm::vec3   hinge;     ///< World position.
+        float       length;    ///< Metres from the hinge to the far end.
+        float       closedYaw; ///< Degrees, as in PropPlacement.
+        float       angle;     ///< Degrees it is open: positive towards the back of the fence, negative towards the front.
+        float       target;    ///< Angle it swings to.
+        float       speed = 0.0f; ///< Degrees per second, always positive.
+    };
+    std::vector<Gate>      m_gates;
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
     std::string            m_orbMovementPath;     ///< Orb movement file named by the level, or empty.
@@ -425,6 +440,15 @@ protected:
      * @return Metres up per metre along it. Zero where the ground is level or falls away.
      */
     float gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const;
+
+    /// Opens or closes the gate the player is looking at, if one is within reach.
+    void useGate();
+
+    /// Swings the gates that are on their way. One waits while something blocks it.
+    void updateGates(float dt);
+
+    /// Puts a gate at an angle, turning at a speed in degrees per second towards larger angles.
+    void turnGate(Gate& gate, float angle, float turning);
 
     /** @brief Constructs HUD layout components. */
     void buildHud();
