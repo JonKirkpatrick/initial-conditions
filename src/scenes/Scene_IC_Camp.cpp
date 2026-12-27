@@ -123,6 +123,7 @@ void Scene_IC_Camp::update()
     
     sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
     m_terrainStreamer->update({playerPos.x, playerPos.z});
+    placeWaitingProps();
     
     m_entityManager.sUpdateTransformVectors();
     updateCamera(dt);
@@ -286,7 +287,7 @@ void Scene_IC_Camp::initLevelState()
     spawnCamera();
     spawnDebugOrbs(128000);
     spawnDebugFancy(1000);
-    spawnDebugTrees();
+    loadProps();
     m_entityManager.update();
     initializeOrbShaderStorage();
 
@@ -335,7 +336,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_atmoUBO = 0;
     }
 
-    m_propBatches.clear();
+    m_propGroups.clear();
     m_terrainPatches.reset();
     if (m_fullscreenVAO != 0) {
         glDeleteVertexArrays(1, &m_fullscreenVAO);
@@ -866,6 +867,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
             m_latitude  = manifest.worldOriginLatLon.x;
             m_longitude = manifest.worldOriginLatLon.y;
         }
+        else if (str == "Props")
+        {
+            file >> m_propsPath;
+        }
         else if (str == "Camera")
         {
             file >> m_cameraConfig.FOVY
@@ -1138,37 +1143,65 @@ void Scene_IC_Camp::spawnDebugFancy(int count)
     std::cout << "Spawned " << spawned << " orb fancies" << std::endl;
 }
 
-void Scene_IC_Camp::spawnDebugTrees()
+void Scene_IC_Camp::loadProps()
 {
-    const Model* tree = Assets::Instance().getModel("EvergreenTree");
-    if (tree == nullptr) return;
+    if (m_propsPath.empty()) return;
 
-    // Metres right of and ahead of the player, who starts out looking towards -Z
-    static constexpr glm::vec2 OFFSETS[] = {
-        {  -7.0f,  9.0f }, {   8.0f, 10.0f }, { -14.0f, 17.0f }, {  -8.0f, 21.0f },
-        {  -2.0f, 19.0f }, {   5.0f, 22.0f }, {  12.0f, 18.0f }, {  18.0f, 24.0f },
-        { -18.0f, 27.0f }, {   0.0f, 29.0f }, {  10.0f, 31.0f }, {  -9.0f, 33.0f },
-    };
+    const TerrainManifest& manifest = m_terrainStreamer->getManifest();
+    constexpr float TILE_SIZE = WCS::kTexelSizeM * WCS::kTileResolution;
+    const sf::Vector2f worldSize(
+        (manifest.tileBoundsLowerRight.col - manifest.tileBoundsUpperLeft.col + 1) * TILE_SIZE,
+        (manifest.tileBoundsLowerRight.row - manifest.tileBoundsUpperLeft.row + 1) * TILE_SIZE);
 
-    std::mt19937 rng(77);
-    std::uniform_real_distribution<float> yawDist(0.0f, glm::two_pi<float>());
-    std::uniform_real_distribution<float> scaleDist(0.8f, 1.3f);
-
-    const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
-    std::vector<ModelInstance> trees;
-    for (const glm::vec2& offset : OFFSETS)
+    std::size_t total = 0;
+    for (auto& [name, placements] : loadPropPlacements(m_propsPath))
     {
-        const float x = playerPos.x + offset.x;
-        const float z = playerPos.z - offset.y;
-        const float ground = heightAt(x, z);
-        const float yaw    = yawDist(rng);
-        const float scale  = scaleDist(rng);
-        if (ground <= m_seaLevel) continue;
+        const Model* model = Assets::Instance().getModel(name);
+        if (model == nullptr)
+        {
+            std::cerr << m_propsPath << ": no model named " << name << " in assets.txt" << std::endl;
+            continue;
+        }
 
-        trees.push_back(ModelInstance::make({ x, ground, z },
-                                            glm::angleAxis(yaw, glm::vec3(0.0f, 1.0f, 0.0f)), scale));
+        const std::size_t outside = std::erase_if(placements, [&](const PropPlacement& p)
+        {
+            return p.position.x < 0.0f || p.position.x >= worldSize.x
+                || p.position.y < 0.0f || p.position.y >= worldSize.y;
+        });
+        if (outside > 0)
+        {
+            std::cerr << m_propsPath << ": skipped " << outside << " " << name
+                      << " outside the map" << std::endl;
+        }
+
+        total += placements.size();
+        m_propGroups.push_back({ std::make_unique<ModelBatch>(*model), {}, std::move(placements) });
     }
-    m_propBatches.push_back(std::make_unique<ModelBatch>(*tree, trees));
+    std::cout << "Loaded " << total << " props from " << m_propsPath << std::endl;
+
+    placeWaitingProps();
+}
+
+void Scene_IC_Camp::placeWaitingProps()
+{
+    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
+
+    for (PropGroup& group : m_propGroups)
+    {
+        const std::size_t placed = std::erase_if(group.waiting, [&](const PropPlacement& p)
+        {
+            const auto [x, z] = p.position;
+            if (m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile(p.position, originTile)) == nullptr)
+                return false;
+
+            group.placed.push_back(ModelInstance::make(
+                { x, heightAt(x, z), z },
+                glm::angleAxis(glm::radians(p.yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
+                p.scale));
+            return true;
+        });
+        if (placed > 0) group.batch->setInstances(group.placed);
+    }
 }
 
 void Scene_IC_Camp::updateCamera(float dt) 
@@ -1682,7 +1715,7 @@ void Scene_IC_Camp::runShadowPass()
             Uniforms::useProgram(m_meshShadowProgram);
             glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                             1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
-            for (const auto& batch : m_propBatches) batch->draw();
+            for (const PropGroup& group : m_propGroups) group.batch->draw();
         }
     }
 
@@ -2362,7 +2395,7 @@ void Scene_IC_Camp::renderProps()
 {
     Uniforms::useProgram(m_meshProgram);
     glDisable(GL_CULL_FACE); // mesh.frag lights both sides
-    for (const auto& batch : m_propBatches) batch->draw();
+    for (const PropGroup& group : m_propGroups) group.batch->draw();
     Uniforms::useProgram(0);
 }
 

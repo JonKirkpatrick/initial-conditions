@@ -15,6 +15,7 @@
 #include "renderer/TerrainPatches.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
+#include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
@@ -282,7 +283,16 @@ protected:
     // Rendering — Props
     // =========================================================================
 
-    std::vector<std::unique_ptr<ModelBatch>> m_propBatches; ///< One entry per kind of prop, holding all its copies.
+    /** @brief Every copy of one kind of prop. */
+    struct PropGroup
+    {
+        std::unique_ptr<ModelBatch> batch;
+        std::vector<ModelInstance>  placed;  ///< Copies standing on the terrain.
+        std::vector<PropPlacement>  waiting; ///< Copies whose terrain has not loaded yet, so their height is unknown.
+    };
+
+    std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
+    std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
 
 
     // =========================================================================
@@ -377,8 +387,11 @@ protected:
     /** @brief Spawns every orb fancy character in a row facing the player, then scatters the rest nearby. */
     void spawnDebugFancy(int count);
 
-    /** @brief Places a small stand of evergreens around the player's start. */
-    void spawnDebugTrees();
+    /** @brief Creates the props listed in the level's placement file. */
+    void loadProps();
+
+    /** @brief Stands waiting props on the ground once the terrain under them has loaded. */
+    void placeWaitingProps();
 
     /** @brief Constructs HUD layout components. */
     void buildHud();

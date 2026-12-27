@@ -193,9 +193,8 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     return true;
 }
 
-ModelBatch::ModelBatch(const Model& model, const std::vector<ModelInstance>& instances)
+ModelBatch::ModelBatch(const Model& model)
     : m_indexCount(model.indexCount())
-    , m_instanceCount(static_cast<GLsizei>(instances.size()))
 {
     glGenVertexArrays(1, &m_vao);
     glGenBuffers(1, &m_instanceBuffer);
@@ -210,7 +209,6 @@ ModelBatch::ModelBatch(const Model& model, const std::vector<ModelInstance>& ins
     glVertexAttribIPointer(2, 1, GL_UNSIGNED_INT, sizeof(ModelVertex), at(offsetof(ModelVertex, material)));
 
     glBindBuffer(GL_ARRAY_BUFFER, m_instanceBuffer);
-    glBufferData(GL_ARRAY_BUFFER, instances.size() * sizeof(ModelInstance), instances.data(), GL_STATIC_DRAW);
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, positionAndScale)));
     glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, rotation)));
     glVertexAttribDivisor(3, 1); // Advance once per copy, not once per vertex
@@ -227,6 +225,14 @@ ModelBatch::~ModelBatch()
 {
     glDeleteVertexArrays(1, &m_vao);
     glDeleteBuffers(1, &m_instanceBuffer);
+}
+
+void ModelBatch::setInstances(const std::vector<ModelInstance>& instances)
+{
+    m_instanceCount = static_cast<GLsizei>(instances.size());
+    glBindBuffer(GL_ARRAY_BUFFER, m_instanceBuffer);
+    glBufferData(GL_ARRAY_BUFFER, instances.size() * sizeof(ModelInstance), instances.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 void ModelBatch::draw() const

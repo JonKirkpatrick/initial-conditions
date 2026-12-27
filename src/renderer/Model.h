@@ -77,10 +77,13 @@ static_assert(sizeof(ModelInstance) == 32, "ModelInstance must be tightly packed
  */
 class ModelBatch {
 public:
-    ModelBatch(const Model& model, const std::vector<ModelInstance>& instances);
+    explicit ModelBatch(const Model& model);
     ~ModelBatch();
     ModelBatch(const ModelBatch&) = delete;
     ModelBatch& operator=(const ModelBatch&) = delete;
+
+    /// Replaces every copy. Meant for props that rarely change.
+    void setInstances(const std::vector<ModelInstance>& instances);
 
     /// Draws with the current program.
     void draw() const;

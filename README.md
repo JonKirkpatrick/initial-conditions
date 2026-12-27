@@ -83,7 +83,17 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same.
 3. Put the prop in its own collection and add a glTF exporter to it (Collection properties > Exporters), with +Y Up and Apply Modifiers on and Compression off.
 4. Add a line to `bin/assets.txt`: `Model <Name> models/<file>.glb`.
-5. Place it with a `ModelBatch`, as `Scene_IC_Camp::spawnDebugTrees()` does.
+5. Place copies of it in `bin/props.json`, under the name used in `assets.txt`:
+
+```json
+{
+    "EvergreenTree": [
+        { "x": 10415.0, "z": 9692.6, "yaw": 90, "scale": 1.2 }
+    ]
+}
+```
+
+`x` and `z` are world metres, and the height comes from the terrain. `yaw` (degrees, counter-clockwise from above, 0 facing north) and `scale` are optional. To find a position in game, press F12, then F, and point at the ground: the Debug tab shows it as "World pos". Starting a New Game rereads the file.
 
 ## Documentation
 
