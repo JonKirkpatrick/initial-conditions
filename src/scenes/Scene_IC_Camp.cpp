@@ -284,6 +284,7 @@ void Scene_IC_Camp::initLevelState()
 
     loadLevel(m_levelPath);
     buildOrbParts();
+    loadOrbMovement();
     spawnPlayer();
     spawnCamera();
     spawnDebugOrbs(128000);
@@ -921,6 +922,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_propsPath;
         }
+        else if (str == "OrbMovement")
+        {
+            file >> m_orbMovementPath;
+        }
         else if (str == "Camera")
         {
             file >> m_cameraConfig.FOVY
@@ -1051,7 +1056,7 @@ void Scene_IC_Camp::spawnDebugOrbs(int count)
     std::uniform_real_distribution<float> dilationDist(0.5f, 1.0f);
     std::uniform_real_distribution<float> closureDist(0.0f, 0.0f);
     std::uniform_real_distribution<float> yawDist(0.0f, 2.0f * 3.141592f);
-    std::uniform_int_distribution<int> speciesDist(0, 6);
+    std::uniform_int_distribution<int> speciesDist(0, SPECIES_COUNT - 1);
 
     const int centerQ = m_playerConfig.POSITION_X;
     const int centerR = m_playerConfig.POSITION_Z;
@@ -2789,13 +2794,18 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
         body.position = body.previous = { pos.x, pos.y, pos.z };
     }
 
-    for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
-        m_orbBehaviour.update(m_orbPhysics, i, m_entityManager.getOrb(bodies[i].owner), dt);
-
-    const auto ground = [this](float x, float z) -> OrbPhysics::Ground
+    const OrbPhysics::GroundQuery ground = [this](float x, float z) -> OrbPhysics::Ground
     {
         return { heightAt(x, z), toGLMVec3(normalAt(x, z)) };
     };
+    const OrbBehaviour::World world{ ground, m_seaLevel };
+    for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
+    {
+        COrb& orb = m_entityManager.getOrb(bodies[i].owner);
+        const auto& movements = bodies[i].parts == &m_orbParts ? m_orbMovements : m_orbFancyMovements;
+        m_orbBehaviour.update(m_orbPhysics, i, orb, movements[orb.speciesIdx], world, dt);
+    }
+
     m_orbPhysics.update(dt, ground, m_collision, {
         .feet   = { player.pos.x, player.pos.y, player.pos.z },
         .radius = stance.colliderRadius,
@@ -2816,6 +2826,49 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     m_orbPhysicsMs = std::lerp(m_orbPhysicsMs, clock.getElapsedTime().asMicroseconds() / 1000.0f, 0.05f);
 }
 
+void Scene_IC_Camp::loadOrbMovement()
+{
+    OrbMovements loaded;
+    if (!m_orbMovementPath.empty()) loaded = loadOrbMovements(m_orbMovementPath);
+
+    const auto take = [&](const std::string& name)
+    {
+        const auto it = loaded.find(name);
+        if (it == loaded.end())
+        {
+            std::cerr << "No orb movement for " << name << "; using the defaults" << std::endl;
+            return OrbMovement{};
+        }
+        const OrbMovement movement = it->second;
+        loaded.erase(it);
+        return movement;
+    };
+
+    const Assets& assets = Assets::Instance();
+    m_orbMovements.clear();
+    m_orbFancyMovements.clear();
+    for (int i = 0; i < SPECIES_COUNT; ++i) m_orbMovements.push_back(take(assets.getSpeciesName(i)));
+    for (int i = 0; i < assets.getOrbFancyUBO().count(); ++i)
+    {
+        // Flyers do not use these yet
+        const bool flies = assets.getOrbFancyHover(i) > 0.0f;
+        m_orbFancyMovements.push_back(flies ? OrbMovement{} : take(assets.getOrbFancyName(i)));
+    }
+    for (const auto& [name, movement] : loaded)
+        std::cerr << m_orbMovementPath << ": nothing on the ground is called " << name << std::endl;
+}
+
+void Scene_IC_Camp::callOrbs(float distance)
+{
+    const sf::Vector3f& pos = m_entityManager.getTransform(m_player).pos;
+    for (const OrbBody& body : m_orbPhysics.bodies())
+    {
+        if (body.carried || glm::distance(body.position, glm::dvec3(pos.x, pos.y, pos.z)) > distance) continue;
+        constexpr float ROOM = 2.5f; // Metres to leave around the player
+        OrbBehaviour::setGoal(m_entityManager.getOrb(body.owner), { pos.x, pos.z }, ROOM + body.radius);
+    }
+}
+
 void Scene_IC_Camp::dropOrbs(int count)
 {
     constexpr float DISTANCE = 15.0f; // Metres in front of the player
@@ -2824,7 +2877,7 @@ void Scene_IC_Camp::dropOrbs(int count)
     static std::mt19937 rng(2024);
     std::uniform_real_distribution<float> offset(-SPREAD, SPREAD), radiusDist(0.2f, 1.2f);
     std::uniform_real_distribution<float> yaw(0.0f, 360.0f), gaze(-0.7f, 0.7f);
-    std::uniform_int_distribution<int>    species(0, 6);
+    std::uniform_int_distribution<int>    species(0, SPECIES_COUNT - 1);
 
     const auto& player = m_entityManager.getTransform(m_player);
     const glm::vec3 forward = player.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
@@ -3116,6 +3169,18 @@ void Scene_IC_Camp::sGUI()
                 m_orbPhysics.toss({ pos.x, pos.y, pos.z }, 60.0f, 10.0f);
             }
             if (ImGui::Button("Drop 200 orbs ahead")) dropOrbs(200);
+
+            ImGui::Separator();
+            int bouncing = 0, rolling = 0;
+            for (const OrbBody& body : m_orbPhysics.bodies())
+            {
+                const OrbMood mood = m_entityManager.getOrb(body.owner).trip.mood;
+                bouncing += mood == OrbMood::Bouncing;
+                rolling  += mood == OrbMood::Rolling;
+            }
+            ImGui::Text("On their way: %d bouncing, %d rolling", bouncing, rolling);
+            if (ImGui::Button("Call orbs within 100 m")) callOrbs(100.0f);
+            if (ImGui::Button("Reload movement settings")) loadOrbMovement();
             ImGui::EndTabItem();
         }
 

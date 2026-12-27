@@ -11,6 +11,7 @@
 #include "core/Assets.h"
 #include "ui/Theme.h"
 #include <array>
+#include <limits>
 #include <type_traits>
 #include <SFML/Graphics.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -299,6 +300,30 @@ struct CInput
 /// @name Visual & Entity Customization Components
 /// @{
 
+/** @brief What an orb is up to. */
+enum class OrbMood { Resting, Bouncing, Rolling };
+
+/**
+ * @brief An orb's journey to a goal. Belongs to OrbBehaviour.
+ */
+struct OrbTrip
+{
+    OrbMood   mood = OrbMood::Resting;
+    float     restTime = -1.0f;         ///< Seconds until it wanders off, or negative if not decided yet.
+    glm::vec2 goal{ 0.0f };             ///< World X and Z.
+    float     arrivalDistance = 1.0f;   ///< Close enough to the goal, in metres.
+    float     closest = std::numeric_limits<float>::max(); ///< Nearest it has been to the goal.
+    float     stuckTime = 0.0f;         ///< Seconds since it last got nearer.
+    float     sincePush = 1000.0f;      ///< Seconds since it last pushed off.
+    glm::vec2 pushedFrom{ 0.0f };
+    float     expectedHop = 0.0f;       ///< Length of the bounce under way, or 0 if there is nothing to check.
+    float     detour = 0.0f;            ///< Radians to turn away from the goal, to get around something.
+    float     detourSide = 0.0f;        ///< Side it goes around things, 1 or -1, or 0 until it meets one.
+    int       detourHops = 0;           ///< Bounces left before it heads for the goal again.
+    float     looseTime = 0.0f;         ///< Seconds it has tumbled out of control.
+    float     brakeTime = 0.0f;         ///< Seconds left in which spinning is no reason to let go.
+};
+
 /**
  * @brief Properties and orientation basis for interactive orb entities.
  */
@@ -314,6 +339,7 @@ struct COrb
     float        hover          = 0.0f;  ///< Extra height above the ground, for flying characters.
     int          body           = -1;    ///< Index in OrbPhysics, or -1 while too far away to take part.
     float        getUpDelay     = -1.0f; ///< Seconds until a fallen orb gets up, or negative if it has not fallen.
+    OrbTrip      trip;                   ///< Where it is going, and how.
 
     COrb() = default;
 

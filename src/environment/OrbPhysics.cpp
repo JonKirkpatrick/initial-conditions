@@ -17,6 +17,7 @@ constexpr float WAKE_SPEED    = 0.4f;
 constexpr float BOUNCE_SPEED  = 0.6f;   // Slower impacts do not bounce, or orbs would never settle
 constexpr float SLEEP_SPEED   = 0.12f;
 constexpr float SLEEP_DELAY   = 0.5f;   // Seconds
+constexpr float TUCKED_DRAG   = 0.3f;   // Share of the rolling drag left for an orb that rolls on purpose
 constexpr int   MAX_STEPS     = 8;      // Per frame
 constexpr int   ITERATIONS    = 8;
 constexpr int   PARALLEL_FROM = 512;    // Bodies; fewer are not worth waking the other threads for
@@ -70,18 +71,28 @@ void OrbPhysics::wake(OrbBody& body)
     body.previousOrientation = body.orientation;
 }
 
-void OrbPhysics::holdAttitude(int index, const glm::quat& attitude)
+void OrbPhysics::holdAttitude(int index, const glm::quat& attitude, bool softLanding)
 {
     OrbBody& body = m_bodies[index];
     if (body.asleep) wake(body);
     body.attitude      = attitude;
     body.holdsAttitude = true;
+    body.softLanding   = softLanding;
+    body.tucked        = false;
 }
 
 void OrbPhysics::releaseAttitude(int index)
 {
     m_bodies[index].holdsAttitude = false;
+    m_bodies[index].softLanding   = false;
+    m_bodies[index].tucked        = false;
     m_bodies[index].turning = glm::vec3(0.0f);
+}
+
+void OrbPhysics::tuck(int index)
+{
+    releaseAttitude(index);
+    m_bodies[index].tucked = true;
 }
 
 void OrbPhysics::pushOff(int index, const glm::vec3& velocity)
@@ -119,7 +130,7 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
         const float a = angle(rng), s = speed * strength(rng);
         body.velocity  = { std::cos(a) * s * 0.5f, s, std::sin(a) * s * 0.5f };
         wake(body);
-        body.holdsAttitude = false;
+        body.holdsAttitude = body.softLanding = body.tucked = false;
         body.turning = glm::vec3(0.0f);
     }
 }
@@ -135,7 +146,7 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
 
         body.previous = body.position;
         body.previousOrientation = body.orientation;
-        body.restless = false;
+        body.restless = body.supported = false;
         body.velocity.y -= settings.gravity * STEP;
         const float speed = glm::length(body.velocity);
         if (speed > MAX_SPEED) body.velocity *= MAX_SPEED / speed;
@@ -324,8 +335,15 @@ void OrbPhysics::solveVelocities()
 
     for (Contact& c : m_contacts)
     {
+        constexpr float BELOW = 0.5f; // Contacts up to 60 degrees off straight down can carry an orb
+        OrbBody* lands = nullptr;
+        if (c.normal.y > BELOW)                    lands = &m_bodies[c.a];
+        else if (c.b >= 0 && c.normal.y < -BELOW) lands = &m_bodies[c.b];
+        if (lands) lands->supported = true;
+
         const float approach = -glm::dot(relativeVelocity(c), c.normal);
-        c.bounce = approach > BOUNCE_SPEED ? approach * settings.bounciness : 0.0f;
+        const bool  bounces  = approach > BOUNCE_SPEED && !(lands && lands->softLanding);
+        c.bounce = bounces ? approach * settings.bounciness : 0.0f;
     }
 
     const auto shortened = [](const glm::vec3& v, float longest)
@@ -370,7 +388,8 @@ void OrbPhysics::solveVelocities()
 
             // Soft ground resists rolling, or orbs would never stop. One that holds its attitude digs in
             const bool  digsIn   = a.holdsAttitude || (b && b->holdsAttitude);
-            const float rollDrag = digsIn ? std::max(settings.grip, settings.rollDrag) : settings.rollDrag;
+            const float rollDrag = digsIn   ? std::max(settings.grip, settings.rollDrag)
+                                 : a.tucked ? settings.rollDrag * TUCKED_DRAG : settings.rollDrag;
             const glm::vec3 turning = b ? a.spin - b->spin : a.spin;
             const glm::vec3 drag = shortened(c.drag - turning / (turnA + turnB),
                                              rollDrag * c.impulse * c.armA);

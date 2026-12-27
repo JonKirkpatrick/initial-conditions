@@ -18,6 +18,7 @@
 #include "environment/CollisionWorld.h"
 #include "environment/OrbPhysics.h"
 #include "environment/OrbBehaviour.h"
+#include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "ecs/SoAEntityManager.hpp"
@@ -299,10 +300,14 @@ protected:
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
+    std::string            m_orbMovementPath;     ///< Orb movement file named by the level, or empty.
+    std::vector<OrbMovement> m_orbMovements;      ///< By species.
+    std::vector<OrbMovement> m_orbFancyMovements; ///< By character.
     OrbBehaviour           m_orbBehaviour; ///< What those orbs decide to do.
     float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
     std::vector<OrbPart>   m_orbParts;   ///< True shape of every orb creature.
     std::vector<std::vector<OrbPart>> m_orbFancyParts; ///< True shape of each fancy character.
+    static constexpr int   SPECIES_COUNT = 7; ///< Orb creature species, the first ones in species.json.
     static constexpr float ORB_PHYSICS_RANGE = 1000.0f; ///< Metres from the player. Orbs further off only bob.
 
 
@@ -490,6 +495,12 @@ protected:
 
     /** @brief Works out the shapes of the orbs, as the shaders draw them. */
     void buildOrbParts();
+
+    /** @brief Reads how each kind of orb gets around. Can be called again to pick up changes. */
+    void loadOrbMovement();
+
+    /** @brief Sends every orb within a distance to where the player is now. */
+    void callOrbs(float distance);
 
     /** @brief Hands an orb over to the physics, from where it is now. */
     void startOrbPhysics(SoAEntityHandle e, bool fancy);

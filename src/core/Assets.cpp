@@ -530,6 +530,7 @@ void Assets::loadFromOrbFancyJSON(const std::string& path)
         shape.textureLayers.w       = layerOf(part, "normal");
         shape.computeBounds();
         shapes.push_back(shape);
+        m_orbFancyNames.push_back(name);
         m_orbFancyHover.push_back(entry.value("hover", 0.0f));
 
         std::cout << "Loaded orb fancy: " << name << std::endl;
@@ -914,6 +915,13 @@ int Assets::getSpeciesId(const std::string& name) const
     auto it = m_speciesIdMap.find(name);
     assert(it != m_speciesIdMap.end() && "Species name not found!");
     return it->second;
+}
+
+std::string Assets::getSpeciesName(int speciesId) const
+{
+    for (const auto& [name, id] : m_speciesIdMap)
+        if (id == speciesId) return name;
+    return {};
 }
 
 void Assets::finalizeSpeciesBuffer()

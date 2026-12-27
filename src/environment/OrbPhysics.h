@@ -41,6 +41,9 @@ struct OrbBody {
     float inverseMass  = 1.0f;
     float stillTime    = 0.0f; ///< Seconds spent resting.
     bool  holdsAttitude = false; ///< Keeps itself at an attitude, and awake. Otherwise it rolls freely.
+    bool  softLanding = false; ///< Lands without bouncing back up.
+    bool  tucked      = false; ///< Rolls on purpose, so with much less drag.
+    bool  supported   = false; ///< Rests on or just hit something below it.
     bool  carried   = false;   ///< Moved by something else, such as hovering. Solid, but never pushed.
     bool  asleep    = false;   ///< Resting, so skipped until something disturbs it.
     bool  disturbed = false;   ///< Just woken, and about to wake whatever it touches.
@@ -90,8 +93,11 @@ public:
     glm::quat  drawOrientation(int index) const;
 
     /// Makes an orb turn itself to an orientation and stay there until released.
-    void holdAttitude(int index, const glm::quat& attitude);
+    void holdAttitude(int index, const glm::quat& attitude, bool softLanding = false);
     void releaseAttitude(int index);
+
+    /// Lets go like releaseAttitude(), and rolls far more easily until it next holds an attitude.
+    void tuck(int index);
 
     /// Adds to an orb's velocity, as if it kicked off from whatever it rests on.
     void pushOff(int index, const glm::vec3& velocity);
