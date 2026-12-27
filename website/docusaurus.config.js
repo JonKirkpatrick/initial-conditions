@@ -42,6 +42,18 @@ const config = {
 
   markdown: {
     format: 'detect',
+
+    // Doxybook2 copies code comments into the front matter of the API pages unquoted, where a colon
+    // or quote mark can break the build. Quote them before they are read.
+    parseFrontMatter: async (params) => {
+      if (!/[\\/]docs[\\/]api[\\/]/.test(params.filePath)) {
+        return params.defaultParseFrontMatter(params);
+      }
+      const fileContent = params.fileContent.replace(/^---\r?\n[\s\S]*?\n---/, (header) =>
+        header.replace(/^(title|summary): *(.*)$/gm, (_, key, text) => `${key}: ${JSON.stringify(text.trim())}`),
+      );
+      return params.defaultParseFrontMatter({...params, fileContent});
+    },
   },
 
   presets: [
