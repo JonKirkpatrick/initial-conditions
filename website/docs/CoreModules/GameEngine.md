@@ -1,6 +1,6 @@
 # High-Level Architecture: `GameEngine` Management & Input Binding Subsystems
 
-The core application execution cycle relies on two closely connected components: the `GameEngine` orchestrator and the `InputAction` string namespace. Working alongside the `Action` class, these subsystems manage hardware event polling, mapping keyboard scancodes and mouse buttons to semantic action strings, running scene stack transitions, driving main-loop tick rates, and integrating UI rendering via ImGui-SFML.
+The core application execution cycle relies on two closely connected components: the `GameEngine` orchestrator and the `InputAction` string namespace. Working alongside the `Action` class, these subsystems manage hardware event polling, mapping keyboard scancodes and mouse buttons to semantic action strings, running scene stack transitions, driving main-loop tick rates, and integrating the Dear ImGui debug overlay through `ImGuiLayer`.
 
 ---
 
@@ -65,7 +65,7 @@ Input event processing occurs during `GameEngine::sUserInput()` at the start of 
                │                              │
                ▼                              ▼
     ┌──────────────────────┐      ┌──────────────────────┐
-    │  ImGui::SFML Process │      │   Window Close Check │
+    │ ImGuiLayer processing│      │   Window Close Check │
     └──────────────────────┘      └──────────────────────┘
                │
                ▼
@@ -92,7 +92,7 @@ Input event processing occurs during `GameEngine::sUserInput()` at the start of 
 
 ```
 
-1. **GUI Interception**: Events are forwarded to `ImGui::SFML::ProcessEvent`. Mouse events are filtered out if `ImGui::GetIO().WantCaptureMouse` is active.
+1. **GUI Interception**: Events are forwarded to `ImGuiLayer::processEvent`. Mouse events are filtered out if `ImGuiLayer::wantsMouse` returns `true`, which means the cursor is over the debug overlay.
 
 
 2. **Keyboard Processing**: Key presses increment global counters (`m_totalKeyPresses`, `m_lastKeyPressed`). Pressed and released keys lookup corresponding scancodes in `m_actionMap` and dispatch `Action(actionName, "START")` or `Action(actionName, "END")` to the active scene.

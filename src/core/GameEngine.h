@@ -3,6 +3,7 @@
 #include "scenes/Scene.h"
 #include "core/Assets.h"
 #include "core/InputBindings.h"
+#include "ui/ImGuiLayer.h"
 #include "ui/Renderer2D.h"
            
 #include <map>
@@ -15,18 +16,6 @@
  * @brief Map alias connecting unique string identifiers to shared Scene instances.
  */
 using SceneMap = std::map<std::string, std::shared_ptr<Scene>>;
-
-/**
- * @brief Whether the ImGui debug overlay is compiled in.
- * 
- * ImGui-SFML draws with compatibility-profile OpenGL, which macOS does not offer
- * alongside the OpenGL 4.1 context the engine needs.
- */
-#ifdef __APPLE__
-inline constexpr bool enableImGui = false;
-#else
-inline constexpr bool enableImGui = true;
-#endif
 
 /**
  * @brief Core engine class managing the main loop, window rendering, input dispatch, and scene switching.
@@ -43,6 +32,7 @@ protected:
     std::optional<sf::Cursor> m_defaultCursor = sf::Cursor::createFromSystem(sf::Cursor::Type::Arrow);
     sf::RenderWindow        m_window;           ///< The main SFML rendering window.
     std::unique_ptr<Renderer2D> m_renderer2D;   ///< Shader-based renderer for menus and the HUD.
+    std::unique_ptr<ImGuiLayer> m_imgui;        ///< Debug overlay.
     std::string             m_currentScene;     ///< Key identifier for the currently active scene.
     std::string             m_previousScene = "MENU"; ///< Key identifier for the immediately preceding scene.
     std::string             m_oneBeforeThat;    ///< Key identifier for the scene two transitions prior.
@@ -85,7 +75,7 @@ public:
      */
     GameEngine(const std::string & path);
 
-    /** @brief Releases ImGui's OpenGL resources while the window's context still exists. */
+    /** @brief Gives the window back a cursor that outlives the debug overlay. */
     ~GameEngine();
 
     /// @name Scene Management

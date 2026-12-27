@@ -12,7 +12,6 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
 #include "thirdparty/imgui/imgui.h"
-#include "thirdparty/imgui/imgui-SFML.h"
 #include "renderer/Camera.h"
 #include "environment/Astro.hpp"
 #include "environment/TerrainStreamer.h"
@@ -132,7 +131,7 @@ void Scene_IC_Camp::update()
     updateOrbShaderStorage();
     
     m_hud->update(m_game.window(), m_hudData);
-    if (m_showGUI && enableImGui) {
+    if (m_showGUI) {
         sGUI();
     }
 

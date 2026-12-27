@@ -11,9 +11,6 @@
 #include <CoreGraphics/CoreGraphics.h>
 #endif
 
-#include "thirdparty/imgui/imgui.h"
-#include "thirdparty/imgui/imgui-SFML.h"
-
 GameEngine::GameEngine(const std::string & path)
 {
     init(path);
@@ -21,16 +18,10 @@ GameEngine::GameEngine(const std::string & path)
 
 GameEngine::~GameEngine()
 {
-    // ImGui-SFML keeps its font texture in a global. Left until exit, that texture is
-    // destroyed after SFML's own globals and the program aborts.
-    if constexpr (enableImGui)
-    {
-        // Shutdown also frees the cursor ImGui gave the window. On X11 the window sets its
-        // last cursor again as it closes, so switch it to one that is still valid.
-        if (m_defaultCursor)
-            m_window.setMouseCursor(*m_defaultCursor);
-        ImGui::SFML::Shutdown();
-    }
+    // The overlay owns the cursor it last gave the window, and is destroyed first. On X11
+    // the window sets its last cursor again as it closes, so switch to one that is still valid.
+    if (m_defaultCursor)
+        m_window.setMouseCursor(*m_defaultCursor);
 }
 
 void GameEngine::init(const std::string & path)
@@ -54,13 +45,10 @@ void GameEngine::init(const std::string & path)
     auto desktop = sf::VideoMode::getDesktopMode();
     std::cout << "desktop: " << desktop.size.x << "x" << desktop.size.y << "\n";
 
-    // ImGui-SFML uses compatibility-profile OpenGL calls such as the matrix stack
-    // and client-state API. Requesting a debug context here can select a core
-    // profile on some drivers, causing those calls to generate
-    // GL_INVALID_OPERATION (1282) every frame. macOS only offers OpenGL 4.1 as a
-    // core profile, so there ImGui is disabled instead.
-    settings.attributeFlags = enableImGui ? sf::ContextSettings::Attribute::Default
-                                          : sf::ContextSettings::Attribute::Core;
+    // macOS only offers OpenGL 4.1 as a core profile. Use the same profile everywhere, so
+    // that calls it does not support fail on every platform. SFML's own drawing functions
+    // need the older compatibility profile, so draw with Renderer2D instead.
+    settings.attributeFlags = sf::ContextSettings::Attribute::Core;
 
     m_window.create(desktop, "Initial Conditions", sf::Style::None,
                 sf::State::Fullscreen, settings);
@@ -121,11 +109,7 @@ void GameEngine::init(const std::string & path)
 
     m_renderer2D = std::make_unique<Renderer2D>(Assets::Instance().getGLProgram("UI"));
 
-    if constexpr (enableImGui)
-    {
-        if (!ImGui::SFML::Init(m_window))
-            std::cerr << "Failed to initialize ImGui-SFML" << std::endl;
-    }
+    m_imgui = std::make_unique<ImGuiLayer>(m_window);
 
     changeScene("MENU", std::make_shared<Scene_Menu>(*this));
 }
@@ -220,8 +204,7 @@ void GameEngine::sUserInput()
 {
     while (auto event = m_window.pollEvent())
     {
-        if constexpr (enableImGui)
-            ImGui::SFML::ProcessEvent(m_window, *event);
+        m_imgui->processEvent(*event);
            
         // this event triggers when the window is closed
         if (event->is<sf::Event::Closed>())
@@ -256,11 +239,8 @@ void GameEngine::sUserInput()
         }
 
         // If the mouse is over an ImGui window, don't process this mouse event.
-        if constexpr (enableImGui)
-        {
-            if (ImGui::GetIO().WantCaptureMouse)
-                continue;
-        }
+        if (m_imgui->wantsMouse())
+            continue;
 
         // process mouse events
         if (const auto* mb = event->getIf<sf::Event::MouseButtonPressed>())
@@ -405,17 +385,12 @@ void GameEngine::update()
     sUserInput();
     if (!isRunning()) { return; }
 
-    if constexpr (enableImGui)
-        ImGui::SFML::Update(m_window, m_deltaClock.restart());
+    m_imgui->beginFrame(m_deltaClock.restart(), m_mouseCaptured);
 
     currentScene()->simulate(m_simulationSpeed);
     currentScene()->sRender();
-    if constexpr (enableImGui)
-    {
-        m_window.setActive(true);
-        m_window.resetGLStates();
-        ImGui::SFML::Render(m_window);
-    }
+    m_window.setActive(true);
+    m_imgui->render();
     m_window.display();
 }
 

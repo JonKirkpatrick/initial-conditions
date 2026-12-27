@@ -46,7 +46,7 @@ make run    # builds and runs from bin/
 make clean
 ```
 
-macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`. The ImGui debug overlay (F12) is disabled on macOS, because ImGui-SFML needs a compatibility-profile OpenGL context that macOS does not provide.
+macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`.
 
 The game must run from `bin/`, since it loads `assets.txt` and other files relative to it. `make run` does this for you.
 
