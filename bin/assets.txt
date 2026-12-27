@@ -24,6 +24,13 @@ Model       PicketCorner    models/picket_corner.glb
 Model       PicketEnd       models/picket_end.glb
 Model       PicketGatePosts models/picket_gate_posts.glb
 Model       PicketGate      models/picket_gate.glb
+Model       RuralStraightA  models/rural_straight_a.glb
+Model       RuralStraightB  models/rural_straight_b.glb
+Model       RuralStraightC  models/rural_straight_c.glb
+Model       RuralCorner     models/rural_corner.glb
+Model       RuralEnd        models/rural_end.glb
+Model       RuralGateFrame  models/rural_gate_frame.glb
+Model       RuralGate       models/rural_gate.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
