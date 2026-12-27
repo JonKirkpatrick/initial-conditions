@@ -64,7 +64,8 @@ void Scene_Menu::activateSelectedMenuItem()
     switch (m_selectedMenuIndex)
     {
         case 0:
-            m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, "open_world.txt"), false, false);
+            // Replace any game already in progress, otherwise the new scene is discarded
+            m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, "open_world.txt"), false, true);
             break;
         case 1:
             m_game.changeScene("CAMP", nullptr, false, false);

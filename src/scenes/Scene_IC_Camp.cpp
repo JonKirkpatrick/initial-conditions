@@ -319,10 +319,8 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_minimapTexture = 0;
     }
 
-    if (m_skyCubemapHandle != 0) {
-        glDeleteTextures(1, &m_skyCubemapHandle);
-        m_skyCubemapHandle = 0;
-    }
+    // Assets owns the sky cubemap and shares it with later scenes, so it isn't deleted here
+    m_skyCubemapHandle = 0;
 
     if (m_cameraUBO != 0) {
         glDeleteBuffers(1, &m_cameraUBO);
