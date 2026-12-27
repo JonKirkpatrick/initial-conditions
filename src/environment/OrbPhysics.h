@@ -8,20 +8,33 @@
 #include <cstdint>
 #include <functional>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <vector>
 
 class CollisionWorld;
 
 /**
- * @brief One orb in the simulation, treated as a sphere.
+ * @brief One ellipsoid of an orb's true shape, in the orb's own axes and in units of its radius.
+ */
+struct OrbPart {
+    glm::vec3 centre;
+    glm::mat3 semiAxes; ///< Columns are the semi-axes.
+};
+
+/**
+ * @brief One orb in the simulation. A sphere, except that its true shape rests on the terrain.
  */
 struct OrbBody {
     SoAEntityHandle owner;
     glm::dvec3 position{0.0};  ///< Double precision: a slow orb moves less per step than a float can tell apart here.
     glm::dvec3 previous{0.0};  ///< Position one step earlier, for smooth drawing.
     glm::vec3  velocity{0.0f};
+    glm::quat  orientation{1.0f, 0.0f, 0.0f, 0.0f};
+    glm::quat  previousOrientation{1.0f, 0.0f, 0.0f, 0.0f};
+    glm::vec3  spin{0.0f};     ///< Axis times radians per second.
+    const std::vector<OrbPart>* parts = nullptr; ///< True shape, or null for a plain sphere.
     float radius       = 1.0f; ///< Against other orbs and props.
-    float groundRadius = 1.0f; ///< Against the terrain.
+    float groundRadius = 1.0f; ///< Against the terrain. Scales the parts, if there are any.
     float playerRadius = 1.0f; ///< Against the player.
     float inverseMass  = 1.0f;
     float stillTime    = 0.0f; ///< Seconds spent resting.
@@ -41,7 +54,8 @@ class OrbPhysics {
 public:
     struct Settings {
         float bounciness = 0.55f; ///< Share of speed kept in a bounce [0, 1).
-        float grip       = 0.35f; ///< Friction. Orbs rest on slopes no steeper than this.
+        float grip       = 0.6f;  ///< Friction. Orbs slide instead of rolling on slopes much steeper than this.
+        float rollDrag   = 0.15f; ///< Resistance to rolling. Orbs rest on slopes no steeper than this.
         float gravity    = 9.81f;
     };
 
@@ -70,6 +84,7 @@ public:
 
     /// Where to draw a body now, between its last two steps.
     glm::dvec3 drawPosition(int index) const;
+    glm::quat  drawOrientation(int index) const;
 
     /// Throws every orb within a distance into the air.
     void toss(const glm::dvec3& centre, float distance, float speed);
@@ -87,8 +102,12 @@ private:
         int       b;       ///< Other body, or -1 for something fixed.
         glm::vec3 normal;  ///< Towards body a.
         float     depth;   ///< Overlap in metres; negative if only close.
+        float     armA;    ///< Distance from the centre of a to the contact.
+        float     armB    = 0.0f;
         float     bounce  = 0.0f; ///< Separation speed to reach.
         float     impulse = 0.0f;
+        glm::vec3 friction{0.0f}; ///< Impulse along the surface so far.
+        glm::vec3 drag{0.0f};     ///< Angular impulse against rolling so far.
     };
 
     /// Copy of a body kept in cell order, so that neighbours are close together in memory.
@@ -111,6 +130,8 @@ private:
     glm::ivec2    cellOf(const glm::vec3& position) const;
     std::uint32_t bucketOf(glm::ivec2 cell) const;
     float         movableInverseMass(int index) const;
+    float         movableInverseInertia(int index) const;
+    static float  reachDown(const OrbBody& body, const glm::vec3& up);
 
     std::vector<OrbBody> m_bodies;
     std::vector<int>     m_awake;

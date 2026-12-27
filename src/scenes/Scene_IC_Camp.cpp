@@ -283,6 +283,7 @@ void Scene_IC_Camp::initLevelState()
     initMinimapTarget();
 
     loadLevel(m_levelPath);
+    buildOrbParts();
     spawnPlayer();
     spawnCamera();
     spawnDebugOrbs(128000);
@@ -2745,6 +2746,8 @@ void Scene_IC_Camp::startOrbPhysics(SoAEntityHandle e, bool fancy)
     body.owner    = e;
     body.position = { t.pos.x, t.pos.y, t.pos.z };
     body.velocity = toGLMVec3(t.velocity);
+    body.orientation = t.orientation();
+    body.parts    = fancy ? &m_orbFancyParts[orb.speciesIdx] : &m_orbParts;
     body.carried  = orb.hover > 0.0f;
     t.velocity    = { 0.0f, 0.0f, 0.0f }; // The physics keeps its own from here on
 
@@ -2799,7 +2802,12 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     {
         if (bodies[i].carried) continue;
         const glm::dvec3 p = m_orbPhysics.drawPosition(i);
-        m_entityManager.getTransform(bodies[i].owner).pos = sf::Vector3f(float(p.x), float(p.y), float(p.z));
+        auto& t = m_entityManager.getTransform(bodies[i].owner);
+        t.pos = sf::Vector3f(float(p.x), float(p.y), float(p.z));
+
+        // Only orbs that turned need their directions worked out again
+        const glm::quat turned = m_orbPhysics.drawOrientation(i);
+        if (turned != t.orientation()) t.setOrientation(turned);
     }
 
     m_orbPhysicsMs = std::lerp(m_orbPhysicsMs, clock.getElapsedTime().asMicroseconds() / 1000.0f, 0.05f);
@@ -2856,28 +2864,46 @@ void Scene_IC_Camp::addOrbCollider(SoAEntityHandle e, bool fancy)
         return;
     }
 
-    // The same four pieces as orbFancyCompound.glsl, on local axes x = forward, y = left, z = up
-    const OrbFancyShape& shape = Assets::Instance().getOrbFancyShape(orb.speciesIdx);
-    const glm::vec3 forward = t.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
-    const glm::vec3 up      = t.orientation() * glm::vec3(0.0f, 1.0f, 0.0f);
-    const glm::mat3 toWorld = glm::mat3(forward, glm::cross(up, forward), up) * orb.radius;
+    const glm::mat3 toWorld = glm::mat3_cast(t.orientation()) * orb.radius;
+    for (const OrbPart& part : m_orbFancyParts[orb.speciesIdx])
+        m_collision.addMover({ centre + toWorld * part.centre, toWorld * part.semiAxes });
+}
 
-    const auto add = [&](const glm::vec3& at, const glm::mat3& rotation, const glm::vec3& scale)
-    {
-        const glm::mat3 axes = toWorld * rotation;
-        m_collision.addMover({ centre + toWorld * at, { axes[0] * scale.x, axes[1] * scale.y, axes[2] * scale.z } });
+void Scene_IC_Camp::buildOrbParts()
+{
+    // As in orbCompound.glsl, on engine axes: x = right, y = up, -z = forward
+    m_orbParts = {
+        { glm::vec3(0.0f), glm::mat3(1.0f) },
+        { {  0.35f, 0.35f, -0.78f }, glm::mat3(0.22f) },
+        { { -0.35f, 0.35f, -0.78f }, glm::mat3(0.22f) },
     };
 
-    const glm::mat3 unrotated(1.0f);
-    const float c = std::cos(shape.partCentreAndPitch.w), s = std::sin(shape.partCentreAndPitch.w);
-    const glm::mat3 pitch(c, 0.0f, -s,   0.0f, 1.0f, 0.0f,   s, 0.0f, c);
-    const glm::vec3 eye(shape.eyeCentreAndSpecies);
-    const glm::vec3 eyeScale(shape.bodyScaleAndEyeRadius.w);
+    // As in orbFancyCompound.glsl, whose axes are x = forward, y = left, z = up
+    const glm::mat3 toEngine(glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(-1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    const int characters = Assets::Instance().getOrbFancyUBO().count();
+    m_orbFancyParts.clear();
+    for (int i = 0; i < characters; ++i)
+    {
+        const OrbFancyShape& shape = Assets::Instance().getOrbFancyShape(i);
+        const auto part = [&](const glm::vec3& at, const glm::mat3& rotation, const glm::vec3& scale) -> OrbPart
+        {
+            const glm::mat3 axes = toEngine * rotation;
+            return { toEngine * at, { axes[0] * scale.x, axes[1] * scale.y, axes[2] * scale.z } };
+        };
 
-    add(glm::vec3(0.0f), unrotated, glm::vec3(shape.bodyScaleAndEyeRadius));
-    add(glm::vec3(shape.partCentreAndPitch), pitch, glm::vec3(shape.partScale));
-    add(eye, unrotated, eyeScale);
-    add({ eye.x, -eye.y, eye.z }, unrotated, eyeScale);
+        const glm::mat3 unrotated(1.0f);
+        const float c = std::cos(shape.partCentreAndPitch.w), s = std::sin(shape.partCentreAndPitch.w);
+        const glm::mat3 pitch(c, 0.0f, -s,   0.0f, 1.0f, 0.0f,   s, 0.0f, c);
+        const glm::vec3 eye(shape.eyeCentreAndSpecies);
+        const glm::vec3 eyeScale(shape.bodyScaleAndEyeRadius.w);
+
+        m_orbFancyParts.push_back({
+            part(glm::vec3(0.0f), unrotated, glm::vec3(shape.bodyScaleAndEyeRadius)),
+            part(glm::vec3(shape.partCentreAndPitch), pitch, glm::vec3(shape.partScale)),
+            part(eye, unrotated, eyeScale),
+            part({ eye.x, -eye.y, eye.z }, unrotated, eyeScale),
+        });
+    }
 }
 
 void Scene_IC_Camp::updateOrbBobbing(SoAEntityHandle e, float dt)
@@ -3079,7 +3105,8 @@ void Scene_IC_Camp::sGUI()
             ImGui::Text("Awake: %d, contacts: %d", m_orbPhysics.awakeCount(), m_orbPhysics.contactCount());
             ImGui::Text("Time per frame: %.2f ms", m_orbPhysicsMs);
             ImGui::SliderFloat("Bounciness", &m_orbPhysics.settings.bounciness, 0.0f, 0.95f);
-            ImGui::SliderFloat("Grip", &m_orbPhysics.settings.grip, 0.0f, 1.0f);
+            ImGui::SliderFloat("Grip", &m_orbPhysics.settings.grip, 0.0f, 1.5f);
+            ImGui::SliderFloat("Rolling drag", &m_orbPhysics.settings.rollDrag, 0.0f, 0.5f);
             if (ImGui::Button("Toss orbs within 60 m"))
             {
                 const sf::Vector3f& pos = m_entityManager.getTransform(m_player).pos;

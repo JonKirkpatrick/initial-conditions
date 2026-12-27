@@ -299,6 +299,8 @@ protected:
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
     float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
+    std::vector<OrbPart>   m_orbParts;   ///< True shape of every orb creature.
+    std::vector<std::vector<OrbPart>> m_orbFancyParts; ///< True shape of each fancy character.
     static constexpr float ORB_PHYSICS_RANGE = 1000.0f; ///< Metres from the player. Orbs further off only bob.
 
 
@@ -483,6 +485,9 @@ protected:
 
     /** @brief Updates movement head-bobbing animation offsets for entity. */
     void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
+
+    /** @brief Works out the shapes of the orbs, as the shaders draw them. */
+    void buildOrbParts();
 
     /** @brief Hands an orb over to the physics, from where it is now. */
     void startOrbPhysics(SoAEntityHandle e, bool fancy);

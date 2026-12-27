@@ -14,7 +14,8 @@ void main()
     vec3 centre    = orb.centreAndSpeciesIdx.xyz;
     float radius   = orb.forwardAndRadius.w;
 
-    vec3 worldPos  = a_cubePos * radius * 1.05 + centre;
+    // The eyes reach 1.144 radii, and point any way once the orb rolls
+    vec3 worldPos  = a_cubePos * radius * 1.15 + centre;
 
     v_orb          = orb;
     gl_Position    = u_viewProj * vec4(worldPos, 1.0);

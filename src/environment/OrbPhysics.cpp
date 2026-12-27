@@ -27,6 +27,7 @@ int OrbPhysics::add(const OrbBody& body)
 {
     m_bodies.push_back(body);
     m_bodies.back().previous = body.position;
+    m_bodies.back().previousOrientation = body.orientation;
     return static_cast<int>(m_bodies.size()) - 1;
 }
 
@@ -52,6 +53,12 @@ glm::dvec3 OrbPhysics::drawPosition(int index) const
 {
     const OrbBody& body = m_bodies[index];
     return glm::mix(body.previous, body.position, static_cast<double>(m_unspentTime / STEP));
+}
+
+glm::quat OrbPhysics::drawOrientation(int index) const
+{
+    const OrbBody& body = m_bodies[index];
+    return glm::slerp(body.previousOrientation, body.orientation, m_unspentTime / STEP);
 }
 
 void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
@@ -80,6 +87,7 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
         if (body.asleep || body.carried) continue;
 
         body.previous = body.position;
+        body.previousOrientation = body.orientation;
         body.restless = false;
         body.velocity.y -= settings.gravity * STEP;
         const float speed = glm::length(body.velocity);
@@ -155,6 +163,17 @@ void OrbPhysics::buildGrid()
     }
 }
 
+float OrbPhysics::reachDown(const OrbBody& body, const glm::vec3& up)
+{
+    if (!body.parts) return body.groundRadius;
+
+    const glm::vec3 down = -(glm::conjugate(body.orientation) * up); // In the orb's own axes
+    float reach = 0.0f;
+    for (const OrbPart& part : *body.parts)
+        reach = std::max(reach, glm::dot(part.centre, down) + glm::length(down * part.semiAxes));
+    return reach * body.groundRadius;
+}
+
 void OrbPhysics::findContacts(int index, const GroundQuery& ground, const CollisionWorld& props,
                               const Player& player, std::vector<Contact>& contacts)
 {
@@ -164,9 +183,9 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
 
     // Terrain, taken as flat around the point below the orb
     const Ground below = ground(world.x, world.z);
-    const float groundDepth = body.groundRadius
-        - (static_cast<float>(body.position.y) - below.height) * below.normal.y;
-    if (groundDepth > 0.0f) contacts.push_back({ index, -1, below.normal, groundDepth });
+    const float groundReach = reachDown(body, below.normal);
+    const float groundDepth = groundReach - (static_cast<float>(body.position.y) - below.height) * below.normal.y;
+    if (groundDepth > 0.0f) contacts.push_back({ index, -1, below.normal, groundDepth, groundReach });
 
     // The player is a capsule, so that nothing can balance on their head
     const float top = player.height - player.radius;
@@ -178,12 +197,12 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
     {
         body.restless = true;
         if (playerDepth > 0.0f && playerDistance > 0.0f)
-            contacts.push_back({ index, -1, fromPlayer / playerDistance, playerDepth });
+            contacts.push_back({ index, -1, fromPlayer / playerDistance, playerDepth, body.playerRadius });
     }
 
     props.forEachPropContact(world, body.radius, [&](const glm::vec3& normal, float depth)
     {
-        contacts.push_back({ index, -1, normal, depth });
+        contacts.push_back({ index, -1, normal, depth, body.radius });
     });
 
     const glm::ivec2 cell = cellOf(local);
@@ -210,7 +229,7 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
 
                 const float distance = std::sqrt(distanceSquared);
                 const glm::vec3 normal = distance > 0.0f ? offset / distance : glm::vec3(0.0f, 1.0f, 0.0f);
-                contacts.push_back({ index, other.index, normal, reach - distance });
+                contacts.push_back({ index, other.index, normal, reach - distance, body.radius, other.radius });
             }
         }
     }
@@ -231,6 +250,7 @@ void OrbPhysics::wakeTouched()
         sleeper.stillTime = 0.0f;
         sleeper.disturbed = true;
         sleeper.previous  = sleeper.position;
+        sleeper.previousOrientation = sleeper.orientation;
     }
     for (const int i : m_awake) m_bodies[i].disturbed = false; // The newly woken get their turn next step
 }
@@ -242,6 +262,13 @@ float OrbPhysics::movableInverseMass(int index) const
     return body.asleep || body.carried ? 0.0f : body.inverseMass;
 }
 
+float OrbPhysics::movableInverseInertia(int index) const
+{
+    if (index < 0) return 0.0f;
+    const float radius = m_bodies[index].groundRadius;
+    return movableInverseMass(index) * 2.5f / (radius * radius); // A solid ball
+}
+
 void OrbPhysics::solveVelocities()
 {
     std::erase_if(m_contacts, [](const Contact& c) { return c.depth <= 0.0f; });
@@ -250,11 +277,6 @@ void OrbPhysics::solveVelocities()
     {
         return c.b < 0 ? m_bodies[c.a].velocity : m_bodies[c.a].velocity - m_bodies[c.b].velocity;
     };
-    const auto push = [&](const Contact& c, const glm::vec3& impulse)
-    {
-        m_bodies[c.a].velocity += impulse * movableInverseMass(c.a);
-        if (c.b >= 0) m_bodies[c.b].velocity -= impulse * movableInverseMass(c.b);
-    };
 
     for (Contact& c : m_contacts)
     {
@@ -262,33 +284,69 @@ void OrbPhysics::solveVelocities()
         c.bounce = approach > BOUNCE_SPEED ? approach * settings.bounciness : 0.0f;
     }
 
+    const auto shortened = [](const glm::vec3& v, float longest)
+    {
+        const float length = glm::length(v);
+        return length > longest ? v * (longest / length) : v;
+    };
+
     // Settling one contact disturbs its neighbours, so go round a few times
     for (int iteration = 0; iteration < ITERATIONS; ++iteration)
     {
         for (Contact& c : m_contacts)
         {
-            const float wanted  = c.bounce - glm::dot(relativeVelocity(c), c.normal);
-            const float impulse = wanted / (movableInverseMass(c.a) + movableInverseMass(c.b));
-            const float total   = std::max(c.impulse + impulse, 0.0f); // Contacts push but never pull
-            push(c, c.normal * (total - c.impulse));
-            c.impulse = total;
-        }
-    }
+            OrbBody& a = m_bodies[c.a];
+            OrbBody* b = c.b < 0 ? nullptr : &m_bodies[c.b];
+            const float massA = movableInverseMass(c.a),    massB = movableInverseMass(c.b);
+            const float turnA = movableInverseInertia(c.a), turnB = movableInverseInertia(c.b);
 
-    for (const Contact& c : m_contacts)
-    {
-        const glm::vec3 velocity = relativeVelocity(c);
-        const glm::vec3 sliding  = velocity - c.normal * glm::dot(velocity, c.normal);
-        const float speed = glm::length(sliding);
-        if (speed <= 0.0f) continue;
-        const float stopping = speed / (movableInverseMass(c.a) + movableInverseMass(c.b));
-        push(c, sliding * (-std::min(stopping, settings.grip * c.impulse) / speed));
+            // Push apart. Contacts push but never pull
+            const float wanted = c.bounce - glm::dot(relativeVelocity(c), c.normal);
+            const float total  = std::max(c.impulse + wanted / (massA + massB), 0.0f);
+            const glm::vec3 push = c.normal * (total - c.impulse);
+            c.impulse = total;
+            a.velocity += push * massA;
+            if (b) b->velocity -= push * massB;
+
+            // Friction works on the surfaces where they touch, so it turns sliding into rolling
+            glm::vec3 slip = relativeVelocity(c) - glm::cross(a.spin, c.normal) * c.armA;
+            if (b) slip -= glm::cross(b->spin, c.normal) * c.armB;
+            slip -= c.normal * glm::dot(slip, c.normal);
+            const float yielding = massA + massB + turnA * c.armA * c.armA + turnB * c.armB * c.armB;
+            const glm::vec3 friction = shortened(c.friction - slip / yielding, settings.grip * c.impulse);
+            const glm::vec3 rub = friction - c.friction;
+            c.friction = friction;
+            a.velocity += rub * massA;
+            a.spin     -= glm::cross(c.normal, rub) * (c.armA * turnA);
+            if (b)
+            {
+                b->velocity -= rub * massB;
+                b->spin     -= glm::cross(c.normal, rub) * (c.armB * turnB);
+            }
+
+            // Soft ground resists rolling, or orbs would never stop
+            const glm::vec3 turning = b ? a.spin - b->spin : a.spin;
+            const glm::vec3 drag = shortened(c.drag - turning / (turnA + turnB),
+                                             settings.rollDrag * c.impulse * c.armA);
+            const glm::vec3 twist = drag - c.drag;
+            c.drag = drag;
+            a.spin += twist * turnA;
+            if (b) b->spin -= twist * turnB;
+        }
     }
 }
 
 void OrbPhysics::move()
 {
-    for (const int i : m_awake) m_bodies[i].position += glm::dvec3(m_bodies[i].velocity * STEP);
+    for (const int i : m_awake)
+    {
+        OrbBody& body = m_bodies[i];
+        body.position += glm::dvec3(body.velocity * STEP);
+
+        const float speed = glm::length(body.spin);
+        if (speed > 0.0f)
+            body.orientation = glm::normalize(glm::angleAxis(speed * STEP, body.spin / speed) * body.orientation);
+    }
 
     // Ease overlaps apart directly, without adding speed
     constexpr float SHARE = 0.25f;
@@ -307,7 +365,9 @@ void OrbPhysics::updateSleep()
     for (const int i : m_awake)
     {
         OrbBody& body = m_bodies[i];
-        body.stillTime = glm::length(body.velocity) < SLEEP_SPEED ? body.stillTime + STEP : 0.0f;
+        const bool still = glm::length(body.velocity) < SLEEP_SPEED
+                        && glm::length(body.spin) * body.groundRadius < SLEEP_SPEED;
+        body.stillTime = still ? body.stillTime + STEP : 0.0f;
     }
 
     // An orb leaning on one that still moves has to wait for it
@@ -324,7 +384,8 @@ void OrbPhysics::updateSleep()
         OrbBody& body = m_bodies[i];
         if (body.stillTime < SLEEP_DELAY || body.restless) continue;
         body.asleep   = true;
-        body.velocity = glm::vec3(0.0f);
+        body.velocity = body.spin = glm::vec3(0.0f);
         body.previous = body.position;
+        body.previousOrientation = body.orientation;
     }
 }
