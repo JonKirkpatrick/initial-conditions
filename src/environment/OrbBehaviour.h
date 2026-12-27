@@ -8,6 +8,7 @@
 #include <random>
 
 class CollisionWorld;
+struct CEyes;
 struct COrb;
 struct OrbMovement;
 
@@ -29,10 +30,14 @@ public:
     /// The same for one that flies. It lands there.
     static void setFlightGoal(OrbPhysics& physics, int index, COrb& orb, glm::vec2 goal);
 
+    /// Has a resting orb turn round to what it looks at, once that is too far to the side for its eyes.
+    static void followEyes(COrb& orb, const OrbBody& body, CEyes& eyes, float dt);
+
 private:
     /// Gets an orb that came to rest at an angle back on its feet.
     void rightItself(OrbPhysics& physics, int index, COrb& orb, float dt);
 
+    void turnRound(OrbPhysics& physics, int index, COrb& orb, float dt);
     void rest(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
     void bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
     void roll(OrbPhysics& physics, int index, COrb& orb, const World& world, float dt);

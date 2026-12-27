@@ -48,6 +48,7 @@ struct OrbBody {
     bool  asleep    = false;   ///< Resting, so skipped until something disturbs it.
     bool  disturbed = false;   ///< Just woken, and about to wake whatever it touches.
     bool  startled  = false;   ///< Tossed, shoved by the player or hit by another orb. Stays set until cleared.
+    bool  shoved    = false;   ///< It was the player who startled it.
     glm::dvec3 startledFrom{0.0}; ///< Where that came from.
     bool  restless  = false;   ///< Touches something that may move away, so must not sleep.
 };
@@ -79,6 +80,12 @@ public:
         float radius;
         float height;
         glm::vec2 walking{0.0f}; ///< World X and Z velocity it is trying to move at.
+    };
+
+    /// An orb coming down hard on the terrain.
+    struct Landing {
+        int   index;
+        float speed; ///< Metres per second.
     };
 
     static constexpr float STEP = 1.0f / 120.0f; ///< Seconds per step.
@@ -113,6 +120,7 @@ public:
 
     std::vector<OrbBody>&       bodies()       { return m_bodies; }
     const std::vector<OrbBody>& bodies() const { return m_bodies; }
+    const std::vector<Landing>& landings() const { return m_landings; } ///< During the last update().
     int awakeCount()   const { return static_cast<int>(m_awake.size()); }
     int contactCount() const { return static_cast<int>(m_contacts.size()); }
 
@@ -172,6 +180,7 @@ private:
     std::vector<OrbBody> m_bodies;
     std::vector<int>     m_awake;
     std::vector<Contact> m_contacts;
+    std::vector<Landing> m_landings;
     std::vector<std::vector<Contact>> m_threadContacts;
     float m_unspentTime = 0.0f;
 

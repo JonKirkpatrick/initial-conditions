@@ -2879,6 +2879,7 @@ void Scene_IC_Camp::callOrbs(float distance)
             OrbBehaviour::setFlightGoal(m_orbPhysics, i, orb, glm::vec2(pos.x, pos.z) + from / away * (ROOM * 2.0f));
         }
         else OrbBehaviour::setGoal(orb, { pos.x, pos.z }, ROOM + body.radius);
+        orb.trip.called = true;
     }
 }
 
@@ -2954,15 +2955,23 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
 
     constexpr float WALKING_SPEED = 0.5f;
     const sf::Vector3f& velocity = m_entityManager.getTransform(m_player).velocity;
-    const EyeReactions::World world{
+    EyeReactions::World world{
         .playerFace  = playerFace(),
         .playerWalks = std::hypot(velocity.x, velocity.z) > WALKING_SPEED,
-        .daylight    = daylight };
+        .daylight    = daylight,
+        .landings    = {} };
+
+    for (const OrbPhysics::Landing& landing : m_orbPhysics.landings())
+    {
+        const OrbBody& body = m_orbPhysics.bodies()[landing.index];
+        if (glm::distance(glm::vec3(body.position), world.playerFace) < EYES_DISTANCE)
+            world.landings.push_back({ body.position, body.radius });
+    }
 
     forEachEyesWithin(EYES_DISTANCE, [&](OrbBody& body, CEyes& eyes)
     {
         const auto& t   = m_entityManager.getTransform(body.owner);
-        const auto& orb = m_entityManager.getOrb(body.owner);
+        auto&       orb = m_entityManager.getOrb(body.owner);
 
         // Between the eyes. Creatures have them where orbCompound.glsl puts them
         glm::vec3 between(0.0f, 0.35f, -0.78f);
@@ -2972,6 +2981,7 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
             between = { 0.0f, eye.z, -eye.x };
         }
         if (m_orbsReact) m_eyeReactions.update(eyes, orb, body, world, dt);
+        OrbBehaviour::followEyes(orb, body, eyes, dt);
         const glm::quat orientation = t.orientation();
         m_eyeBehaviour.update(eyes, toGLMVec3(t.pos) + orientation * between * orb.radius, orientation, daylight, dt);
     });

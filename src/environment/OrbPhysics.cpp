@@ -45,6 +45,7 @@ void OrbPhysics::remove(int index)
 
 void OrbPhysics::update(float dt, const GroundQuery& ground, const CollisionWorld& props, const Player& player)
 {
+    m_landings.clear();
     m_unspentTime = std::min(m_unspentTime + dt, MAX_STEPS * STEP);
     while (m_unspentTime >= STEP)
     {
@@ -115,6 +116,7 @@ void OrbPhysics::pushOff(int index, const glm::vec3& velocity)
 void OrbPhysics::startle(OrbBody& body, const glm::dvec3& from)
 {
     body.startled     = true;
+    body.shoved       = false;
     body.startledFrom = from;
 }
 
@@ -298,6 +300,8 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
     if (isPushed(body, player))
     {
         startle(body, player.feet + glm::dvec3(0.0, player.height, 0.0));
+        body.shoved = true;
+
         // The heavier the orb, the slower the player can walk it along
         constexpr float HEAVINESS = 0.3f;
         const glm::vec3 along = glm::normalize(glm::vec3(gap.normal.x, 0.0f, gap.normal.z));
@@ -393,6 +397,9 @@ void OrbPhysics::solveVelocities()
         const float approach = -glm::dot(relativeVelocity(c), c.normal);
         const bool  bounces  = approach > BOUNCE_SPEED && !(lands && lands->softLanding);
         c.bounce = bounces ? approach * settings.bounciness : 0.0f;
+
+        constexpr float HARD_LANDING = 3.5f;
+        if (c.b < 0 && lands && approach > HARD_LANDING) m_landings.push_back({ c.a, approach });
 
         // The slower one did not see it coming
         constexpr float STARTLING_SPEED = 3.0f;

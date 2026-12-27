@@ -95,6 +95,7 @@ void OrbBehaviour::rest(OrbPhysics& physics, int index, COrb& orb, const OrbMove
                         const World& world, float dt)
 {
     rightItself(physics, index, orb, dt);
+    turnRound(physics, index, orb, dt);
 
     // Orbs new to the simulation are part way through a rest, so that they do not all leave at once
     if (orb.trip.restTime < 0.0f) orb.trip.restTime = movement.rest * random(0.0f, 1.5f);
@@ -114,6 +115,59 @@ void OrbBehaviour::rest(OrbPhysics& physics, int index, COrb& orb, const OrbMove
     if (orb.trip.restTime > 0.0f) return;
     if (flies) takeOff(physics, index, orb, movement, world);
     else       wander(body, orb, movement, world);
+}
+
+void OrbBehaviour::followEyes(COrb& orb, const OrbBody& body, CEyes& eyes, float dt)
+{
+    constexpr float REACH    = glm::radians(28.0f); // Just before the eyes can turn no further
+    constexpr float PATIENCE = 0.4f;                // Seconds. The eyes go first
+
+    orb.faceTowards.reset();
+    if (!eyes.lookTarget || orb.trip.mood != OrbMood::Resting || eyes.mood == EyeMood::Sleepy)
+    {
+        eyes.strain = 0.0f;
+        return;
+    }
+
+    const glm::vec2 towards = flat(*eyes.lookTarget) - flat(body.position);
+    const float     angle   = std::abs(angleTo(of(body.orientation), towards));
+    eyes.strain = angle > REACH ? eyes.strain + dt : 0.0f;
+    if (eyes.strain > PATIENCE || orb.turning) orb.faceTowards = flat(*eyes.lookTarget);
+}
+
+void OrbBehaviour::turnRound(OrbPhysics& physics, int index, COrb& orb, float dt)
+{
+    const OrbBody& body = physics.bodies()[index];
+    constexpr float SHOVED = 0.3f; // Metres per second. Holding on would keep it from rolling away
+    const auto letGo = [&]
+    {
+        if (orb.turning) physics.releaseAttitude(index);
+        orb.turning = false;
+    };
+
+    const bool ready = orb.turning ? body.holdsAttitude && glm::length(body.velocity) < SHOVED
+                                   : body.asleep || body.stillTime > SETTLED_TIME;
+    if (!orb.faceTowards || !ready || uprightness(body) < std::cos(2.0f * MAX_TILT))
+    {
+        letGo();
+        return;
+    }
+
+    constexpr float CLOSE_ENOUGH = glm::radians(4.0f);
+    const glm::vec2 towards = *orb.faceTowards - flat(body.position);
+    if (std::abs(angleTo(of(body.orientation), towards)) < CLOSE_ENOUGH)
+    {
+        letGo();
+        return;
+    }
+
+    // The body lags a little behind the attitude it turns to
+    const glm::vec2 heading = of(orb.turning ? body.attitude : body.orientation);
+    const float     left    = angleTo(heading, towards);
+    orb.turning = true;
+
+    const float most = 3.0f / std::sqrt(body.groundRadius) * dt; // Radians
+    physics.holdAttitude(index, facing(rotated(heading, glm::clamp(left, -most, most))), true);
 }
 
 void OrbBehaviour::wander(const OrbBody& body, COrb& orb, const OrbMovement& movement, const World& world)

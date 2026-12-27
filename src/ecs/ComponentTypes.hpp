@@ -313,6 +313,7 @@ struct OrbTrip
     float     restTime = -1.0f;         ///< Seconds until it wanders off, or negative if not decided yet.
     glm::vec2 goal{ 0.0f };             ///< World X and Z.
     std::optional<glm::vec3> aim;       ///< Where in the world its next bounce or its flight should end.
+    bool      called = false;           ///< On its way to the player, who asked for it.
     float     arrivalDistance = 1.0f;   ///< Close enough to the goal, in metres.
     float     closest = std::numeric_limits<float>::max(); ///< Nearest it has been to the goal.
     float     stuckTime = 0.0f;         ///< Seconds since it last got nearer.
@@ -352,6 +353,8 @@ struct COrb
     float        hover          = 0.0f;  ///< Extra height above the ground for flyers, while too far away for OrbPhysics.
     int          body           = -1;    ///< Index in OrbPhysics, or -1 while too far away to take part.
     float        getUpDelay     = -1.0f; ///< Seconds until a fallen orb gets up, or negative if it has not fallen.
+    std::optional<glm::vec2> faceTowards; ///< World X and Z to turn to while resting.
+    bool         turning        = false; ///< Busy doing so.
     OrbTrip      trip;                   ///< Where it is going, and how.
 
     COrb() = default;
@@ -381,14 +384,21 @@ struct CEyes
     float        moodTime       = std::numeric_limits<float>::infinity(); ///< Seconds until it is calm again.
     std::optional<glm::vec3> lookTarget;          ///< Point in the world to look at.
     glm::vec2    restGaze{ 0.0f };                ///< Gaze when there is nothing to look at.
+    float        strain         = 0.0f;           ///< Seconds the target has been too far round for the eyes.
     float        restLid        = 0.0f;           ///< Eyelid closure when calm.
     float        upperLid       = 0.0f;           ///< Eyelid closure without the blinking.
     float        nextBlink      = -1.0f;          ///< Seconds until the next blink, or negative before the first update.
     float        blinkTime      = 0.0f;           ///< Seconds into a blink.
 
     // For EyeReactions
-    float        frightTime     = 0.0f;           ///< Seconds until it gets over a fright.
-    glm::vec3    frightFrom{ 0.0f };              ///< Where the fright came from.
+    EyeMood      feeling        = EyeMood::Calm;  ///< Stirred up by something that happened.
+    float        feelingTime    = 0.0f;           ///< Seconds until it gets over that.
+    std::optional<glm::vec3> feelingFrom;         ///< Where that happened, or empty if it was the player's doing.
+    float        annoyance      = 0.0f;           ///< Roughly how many times the player shoved it lately.
+    float        sinceShove     = 1000.0f;        ///< Seconds since the last one.
+    float        sinceSurprise  = 1000.0f;        ///< Seconds.
+    float        staredAt       = 0.0f;           ///< Seconds the player has stood in front of it.
+    float        fondness       = 0.0f;           ///< Seconds in which it would miss the player, after being called.
     float        glanceTime     = 0.0f;           ///< Seconds left of a look at the player.
     float        glanceWait     = 1.0f;           ///< Seconds until the next one.
     float        bedtime        = -1.0f;          ///< Daylight below which it gets sleepy, or negative if not decided yet.
