@@ -155,8 +155,8 @@ struct CPhysics
     bool  isCrouching     = false;  ///< `true` if entity is in crouch stance.
     bool  isSprinting     = false;  ///< `true` if entity is currently sprinting.
     
-    float standingHeight  = 1.8f;   ///< Collider/camera height when fully standing (meters).
-    float crouchHeight    = 0.9f;   ///< Collider/camera height when crouching (meters).
+    float standingHeight  = 1.95f;  ///< Collider height when standing (meters). Clears the top of the view from 1.72 m.
+    float crouchHeight    = 1.15f;  ///< Collider height when crouching (meters). Clears the crouched eye at 0.95 m.
 
     /// Collider radius (meters). The camera cuts away anything nearer than 0.5 m, or 0.65 m at the
     /// corners of the screen, so a thinner player would see through whatever it bumps into.

@@ -519,8 +519,14 @@ void Scene_IC_Camp::sMovement(float dt)
 
     // 2. PARALLEL: Kinematic Orbs (Bulk processing)
     // Pull the orb collection directly so we don't do string lookups in parallel
+    m_collision.clearMovers();
+    const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
     for (const char* tag : { "orb", "orbFancy" })
     {
+        // Further than the player can sprint in the longest frame plus the reach of the largest orb
+        constexpr float NEARBY = 8.0f;
+        std::vector<int> nearby;
+
         const auto& orbEntities = m_entityManager.getEntities(tag);
         const int numOrbs = static_cast<int>(orbEntities.size());
 
@@ -537,7 +543,17 @@ void Scene_IC_Camp::sMovement(float dt)
 
             // Orb bobbing math
             updateOrbBobbing(orb, dt);
+
+            const float dx = t.pos.x - playerPos.x, dz = t.pos.z - playerPos.z;
+            if (dx * dx + dz * dz < NEARBY * NEARBY)
+            {
+                #pragma omp critical
+                nearby.push_back(i);
+            }
         }
+
+        std::sort(nearby.begin(), nearby.end()); // Threads add them in any order
+        for (const int i : nearby) addOrbCollider(orbEntities[i], tag == std::string_view("orbFancy"));
     }
 
     // 3. PARALLEL: Physics Entities (SoA / CPhysics)
@@ -551,13 +567,13 @@ void Scene_IC_Camp::sMovement(float dt)
         const sf::Vector2f start(t.pos.x, t.pos.z);
         t.pos += t.velocity * dt;
 
-        const PropColliders::Body body{
+        const CollisionWorld::Body body{
             .radius = p.colliderRadius,
             .feet   = t.pos.y,
             .head   = t.pos.y + (p.isCrouching ? p.crouchHeight : p.standingHeight)
         };
         glm::vec3 velocity = toGLMVec3(t.velocity);
-        const sf::Vector2f end = m_propColliders.slide(start, { t.pos.x, t.pos.z }, body, velocity);
+        const sf::Vector2f end = m_collision.slide(start, { t.pos.x, t.pos.z }, dt, body, velocity);
         t.pos      = { end.x, t.pos.y, end.y };
         t.velocity = { velocity.x, velocity.y, velocity.z };
 
@@ -1210,7 +1226,7 @@ void Scene_IC_Camp::placeWaitingProps()
                 glm::angleAxis(glm::radians(p.yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
                 p.scale));
             for (const ModelCollider& shape : group.model->colliders())
-                m_propColliders.add(shape, group.placed.back());
+                m_collision.addProp(shape, group.placed.back());
             return true;
         });
         if (placed > 0) group.batch->setInstances(group.placed);
@@ -2697,6 +2713,44 @@ void Scene_IC_Camp::renderOceanGrid()
 // =========================================================================
 // Orb Updates
 // =========================================================================
+
+void Scene_IC_Camp::addOrbCollider(SoAEntityHandle e, bool fancy)
+{
+    const auto& t   = m_entityManager.getTransform(e);
+    const auto& orb = m_entityManager.getOrb(e);
+    const glm::vec3 centre = toGLMVec3(t.pos);
+
+    if (!fancy)
+    {
+        // Reaches the front of the eyes, as placed in orbCompound.glsl
+        constexpr float WITH_EYES = 1.144f;
+        m_collision.addMover({ centre, glm::mat3(orb.radius * WITH_EYES) });
+        return;
+    }
+
+    // The same four pieces as orbFancyCompound.glsl, on local axes x = forward, y = left, z = up
+    const OrbFancyShape& shape = Assets::Instance().getOrbFancyShape(orb.speciesIdx);
+    const glm::vec3 forward = t.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
+    const glm::vec3 up      = t.orientation() * glm::vec3(0.0f, 1.0f, 0.0f);
+    const glm::mat3 toWorld = glm::mat3(forward, glm::cross(up, forward), up) * orb.radius;
+
+    const auto add = [&](const glm::vec3& at, const glm::mat3& rotation, const glm::vec3& scale)
+    {
+        const glm::mat3 axes = toWorld * rotation;
+        m_collision.addMover({ centre + toWorld * at, { axes[0] * scale.x, axes[1] * scale.y, axes[2] * scale.z } });
+    };
+
+    const glm::mat3 unrotated(1.0f);
+    const float c = std::cos(shape.partCentreAndPitch.w), s = std::sin(shape.partCentreAndPitch.w);
+    const glm::mat3 pitch(c, 0.0f, -s,   0.0f, 1.0f, 0.0f,   s, 0.0f, c);
+    const glm::vec3 eye(shape.eyeCentreAndSpecies);
+    const glm::vec3 eyeScale(shape.bodyScaleAndEyeRadius.w);
+
+    add(glm::vec3(0.0f), unrotated, glm::vec3(shape.bodyScaleAndEyeRadius));
+    add(glm::vec3(shape.partCentreAndPitch), pitch, glm::vec3(shape.partScale));
+    add(eye, unrotated, eyeScale);
+    add({ eye.x, -eye.y, eye.z }, unrotated, eyeScale);
+}
 
 void Scene_IC_Camp::updateOrbBobbing(SoAEntityHandle e, float dt)
 {

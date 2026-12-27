@@ -121,6 +121,7 @@ class Assets
     std::vector<SpeciesData>                            m_speciesRegistry;     ///< Master array of defined species data.
     OrbFancyUBO                                         m_orbFancyUBO;         ///< Uniform Buffer Object for orb fancy characters.
     GLuint                                              m_orbFancyTextures = 0; ///< GL handle for the orb fancy 2D texture array (diffuse and normal maps).
+    std::vector<OrbFancyShape>                          m_orbFancyShapes;      ///< CPU copy of the orb fancy table, for collisions.
     std::vector<float>                                  m_orbFancyHover;       ///< Extra height above ground per character, in orb radii.
 
     void addTexture(const std::string& textureName, const std::string& path, bool smooth = false);
@@ -318,6 +319,9 @@ public:
 
     /** @brief Accesses the table of orb fancy characters. */
     const OrbFancyUBO& getOrbFancyUBO() const { return m_orbFancyUBO; }
+
+    /** @brief Gets the shape of a character, in units of its orb radius. */
+    const OrbFancyShape& getOrbFancyShape(int character) const { return m_orbFancyShapes.at(character); }
 
     /** @brief Gets how far above the ground a character floats, in orb radii. */
     float getOrbFancyHover(int character) const { return m_orbFancyHover.at(character); }

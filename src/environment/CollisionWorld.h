@@ -1,0 +1,77 @@
+/**
+ * @file CollisionWorld.h
+ * @brief Keeps the player out of props and orbs.
+ */
+
+#pragma once
+#include <SFML/System/Vector2.hpp>
+#include <cstdint>
+#include <glm/glm.hpp>
+#include <unordered_map>
+#include <vector>
+
+struct ModelCollider;
+struct ModelInstance;
+
+/**
+ * @brief Everything solid. Props stay put and are looked up through a grid; orbs move, so the
+ *        few near the player are listed again every frame.
+ */
+class CollisionWorld {
+public:
+    /// An upright cylinder that things get in the way of.
+    struct Body {
+        float radius; ///< Metres.
+        float feet;   ///< World height of the bottom.
+        float head;   ///< World height of the top.
+    };
+
+    /// A sphere or ellipsoid that may move from frame to frame.
+    struct Ellipsoid {
+        glm::vec3 centre;   ///< World position.
+        glm::mat3 semiAxes; ///< Columns point from the centre to the surface, at right angles to each other.
+    };
+
+    /// Adds one collision shape of a placed prop.
+    void addProp(const ModelCollider& shape, const ModelInstance& instance);
+
+    void clearMovers() { m_movers.clear(); }
+    void addMover(const Ellipsoid& mover) { m_movers.push_back(mover); }
+
+    /**
+     * @brief Moves a body from one place towards another, sliding around whatever is in the way.
+     * @param from World X and Z where the move starts.
+     * @param to World X and Z where it would end with nothing in the way.
+     * @param dt Seconds the move takes. If something has moved into the body, it is eased out
+     *           at a limited speed rather than all at once.
+     * @param[in,out] velocity Loses the part that pushes into an obstacle.
+     * @return World X and Z where the body ends up.
+     */
+    sf::Vector2f slide(sf::Vector2f from, sf::Vector2f to, float dt, const Body& body, glm::vec3& velocity) const;
+
+private:
+    struct Shape {
+        std::vector<glm::vec2> outline; ///< Convex, in world X and Z. A single point makes a circle.
+        float margin = 0.0f;            ///< Distance the shape extends beyond its outline.
+        float bottom = 0.0f;
+        float top    = 0.0f;
+    };
+
+    static constexpr float CELL_SIZE = 8.0f;
+
+    template <typename Visit>
+    static void forEachCell(glm::vec2 min, glm::vec2 max, Visit&& visit);
+
+    /// How far a circle must move to stop touching a shape, or zero if it is clear.
+    static glm::vec2 separation(const Shape& shape, glm::vec2 centre, float radius);
+
+    /// Adds the outline of the part of an ellipsoid between the body's feet and head, if any.
+    static void slice(const Ellipsoid& ellipsoid, const Body& body, std::vector<Shape>& shapes);
+
+    /// Pushes a body out of every shape it touches. Returns `false` if it does not fit here.
+    bool pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& movers, glm::vec2& velocity) const;
+
+    std::vector<Shape> m_props;
+    std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> m_cells; ///< Prop indices per grid cell.
+    std::vector<Ellipsoid> m_movers;
+};

@@ -536,6 +536,7 @@ void Assets::loadFromOrbFancyJSON(const std::string& path)
     }
 
     m_orbFancyUBO.upload(shapes);
+    m_orbFancyShapes = std::move(shapes);
     buildOrbFancyTextureArray(texturePaths);
 }
 

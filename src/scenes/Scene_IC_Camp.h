@@ -15,7 +15,7 @@
 #include "renderer/TerrainPatches.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
-#include "environment/PropColliders.h"
+#include "environment/CollisionWorld.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "ecs/SoAEntityManager.hpp"
@@ -295,7 +295,7 @@ protected:
 
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
-    PropColliders          m_propColliders; ///< Collision shapes of every placed prop.
+    CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
 
 
     // =========================================================================
@@ -479,6 +479,9 @@ protected:
 
     /** @brief Updates movement head-bobbing animation offsets for entity. */
     void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
+
+    /** @brief Adds an orb creature or orb fancy to this frame's collisions. */
+    void addOrbCollider(SoAEntityHandle e, bool fancy);
 
     /** @brief Updates vertical bobbing oscillation for orb fauna entity. */
     void updateOrbBobbing(SoAEntityHandle e, float dt);
