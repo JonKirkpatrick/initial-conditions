@@ -33,6 +33,25 @@ public:
      */
     void update(float dt, const glm::vec2& windDirection, float windSpeed, const glm::vec2& cameraXZ);
 
+    /** @brief The surface at one place, the same as ocean.vert draws it. */
+    struct Point
+    {
+        float     height;   ///< Above the sea level.
+        glm::vec3 normal;
+        glm::vec3 velocity; ///< Of the water, in metres per second.
+    };
+
+    /**
+     * @brief Works out the surface at a place, for things that float.
+     * @param xz World X and Z.
+     * @param depth Metres of still water there.
+     * @param seaLevel Height of the sea without waves.
+     */
+    Point surfaceAt(const glm::vec2& xz, float depth, float seaLevel) const;
+
+    /** @brief Metres above the sea level that no wave exceeds. */
+    float highestWave() const;
+
     /** @brief Starts drawing the reflected sky, and makes its program current. */
     void beginSkyMap();
 

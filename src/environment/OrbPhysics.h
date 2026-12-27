@@ -50,6 +50,7 @@ struct OrbBody {
     bool  startled  = false;   ///< Tossed, shoved by the player or hit by another orb. Stays set until cleared.
     bool  shoved    = false;   ///< It was the player who startled it.
     glm::dvec3 startledFrom{0.0}; ///< Where that came from.
+    float submerged = 0.0f;    ///< Share of its volume under water. It floats at Settings::density.
     bool  restless  = false;   ///< Touches something that may move away, so must not sleep.
 };
 
@@ -66,6 +67,7 @@ public:
         float grip       = 0.6f;  ///< Friction. Orbs slide instead of rolling on slopes much steeper than this.
         float rollDrag   = 0.15f; ///< Resistance to rolling. Orbs rest on slopes no steeper than this.
         float gravity    = 9.81f;
+        float density    = 0.35f; ///< Compared with water. Keeps the eyes just above it.
     };
 
     struct Ground {
@@ -73,6 +75,17 @@ public:
         glm::vec3 normal;
     };
     using GroundQuery = std::function<Ground(float x, float z)>;
+
+    /// The sea, waves included.
+    struct Water {
+        struct Surface {
+            float     height;
+            glm::vec3 normal;
+            glm::vec3 velocity; ///< Of the water there, in metres per second.
+        };
+        std::function<Surface(float x, float z)> at;
+        float highest = 0.0f; ///< No wave reaches above this.
+    };
 
     /// Upright capsule that orbs bounce off, and that can push them along.
     struct Player {
@@ -96,7 +109,8 @@ public:
     void remove(int index);
 
     /// Advances by a frame. Very long frames slow the orbs down instead of taking ever more steps.
-    void update(float dt, const GroundQuery& ground, const CollisionWorld& props, const Player& player);
+    void update(float dt, const GroundQuery& ground, const CollisionWorld& props, const Player& player,
+                const Water* water = nullptr);
 
     /// Where to draw a body now, between its last two steps.
     glm::dvec3 drawPosition(int index) const;
@@ -165,7 +179,9 @@ private:
     static void wake(OrbBody& body);
     static void startle(OrbBody& body, const glm::dvec3& from);
     static void turnToAttitude(OrbBody& body);
-    void step(const GroundQuery& ground, const CollisionWorld& props, const Player& player);
+    void step(const GroundQuery& ground, const CollisionWorld& props, const Player& player, const Water* water);
+    static float submergedShare(const OrbBody& body, float waterHeight);
+    void stayAfloat(OrbBody& body, const Water::Surface& water) const;
     void buildGrid();
     void findContacts(int index, const GroundQuery& ground, const CollisionWorld& props,
                       const Player& player, std::vector<Contact>& contacts);

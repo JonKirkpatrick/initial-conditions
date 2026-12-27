@@ -19,6 +19,7 @@ public:
         const OrbPhysics::GroundQuery& ground;
         float seaLevel;
         const CollisionWorld& props;
+        const OrbPhysics::Water& water;
     };
 
     /// Lets one orb of the simulation decide what to do next.
@@ -41,6 +42,11 @@ private:
     void rest(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
     void bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
     void roll(OrbPhysics& physics, int index, COrb& orb, const World& world, float dt);
+
+    // In OrbSwimming.cpp
+    void fallIn(OrbPhysics& physics, int index, COrb& orb);
+    bool goAshore(const OrbBody& body, COrb& orb, const World& world);
+    void swim(OrbPhysics& physics, int index, COrb& orb, const OrbMovement& movement, const World& world, float dt);
 
     void wander(const OrbBody& body, COrb& orb, const OrbMovement& movement, const World& world);
     void stop(COrb& orb, const OrbMovement& movement);

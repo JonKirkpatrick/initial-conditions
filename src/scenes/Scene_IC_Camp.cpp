@@ -2955,7 +2955,14 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     {
         return { heightAt(x, z), toGLMVec3(normalAt(x, z)) };
     };
-    const OrbBehaviour::World world{ ground, m_seaLevel, m_collision };
+    const OrbPhysics::Water water{
+        .at = [this](float x, float z) -> OrbPhysics::Water::Surface
+        {
+            const WaterSurface::Point point = m_waterSurface->surfaceAt({ x, z }, m_seaLevel - heightAt(x, z), m_seaLevel);
+            return { m_seaLevel + point.height, point.normal, point.velocity };
+        },
+        .highest = m_seaLevel + m_waterSurface->highestWave() };
+    const OrbBehaviour::World world{ ground, m_seaLevel, m_collision, water };
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
         COrb& orb = m_entityManager.getOrb(bodies[i].owner);
@@ -2967,7 +2974,7 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
         .feet   = { player.pos.x, player.pos.y, player.pos.z },
         .radius = stance.colliderRadius,
         .height = stance.isCrouching ? stance.crouchHeight : stance.standingHeight,
-        .walking = { player.velocity.x, player.velocity.z } });
+        .walking = { player.velocity.x, player.velocity.z } }, &water);
 
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
@@ -3210,7 +3217,9 @@ void Scene_IC_Camp::updateOrbBobbing(SoAEntityHandle e, float dt)
 
     updateBob(e, dt);
 
-    const float groundY   = heightAt(t.pos.x, t.pos.z);
+    // Afloat, a bit over a third of it is under water
+    const float afloat    = m_seaLevel - orb.radius * 0.8f - bob.magnitude - orb.hover;
+    const float groundY   = std::max(heightAt(t.pos.x, t.pos.z), afloat);
     const float bobOffset = std::sin(bob.accumulator * 6.2831853f) * bob.magnitude;
 
     t.pos.y    = groundY + bob.magnitude + bobOffset + orb.radius + orb.hover;
@@ -3407,15 +3416,16 @@ void Scene_IC_Camp::sGUI()
             if (ImGui::Button("Drop 200 orbs ahead")) dropOrbs(200);
 
             ImGui::Separator();
-            int bouncing = 0, rolling = 0, flying = 0;
+            int bouncing = 0, rolling = 0, flying = 0, swimming = 0;
             for (const OrbBody& body : m_orbPhysics.bodies())
             {
                 const OrbMood mood = m_entityManager.getOrb(body.owner).trip.mood;
                 bouncing += mood == OrbMood::Bouncing;
                 rolling  += mood == OrbMood::Rolling;
                 flying   += mood == OrbMood::Flying || mood == OrbMood::Landing;
+                swimming += mood == OrbMood::Swimming;
             }
-            ImGui::Text("On their way: %d bouncing, %d rolling, %d flying", bouncing, rolling, flying);
+            ImGui::Text("On their way: %d bouncing, %d rolling, %d flying, %d swimming", bouncing, rolling, flying, swimming);
             if (ImGui::Button("Call orbs within 100 m")) callOrbs(100.0f);
             if (ImGui::Button("Reload movement settings")) loadOrbMovement();
             ImGui::EndTabItem();

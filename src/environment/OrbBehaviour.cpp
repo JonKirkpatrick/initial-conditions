@@ -66,6 +66,22 @@ void OrbBehaviour::update(OrbPhysics& physics, int index, COrb& orb, const OrbMo
                           const World& world, float dt)
 {
     orb.trip.sincePush += dt;
+
+    const bool swims = orb.trip.mood == OrbMood::Swimming;
+    const bool flies = orb.trip.mood == OrbMood::Flying || orb.trip.mood == OrbMood::Landing;
+    if (!swims && !flies)
+    {
+        constexpr float AFLOAT = 0.25f; // Share of its volume under water
+        constexpr float WET    = 0.05f;
+        const float passing = orb.trip.ashore ? 1.5f : 0.3f; // Seconds. A bounce through the surf is not a swim
+        const OrbBody& body = physics.bodies()[index];
+        orb.trip.wetTime = body.submerged > AFLOAT && !body.supported ? orb.trip.wetTime + dt : 0.0f;
+        if (orb.trip.wetTime > passing) fallIn(physics, index, orb);
+        else if (orb.trip.mood == OrbMood::Resting && body.supported && body.submerged > WET
+                 && movement.flight == OrbFlight::None && goAshore(body, orb, world))
+            physics.releaseAttitude(index);
+    }
+
     switch (orb.trip.mood)
     {
         case OrbMood::Resting:  rest(physics, index, orb, movement, world, dt);   break;
@@ -73,6 +89,7 @@ void OrbBehaviour::update(OrbPhysics& physics, int index, COrb& orb, const OrbMo
         case OrbMood::Rolling:  roll(physics, index, orb, world, dt);             break;
         case OrbMood::Flying:
         case OrbMood::Landing:  fly(physics, index, orb, movement, world, dt);    break;
+        case OrbMood::Swimming: swim(physics, index, orb, movement, world, dt);   break;
     }
 }
 
@@ -245,7 +262,8 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
     // Landed much too soon: something is in the way, so go around it
     if (trip.expectedHop > 0.0f)
     {
-        const bool blocked = glm::distance(here, trip.pushedFrom) < trip.expectedHop * 0.3f;
+        const bool blocked = glm::distance(here, trip.pushedFrom) < trip.expectedHop * 0.3f
+                          && body.submerged <= 0.0f; // Water slows it down as well
         trip.expectedHop = 0.0f;
         if (blocked)
         {
@@ -363,7 +381,8 @@ void OrbBehaviour::rightItself(OrbPhysics& physics, int index, COrb& orb, float 
         constexpr float PATIENCE = 2.0f * LOOSE_TIME;
         orb.getUpDelay = -1.0f;
         orb.trip.looseTime += dt;
-        if (orb.trip.looseTime < PATIENCE || !body.supported) return;
+        const bool slipsBack = orb.trip.ashore && !body.shoved; // It only just got out of the sea
+        if ((orb.trip.looseTime < PATIENCE && !slipsBack) || !body.supported) return;
         orb.trip.looseTime = 0.0f;
         orb.trip.brakeTime = BRAKE_TIME;
         physics.holdAttitude(index, upright(body.orientation), true);

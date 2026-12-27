@@ -222,6 +222,65 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
     }
 }
 
+WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, float seaLevel) const
+{
+    // Must match shoreShelter in common/water.glsl and the choice of waves in ocean.vert
+    const float shelter = glm::mix(0.3f, 1.0f, glm::smoothstep(0.0f, seaLevel * 0.95f, depth));
+    const float quad    = std::max(0.5f, glm::distance(xz, m_origin) / 30.5f);
+
+    struct Seen { glm::vec2 direction; float k, height, phase, pace; };
+    std::array<Seen, WAVES> seen;
+    int count = 0;
+    const glm::dvec2 place = glm::dvec2(xz) - glm::dvec2(m_origin);
+    for (const Wave& wave : m_waves)
+    {
+        const float k      = static_cast<float>(glm::length(wave.vector));
+        const float height = static_cast<float>(wave.height) * shelter
+                           * glm::smoothstep(2.5f, 5.0f, static_cast<float>(CIRCLE) / k / quad);
+        if (height < 0.0005f) continue;
+        seen[count++] = { glm::vec2(wave.vector) / k, k, height,
+                          static_cast<float>(std::remainder(glm::dot(wave.vector, place) + wave.phase, CIRCLE)),
+                          std::sqrt(static_cast<float>(GRAVITY) * k) };
+    }
+
+    // Waves also move water sideways. Find the bit of water that is at this place now
+    glm::vec2 rest(0.0f);
+    for (int round = 0; round < 3; ++round)
+    {
+        glm::vec2 moved(0.0f);
+        for (int i = 0; i < count; ++i)
+            moved += seen[i].direction * (seen[i].height * std::cos(seen[i].phase + seen[i].k * glm::dot(seen[i].direction, rest)));
+        rest = -moved;
+    }
+
+    glm::vec2 slope(0.0f), sideways(0.0f);
+    float height = 0.0f, rising = 0.0f, squeeze = 0.0f;
+    for (int i = 0; i < count; ++i)
+    {
+        const Seen& wave  = seen[i];
+        const float phase = wave.phase + wave.k * glm::dot(wave.direction, rest);
+        const float s = std::sin(phase) * wave.height, c = std::cos(phase) * wave.height;
+        height   += s;
+        slope    += wave.direction * (wave.k * c);
+        squeeze  += wave.k * s;
+        rising   -= wave.pace * c;
+        sideways += wave.direction * (wave.pace * s);
+    }
+    slope /= std::max(1.0f - squeeze, 0.3f);
+
+    // The wind drags the top of the sea along
+    constexpr float DRAGGED = 0.04f;
+    sideways += m_wind * (DRAGGED * shelter);
+    return { height, glm::normalize(glm::vec3(-slope.x, 1.0f, -slope.y)), { sideways.x, rising, sideways.y } };
+}
+
+float WaterSurface::highestWave() const
+{
+    double sum = 0.0;
+    for (const Wave& wave : m_waves) sum += wave.height;
+    return static_cast<float>(sum);
+}
+
 void WaterSurface::beginSkyMap()
 {
     glBindFramebuffer(GL_FRAMEBUFFER, m_skyMapFBO);

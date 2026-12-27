@@ -105,7 +105,7 @@ void EyeReactions::update(CEyes& eyes, COrb& orb, OrbBody& body, const World& wo
     meetPlayer(eyes, orb, distance, dt);
 
     // It does not get over anything while flying through the air
-    const bool helpless = !body.supported && !body.holdsAttitude && !body.asleep;
+    const bool helpless = !body.supported && !body.holdsAttitude && !body.asleep && orb.trip.mood != OrbMood::Swimming;
     if (eyes.feelingTime > 0.0f && !helpless) eyes.feelingTime -= dt;
 
     EyeMood mood = EyeMood::Calm;

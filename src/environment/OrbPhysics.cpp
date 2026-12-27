@@ -43,14 +43,26 @@ void OrbPhysics::remove(int index)
     m_contacts.clear();
 }
 
-void OrbPhysics::update(float dt, const GroundQuery& ground, const CollisionWorld& props, const Player& player)
+void OrbPhysics::update(float dt, const GroundQuery& ground, const CollisionWorld& props, const Player& player,
+                        const Water* water)
 {
     m_landings.clear();
+    if (water)
+    {
+        // A wave can reach an orb that sleeps on the shore
+        constexpr float WAKING_SHARE = 0.2f;
+        for (OrbBody& body : m_bodies)
+        {
+            if (!body.asleep || body.position.y - body.groundRadius > water->highest) continue;
+            const Water::Surface surface = water->at(float(body.position.x), float(body.position.z));
+            if (submergedShare(body, surface.height) > WAKING_SHARE) wake(body);
+        }
+    }
     m_unspentTime = std::min(m_unspentTime + dt, MAX_STEPS * STEP);
     while (m_unspentTime >= STEP)
     {
         m_unspentTime -= STEP;
-        step(ground, props, player);
+        step(ground, props, player, water);
     }
 }
 
@@ -184,7 +196,42 @@ bool OrbPhysics::isPushed(const OrbBody& body, const Player& player)
     return gap.depth > -PUSH_REACH && glm::dot(player.walking, glm::vec2(gap.normal.x, gap.normal.z)) > 0.0f;
 }
 
-void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, const Player& player)
+float OrbPhysics::submergedShare(const OrbBody& body, float waterHeight)
+{
+    const float bottom = static_cast<float>(body.position.y) - body.groundRadius;
+    const float depth  = glm::clamp((waterHeight - bottom) / (2.0f * body.groundRadius), 0.0f, 1.0f);
+    return depth * depth * (3.0f - 2.0f * depth); // Of a ball
+}
+
+void OrbPhysics::stayAfloat(OrbBody& body, const Water::Surface& water) const
+{
+    body.submerged = submergedShare(body, water.height);
+    if (body.submerged <= 0.0f) return;
+
+    constexpr float STILL_SHARE = 0.1f; // Orbs may sleep with their feet wet
+    if (body.submerged > STILL_SHARE) body.restless = true;
+
+    // Water pushes at right angles to its surface, which also makes orbs slide down waves
+    body.velocity += water.normal * (settings.gravity * body.submerged / settings.density * STEP);
+
+    // It carries them along, and stops small ones sooner than large ones
+    constexpr float DRAG = 3.0f, FAST_DRAG = 0.8f, SPIN_DRAG = 10.0f; // Per second
+    const glm::vec3 slip = body.velocity - water.velocity;
+    const float     drag = body.submerged * (DRAG + FAST_DRAG * glm::length(slip) / body.groundRadius) * STEP;
+    body.velocity -= slip * (drag / (1.0f + drag));
+    body.spin     /= 1.0f + body.submerged * SPIN_DRAG * STEP;
+
+    // Their weight sits low, so that they float upright, leaning with the waves
+    constexpr float RIGHTING = 30.0f, LEAN = 0.7f;
+    const glm::vec3 up     = body.orientation * glm::vec3(0.0f, 1.0f, 0.0f);
+    const glm::vec3 wanted = glm::normalize(glm::mix(glm::vec3(0.0f, 1.0f, 0.0f), water.normal, LEAN));
+    glm::vec3 tip = glm::cross(up, wanted);
+    if (glm::dot(up, wanted) < 0.0f) // Upside down it would otherwise balance
+        tip = glm::length(tip) > 0.01f ? glm::normalize(tip) : body.orientation * glm::vec3(1.0f, 0.0f, 0.0f);
+    body.spin += tip * (body.submerged * RIGHTING / std::max(body.groundRadius, 0.3f) * STEP);
+}
+
+void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, const Player& player, const Water* water)
 {
     m_awake.clear();
     m_contacts.clear();
@@ -198,6 +245,9 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
         body.previousOrientation = body.orientation;
         body.restless = body.supported = false;
         body.velocity.y -= settings.gravity * STEP;
+        body.submerged = 0.0f;
+        if (water && body.position.y - body.groundRadius < water->highest)
+            stayAfloat(body, water->at(float(body.position.x), float(body.position.z)));
         if (body.effort != glm::vec3(0.0f))
         {
             constexpr float STEADYING = 4.0f; // Per second. In the air nothing else would stop a spin

@@ -28,6 +28,7 @@ float seaDepth(vec2 xz)
     return u_seaLevel - (worldXZToGridUV(xz, gridUV) ? terrainHeight(gridUV) : 0.0);
 }
 
+// Must match WaterSurface::surfaceAt, which orbs float on.
 // Share of their height that waves keep. That few metres counts as the open sea
 float shoreShelter(float depth)
 {

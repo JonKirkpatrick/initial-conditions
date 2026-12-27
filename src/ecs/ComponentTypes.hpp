@@ -302,7 +302,7 @@ struct CInput
 /// @{
 
 /** @brief What an orb is up to. */
-enum class OrbMood { Resting, Bouncing, Rolling, Flying, Landing };
+enum class OrbMood { Resting, Bouncing, Rolling, Flying, Landing, Swimming };
 
 /**
  * @brief An orb's journey to a goal. Belongs to OrbBehaviour.
@@ -325,6 +325,10 @@ struct OrbTrip
     int       detourHops = 0;           ///< Bounces left before it heads for the goal again.
     float     looseTime = 0.0f;         ///< Seconds it has tumbled out of control.
     float     brakeTime = 0.0f;         ///< Seconds left in which spinning is no reason to let go.
+
+    float     wetTime = 0.0f;           ///< Seconds afloat, or while swimming, seconds aground.
+    bool      ashore = false;           ///< On its way out of the water.
+    bool      knowsShore = false;       ///< Swims to its goal. Otherwise it just drifts.
 
     // For flyers, whose trips have several legs
     int       legs = 0;                 ///< Legs left after this one. The last ends in a landing.
