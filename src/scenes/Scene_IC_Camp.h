@@ -373,6 +373,7 @@ protected:
     sf::Vector3f m_cameraBobOffset{0.f, 0.f, 0.f}; ///< Offset vector applied for camera view bobbing.
     float m_bobLag                  = 0.16f;  ///< Smoothing interpolation factor for camera bobbing $[0, 1]$.
     float m_crouchFactor            = 0.0f;   ///< Crouch interpolation state scalar $[0 = \text{standing}, 1 = \text{crouched}]$.
+    float                  m_playerStirred = 0.0f; ///< Metres the player moved through the water since their last ring on it.
 
     HeadlightState m_headlightState = HeadlightState::Auto; ///< Selected headlight activation behavior state.
 
@@ -567,6 +568,15 @@ protected:
 
     /** @brief Leaves rings and drops where orbs near the camera hit the sea or move through it. */
     void updateSplashes(float dt);
+
+    /** @brief The surface of the sea at a place, waves included. It carries on below the land. */
+    OrbPhysics::Water::Surface seaAt(float x, float z);
+
+    /** @brief Works out how deep the player stands in the water, and whether they swim. */
+    void checkPlayerDepth();
+
+    /** @brief Lets the player float on the waves and swim. */
+    void swim(const sf::Vector3f& forward, float dt);
 
     /** @brief Drops new orb creatures in front of the player, to try out the physics. */
     void dropOrbs(int count);

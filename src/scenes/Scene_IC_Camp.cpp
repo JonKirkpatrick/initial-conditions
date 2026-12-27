@@ -628,7 +628,8 @@ void Scene_IC_Camp::sMovement(float dt)
         t.pos      = { end.x, t.pos.y, end.y };
         t.velocity = { velocity.x, velocity.y, velocity.z };
 
-        float friction = p.onGround ? p.groundFriction : p.airFriction;
+        // Swimming sees to that itself
+        float friction = p.isSwimming ? 0.0f : p.onGround ? p.groundFriction : p.airFriction;
         t.velocity.x *= std::max(0.0f, 1.0f - friction * dt);
         t.velocity.z *= std::max(0.0f, 1.0f - friction * dt);
 
@@ -641,8 +642,12 @@ void Scene_IC_Camp::sMovement(float dt)
             if (t.velocity.y < 0.0f)
             {
                 t.velocity.y = 0.0f;
-                p.onGround = true;
+                p.onGround = !p.isSwimming;
             }
+        }
+        else if (p.isSwimming)
+        {
+            p.onGround = false;
         }
         else if (t.pos.y <= groundY + groundSkin)
         {
@@ -653,6 +658,75 @@ void Scene_IC_Camp::sMovement(float dt)
             p.onGround = false;
         }
     });
+}
+
+namespace {
+constexpr float FLOATING_DEPTH = 1.30f; // Metres of the player under water when they float
+constexpr float EYES_ABOVE_SEA = 0.30f; // Metres. There is nothing to see below yet
+}
+
+void Scene_IC_Camp::checkPlayerDepth()
+{
+    auto& t    = m_entityManager.getTransform(m_player);
+    auto& phys = m_entityManager.getPhysics(m_player);
+
+    const float ground = heightAt(t.pos.x, t.pos.z);
+    if (ground > m_seaLevel + m_waterSurface->highestWave())
+    {
+        phys.waterDepth = 0.0f;
+        phys.isSwimming = false;
+        return;
+    }
+
+    const OrbPhysics::Water::Surface sea = seaAt(t.pos.x, t.pos.z);
+    const bool wasDry = phys.waterDepth <= 0.0f;
+    phys.waterDepth   = std::max(sea.height - t.pos.y, 0.0f);
+
+    // Waves come and go, so it takes a bit more to lift someone who stands than to keep them afloat
+    const float needed = FLOATING_DEPTH + (phys.isSwimming ? -0.1f : 0.1f);
+    phys.isSwimming    = sea.height - ground > needed && phys.waterDepth > 0.0f;
+
+    constexpr float SPLASH_SPEED = 2.0f;
+    const float     falling      = sea.velocity.y - t.velocity.y;
+    if (wasDry && phys.waterDepth > 0.0f && falling > SPLASH_SPEED)
+        m_splashes->splash({ t.pos.x, sea.height, t.pos.z }, 0.6f, falling);
+}
+
+void Scene_IC_Camp::swim(const sf::Vector3f& forward, float dt)
+{
+    auto& t     = m_entityManager.getTransform(m_player);
+    auto& input = m_entityManager.getInput(m_player);
+    auto& phys  = m_entityManager.getPhysics(m_player);
+    phys.onGround    = false;
+    phys.isCrouching = false;
+
+    glm::vec2 way(0.0f);
+    const glm::vec2 ahead(forward.x, forward.z), right(-forward.z, forward.x);
+    if (input.forward)  way += ahead;
+    if (input.backward) way -= ahead;
+    if (!input.strafe)
+    {
+        if (input.left)  way -= right;
+        if (input.right) way += right;
+    }
+
+    // 1. Along the water, which moves by itself
+    constexpr float SHARE = 0.4f, FASTER = 2.0f; // Of the walking speed
+    const OrbPhysics::Water::Surface sea = seaAt(t.pos.x, t.pos.z);
+    const float speed = m_playerConfig.MOVE_SPEED * SHARE * (phys.isSprinting ? FASTER : 1.0f);
+    glm::vec2 wanted(sea.velocity.x, sea.velocity.z);
+    if (glm::length(way) > 0.001f) wanted += glm::normalize(way) * speed;
+    const float follows = 1.0f - std::exp(-2.5f * dt);
+    t.velocity.x += (wanted.x - t.velocity.x) * follows;
+    t.velocity.z += (wanted.y - t.velocity.z) * follows;
+
+    // 2. Up and down with the waves. sMovement adds gravity
+    const float share = phys.waterDepth / FLOATING_DEPTH;
+    t.velocity.y += phys.gravity * std::min(share, 1.4f) * dt;
+    t.velocity.y += (sea.velocity.y - t.velocity.y) * (1.0f - std::exp(-3.0f * std::min(share, 1.0f) * dt));
+
+    constexpr float KICK = 3.0f; // Metres per second
+    if (input.jump && share > 0.9f) t.velocity.y = std::max(t.velocity.y, sea.velocity.y + KICK);
 }
 
 void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
@@ -709,6 +783,16 @@ void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
     sf::Vector3f flatForward(f.x, 0.0f, f.z); 
     if (std::sqrt(flatForward.x*flatForward.x + flatForward.z*flatForward.z) > 0.001f)
         flatForward = Camera::normalize(flatForward);
+
+    // === Water ===
+    checkPlayerDepth();
+    if (phys.isSwimming)
+    {
+        swim(flatForward, dt);
+        return;
+    }
+    // Wading gets harder the deeper it is
+    moveSpeed *= glm::mix(1.0f, 0.35f, glm::smoothstep(0.15f, FLOATING_DEPTH, phys.waterDepth));
 
     // === Terrain Info ===
     sf::Vector3f normal = normalAt(t.pos.x, t.pos.z);
@@ -842,6 +926,11 @@ void Scene_IC_Camp::sGaitAndFootsteps(float dt)
 
             gait.accumulator = std::fmod(gait.accumulator + rate * 60.0f * dt, 1.0f);
         }
+        else if (phys.isSwimming && horizSpeed > 0.5f)
+        {
+            constexpr float STROKES = 0.45f; // For each step on land
+            gait.accumulator = std::fmod(gait.accumulator + gait.strideRate * STROKES * 60.0f * dt, 1.0f);
+        }
         // else: phase holds steady — no striding while airborne or stationary.
 
         gait.lastPhase = previousPhase;
@@ -867,7 +956,16 @@ void Scene_IC_Camp::sGaitAndFootsteps(float dt)
             {
                 const std::string& soundName = isLeft ? "FootLeft" : "FootRight";
                 float volume = phys.isSprinting ? 75.f : (phys.isCrouching ? 30.f : 45.f);
-                AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(soundName), volume);
+
+                // Feet splash in shallow water, and the deeper it is, the less of them there is to hear
+                if (phys.waterDepth > 0.03f)
+                {
+                    const glm::dvec3 foot(t.pos.x, t.pos.y + phys.waterDepth, t.pos.z);
+                    if (phys.waterDepth < 0.8f) m_splashes->splash(foot, 0.25f, std::min(horizSpeed * 0.35f, 3.5f));
+                    volume *= std::max(1.0f - phys.waterDepth / 0.6f, 0.0f);
+                }
+                if (volume > 0.0f)
+                    AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(soundName), volume);
             }
         }
     });
@@ -1586,6 +1684,17 @@ void Scene_IC_Camp::updateCamera(float dt)
     // UPGRADE: Update position, match orientation, and automate the dirty state
     // =========================================================================
     camTransform.pos = headPos - (forward * m_playerConfig.EYE_OFFSET) + m_cameraBobOffset;
+
+    // Close to the water, less of it may be cut away in front of the eyes
+    cameraData.nearPlane = m_cameraConfig.NEAR_PLANE;
+    if (playerPhysics.waterDepth > 0.0f)
+    {
+        constexpr float NEAREST = 0.2f; // Metres
+        const float sea = seaAt(camTransform.pos.x, camTransform.pos.z).height;
+        camTransform.pos.y   = std::max(camTransform.pos.y, sea + EYES_ABOVE_SEA);
+        cameraData.nearPlane = glm::mix(std::min(NEAREST, m_cameraConfig.NEAR_PLANE), m_cameraConfig.NEAR_PLANE,
+                                        glm::smoothstep(0.6f, 1.4f, camTransform.pos.y - sea));
+    }
     
     // Instead of assigning individual angles, copy the entire rotation basis!
     // If you haven't exposed a direct setter for the underlying quaternion yet, 
@@ -2938,6 +3047,12 @@ void Scene_IC_Camp::startOrbPhysics(SoAEntityHandle e, bool fancy)
     }
 }
 
+OrbPhysics::Water::Surface Scene_IC_Camp::seaAt(float x, float z)
+{
+    const WaterSurface::Point point = m_waterSurface->surfaceAt({ x, z }, m_seaLevel - heightAt(x, z), m_seaLevel);
+    return { m_seaLevel + point.height, point.normal, point.velocity };
+}
+
 void Scene_IC_Camp::updateOrbPhysics(float dt)
 {
     const sf::Clock clock;
@@ -2963,11 +3078,7 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
         return { heightAt(x, z), toGLMVec3(normalAt(x, z)) };
     };
     const OrbPhysics::Water water{
-        .at = [this](float x, float z) -> OrbPhysics::Water::Surface
-        {
-            const WaterSurface::Point point = m_waterSurface->surfaceAt({ x, z }, m_seaLevel - heightAt(x, z), m_seaLevel);
-            return { m_seaLevel + point.height, point.normal, point.velocity };
-        },
+        .at = [this](float x, float z) { return seaAt(x, z); },
         .highest = m_seaLevel + m_waterSurface->highestWave() };
     const OrbBehaviour::World world{ ground, m_seaLevel, m_collision, water };
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
@@ -3006,6 +3117,21 @@ void Scene_IC_Camp::updateSplashes(float dt)
     };
 
     m_splashes->update(dt);
+
+    const auto& player = m_entityManager.getTransform(m_player);
+    if (m_entityManager.getPhysics(m_player).waterDepth > 0.1f)
+    {
+        constexpr float SPACING = 0.8f, WIDTH = 0.35f; // Metres
+        const OrbPhysics::Water::Surface sea = seaAt(player.pos.x, player.pos.z);
+        const float speed = glm::length(toGLMVec3(player.velocity) - sea.velocity);
+        m_playerStirred += speed * dt;
+        if (m_playerStirred > SPACING)
+        {
+            m_playerStirred = 0.0f;
+            m_splashes->stir({ player.pos.x, sea.height, player.pos.z }, WIDTH, speed);
+        }
+    }
+
     for (const OrbPhysics::Splash& splash : m_orbPhysics.splashes())
     {
         if (isNear(splash.place)) m_splashes->splash(splash.place, splash.radius, splash.speed);

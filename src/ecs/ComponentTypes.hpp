@@ -156,6 +156,8 @@ struct CPhysics
     bool  onGround        = true;   ///< `true` if character entity is resting on walkable terrain.
     bool  isCrouching     = false;  ///< `true` if entity is in crouch stance.
     bool  isSprinting     = false;  ///< `true` if entity is currently sprinting.
+    bool  isSwimming      = false;  ///< `true` if water too deep to stand in carries it.
+    float waterDepth      = 0.0f;   ///< Height of the water above its feet (meters), or 0 on dry land.
     
     float standingHeight  = 1.95f;  ///< Collider height when standing (meters). Clears the top of the view from 1.72 m.
     float crouchHeight    = 1.15f;  ///< Collider height when crouching (meters). Clears the crouched eye at 0.95 m.
