@@ -40,6 +40,7 @@ struct ModelNode {
     glm::vec3   origin;     ///< In the model's own space.
     GLsizei     firstIndex; ///< In the index buffer.
     GLsizei     indexCount; ///< 0 for an empty.
+    bool        isGlass;    ///< Its name starts with "Glass". It is drawn by itself, after everything else.
 };
 
 /**
@@ -117,8 +118,9 @@ public:
     /**
      * @brief Draws with the current program.
      * @param places One for each of the model's nodes(): where the model's origin is for that object.
+     * @param glass Draws only what is glass, instead of all the rest.
      */
-    void draw(const std::vector<ModelInstance>& places) const;
+    void draw(const std::vector<ModelInstance>& places, bool glass = false) const;
 
 private:
     const Model& m_model;

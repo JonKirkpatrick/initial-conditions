@@ -386,6 +386,7 @@ namespace Ocean {
     UNIFORM_LOCATION(Ocean, SplashMap);
     UNIFORM_LOCATION(Ocean, SplashArea);
     UNIFORM_LOCATION(Ocean, NightAmbientFloor);
+    UNIFORM_LOCATION(Ocean, Cabins);
 }
 
 namespace SplashRing {

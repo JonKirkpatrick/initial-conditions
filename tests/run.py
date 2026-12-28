@@ -36,8 +36,10 @@ RULES = {
     "CharacterMoves": [[]],
     "WalkerGait": [[]],
     "BuggyDrive": [[]],
+    "WatercraftDrive": [[]],
 }
-TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "BuggyDrive": "Buggy.cpp"}  # The others are about OrbPhysics.cpp
+TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "BuggyDrive": "Buggy.cpp",
+          "WatercraftDrive": "Watercraft.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "OrbMoods": [[]],
@@ -61,6 +63,7 @@ ENGINE = {
     "ChooseCharacter": [[]],
     "WalkerRide": [[]],
     "BuggyRide": [[]],
+    "WatercraftRide": [[]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
 

@@ -33,6 +33,7 @@
 #include "environment/Topography.h"
 #include "environment/Buggy.h"
 #include "environment/Walker.h"
+#include "environment/Watercraft.h"
 #include "environment/Weather.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
@@ -182,6 +183,7 @@ protected:
     GLuint              m_orbFancyProgram       = Assets::Instance().getGLProgram("OrbFancy");      ///< Shader program for instanced orb fancy characters.
     GLuint              m_orbFancyShadowProgram = Assets::Instance().getGLProgram("OrbFancyShadow");///< Shader program for orb fancy shadow depth render.
     GLuint              m_meshProgram           = Assets::Instance().getGLProgram("Mesh");          ///< Shader program for instanced models.
+    GLuint              m_glassProgram          = Assets::Instance().getGLProgram("Glass");         ///< Shader program for the glass of vehicles.
     GLuint              m_meshShadowProgram     = Assets::Instance().getGLProgram("MeshShadow");    ///< Shader program for model shadow depth render.
     GLuint              m_oceanProgram          = Assets::Instance().getGLProgram("Ocean");         ///< Shader program for dynamic ocean surface waves.
     GLuint              m_terrainDepthProgram   = Assets::Instance().getGLProgram("TerrainDepth");  ///< Shader program for terrain depth pre-pass.
@@ -414,7 +416,7 @@ protected:
     /** @brief Where a level wants a vehicle, until the land there has loaded. */
     struct VehiclePlacement
     {
-        std::string kind; ///< "Walker" or "Buggy", which are also the names of their models.
+        std::string kind; ///< "Walker", "Buggy" or "Watercraft", which are also the names of their models.
         glm::vec2 offset; ///< Metres east and south of the start.
         float     yaw;    ///< Degrees, counter-clockwise from north.
     };
@@ -433,6 +435,7 @@ protected:
     float     m_lookingUp     = 0.0f;                 ///< Radians.
     float     m_sinceLooked   = 0.0f;                 ///< Seconds since they last looked around with the mouse.
     float     m_vehicleStirred = 0.0f;                ///< Metres it drove through the water since its last splash.
+    float     m_cameraUnder   = 0.0f;                 ///< 0 to 1: how far the camera behind it dives along.
     bool      m_splashesLeft  = false;                ///< Which side that was on.
     bool      m_fromCockpit   = true;                 ///< See through the driver's eyes, rather than from behind.
     glm::vec3 m_cockpitEye{ 0.0f };                   ///< Where the camera is in there.
@@ -579,7 +582,7 @@ protected:
     /// Gets in or out of a vehicle. Returns `false` if there is nothing to get into.
     bool useVehicle();
 
-    /// Stands a vehicle on clear, dry ground as near as possible to a place. Returns `false` if there is none.
+    /// Puts a vehicle on clear, dry ground, or a boat on deep enough water, as near as possible to a place. Returns `false` if there is none.
     bool addVehicle(const std::string& kind, glm::vec2 place, glm::vec2 heading);
 
     /// Adds the vehicles of the level once the land has loaded.
@@ -614,6 +617,9 @@ protected:
 
     /// Draws every vehicle with the current program.
     void drawVehicles() const;
+
+    /// Draws the glass of the vehicles over the finished picture and its depth.
+    void renderGlass();
 
     /// Swings the gates that are on their way. One waits while something blocks it.
     void updateGates(float dt);

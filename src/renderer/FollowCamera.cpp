@@ -61,7 +61,9 @@ void FollowCamera::place(const Subject& subject, const glm::quat& orientation)
 void FollowCamera::update(const Subject& subject, const World& world, float dt)
 {
     const Style& wanted   = styles[style];
-    const float  distance = wanted.distance * scale;
+    constexpr float SIGHT = 6.0f, LEVEL = -0.12f; // Metres one can see well below the surface, radians
+    const float  freely   = wanted.distance * scale;
+    const float  distance = glm::mix(freely, std::min(freely, SIGHT), subject.under);
 
     // 1. Come round behind the character in its own time, and most calmly while nothing much happens
     constexpr float FULL_PACE = 5.0f, AT_REST = 0.4f; // Metres per second, share of the swing when it stands still
@@ -82,7 +84,7 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
     constexpr float RESPONSE = 7.0f;                     // Per second, to the player
     const float before = m_tilt;
     glide(m_tilt, m_tiltPace, m_tiltGoal, RESPONSE, dt);
-    float pitch = wanted.pitch + m_tilt + slope * (slope < 0.0f ? DOWNHILL : UPHILL);
+    float pitch = glm::mix(wanted.pitch, std::max(wanted.pitch, LEVEL), subject.under) + m_tilt + slope * (slope < 0.0f ? DOWNHILL : UPHILL);
 
     // Rises over any land in between, instead of moving in. Looks a little further, to be in time
     constexpr float MARGIN = 0.6f, FURTHER = 1.4f, STRIDE = 0.5f; // Metres, share of the distance, metres
@@ -134,6 +136,12 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
     // 5. Never below the ground, even while catching up
     m_position   = m_focus + back * m_reach;
     const float floor = world.floor(m_position.x, m_position.z);
+    if (subject.under > 0.0f && world.surface)
+    {
+        constexpr float BELOW_SURFACE = 0.6f; // Metres
+        const float highest = world.surface(m_position.x, m_position.z) - BELOW_SURFACE;
+        m_position.y = glm::mix(m_position.y, std::min(m_position.y, highest), subject.under);
+    }
     m_position.y = std::max(m_position.y, floor + CLEARANCE);
 
     const glm::vec3 towards = glm::normalize(m_focus - m_position);

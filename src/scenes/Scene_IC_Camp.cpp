@@ -1009,26 +1009,32 @@ FollowCamera::Subject Scene_IC_Camp::characterSubject()
             subject.position = glm::dvec3(vehicle.position()) + glm::dvec3(0.0, vehicle.build().seat.y + m_entityManager.getOrb(m_character).radius, 0.0);
         subject.velocity  = vehicle.velocity();
         subject.supported = !vehicle.isInAir();
+        subject.under     = glm::smoothstep(0.0f, 1.0f, m_cameraUnder);
     }
     return subject;
 }
 
 void Scene_IC_Camp::updateFollowCamera(float dt)
 {
+    constexpr float DEEP = 1.35f, DIVING = 1.6f; // Metres, more than it plunges after a leap, and per second
+    const bool dives = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->depth() > DEEP;
+    m_cameraUnder    = std::clamp(m_cameraUnder + (dives ? dt : -dt) * DIVING, 0.0f, 1.0f);
+
     const FollowCamera::Subject subject = characterSubject();
     const float highest = m_seaLevel + m_waterSurface->highestWave();
     m_followCamera.update(subject, {
         .floor = [&](float x, float z)
         {
             const float land = heightAt(x, z);
-            return land > highest ? land : std::max(land, seaAt(x, z).height);
+            return land > highest ? land : glm::mix(std::max(land, seaAt(x, z).height), land, subject.under);
         },
         .isSolid = [&](const glm::vec3& centre, float radius)
         {
             bool touches = false;
             m_collision.forEachPropContact(centre, radius, [&](const glm::vec3&, float, float) { touches = true; });
             return touches;
-        } }, dt);
+        },
+        .surface = [&](float x, float z) { return seaAt(x, z).height; } }, dt);
 
     auto& camera = m_entityManager.getTransform(m_camera);
     const glm::vec3 position = m_followCamera.position();
@@ -1556,7 +1562,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_fencesPath;
         }
-        else if (str == "Walker" || str == "Buggy")
+        else if (str == "Walker" || str == "Buggy" || str == "Watercraft")
         {
             VehiclePlacement placement;
             placement.kind = str;
@@ -2022,23 +2028,29 @@ bool Scene_IC_Camp::addVehicle(const std::string& kind, glm::vec2 place, glm::ve
     const Vehicle::World world{
         .height = [this](float x, float z) { return heightAt(x, z); },
         .normal = [this](float x, float z) { return toGLMVec3(normalAt(x, z)); },
-        .slide  = {} };
+        .slide  = {},
+        .seaLevel = m_seaLevel,
+        .sea    = [this](float x, float z) { const auto sea = seaAt(x, z); return Vehicle::Sea{ sea.height, sea.velocity }; } };
     const auto make = [&](glm::vec2 at) -> std::unique_ptr<Vehicle>
     {
         const glm::vec3 spot(at.x, 0.0f, at.y);
+        if (kind == "Watercraft") return std::make_unique<Watercraft>(Watercraft::Frame::of(*model), spot, heading, world);
         if (kind == "Buggy") return std::make_unique<Buggy>(Buggy::Frame::of(*model), spot, heading, world);
         return std::make_unique<Walker>(Walker::Frame::of(*model), spot, heading, world);
     };
 
     // Rings around the place it should go to, until there is room
-    const glm::vec2 reach = make(place)->build().reach;
+    const Vehicle::Build build = make(place)->build();
+    const glm::vec2 reach = build.reach;
     const float     room  = std::max(reach.x, reach.y) + 0.4f; // Metres
     constexpr float FURTHEST = 60.0f, SPACING = 1.5f;
     constexpr float LEVEL = 0.95f, DRY = 0.6f;                 // Height of the normal, metres above the sea
     const auto isClear = [&](glm::vec2 at)
     {
         const float ground = heightAt(at.x, at.y);
-        if (ground < m_seaLevel + DRY || normalAt(at.x, at.y).y < LEVEL) return false;
+        constexpr float SHALLOW = 0.6f, DEEP = 1.1f; // Metres of water, so that one can wade to it
+        if (build.floats ? ground > m_seaLevel - SHALLOW || ground < m_seaLevel - DEEP
+                         : ground < m_seaLevel + DRY || normalAt(at.x, at.y).y < LEVEL) return false;
         bool blocked = false;
         m_collision.forEachPropContact({ at.x, ground + 0.8f, at.y }, room, [&](const glm::vec3&, float, float) { blocked = true; });
         return !blocked;
@@ -2137,7 +2149,8 @@ glm::vec3 Scene_IC_Camp::spotBeside(const Vehicle& vehicle)
     for (const glm::vec2 way : { left * reach.x, -left * reach.x, -ahead * reach.y, ahead * reach.y })
     {
         const glm::vec2 spot = glm::vec2(at.x, at.z) + way;
-        const glm::vec3 centre(spot.x, heightAt(spot.x, spot.y) + radius + 0.02f, spot.y);
+        const float floating = vehicle.build().floats ? seaAt(spot.x, spot.y).height - radius : -1.0e9f; // Swims beside a boat
+        const glm::vec3 centre(spot.x, std::max(heightAt(spot.x, spot.y), floating) + radius + 0.02f, spot.y);
         float trouble = std::abs(centre.y - radius - at.y); // Metres up or down, and far more for a prop
         m_collision.forEachPropContact(centre, radius, [&](const glm::vec3&, float depth, float) { trouble += 10.0f + depth; });
         if (trouble < least - 0.3f) { least = trouble; best = centre; }
@@ -2152,7 +2165,15 @@ void Scene_IC_Camp::updateVehicles(float dt)
         ParkedVehicle& parked   = m_vehicles[i];
         Vehicle&       vehicle  = *parked.vehicle;
         const bool     isRidden = m_riding != Riding::No && i == m_ridden;
-        if (!isRidden && parked.isSolid) continue;
+        const Vehicle::Build& build = vehicle.build();
+        if (!isRidden && parked.isSolid && !build.floats) continue;
+        if (!isRidden && build.floats)
+        {
+            // Bobs up and down as long as someone could see it. Further away the land may not even be loaded
+            constexpr float SEEN = 250.0f; // Metres
+            const auto& player = m_entityManager.getTransform(m_player).pos;
+            if (!parked.places.empty() && glm::distance(glm::vec2(player.x, player.z), Heading::flat(vehicle.position())) > SEEN) continue;
+        }
 
         const auto standAt = [&](const glm::vec3& place)
         {
@@ -2167,10 +2188,10 @@ void Scene_IC_Camp::updateVehicles(float dt)
             parked.isSolid = false;
         }
 
-        const Vehicle::Build& build = vehicle.build();
         Vehicle::Wish wish;
         wish.facing = isRidden && m_riding == Riding::Entering ? m_lookingTo : vehicle.heading();
         wish.stop   = true;
+        wish.open   = isRidden && (m_riding == Riding::Entering || m_riding == Riding::Leaving);
         if (isRidden && m_riding == Riding::Seated)
         {
             const auto& input = m_entityManager.getInput(m_player);
@@ -2181,6 +2202,7 @@ void Scene_IC_Camp::updateVehicles(float dt)
             wish.facing = m_lookingTo;
             wish.run    = input.sprint;
             wish.jump   = input.jump;
+            wish.dive   = input.crouch;
             constexpr float GUNS_DOWN = -0.35f, GUNS_UP = 0.6f; // Radians
             wish.aim    = std::clamp(m_lookingUp, GUNS_DOWN, GUNS_UP);
         }
@@ -2195,12 +2217,13 @@ void Scene_IC_Camp::updateVehicles(float dt)
                 const sf::Vector2f end = m_collision.slide({ from.x, from.y }, { to.x, to.y }, step, body, velocity);
                 return glm::vec2(end.x, end.y);
             },
-            .seaLevel = m_seaLevel };
+            .seaLevel = m_seaLevel,
+            .sea = [this](float x, float z) { const auto sea = seaAt(x, z); return Vehicle::Sea{ sea.height, sea.velocity }; } };
         if (dt > 0.0f)
         {
             const glm::vec2 before = vehicle.heading();
             vehicle.update(wish, world, dt);
-            if (build.shovesOrbs) shoveOrbs(vehicle);
+            if (build.shovesOrbs && (isRidden || !build.floats)) shoveOrbs(vehicle);
             if (isRidden && !build.turnsToLook) lookFromVehicle(vehicle, Heading::angleTo(before, vehicle.heading()), dt);
         }
         if (isRidden) hearEngine(vehicle);
@@ -2329,8 +2352,20 @@ void Scene_IC_Camp::wetVehicle(const Vehicle& vehicle, float dt)
         AudioManager::Instance().sfx.playSound(sound, VOLUME * step.force * std::clamp(1.0f - depth, 0.0f, 1.0f));
     }
 
+    for (const Vehicle::Stir& stir : vehicle.stirs())
+    {
+        const auto& eye = m_entityManager.getTransform(m_camera).pos;
+        if (glm::distance(glm::vec2(eye.x, eye.z), Heading::flat(stir.place)) > Splashes::REACH) continue;
+        if (!stir.isSplash) m_splashes->stir(stir.place, stir.size, stir.speed);
+        else
+        {
+            m_splashes->splash(stir.place, stir.size, stir.speed);
+            m_seaSounds->splash(stir.place, stir.size, stir.speed);
+        }
+    }
+
     // Wheels throw up water all the time
-    if (vehicle.build().turnsToLook) return;
+    if (vehicle.build().turnsToLook || vehicle.build().floats) return;
     const glm::vec3 at    = vehicle.position();
     const float     speed = glm::length(vehicle.velocity()), depth = m_seaLevel - at.y;
     if (depth < 0.05f || speed < 1.0f) return;
@@ -2353,7 +2388,7 @@ void Scene_IC_Camp::carryRider(float dt)
     const glm::vec3 seat = vehicle.onBody(vehicle.build().seat + glm::vec3(0.0f, radius, 0.0f));
     const glm::quat body = vehicle.body().rotation;
 
-    if (m_riding == Riding::Stopping && !vehicle.isInAir() && glm::length(vehicle.velocity()) < 0.3f)
+    if (m_riding == Riding::Stopping && vehicle.canLeave())
     {
         m_riding    = Riding::Leaving;
         m_hopped    = 0.0f;
@@ -2362,8 +2397,9 @@ void Scene_IC_Camp::carryRider(float dt)
     }
 
     constexpr float HOP_TIME = 0.55f, HOP_HEIGHT = 0.75f; // Seconds, metres above the straight way
-    m_hopped = std::min(m_hopped + dt / HOP_TIME, 1.0f);
+    constexpr float WIDE_OPEN = 0.8f;                     // Share of the canopy's way
     const bool  isHopping = m_riding == Riding::Entering || m_riding == Riding::Leaving;
+    if (!isHopping || m_hopped > 0.0f || vehicle.opening() > WIDE_OPEN) m_hopped = std::min(m_hopped + dt / HOP_TIME, 1.0f);
     const float inSeat    = !isHopping ? 1.0f : m_riding == Riding::Entering ? m_hopped : 1.0f - m_hopped;
     const float arc       = isHopping ? 4.0f * HOP_HEIGHT * m_hopped * (1.0f - m_hopped) : 0.0f;
     const glm::vec3 place = glm::mix(m_hopEnd, seat, inSeat) + glm::vec3(0.0f, arc, 0.0f);
@@ -2420,6 +2456,20 @@ void Scene_IC_Camp::updateCockpitCamera(float dt)
 void Scene_IC_Camp::drawVehicles() const
 {
     for (const ParkedVehicle& parked : m_vehicles) parked.parts->draw(parked.places);
+}
+
+void Scene_IC_Camp::renderGlass()
+{
+    // The sky map is still bound for the sea
+    constexpr int SKY_MAP_UNIT = 2; // As in renderOceanGrid
+    Uniforms::useProgram(m_glassProgram);
+    glUniform1i(Uniforms::Ocean::SkyMap, SKY_MAP_UNIT);
+    lookUnderwater(isCameraUnderwater());
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    for (const ParkedVehicle& parked : m_vehicles) parked.parts->draw(parked.places, true);
+    glDepthMask(GL_TRUE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
 void Scene_IC_Camp::updateGates(float dt)
@@ -3949,6 +3999,22 @@ void Scene_IC_Camp::renderOceanGrid()
     glUniform1f(Uniforms::Ocean::SeaLevel, m_seaLevel);
     lookUnderwater(isUnderwater);
 
+    // The sea stays out of the nearest boats
+    constexpr std::size_t CABINS = 4; // Must match ocean.frag
+    std::vector<const Vehicle*> boats;
+    for (const ParkedVehicle& parked : m_vehicles)
+        if (parked.vehicle->build().floats) boats.push_back(parked.vehicle.get());
+    const glm::vec3 eye = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
+    std::ranges::sort(boats, {}, [&](const Vehicle* boat) { return glm::distance(boat->position(), eye); });
+    std::array<glm::vec4, CABINS * 2> cabins{};
+    for (std::size_t i = 0; i < std::min(boats.size(), CABINS); ++i)
+    {
+        const Vehicle::Joint body = boats[i]->body();
+        cabins[i * 2]     = glm::vec4(body.position, 1.0f);
+        cabins[i * 2 + 1] = { body.rotation.x, body.rotation.y, body.rotation.z, body.rotation.w };
+    }
+    glUniform4fv(Uniforms::Ocean::Cabins, CABINS * 2, &cabins[0].x);
+
     // =========================================================================
     // Bind Textures for Ocean Pass
     // =========================================================================
@@ -3993,6 +4059,7 @@ void Scene_IC_Camp::renderOceanGrid()
     m_seaPatches->select(viewProj, toGLMVec3(cameraTransform.pos), m_seaLevel);
     m_seaPatches->draw();
     if (!isUnderwater) m_splashes->drawDrops(m_nightAmbientFloor);
+    renderGlass();
     
     // ==================== CLEANUP ====================
     glBindVertexArray(0);

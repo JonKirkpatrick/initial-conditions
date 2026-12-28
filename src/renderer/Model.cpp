@@ -246,7 +246,8 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
         if (!collider)
         {
             nodes.push_back({ node.name != nullptr ? node.name : "", glm::vec3(toModel[3]), firstIndex,
-                              static_cast<GLsizei>(builder.indices.size()) - firstIndex });
+                              static_cast<GLsizei>(builder.indices.size()) - firstIndex,
+                              node.name != nullptr && std::string_view(node.name).starts_with("Glass") });
         }
         for (std::size_t i = 0; i < node.children_count && error == nullptr; ++i) visit(*node.children[i]);
     };
@@ -329,13 +330,13 @@ ModelParts::~ModelParts()
     glDeleteVertexArrays(1, &m_vao);
 }
 
-void ModelParts::draw(const std::vector<ModelInstance>& places) const
+void ModelParts::draw(const std::vector<ModelInstance>& places, bool glass) const
 {
     glBindVertexArray(m_vao);
     for (std::size_t i = 0; i < std::min(places.size(), m_model.nodes().size()); ++i)
     {
         const ModelNode& node = m_model.nodes()[i];
-        if (node.indexCount == 0) continue;
+        if (node.indexCount == 0 || node.isGlass != glass) continue;
 
         // The same for every vertex, as this vertex array has no buffer for them
         glVertexAttrib4fv(3, glm::value_ptr(places[i].positionAndScale));

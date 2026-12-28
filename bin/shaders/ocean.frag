@@ -27,6 +27,28 @@ uniform vec3      u_splashArea; // xy = middle of that map, z = metres to its ed
 uniform float     u_rippleStrength;
 uniform float     u_whitecaps;       // 0 in light wind, 1 in strong wind
 
+// ================== CABINS ==================
+
+const int CABINS = 4; // Must match Scene_IC_Camp::renderOceanGrid
+uniform vec4 u_cabins[CABINS * 2]; // Of boats. First xyz = place, w = 1 if there is one, and then its rotation as a quaternion
+
+// Whether the sea has to stay out of here. Follows the shape of art/vehicles/watercraft.blend
+bool isInCabin(vec3 place)
+{
+    for (int i = 0; i < CABINS; ++i) {
+        vec4 cabin = u_cabins[i * 2], turn = u_cabins[i * 2 + 1];
+        if (cabin.w < 0.5) continue;
+        vec3 offset = place - cabin.xyz;
+        if (dot(offset, offset) > 2.5) continue;
+        vec3  inside = offset + 2.0 * cross(-turn.xyz, cross(-turn.xyz, offset) + turn.w * offset);
+        float up     = max(inside.y - 0.335, 0.0) / 0.90;
+        if (inside.y < -0.13 || up >= 1.0) continue;
+        float wide = inside.y < 0.335 ? 0.58 : 0.625 * pow(1.0 - up * up, 0.225);
+        if (length(inside.xz / vec2(1.0, 1.25)) < wide) return true;
+    }
+    return false;
+}
+
 // ================== SURFACE ==================
 
 struct Surface {
@@ -176,6 +198,8 @@ vec3 surfaceFromBelow(Surface surface, vec3 normal, vec3 viewDir, vec3 sunDir, v
 
 void main()
 {
+    if (isInCabin(FragPos)) discard;
+
     // 1. Depth of what lies behind the water. Water behind land never gets here
     vec2 screenUV = gl_FragCoord.xy / u_viewportSize;
     float terrainDepth = texture(u_gDepth, screenUV).r;

@@ -180,6 +180,17 @@
 
             { "cppNamespace":   "ShadowPass",   "cppSymbol": "LightViewProj",       "glsl": "u_lightViewProj" }
         ],
+        "Glass":
+        [
+            { "glsl":           "a_position",   "location": 0 },
+            { "glsl":           "a_normal",     "location": 1 },
+            { "glsl":           "a_instancePosScale", "location": 3 },
+            { "glsl":           "a_instanceRotation", "location": 4 },
+            { "glsl":           "a_instanceStretchRise", "location": 5 },
+
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SkyMap",              "glsl": "u_skyMap" },
+            { "cppNamespace":   "Underwater",   "cppSymbol": "Eye",                 "glsl": "u_underwater" }
+        ],
         "Lighting": 
         [
             { "glsl":           "a_pos",        "location": 0 },
@@ -226,6 +237,7 @@
             { "cppNamespace":   "Ocean",        "cppSymbol": "SplashMap",           "glsl": "u_splashMap" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "SplashArea",          "glsl": "u_splashArea" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Cabins",              "glsl": "u_cabins" },
             { "cppNamespace":   "Underwater",   "cppSymbol": "Eye",                 "glsl": "u_underwater" }
         ],
         "SplashRing":

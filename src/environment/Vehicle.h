@@ -33,7 +33,15 @@ public:
         float     aim  = 0.0f;           ///< Radians upwards.
         bool      run  = false;
         bool      jump = false;
+        bool      dive = false;
         bool      stop = false;          ///< Come to a halt and stay there.
+        bool      open = false;          ///< Someone gets in or out.
+    };
+
+    /// The surface of the sea at one place.
+    struct Sea {
+        float     height;
+        glm::vec3 velocity; ///< Of the water.
     };
 
     /// What it moves on and runs into.
@@ -43,6 +51,7 @@ public:
         /// Moves a circle of radius() over the ground from one place towards another, and returns where it gets to.
         std::function<glm::vec2(glm::vec2 from, glm::vec2 to, float dt, glm::vec3& velocity)> slide;
         float seaLevel = -1.0e9f;
+        std::function<Sea(float x, float z)> sea; ///< With its waves. Only boats need it.
     };
 
     /// A foot that came down.
@@ -50,6 +59,14 @@ public:
         glm::vec3 place;
         bool      isLeft;
         float     force; ///< 0 to 1.
+    };
+
+    /// Something about it that disturbs the water.
+    struct Stir {
+        glm::vec3 place;
+        float     size;     ///< Metres.
+        float     speed;    ///< Metres per second.
+        bool      isSplash; ///< With drops. Otherwise it only leaves a ring.
     };
 
     /// What does not change about it. Places are given in the model, which faces -Z.
@@ -62,6 +79,7 @@ public:
         glm::vec3 lamp;
         bool      turnsToLook;      ///< Goes where the driver looks. Otherwise it is steered, and they can look around.
         bool      shovesOrbs;       ///< Too fast to be stopped by them.
+        bool      floats = false;   ///< A boat, with a cabin that keeps the sea out. It never quite lies still.
     };
 
     /// How its engine sounds.
@@ -87,11 +105,19 @@ public:
     /// Something heavy runs into it. Moves it by some metres and changes its speed.
     virtual void bump(const glm::vec3& shift, const glm::vec3& change) = 0;
 
+    /// Whether its driver can get out.
+    virtual bool canLeave() const { return !isInAir() && glm::length(velocity()) < 0.3f; }
+
+    /// 0 if whoever gets in or out would hit a closed canopy, 1 if nothing is in the way.
+    virtual float opening() const { return 1.0f; }
+
+    virtual float depth() const { return 0.0f; } ///< Metres that a boat is below the surface.
     virtual float sway()  const { return 0.0f; } ///< Metres it is above its usual height for a moment.
     virtual Voice voice() const { return {}; }
 
     const Build&             build() const { return m_build; }
     const std::vector<Step>& steps() const { return m_steps; } ///< During the last update().
+    const std::vector<Stir>& stirs() const { return m_stirs; } ///< During the last update().
 
     /// World position of a point given in the model, on the body.
     glm::vec3 onBody(const glm::vec3& point) const
@@ -105,4 +131,5 @@ protected:
 
     Build             m_build;
     std::vector<Step> m_steps;
+    std::vector<Stir> m_stirs;
 };

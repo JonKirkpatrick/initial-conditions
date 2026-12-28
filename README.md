@@ -77,7 +77,7 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | Mouse wheel | Move the camera closer or further away |
 | Space | Jump. Hold it to jump higher |
 | Left Shift | Roll, or swim faster |
-| E | Open or close the gate in front of you, or climb into the walker or the buggy |
+| E | Open or close the gate in front of you, or climb into the walker, the buggy or the watercraft |
 
 | Key | In the walker |
 | --- | --- |
@@ -97,6 +97,16 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | A / D | Steer |
 | Space | Handbrake, to swing the back round |
 | E | Open or close the gate in front of you. Without one, stop and climb out |
+| V | Look from the cockpit or from behind |
+
+| Key | In the watercraft |
+| --- | --- |
+| Mouse | Look around without steering |
+| W / S | Ahead / astern |
+| A / D | Steer |
+| C | Dive for as long as you hold it. The air lasts for 20 seconds |
+| Space | Below the surface, blow the tanks: it shoots up and leaps out of the water |
+| E | Stop and climb out, also into the water |
 | V | Look from the cockpit or from behind |
 
 | Key | On foot |
@@ -150,9 +160,9 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ## Placing vehicles
 
-A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy.
+A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy, and a `Watercraft` line for a boat, which goes to the nearest place where the water is 0.6 to 1.1 m deep. The sea has to be about 4 m deep further out to dive properly.
 
-The game moves the parts of `art/vehicles/walker.blend` and `art/vehicles/buggy.blend` by name, so keep the names and origins of its objects: each part turns about its origin.
+The game moves the parts of `art/vehicles/walker.blend`, `buggy.blend` and `watercraft.blend` by name, so keep the names and origins of its objects: each part turns about its origin. Objects whose names start with `Glass` are drawn see-through.
 
 ## Building fences
 

@@ -20,12 +20,14 @@ public:
         glm::vec3  velocity;
         glm::vec2  heading;            ///< Where it faces, as world X and Z.
         bool       supported = false;  ///< Stands on something, or floats.
+        float      under     = 0.0f;   ///< 0 to 1: how far the camera should go below the surface with it.
     };
 
     /// What it must not end up in.
     struct World {
-        std::function<float(float x, float z)>         floor;   ///< Height of the land or the sea.
+        std::function<float(float x, float z)>         floor;   ///< Height of the land or the sea. Of the land alone, for a diver.
         std::function<bool(const glm::vec3&, float)>   isSolid; ///< Whether a sphere touches a prop.
+        std::function<float(float x, float z)>         surface; ///< Height of the sea. Only needed for divers.
     };
 
     /// One way of filming. All of them can be zoomed.
