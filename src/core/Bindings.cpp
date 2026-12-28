@@ -75,6 +75,15 @@ void Bindings::reset()
         { InputAction::Crouch,          "Crouch or dive",       "On foot, while swimming, and in the watercraft.", Key::C, PadButton::B },
         { InputAction::Interact,        "Use",                  "Opens gates, and gets in and out of vehicles.", Key::E, PadButton::X },
         { InputAction::Strafe,          "Hold to turn",         "On foot, left and right turn for as long as this is held.", Key::LControl, {} },
+#ifdef __APPLE__
+        // The triggers cannot be read there, so these two stay the pedals
+        { InputAction::RudderLeft,      "Rudder left",          "In the biplane.", {}, {} },
+        { InputAction::RudderRight,     "Rudder right",         "In the biplane.", {}, {} },
+#else
+        { InputAction::RudderLeft,      "Rudder left",          "In the biplane. Elsewhere LB brakes, unless it has something else to do.", {}, PadButton::LB },
+        { InputAction::RudderRight,     "Rudder right",         "In the biplane. Elsewhere RB is the right trigger, unless it has something else to do.", {}, PadButton::RB },
+#endif
+        { InputAction::LookBehind,      "Look behind",          "In the biplane, for as long as it is held.", {}, PadButton::RightClick },
         { InputAction::SwitchView,      "Switch view",          "Character or on foot. In a vehicle, the cockpit or from behind.", Key::V, PadButton::Y },
         { InputAction::CameraCloser,    "Camera closer",        "The mouse wheel does this too.", {}, PadButton::PadUp },
         { InputAction::CameraFurther,   "Camera further away",  "The mouse wheel does this too.", {}, PadButton::PadDown },
@@ -126,14 +135,16 @@ std::string_view Bindings::reservedFor(const Input& input)
     return {};
 }
 
-float Bindings::pulled(std::string_view action, const PadState& pad) const
+float Bindings::pulled(std::string_view action, const PadState& pad, bool flies) const
 {
     const auto* button = std::get_if<PadButton>(&inputOf(action, Device::Pad));
     if (button == nullptr) return 0.0f;
 
     const auto trigger = [&](float way, PadButton above)
     {
-        return pad.holds(above) && actionOf(above).empty() ? 1.0f : way;
+        const std::string_view other = actionOf(above);
+        const bool isFree = other.empty() || (!flies && (other == InputAction::RudderLeft || other == InputAction::RudderRight));
+        return pad.holds(above) && isFree ? 1.0f : way;
     };
     if (*button == PadButton::LeftTrigger)  return trigger(pad.brake, PadButton::LB);
     if (*button == PadButton::RightTrigger) return trigger(pad.gas, PadButton::RB);
@@ -151,6 +162,7 @@ void Bindings::load(const std::string& path)
         Bindings loaded;
 
         // All at once, because one after the other they would swap with each other
+        const nlohmann::json& known = saved.at("controls");
         for (Control& control : loaded.m_controls)
         {
             const auto entry = saved.at("controls").find(std::string(control.action));
@@ -158,6 +170,12 @@ void Bindings::load(const std::string& path)
             control.desk = fromJson(entry->at("desk"), Device::Desk);
             if (control.fixedPad.empty()) control.pad = fromJson(entry->at("pad"), Device::Pad);
         }
+        // What is newer than the file must not take a key from what the player chose
+        const auto isNew = [&](const Control& control) { return !known.contains(std::string(control.action)); };
+        for (Control& control : loaded.m_controls)
+            for (Input Control::* slot : { &Control::desk, &Control::pad })
+                if (isNew(control) && std::any_of(loaded.m_controls.begin(), loaded.m_controls.end(), [&](const Control& other) { return !isNew(other) && other.*slot == control.*slot; }))
+                    control.*slot = {};
         for (Control& control : loaded.m_controls)
             for (Input Control::* slot : { &Control::desk, &Control::pad })
                 if (!reservedFor(control.*slot).empty() || (!std::holds_alternative<std::monostate>(control.*slot) && loaded.actionOf(control.*slot) != control.action))
@@ -165,7 +183,8 @@ void Bindings::load(const std::string& path)
 
         const nlohmann::json& feels = saved.at("feel");
         const auto speed = [&](const char* name) { return std::clamp(feels.value(name, 1.0f), SLOWEST, FASTEST); };
-        loaded.feel = { speed("mouse"), speed("stick"), feels.value("flipsLook", false), feels.value("flipsFlying", false), feels.value("leftTurns", true) };
+        loaded.feel = { .mouse = speed("mouse"), .stick = speed("stick"), .flipsLook = feels.value("flipsLook", false), .flipsFlying = feels.value("flipsFlying", false),
+                        .pullsUp = feels.value("pullsUp", true), .leftTurns = feels.value("leftTurns", true) };
 
         m_controls = loaded.m_controls;
         feel       = loaded.feel;
@@ -182,7 +201,7 @@ void Bindings::save() const
     nlohmann::json saved;
     for (const Control& control : m_controls)
         saved["controls"][std::string(control.action)] = { { "desk", toJson(control.desk) }, { "pad", toJson(control.pad) } };
-    saved["feel"] = { { "mouse", feel.mouse }, { "stick", feel.stick }, { "flipsLook", feel.flipsLook }, { "flipsFlying", feel.flipsFlying }, { "leftTurns", feel.leftTurns } };
+    saved["feel"] = { { "mouse", feel.mouse }, { "stick", feel.stick }, { "flipsLook", feel.flipsLook }, { "flipsFlying", feel.flipsFlying }, { "leftTurns", feel.leftTurns }, { "pullsUp", feel.pullsUp } };
 
     // Never half a file, whatever happens meanwhile
     const std::string fresh = m_path + ".new";

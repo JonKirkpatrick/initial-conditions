@@ -36,6 +36,9 @@ public:
         bool      dive = false;
         bool      stop = false;          ///< Come to a halt and stay there.
         bool      open = false;          ///< Someone gets in or out.
+        bool      byHand = false;        ///< An aeroplane goes where the stick takes it, instead of where the driver looks.
+        glm::vec2 stick{ 0.0f };         ///< Then: to the right, and pulled back.
+        float     rudder = 0.0f;         ///< Then: to the right, from -1 to 1.
     };
 
     /// The surface of the sea at one place.

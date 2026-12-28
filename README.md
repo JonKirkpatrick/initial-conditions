@@ -64,7 +64,7 @@ A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, 
 
 ## Controls
 
-These are the controls the game comes with. To change them, open `Options` in the main menu, or press P (View on a controller) while playing, which pauses the game. The Controls tab also sets how quickly the mouse and the stick turn, which stick turns, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
+These are the controls the game comes with. To change them, open `Options` in the main menu, or press P (View on a controller) while playing, which pauses the game. The Controls tab has the keys and buttons. The Feel tab sets how quickly the mouse and the stick turn, which stick turns, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
 
 Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
 
@@ -148,10 +148,10 @@ An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be s
 
 | Control | As a character or on foot | In a vehicle |
 | --- | --- | --- |
-| Left stick | Ahead and back, and turn. A gentle push goes slower | Steer. The walker goes where it points, and the biplane rolls |
-| Right stick | Step to the sides, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there, and the biplane flies there |
+| Left stick | Ahead and back, and turn. A gentle push goes slower | Steer. The walker goes where it points |
+| Right stick | Step to the sides, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there |
 | Right trigger, or RB | Roll, run or swim faster | Throttle. The walker runs |
-| Left trigger, or LB | | Brake, and then reverse. In the biplane, less throttle |
+| Left trigger, or LB | | Brake, and then reverse |
 | A | Jump | Jump, handbrake or leap |
 | B | Crouch or dive, on foot | Dive |
 | X | Gates, and climbing in | Gates, and climbing out |
@@ -160,6 +160,20 @@ An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be s
 | Cross right | Toggle headlight | The same |
 | View | Pause, and open the options | The same |
 | Menu | To the menu, and from there back to the game | The same |
+
+With the controller, the biplane is flown by its stick:
+
+| Controller | In the biplane |
+| --- | --- |
+| Left stick | Pull back to climb, push to dive, and to the sides to bank, which turns it. Held back it flies a loop. On the ground it steers |
+| LB / RB | Rudder to the left / right |
+| Right trigger / left trigger | More / less throttle, which stays where you put it. On the ground the left one brakes |
+| Right stick | Look around. Let go, and the view drifts back |
+| Press the right stick | Look behind, for as long as you hold it |
+| X | On the ground or on the water, stop and climb out |
+| Y | Look from the cockpit or from behind |
+
+Let go of the stick and the wings slowly come level, unless it is upside down: there it stays until you roll it back. Moving the mouse goes back to flying where you look, and touching the controller takes over again. On macOS the triggers cannot be read yet, so LB and RB are the throttle there, and the rudder has no button until you give it one.
 
 `Left stick turns` in the options swaps turning and stepping to the sides. It is only about being without a vehicle.
 

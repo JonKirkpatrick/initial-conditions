@@ -73,7 +73,7 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
     if (std::abs(left) > ALMOST_ROUND && m_turning != 0.0f) left = std::copysign(left, m_turning);
     const float share = std::abs(left) < glm::half_pi<float>() ? std::sin(left) : std::copysign(1.0f, left);
     const float pace  = std::min(std::hypot(subject.velocity.x, subject.velocity.z) / FULL_PACE, 1.0f);
-    m_turning += (share * wanted.swing * glm::mix(AT_REST, 1.0f, pace) - m_turning) * ease(6.0f, dt);
+    m_turning += (share * wanted.swing * subject.hurry * glm::mix(AT_REST, 1.0f, pace) - m_turning) * ease(6.0f, dt);
     m_yaw = std::remainder(m_yaw + m_turning * dt, 2.0f * glm::pi<float>());
 
     // 2. Tilt with the land: down a hill it has to rise above the slope behind it, up a hill it has to see the top

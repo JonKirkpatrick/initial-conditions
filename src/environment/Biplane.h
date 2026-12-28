@@ -1,6 +1,6 @@
 /**
  * @file Biplane.h
- * @brief A small aeroplane that flies to where its pilot looks.
+ * @brief A small aeroplane that flies to where its pilot looks, or as they move the stick.
  */
 
 #pragma once
@@ -13,6 +13,8 @@ class Model;
  *
  * It turns and tilts by simple rules, not by the forces on each wing, and its speed comes from the propeller,
  * the drag, and climbing and diving. Hitting something never breaks it.
+ *
+ * With a hand on the stick it turns about its own axes, so it can fly loops and upside down, and a bank pulls it round.
  */
 class Biplane : public Vehicle {
 public:
@@ -34,6 +36,9 @@ public:
         float pitching  = 1.1f;
         float rolling   = 3.2f;  ///< With the keys.
         float bank      = 0.95f; ///< How far it leans into its turns.
+        float looping   = 1.9f;  ///< With the stick pulled back all the way.
+        float banking   = 0.95f; ///< How fast it turns on one wing.
+        float ruddering = 0.55f;
         float brakes    = 9.0f;
         float ceiling   = 700.0f; ///< Above the sea.
         float paddling  = 3.0f;  ///< Speed on the water.
@@ -65,6 +70,7 @@ public:
 private:
     void step(const Wish& wish, const World& world, float dt);
     void turn(const Wish& wish, float slope, float tilt, float dt);
+    void turnByHand(const Wish& wish, float dt);
     void touchGround(const Wish& wish, const World& world, float dt);
     void touchWater(const Wish& wish, const World& world, float dt);
     void keepOut(const World& world, const glm::dvec3& before, float dt);
@@ -77,6 +83,7 @@ private:
     glm::vec3  m_velocity{ 0.0f };
     float m_yaw = 0.0f, m_pitch = 0.0f, m_roll = 0.0f; ///< To the left, nose up and right side down.
     float m_yawing = 0.0f, m_pitching = 0.0f, m_rolling = 0.0f;
+    float m_ruddering = 0.0f;             ///< To the right, by hand.
     float m_throttle    = 0.0f;
     float m_lift        = 0.0f;  ///< 0 to 1: how well its wings and rudders work at this speed.
     float m_steered     = 0.0f;

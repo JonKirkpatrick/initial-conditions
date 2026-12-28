@@ -114,9 +114,9 @@ void Biplane::update(const Wish& wish, const World& world, float dt)
 
     // What the pilot does with the stick and the pedals
     const float busy = m_isResting && wish.stop ? 0.0f : 1.0f;
-    m_ailerons += (std::clamp(wish.way.x * busy + 0.6f * m_rolling, -1.0f, 1.0f) - m_ailerons) * share(10.0f, dt);
+    m_ailerons += (std::clamp((wish.way.x + wish.stick.x) * busy + 0.6f * m_rolling, -1.0f, 1.0f) - m_ailerons) * share(10.0f, dt);
     m_elevator += (std::clamp(1.4f * m_pitching * busy, -1.0f, 1.0f) - m_elevator) * share(8.0f, dt);
-    m_rudder   += (std::clamp(-1.2f * m_yawing + (isInAir() ? 0.0f : 0.8f * wish.way.x * busy), -1.0f, 1.0f) - m_rudder) * share(8.0f, dt);
+    m_rudder   += (std::clamp(-1.2f * m_yawing + (isInAir() ? 0.0f : 0.8f * (wish.way.x + wish.stick.x) * busy) + wish.rudder * busy, -1.0f, 1.0f) - m_rudder) * share(8.0f, dt);
 
     // Slow enough to be seen turning on every screen
     constexpr float FASTEST = 44.0f, IDLING = 14.0f; // Radians per second
@@ -188,22 +188,26 @@ void Biplane::step(const Wish& wish, const World& world, float dt)
     {
         m_isResting = true;
         m_velocity  = glm::vec3(0.0f);
-        m_yawing = m_pitching = m_rolling = 0.0f;
+        m_yawing = m_pitching = m_rolling = m_ruddering = 0.0f;
     }
 }
 
 void Biplane::turn(const Wish& wish, float slope, float tilt, float dt)
 {
     const float pace = glm::dot(m_velocity, nose());
-    const float left = -Heading::angleTo(heading(), wish.facing); // Counter-clockwise, as the yaw
+    const float left = wish.byHand ? 0.0f : -Heading::angleTo(heading(), wish.facing); // Counter-clockwise, as the yaw
 
     if (m_isDown || m_isAfloat)
     {
+        m_ruddering = 0.0f;
+        const float steers = std::clamp(wish.way.x + wish.stick.x + wish.rudder, -1.0f, 1.0f);
+        constexpr float PULLED = 0.5f; // Radians
+        const float aim = wish.byHand ? PULLED * wish.stick.y : wish.aim;
         // The keys turn it, and so does looking somewhere, but only while it moves
         constexpr float TAXIING = 0.9f, FULL = 3.0f; // Radians per second, metres per second
         const float moving = std::clamp(pace / FULL, -1.0f, 1.0f) * (m_isAfloat ? 0.7f : 1.0f);
         const float fast   = 1.0f / (1.0f + std::max(pace - FULL, 0.0f) * 0.08f);
-        const float keys   = wish.stop ? 0.0f : -wish.way.x * TAXIING * moving * fast;
+        const float keys   = wish.stop ? 0.0f : -steers * TAXIING * moving * fast;
         const float looks  = wish.stop ? 0.0f : std::clamp(1.5f * left, -TAXIING, TAXIING) * std::abs(moving) * fast;
         m_yawing += (keys + looks - m_yawing) * share(8.0f, dt);
         m_steered += -keys * dt;
@@ -212,11 +216,16 @@ void Biplane::turn(const Wish& wish, float slope, float tilt, float dt)
         const bool leaves = !m_isAfloat && !wish.stop && m_throttle > 0.5f && pace > settings.takeOff;
         constexpr float CLIMBING = 0.16f, LEVEL = 0.03f, HIGHEST = 0.5f;
         float goal = slope + glm::mix(TAIL_DOWN, LEVEL, glm::smoothstep(5.0f, 10.0f, pace) * m_throttle);
-        if (leaves) goal = std::clamp(std::max(wish.aim, slope + CLIMBING), slope + CLIMBING, slope + HIGHEST);
+        if (leaves) goal = std::clamp(std::max(aim, slope + CLIMBING), slope + CLIMBING, slope + HIGHEST);
         if (m_isAfloat) goal = 0.02f;
         chase(m_pitching, goal - m_pitch, 5.0f, 2.5f, 14.0f, dt);
         chase(m_rolling, wrapped(tilt - m_roll), 6.0f, 4.0f, 16.0f, dt);
         m_sinceRolled = 10.0f;
+    }
+    else if (wish.byHand && !wish.stop)
+    {
+        turnByHand(wish, dt);
+        return;
     }
     else
     {
@@ -247,8 +256,58 @@ void Biplane::turn(const Wish& wish, float slope, float tilt, float dt)
     }
 
     m_yaw   = wrapped(m_yaw + m_yawing * dt);
-    m_pitch = std::clamp(m_pitch + m_pitching * dt, -1.4f, 1.4f);
+    const float steepest = std::max(1.4f, std::abs(m_pitch)); // By hand it may have gone further
+    m_pitch = std::clamp(m_pitch + m_pitching * dt, -steepest, steepest);
     m_roll  = wrapped(m_roll + m_rolling * dt);
+}
+
+void Biplane::turnByHand(const Wish& wish, float dt)
+{
+    glm::quat rotation = turned();
+    const glm::vec3 ahead = nose(), right = rotation * RIGHT, up = rotation * UP;
+    const float hold   = 0.25f + 0.75f * m_lift;
+    const float shaken = m_shaken > 0.0f ? 0.3f : 1.0f;
+    const float rolls  = std::clamp(wish.stick.x + wish.way.x, -1.0f, 1.0f), pulls = wish.stick.y;
+
+    // 1. The stick rolls it and pulls its nose up. Let go, the wings slowly come level again, unless it is upside down.
+    // Whoever pulls means to stay in the turn. The nose stays where it was put
+    constexpr float PATIENCE = 0.8f, UPRIGHT = -0.15f, LEVELLING = 0.9f, SLOWLY = 0.6f; // Seconds, height of its up direction, per second, radians per second
+    constexpr float NEARLY = 0.1f, AWAY = 1.3f, CLIMBING = 0.14f;                       // Radians, seconds, radians
+    const bool isBusy = rolls != 0.0f || std::abs(pulls) > 0.1f;
+    m_sinceRolled = isBusy ? 0.0f : m_sinceRolled + dt;
+    const float level = m_sinceRolled > PATIENCE && up.y > UPRIGHT ? std::clamp(-LEVELLING * m_roll, -SLOWLY, SLOWLY) : 0.0f;
+    m_rolling += ((rolls != 0.0f ? rolls * settings.rolling * hold * shaken : level) - m_rolling) * share(7.0f, dt);
+
+    float raises = pulls * settings.looping * hold * shaken;
+    if (pulls == 0.0f && up.y > 0.5f)
+    {
+        if (m_sinceGround < AWAY && m_throttle > 0.5f) raises = std::max(2.4f * (CLIMBING - m_pitch), 0.0f); // Just off the ground
+        else if (std::abs(m_pitch) < NEARLY)           raises = -m_pitch;
+    }
+    m_pitching += (raises - m_pitching) * share(7.0f, dt);
+
+    // 2. A bank pulls it round, and the rudder turns it flat
+    m_yawing    += (right.y * settings.banking * hold * shaken - m_yawing) * share(5.0f, dt);
+    m_ruddering += (wish.rudder * settings.ruddering * hold * shaken - m_ruddering) * share(6.0f, dt);
+
+    // 3. Without speed the nose drops, and at the ceiling it comes down to level
+    constexpr float FALLING = -0.55f, DROPPING = 1.3f, THIN = 25.0f; // Radians, radians per second, metres
+    const float weak = 1.0f - glm::smoothstep(0.05f, 0.8f, m_lift);
+    const float high = glm::smoothstep(settings.ceiling - THIN, settings.ceiling, static_cast<float>(m_centre.y));
+    const float over = std::max(weak * std::clamp(m_pitch - FALLING, 0.0f, 1.0f) * DROPPING, high * std::clamp(3.0f * m_pitch, 0.0f, 1.0f) * 1.5f * settings.looping);
+    const glm::vec3 sideways = glm::cross(ahead, -UP);
+    const glm::vec3 axis   = glm::length(sideways) > 0.05f ? glm::normalize(sideways) : right * (up.y < 0.0f ? 1.0f : -1.0f);
+
+    rotation = glm::angleAxis(m_yawing * dt, UP) * glm::angleAxis(over * dt, axis) * rotation
+             * glm::angleAxis(m_pitching * dt, RIGHT) * glm::angleAxis(-m_rolling * dt, BACK) * glm::angleAxis(-m_ruddering * dt, UP);
+
+    // 4. As the angles that everything else uses. Straight up, any heading will do, so it keeps the last one
+    const glm::vec3 nose  = glm::normalize(rotation) * glm::vec3(0.0f, 0.0f, -1.0f);
+    const float     flat  = std::hypot(nose.x, nose.z);
+    m_pitch = std::atan2(nose.y, flat);
+    if (flat > 0.001f) m_yaw = std::atan2(-nose.x, -nose.z);
+    const glm::quat left = glm::inverse(glm::angleAxis(m_yaw, UP) * glm::angleAxis(m_pitch, RIGHT)) * glm::normalize(rotation);
+    m_roll = wrapped(-2.0f * std::atan2(left.z, left.w));
 }
 
 void Biplane::touchGround(const Wish& wish, const World& world, float dt)

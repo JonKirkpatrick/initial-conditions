@@ -10,7 +10,7 @@
 
 namespace {
 
-constexpr std::array<const char*, 1> TABS{ "Controls" };
+constexpr std::array<const char*, 2> TABS{ "Controls", "Feel" };
 
 // In units of a screen 1080 high
 constexpr float WIDTH = 1240.0f, HEIGHT = 1040.0f, MARGIN = 40.0f, FIRST_ROW = 132.0f, LINE = 32.0f;
@@ -32,19 +32,32 @@ void OptionsMenu::rebuild()
         m_rows.push_back({ "Keys and buttons", "" });
         for (const Bindings::Control& control : m_bindings.controls())
             m_rows.push_back({ std::string(control.label), std::string(control.help), control.action });
-
+        m_rows.push_back({ .label = "Reset the controls", .help = "Every key and button goes back to how the game came.", .pick = [this]
+        {
+            const Bindings::Feel kept = m_bindings.feel;
+            m_bindings.reset();
+            m_bindings.feel = kept;
+            m_bindings.save();
+            m_notice = "The controls are back to how they came";
+        } });
+    }
+    if (m_tab == 1)
+    {
         Bindings::Feel& feel = m_bindings.feel;
-        m_rows.push_back({ "Feel", "" });
+        m_rows.push_back({ "Looking around", "" });
         m_rows.push_back({ .label = "Mouse speed", .help = "How far the view turns with the mouse.", .amount = &feel.mouse });
         m_rows.push_back({ .label = "Stick speed", .help = "How quickly the view turns with the controller.", .amount = &feel.stick });
+        m_rows.push_back({ .label = "Reverse up and down", .help = "For the view, and for the camera behind you.", .toggle = &feel.flipsLook });
+        m_rows.push_back({ "Walking with the controller", "" });
         m_rows.push_back({ .label = "Left stick turns", .help = "Without a vehicle. The right stick then steps to the sides. With \"No\" they swap.", .toggle = &feel.leftTurns });
-        m_rows.push_back({ .label = "Reverse up and down", .help = "For looking around, and for the camera behind you.", .toggle = &feel.flipsLook });
-        m_rows.push_back({ .label = "Reverse it for flying", .help = "Pull back to climb in the biplane.", .toggle = &feel.flipsFlying });
-        m_rows.push_back({ .label = "Reset to defaults", .help = "All controls and all of the above.", .pick = [this]
+        m_rows.push_back({ "Flying", "" });
+        m_rows.push_back({ .label = "Pull back to climb", .help = "With the left stick of the controller. With \"No\", pushing it forward climbs.", .toggle = &feel.pullsUp });
+        m_rows.push_back({ .label = "Reverse the mouse", .help = "Pulling the mouse back climbs.", .toggle = &feel.flipsFlying });
+        m_rows.push_back({ .label = "Reset the feel", .help = "Everything on this tab goes back to how the game came.", .pick = [this]
         {
-            m_bindings.reset();
+            m_bindings.feel = {};
             m_bindings.save();
-            m_notice = "Everything is back to how it came";
+            m_notice = "Everything here is back to how it came";
         } });
     }
     m_rows.push_back({ .label = "Done", .help = "", .pick = [this] { close(); } });
@@ -123,7 +136,10 @@ void OptionsMenu::press(const Input& input, sf::Vector2f mouse)
         // Pointing elsewhere is a no to swapping
         const std::size_t      row    = m_row;
         const Bindings::Device column = m_column;
-        if (input != Input(sf::Mouse::Button::Left) || !pointAt(mouse)) return;
+        if (input != Input(sf::Mouse::Button::Left)) return;
+        for (int tab = 0; tab < static_cast<int>(TABS.size()); ++tab)
+            if (tabRect(tab).contains(mouse)) return showTab(tab);
+        if (!pointAt(mouse)) return;
         if (m_wanted && (row != m_row || column != m_column)) m_wanted.reset();
 
         const Row& chosen = m_rows[m_row];
@@ -380,7 +396,7 @@ void OptionsMenu::draw(Renderer2D& renderer, sf::Vector2u size)
         if (row.isHeading())
         {
             write(row.label, { at(MARGIN, 0.0f).x, middle }, 19.0f, Theme::color("cerulean"));
-            if (i == 0)
+            if (i == 0 && m_tab == 0)
             {
                 write("Keyboard and mouse", { cellRect(i, 0).getCenter().x, middle }, 16.0f, Theme::color("cerulean"), 0.5f);
                 write("Controller", { cellRect(i, 1).getCenter().x, middle }, 16.0f, Theme::color("cerulean"), 0.5f);
@@ -423,7 +439,7 @@ void OptionsMenu::draw(Renderer2D& renderer, sf::Vector2u size)
 
     // What it does, or what is asked
     const Row&  row  = m_rows[m_row];
-    std::string help = m_notice.empty() ? row.help : m_notice, keys = "Enter or A: change      Backspace or X: clear      Esc or B: back";
+    std::string help = m_notice.empty() ? row.help : m_notice, keys = "Enter or A: change      Backspace or X: clear      Page keys or LB, RB: tabs      Esc or B: back";
     sf::Color   tone = m_notice.empty() ? sf::Color::White : normal;
     if (m_captures)
     {

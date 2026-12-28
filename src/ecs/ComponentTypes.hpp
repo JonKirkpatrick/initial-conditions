@@ -303,6 +303,11 @@ struct CInput
     float        pedals = 0.f;  ///< Right trigger minus left trigger, from -1 to 1.
     bool         hurry  = false; ///< The right trigger is pulled, which on foot is for running.
 
+    // The biplane
+    sf::Vector2f flying;        ///< Stick to the right and pulled back.
+    sf::Vector2f glancing;      ///< Looking to the right and down, while the stick is held there.
+    bool rudderLeft = false, rudderRight = false, behind = false; ///< Held.
+
     /** @brief The keys and the stick together, to the right and ahead. Longer than 1 in the corners. */
     sf::Vector2f course(bool sideKeys = true) const
     {

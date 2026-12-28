@@ -210,7 +210,7 @@ void Scene_IC_Camp::sPad(const PadState& pad)
     auto& input = m_entityManager.getInput(m_player);
     if (m_select || m_cursorMode)
     {
-        input.stick = input.look = { 0.0f, 0.0f };
+        input.stick = input.look = input.flying = input.glancing = { 0.0f, 0.0f };
         input.pedals = 0.0f;
         input.hurry  = false;
         return;
@@ -230,9 +230,21 @@ void Scene_IC_Camp::sPad(const PadState& pad)
         input.stick = { pad.right.x, ahead };
         input.look  = { pad.left.x * std::abs(pad.left.x) * TURNING, pad.right.y * std::abs(pad.right.y) * TILTING };
     }
-    const float gas = m_game.bindings().pulled(InputAction::Sprint, pad);
-    input.pedals = gas - m_game.bindings().pulled(InputAction::Brake, pad);
-    input.hurry  = gas > HURRYING;
+    const bool  flies = flownVehicle() != nullptr;
+    const float gas   = m_game.bindings().pulled(InputAction::Sprint, pad, flies);
+    input.pedals   = gas - m_game.bindings().pulled(InputAction::Brake, pad, flies);
+    input.hurry    = gas > HURRYING;
+    input.flying   = input.glancing = { 0.0f, 0.0f };
+    if (!flies) return;
+
+    // Gentle near the middle here as well
+    const auto  eased = [](float way) { return way * (0.4f + 0.6f * way * way); };
+    const float back  = m_game.bindings().feel.pullsUp ? pad.left.y : -pad.left.y;
+    input.flying   = { eased(pad.left.x), eased(back) };
+    input.glancing = pad.right;
+    input.stick    = input.look = { 0.0f, 0.0f };
+    const bool steers = m_game.bindings().pulled(InputAction::RudderLeft, pad, true) + m_game.bindings().pulled(InputAction::RudderRight, pad, true) > 0.0f;
+    if (steers || input.pedals != 0.0f || input.flying != sf::Vector2f() || input.glancing != sf::Vector2f()) m_fliesByHand = true;
 }
 
 void Scene_IC_Camp::sDoAction(const Action& action) 
@@ -279,6 +291,9 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::Jump)         { input.jump     = true; }
         else if (action.name() == InputAction::Crouch)       { input.crouch   = true; }
         else if (action.name() == InputAction::Brake)        { input.brake    = true; }
+        else if (action.name() == InputAction::RudderLeft)   { input.rudderLeft  = true; }
+        else if (action.name() == InputAction::RudderRight)  { input.rudderRight = true; }
+        else if (action.name() == InputAction::LookBehind)   { input.behind      = true; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = true; }
         else if (action.name() == InputAction::Interact) {
             // Holding the key down may repeat it. A driver opens gates from the seat
@@ -314,6 +329,9 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::Jump)         { input.jump     = false; }
         else if (action.name() == InputAction::Crouch)       { input.crouch   = false; }
         else if (action.name() == InputAction::Brake)        { input.brake    = false; }
+        else if (action.name() == InputAction::RudderLeft)   { input.rudderLeft  = false; }
+        else if (action.name() == InputAction::RudderRight)  { input.rudderRight = false; }
+        else if (action.name() == InputAction::LookBehind)   { input.behind      = false; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = false; }
         else if (action.name() == InputAction::Interact)     { input.interact = false; }
     }
@@ -1002,15 +1020,74 @@ void Scene_IC_Camp::doSelectAction(const Action& action)
     }
 }
 
+const Vehicle* Scene_IC_Camp::flownVehicle() const
+{
+    const bool sits = m_riding == Riding::Seated || m_riding == Riding::Stopping;
+    return sits && m_vehicles[m_ridden].vehicle->build().flies ? m_vehicles[m_ridden].vehicle.get() : nullptr;
+}
+
+void Scene_IC_Camp::steerFlight(float dt)
+{
+    const Vehicle* plane = flownVehicle();
+    if (plane == nullptr)
+    {
+        m_fliesByHand = false;
+        m_glance      = glm::vec2(0.0f);
+        m_sinceGlance = 10.0f;
+        m_handView    = 0.0f;
+        m_upsideDown  = 0.0f;
+        if (m_riding != Riding::No) m_flightHeading = m_vehicles[m_ridden].vehicle->heading();
+        return;
+    }
+    const auto&     input = m_entityManager.getInput(m_player);
+    const glm::quat body  = plane->body().rotation;
+    const glm::vec3 nose  = body * glm::vec3(0.0f, 0.0f, -1.0f);
+    const float     climb = std::atan2(nose.y, std::hypot(nose.x, nose.z));
+
+    // The mouse takes over once it is really moved, starting from where the nose points
+    constexpr float MOVED = 2.0f, STEEPEST = 0.8f; // Pixels in a frame, radians
+    if (m_fliesByHand && input.mouseDelta.length() > MOVED)
+    {
+        m_fliesByHand = false;
+        m_lookingTo   = plane->heading();
+        m_lookingUp   = std::clamp(climb, -STEEPEST, STEEPEST);
+    }
+    m_handView = std::clamp(m_handView + (m_fliesByHand && plane->isInAir() ? dt : -dt) * 2.5f, 0.0f, 1.0f);
+
+    // Looking around lasts for as long as the stick is held, and then the view drifts back
+    constexpr float ASIDE = 2.5f, UPWARDS = 0.9f, TURNING = 6.0f, RETURNING = 3.0f; // Radians, per second
+    const float flips = m_game.bindings().feel.flipsLook ? -1.0f : 1.0f;
+    glm::vec2 goal(input.glancing.x * ASIDE, -input.glancing.y * UPWARDS * flips);
+    if (input.behind) goal = { glm::pi<float>(), 0.0f };
+    const bool glances = goal != glm::vec2(0.0f);
+    m_sinceGlance = glances ? 0.0f : m_sinceGlance + dt;
+    m_glance += (goal - m_glance) * (1.0f - std::exp(-(glances ? TURNING : RETURNING) * dt));
+
+    // Halfway through a loop its nose points back, but it does not fly back
+    constexpr float STEEP = 1.0f, LASTING = 2.5f; // Radians, seconds
+    const bool isOver = (body * glm::vec3(0.0f, 1.0f, 0.0f)).y < 0.0f;
+    m_upsideDown = isOver ? m_upsideDown + dt : 0.0f;
+    if (!m_fliesByHand || !(std::abs(climb) > STEEP || (isOver && m_upsideDown < LASTING))) m_flightHeading = plane->heading();
+
+    constexpr float RUDDER = 0.6f; // Radians per second
+    if (m_fliesByHand)
+    {
+        m_lookingTo = Heading::rotated(m_flightHeading, m_glance.x);
+        m_lookingUp = std::clamp(climb * m_handView + m_glance.y, -1.2f, 1.2f);
+    }
+    else m_lookingTo = Heading::rotated(m_lookingTo, (static_cast<float>(input.rudderRight) - static_cast<float>(input.rudderLeft)) * RUDDER * dt);
+}
+
 void Scene_IC_Camp::steerCharacter(float dt)
 {
+    steerFlight(dt);
     auto& input = m_entityManager.getInput(m_player);
     constexpr float SENSITIVITY = 0.002f; // Radians per pixel, as on foot
     const bool  seesCockpit = m_riding != Riding::No && m_fromCockpit;
     const bool  flies       = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->build().flies;
     const sf::Vector2f looked = this->looked(input, dt, flies);
     const float turn = looked.x * SENSITIVITY; // Clockwise
-    if (m_riding != Riding::No)
+    if (m_riding != Riding::No && !m_fliesByHand)
     {
         constexpr float HIGHEST = 0.9f, LOWEST = -0.8f; // Radians
         m_lookingTo = Heading::rotated(m_lookingTo, turn);
@@ -1120,8 +1197,17 @@ void Scene_IC_Camp::updateFollowCamera(float dt)
     m_cameraFlying   = std::clamp(m_cameraFlying + (flies && m_vehicles[m_ridden].vehicle->isInAir() ? dt : -dt), 0.0f, 1.0f);
 
     const FollowCamera::Subject subject = characterSubject();
+    FollowCamera::Subject filmed = subject;
+    if (flownVehicle() != nullptr)
+    {
+        // Quicker round the aeroplane while the pilot looks around, and for a moment after that
+        constexpr float QUICKER = 3.0f, AFTER = 1.5f, FURTHER = 0.8f; // Times, seconds, share of what the pilot asks for
+        filmed.heading = Heading::rotated(m_flightHeading, m_glance.x);
+        filmed.climb   = subject.climb * std::cos(m_glance.x) + m_glance.y / FURTHER;
+        filmed.hurry   = m_sinceGlance < AFTER ? QUICKER : 1.0f;
+    }
     const float highest = m_seaLevel + m_waterSurface->highestWave();
-    m_followCamera.update(subject, {
+    m_followCamera.update(filmed, {
         .floor = [&](float x, float z)
         {
             const float land = cameraFloorAt(x, z, glm::vec3(subject.position));
@@ -2306,6 +2392,12 @@ void Scene_IC_Camp::updateVehicles(float dt)
             wish.way  = { course.x, walks ? course.y : std::clamp(pedals, -1.0f, 1.0f) };
             if (build.turnsToLook && glm::length(wish.way) > 1.0f) wish.way = glm::normalize(wish.way);
             wish.facing = m_lookingTo;
+            wish.byHand = build.flies && m_fliesByHand;
+            if (wish.byHand)
+            {
+                wish.stick  = { input.flying.x, input.flying.y };
+                wish.rudder = static_cast<float>(input.rudderRight) - static_cast<float>(input.rudderLeft);
+            }
             wish.run    = input.sprint || (walks && input.hurry);
             wish.jump   = input.jump;
             wish.dive   = input.crouch;
@@ -2569,9 +2661,16 @@ void Scene_IC_Camp::updateCockpitCamera(float dt)
         {
             // The horizon tilts with the wings, also upside down. The view leads the nose
             const glm::vec3 nose    = body * glm::vec3(0.0f, 0.0f, -1.0f), up = body * glm::vec3(0.0f, 1.0f, 0.0f);
-            const glm::vec3 right   = glm::normalize(glm::cross(nose, glm::vec3(0.0f, 1.0f, 0.0f)));
+            const glm::vec3 level   = glm::cross(nose, glm::vec3(0.0f, 1.0f, 0.0f));
+            const glm::vec3 right   = glm::length(level) > 0.01f ? glm::normalize(level) : body * glm::vec3(1.0f, 0.0f, 0.0f); // Not when it flies straight up
             const float     rolled  = std::atan2(glm::dot(up, right), glm::dot(up, glm::cross(right, nose)));
             m_cockpitView = glm::angleAxis(rolled, nose) * Heading::facing(m_lookingTo) * glm::angleAxis(m_lookingUp, glm::vec3(1.0f, 0.0f, 0.0f));
+            const auto aside = [&](const glm::quat& from)
+            {
+                return from * glm::angleAxis(-m_glance.x, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::angleAxis(m_glance.y, glm::vec3(1.0f, 0.0f, 0.0f));
+            };
+            if (!m_fliesByHand) m_cockpitView = aside(m_cockpitView); // Otherwise they already look there
+            if (m_handView > 0.0f) m_cockpitView = glm::slerp(m_cockpitView, aside(body), glm::smoothstep(0.0f, 1.0f, m_handView));
         }
     }
 

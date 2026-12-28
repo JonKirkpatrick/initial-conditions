@@ -243,6 +243,112 @@ int main()
         sea.go(look({0, 1}, 0, {0, 1}), 60);
         ck("reaches the beach, and can fly from there" + at, sea.b.position().z > 0 && sea.finite);
 
+        // By hand
+        const auto hand = [](float roll, float pull, float rudder = 0, float gas = 0) { return Vehicle::Wish{.way = {0, gas}, .byHand = true, .stick = {roll, pull}, .rudder = rudder}; };
+        const auto up = [](Try& a) { return (a.b.body().rotation * glm::vec3(0, 1, 0)).y; };
+        {
+            Try o(fps, flat);
+            o.go(hand(0, 0, 0, 1), 9);
+            printf("  by hand: %.1f m up after nine seconds of throttle, pitch %.2f\n", o.above(), o.b.pitch());
+            ck("takes off with the throttle alone, and climbs gently" + at, o.above() > 5 && o.b.pitch() > .05f && o.b.pitch() < .3f);
+
+            Try n(fps, flat);
+            n.fly(60, 25);
+            n.b.m_throttle = 1;
+            n.go(hand(0, 0), 5);
+            ck("flies straight and level with the stick let go" + at, n.highest - n.lowest < 4 && abs(n.b.position().x) < .5f && n.tilt < 1);
+
+            for (float side : {-1.f, 1.f})
+            {
+                Try e(fps, flat);
+                e.fly(60, 25);
+                e.b.m_throttle = 1;
+                e.go(hand(side, 0), .4f);
+                const float leaned = e.b.roll() * side;
+                e.go(hand(0, 0), .8f);
+                const float kept = e.b.roll() * side, turned = -e.to({0, -1}) * side;
+                e.go(hand(0, 0), 7);
+                printf("  leaned %.2f, kept %.2f, turned %.2f and %.2f in all, ends at %.2f, height %.1f to %.1f\n", leaned, kept, turned, -e.to({0, -1}) * side, e.b.roll(), e.lowest, e.highest);
+                ck("a bank turns it to that side" + at, leaned > .6f && turned > .3f);
+                ck("keeps it for a moment, and then comes level" + at, kept > .7f * leaned && abs(e.b.roll()) < .06f && e.lowest > 50);
+
+                Try y(fps, flat);
+                y.fly(60, 25);
+                y.go(hand(0, 0, side), 1.5f);
+                printf("  rudder turned %.2f, leaning %.2f\n", -y.to({0, -1}) * side, y.b.roll());
+                ck("the rudder turns it flat" + at, -y.to({0, -1}) * side > .4f && abs(y.b.roll()) < .25f);
+
+                Try r(fps, flat);
+                r.fly(60, 25);
+                r.b.m_throttle = 1;
+                float round = 0, last = 0;
+                for (int i = 0; i < int(2.2f * fps); ++i) r.go(hand(side, 0), 1.01f / fps), round += remainder(r.b.roll() - last, 6.2832f), last = r.b.roll();
+                printf("  rolled %.0f degrees, height %.1f to %.1f, off by %.2f\n", glm::degrees(round), r.lowest, r.highest, r.to({0, -1}));
+                ck("rolls all the way round" + at, round * side > 5.5f && r.lowest > 40 && r.jump < 1);
+            }
+
+            Try l(fps, flat);
+            l.fly(60, 28);
+            l.b.m_throttle = 1;
+            float round = 0, slowest = 99, tightest = 1, time = 0;
+            auto last = l.b.body().rotation;
+            for (; round < 6.2832f && time < 9; time += 1 / fps)
+            {
+                l.go(hand(0, 1), 1.01f / fps);
+                const auto now = l.b.body().rotation;
+                const auto nose = glm::inverse(last) * now * glm::vec3(0, 0, -1);
+                round += atan2(nose.y, -nose.z), tightest = min(tightest, abs(glm::dot(last, now))), last = now;
+                slowest = min(slowest, l.speed());
+            }
+            printf("  loop: %.1f s, height %.1f to %.1f, slowest %.1f m/s, ends with pitch %.2f roll %.2f, heading off by %.2f\n", time, l.lowest, l.highest, slowest, l.b.pitch(), l.b.roll(), l.to({0, -1}));
+            ck("loops with the stick pulled back" + at, round > 6.2f && time < 6 && l.lowest > 40 && slowest > 8 && l.finite);
+            ck("smoothly, and comes out the way it went in" + at, tightest > cos(.5f * 2.6f / fps) && abs(l.b.roll()) < .1f && abs(l.to({0, -1})) < .1f && l.jump < 1);
+
+            Try i(fps, flat);
+            i.fly(80, 26);
+            i.b.m_throttle = 1;
+            i.b.m_roll = 3.14f;
+            i.go(hand(0, 0), 5);
+            printf("  upside down: up %.2f, height %.1f to %.1f\n", up(i), i.lowest, i.highest);
+            ck("stays upside down" + at, up(i) < -.95f && i.lowest > 70);
+            i.go(ahead, 4);
+            ck("until the mouse takes over" + at, up(i) > .95f && i.finite);
+
+            Try d(fps, flat);
+            d.fly(200, 26);
+            d.b.m_throttle = 1, d.b.m_pitch = 1.5707f, d.b.m_velocity = {0, 26, 0};
+            d.go(hand(0, 0), 1);
+            ck("flies straight up for a while" + at, d.finite && d.b.pitch() > 1.2f);
+            d.b.m_throttle = 0;
+            float dropped = 9;
+            for (int k = 0; k < 70; ++k) d.go(hand(0, 0), .1f), dropped = min(dropped, d.b.pitch());
+            printf("  straight up without power: nose down to %.2f, height %.0f to %.0f, %.1f m/s\n", dropped, d.lowest, d.highest, d.speed());
+            ck("and the nose drops without speed" + at, dropped < -.2f && d.finite && d.jump < 1);
+
+            Try m(fps, flat);
+            m.fly(695, 28);
+            m.b.m_throttle = 1;
+            m.world.seaLevel = 0;
+            for (int k = 0; k < 60; ++k) m.go(hand(0, k % 3 ? .3f : 0), .1f);
+            printf("  ceiling: up to %.0f m\n", m.highest);
+            ck("does not leave the sky" + at, m.highest < 735);
+
+            // Wild flying, down to the ground
+            Try w(fps, flat);
+            w.fly(40, 26);
+            for (int k = 0; k < 60; ++k) w.go(hand(sin(k * 1.7f), cos(k * .9f), sin(k * .5f), 1), .3f);
+            w.go(halt, 10);
+            printf("  wild: ends at %.2f m, roll %.2f, %.2f m/s, lowest %.2f\n", w.above(), w.b.roll(), w.speed(), w.lowest);
+            ck("survives a clumsy pilot" + at, w.finite && w.lowest > -1.6f && abs(w.b.roll()) < .1f);
+
+            Try g(fps, flat);
+            g.go(hand(0, 0, 0, 1), .5f);
+            g.go(hand(1, 0), 2);
+            const float stick = -g.to({0, -1});
+            g.go(hand(0, 0, 1), 1);
+            ck("the stick and the rudder steer it on the ground" + at, stick > .3f && -g.to({0, -1}) > stick + .1f && !g.b.isInAir());
+        }
+
         const auto parts = t.b.part("Propeller");
         ck("its parts stay in their places" + at, glm::distance(parts.joint.position, t.b.onBody(parts.pivot)) < .001f);
     }

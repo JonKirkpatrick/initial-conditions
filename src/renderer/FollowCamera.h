@@ -22,6 +22,7 @@ public:
         bool       supported = false;  ///< Stands on something, or floats.
         float      flying    = 0.0f;   ///< 0 to 1: how much it looks along the flight instead of over the land.
         float      climb     = 0.0f;   ///< Radians upwards that it flies.
+        float      hurry     = 1.0f;   ///< Times its usual pace that the camera comes round.
         float      under     = 0.0f;   ///< 0 to 1: how far the camera should go below the surface with it.
     };
 

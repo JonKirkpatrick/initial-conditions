@@ -297,16 +297,104 @@ int main(int, char** arguments)
                     ck("the trigger takes off", above() >= 12);
                     pad = {}, g.wait(.5f);
                     ck("the throttle stays", b.m_throttle > .95f);
-                    pad.right = {0, -1}, g.wait(.5f), pad = {};
-                    const float height = b.position().y;
-                    g.wait(1.5f);
-                    ck("the right stick climbs", c->m_lookingUp > .3f && b.position().y > height + 5);
-                    const glm::vec2 was = b.heading();
-                    pad.right = {.8f, 0}, g.wait(.8f), pad = {}, g.wait(.8f);
-                    ck("and turns", Heading::angleTo(was, b.heading()) > .3f);
+                    b.m_centre.y += 60; // Clear of the hills
+                    g.wait(.3f);
+                    ck("the controller flies it", c->m_fliesByHand);
+                    pad.left = {0, 1}, g.wait(.7f), pad = {};
+                    const float raised = b.pitch(), height = b.position().y;
+                    g.wait(1);
+                    printf("  pulled up to %.2f, climbed %.1f m\n", raised, b.position().y - height);
+                    ck("pulling the left stick back climbs", raised > .3f && b.position().y > height + 4);
+                    g.m_bindings.feel.pullsUp = false;
+                    pad.left = {0, 1}, g.wait(.6f), pad = {};
+                    ck("and dives when that is switched off", b.pitch() < raised - .3f);
+                    g.m_bindings.feel.pullsUp = true;
+                    const auto level = [&] { b.m_pitch = b.m_roll = b.m_pitching = b.m_rolling = b.m_yawing = b.m_ruddering = 0, b.m_velocity = glm::vec3(b.heading().x, 0, b.heading().y) * 28.f; };
+
+                    level();
+                    glm::vec2 was = b.heading();
+                    pad.left = {.8f, 0}, g.wait(.4f), pad = {};
+                    ck("the left stick banks it", b.roll() > .4f);
+                    g.wait(1);
+                    ck("and the bank turns it", Heading::angleTo(was, b.heading()) > .4f);
                     g.snap("controller_flying");
-                    pad.left = {1, 0}, g.wait(.3f);
-                    ck("the left stick rolls", b.m_rolling > .8f);
+
+                    level();
+                    was = b.heading();
+                    const float gas = b.m_throttle;
+                    pad.set(PadButton::LB, true), g.wait(1), pad = {}, g.run(2);
+                    ck("LB is the rudder to the left, and not the throttle", Heading::angleTo(was, b.heading()) < -.2f && std::abs(b.roll()) < .25f && b.m_throttle == gas);
+                    level();
+                    was = b.heading();
+                    pad.set(PadButton::RB, true), g.wait(1), pad = {}, g.run(2);
+                    ck("and RB to the right", Heading::angleTo(was, b.heading()) > .2f && !in.rudderRight);
+
+                    // Looking around must not steer it
+                    const auto view = [&] { return E.getTransform(c->m_camera).orientation() * glm::vec3(0, 0, -1); };
+                    const auto nose = [&] { return b.body().rotation * glm::vec3(0, 0, -1); };
+                    for (const bool inside : {true, false})
+                    {
+                        const std::string from = inside ? " from the cockpit" : " from behind";
+                        if (c->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        level(), g.wait(.5f);
+                        was = b.heading();
+                        const auto off = [&] { return Heading::angleTo(glm::normalize(flat(nose())), glm::normalize(flat(view()))); };
+                        pad.right = {.6f, 0}, g.wait(inside ? 1.f : 2.f);
+                        const float aside = off();
+                        ck(("the right stick looks to the right" + from).c_str(), aside > .5f);
+                        ck(("without steering" + from).c_str(), std::abs(Heading::angleTo(was, b.heading())) < .05f && std::abs(b.roll()) < .05f);
+                        pad = {}, g.run(1);
+                        const float soon = off();
+                        g.wait(inside ? 1.5f : 4.f);
+                        printf("  looked %.2f aside%s, %.2f a frame later, %.2f in the end\n", aside, from.c_str(), soon, off());
+                        ck(("and drifts back" + from).c_str(), soon > .8f * aside && std::abs(off()) < .15f);
+                        level();
+                        pad.set(PadButton::RightClick, true), g.wait(inside ? 1.2f : 3.f);
+                        ck(("R3 looks behind" + from).c_str(), glm::dot(view(), nose()) < -.8f);
+                        g.snap(inside ? "controller_behind_cockpit" : "controller_behind_outside");
+                        pad = {}, g.wait(inside ? 1.5f : 4.f);
+                        ck(("until it is let go" + from).c_str(), glm::dot(view(), nose()) > .85f);
+                    }
+
+                    // A loop, filmed from behind and then from the cockpit
+                    for (const bool inside : {false, true})
+                    {
+                        const std::string from = inside ? " from the cockpit" : " from behind";
+                        if (c->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        level(), g.wait(.3f);
+                        was = b.heading();
+                        const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
+                        glm::vec3 last = camera() - b.position(), looks = view();
+                        float jolt = 0, swing = 0, furthest = 0, lowest = 1;
+                        bool isOver = false, isBack = false, hasPicture = false;
+                        pad.left = {0, 1};
+                        for (sf::Clock k; !isBack && k.getElapsedTime().asSeconds() < 7;)
+                        {
+                            sf::Clock frame;
+                            g.run(1);
+                            const float took = std::max(frame.getElapsedTime().asSeconds(), 1 / 60.f);
+                            const float up = (b.body().rotation * glm::vec3(0, 1, 0)).y;
+                            lowest = std::min(lowest, up), isOver |= up < -.9f, isBack = isOver && up > .95f;
+                            const glm::vec3 now = camera() - b.position();
+                            if (took < .04f) jolt = std::max(jolt, glm::distance(now, last) / took), swing = std::max(swing, std::acos(std::min(glm::dot(looks, view()), 1.f)) / took);
+                            furthest = std::max(furthest, glm::length(now));
+                            last = now, looks = view();
+                            if (isOver && !hasPicture) g.snap(inside ? "controller_loop_cockpit" : "controller_loop_outside"), g.run(1), last = camera() - b.position(), looks = view(), hasPicture = true;
+                        }
+                        pad = {};
+                        printf("  loop%s: up went to %.2f, camera moved at most %.0f m/s and %.1f rad/s, %.0f m away\n", from.c_str(), lowest, jolt, swing, furthest);
+                        ck(("flies a loop" + from).c_str(), isBack && std::abs(Heading::angleTo(was, b.heading())) < .2f);
+                        ck(("and the camera stays calm" + from).c_str(), swing < 4.5f && furthest < 40 && jolt < 60);
+                    }
+
+                    // The mouse takes over as soon as it moves, and the stick takes it back
+                    level(), g.wait(.3f);
+                    in.mouseDelta = {30, 0}, g.run(1);
+                    ck("the mouse takes over", !c->m_fliesByHand);
+                    g.wait(1);
+                    ck("and flies where one looks", std::abs(Heading::angleTo(b.heading(), c->m_lookingTo)) < .2f);
+                    pad.left = {.5f, 0}, g.run(2);
+                    ck("until the stick moves", c->m_fliesByHand);
                     pad = {}, pad.brake = 1, g.wait(.5f);
                     ck("the other trigger closes the throttle", b.m_throttle < .7f);
                     break;

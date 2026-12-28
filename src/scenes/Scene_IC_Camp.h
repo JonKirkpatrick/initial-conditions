@@ -438,6 +438,12 @@ protected:
     glm::vec2 m_lookingTo{ 0.0f, -1.0f };             ///< World X and Z the driver looks in. A walker turns there.
     float     m_lookingUp     = 0.0f;                 ///< Radians.
     float     m_sinceLooked   = 0.0f;                 ///< Seconds since they last looked around with the mouse.
+    bool      m_fliesByHand   = false;                ///< With the stick of the controller, not to where one looks.
+    float     m_handView      = 0.0f;                 ///< 0 to 1: how much the view from the cockpit goes along with that.
+    glm::vec2 m_glance{ 0.0f };                       ///< Radians to the right and up that the pilot looks away from the nose.
+    float     m_sinceGlance   = 10.0f;                ///< Seconds.
+    glm::vec2 m_flightHeading{ 0.0f, -1.0f };         ///< Where it flies, as the camera sees it: a loop does not turn it round.
+    float     m_upsideDown    = 0.0f;                 ///< Seconds that it has been.
     float     m_vehicleStirred = 0.0f;                ///< Metres it drove through the water since its last splash.
     float     m_cameraFlying  = 0.0f;                 ///< 0 to 1: how far the camera behind it looks along the flight.
     float     m_cameraUnder   = 0.0f;                 ///< 0 to 1: how far the camera behind it dives along.
@@ -789,6 +795,12 @@ protected:
 
     /** @brief Turns the player's input into movement of their character. */
     void steerCharacter(float dt);
+
+    /** @brief The aeroplane the player sits in, or nullptr. */
+    const Vehicle* flownVehicle() const;
+
+    /** @brief Whether the mouse or the controller flies it, and where the pilot looks besides that. */
+    void steerFlight(float dt);
 
     /** @brief How far the view turns in this frame to the right and down, in pixels of the mouse. */
     sf::Vector2f looked(const CInput& input, float dt, bool flies = false) const;

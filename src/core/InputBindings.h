@@ -117,6 +117,15 @@ namespace InputAction
     /** @brief Brakes a vehicle and then reverses (`"BRAKE"`). */
     inline constexpr std::string_view Brake             = "BRAKE";
 
+    /** @brief The rudder of the biplane to the left (`"RUDDER_LEFT"`). */
+    inline constexpr std::string_view RudderLeft        = "RUDDER_LEFT";
+
+    /** @brief The rudder of the biplane to the right (`"RUDDER_RIGHT"`). */
+    inline constexpr std::string_view RudderRight       = "RUDDER_RIGHT";
+
+    /** @brief Looks behind the biplane while it is held (`"LOOK_BEHIND"`). */
+    inline constexpr std::string_view LookBehind        = "LOOK_BEHIND";
+
     /** @brief Crouch / stance lower modifier action (`"CROUCH"`). */
     inline constexpr std::string_view Crouch            = "CROUCH";
 

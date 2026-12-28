@@ -47,7 +47,8 @@ public:
         float mouse = 1.0f;        ///< Times the usual speed.
         float stick = 1.0f;        ///< Likewise.
         bool  flipsLook  = false;  ///< Up and down the other way round.
-        bool  flipsFlying = false; ///< The same in the biplane.
+        bool  flipsFlying = false; ///< The same for flying with the mouse.
+        bool  pullsUp     = true;  ///< Pulling the stick of the controller back makes the biplane climb.
         bool  leftTurns   = true;  ///< Without a vehicle the left stick turns and the right one steps aside, instead of the other way round.
     };
     static constexpr float SLOWEST = 0.2f, FASTEST = 3.0f;
@@ -80,8 +81,9 @@ public:
     /** @brief Whether an input always does the same, and why. Empty if the player may use it. */
     static std::string_view reservedFor(const Input& input);
 
-    /** @brief How far an action's button or trigger is pulled, from 0 to 1. The buttons above the triggers stand in for them while they do nothing else. */
-    float pulled(std::string_view action, const PadState& pad) const;
+    /** @brief How far an action's button or trigger is pulled, from 0 to 1. The buttons above the triggers stand in for them while they do nothing else.
+     * @param flies Whether the rudder counts, which only the biplane has. */
+    float pulled(std::string_view action, const PadState& pad, bool flies = false) const;
 
     Feel feel;
 

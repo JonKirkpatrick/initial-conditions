@@ -53,14 +53,14 @@ int main(int, char** arguments)
             ck("sticks stay sticks", onPad(InputAction::MoveLeft) == Input());
             b.bind(InputAction::Interact, Device::Desk, sf::Mouse::Button::Right);
             b.clear(InputAction::ToggleHeadlight, Device::Pad);
-            b.feel = {1.7f, .5f, true, false, false};
+            b.feel = {.mouse = 1.7f, .stick = .5f, .flipsLook = true, .pullsUp = false, .leftTurns = false};
             b.save();
 
             Bindings other;
             other.load(path);
             bool same = true;
             for (std::size_t i = 0; i < b.controls().size(); i++) same = same && b.controls()[i].desk == other.controls()[i].desk && b.controls()[i].pad == other.controls()[i].pad;
-            ck("comes back as it was saved", same && other.feel.mouse == 1.7f && other.feel.stick == .5f && other.feel.flipsLook && !other.feel.flipsFlying && !other.feel.leftTurns);
+            ck("comes back as it was saved", same && other.feel.mouse == 1.7f && other.feel.stick == .5f && other.feel.flipsLook && !other.feel.flipsFlying && !other.feel.leftTurns && !other.feel.pullsUp);
 
             const auto broken = [&](const char* text)
             {
@@ -73,15 +73,23 @@ int main(int, char** arguments)
             };
             ck("a broken file changes nothing", broken("{ nonsense") && broken("[]") && broken("{\"controls\":{\"JUMP\":{\"desk\":{\"key\":9999},\"pad\":null}},\"feel\":{}}") &&
                                                     broken("{\"controls\":{\"JUMP\":{\"desk\":{\"key\":5},\"pad\":{\"pad\":\"Z\"}}},\"feel\":{}}"));
-            std::ofstream(path) << "{\"controls\":{\"JUMP\":{\"desk\":{\"key\":" << int(Key::W) << "},\"pad\":null}},\"feel\":{\"mouse\":99}}";
+            std::ofstream(path) << "{\"controls\":{\"JUMP\":{\"desk\":{\"key\":" << int(Key::W) << "},\"pad\":null},\"" << InputAction::MoveForward << "\":{\"desk\":{\"key\":" << int(Key::W) << "},\"pad\":null}},\"feel\":{\"mouse\":99}}";
             Bindings twice;
             twice.load(path);
             ck("a key given twice counts once, and speeds stay sensible", twice.actionOf(Key::W) == InputAction::MoveForward && twice.inputOf(InputAction::Jump, Device::Desk) == Input() && twice.feel.mouse == Bindings::FASTEST);
+
+            // Saved before there was a rudder
+            std::ofstream(path) << "{\"controls\":{\"JUMP\":{\"desk\":null,\"pad\":{\"pad\":\"LB\"}}},\"feel\":{}}";
+            Bindings older;
+            older.load(path);
+            const bool keeps = older.inputOf(InputAction::Jump, Device::Pad) == Input(PadButton::LB);
+            ck("something new does not take a button away", keeps && older.inputOf(InputAction::RudderLeft, Device::Pad) == Input() && older.inputOf(InputAction::RudderRight, Device::Pad) == Input(PadButton::RB));
 
             b.reset();
             PadState p;
             p.set(PadButton::RB, true);
             ck("RB stands in for the trigger", b.pulled(InputAction::Sprint, p) == 1);
+            ck("but not where it is the rudder", b.pulled(InputAction::Sprint, p, true) == 0 && b.pulled(InputAction::RudderRight, p, true) == 1);
             b.bind(InputAction::SwitchView, Device::Pad, PadButton::RB);
             ck("until it does something else", b.pulled(InputAction::Sprint, p) == 0);
             p.gas = .4f;
@@ -155,7 +163,9 @@ int main(int, char** arguments)
             tap(PadButton::A);
             ck("A asks for a button", o.m_captures && o.m_column == Device::Pad);
             tap(PadButton::LB);
-            ck("LB switches the view now", onPad(InputAction::SwitchView) == Input(PadButton::LB));
+            ck("LB is the rudder, so it asks first", o.m_wanted && onPad(InputAction::SwitchView) == Input(PadButton::Y));
+            tap(PadButton::A);
+            ck("LB switches the view now", onPad(InputAction::SwitchView) == Input(PadButton::LB) && onPad(InputAction::RudderLeft) == Input(PadButton::Y));
             tap(PadButton::X);
             ck("X clears it", onPad(InputAction::SwitchView) == Input());
             go("Forward");
@@ -178,6 +188,10 @@ int main(int, char** arguments)
             ck("a click asks for a key", o.m_captures && o.m_rows[o.m_row].label == "Headlamp" && o.m_column == Device::Desk);
             key(Key::L);
             ck("L is the headlamp", desk(InputAction::ToggleHeadlight) == Input(Key::L));
+            const auto tabAt = o.tabRect(1).getCenter();
+            g.handle(sf::Mouse::Button::Left, true, sf::Vector2i(tabAt)), g.handle(sf::Mouse::Button::Left, false, sf::Vector2i(tabAt)), g.run(2);
+            ck("a click shows the other tab", o.m_tab == 1 && rowOf("Mouse speed") < 99);
+            g.snap("options_feel");
             click("Mouse speed", 0, 1);
             ck("a click along the bar", b.feel.mouse == Bindings::FASTEST);
             click("Mouse speed", 0, .285f);
@@ -207,7 +221,8 @@ int main(int, char** arguments)
 
             tap(PadButton::View);
             ck("View opens it", o.isOpen());
-            go("Reset to defaults"), tap(PadButton::A);
+            ck("on the first tab", o.m_tab == 0);
+            go("Reset the controls"), tap(PadButton::A), tap(PadButton::RB), go("Reset the feel"), tap(PadButton::A);
             ck("reset", desk(InputAction::Jump) == Input(Key::Space) && onPad(InputAction::SwitchView) == Input(PadButton::Y) && !b.feel.flipsLook);
             tap(PadButton::B);
             ck("B closes it without crouching", !o.isOpen() && !in.crouch);
