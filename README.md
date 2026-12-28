@@ -77,7 +77,7 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | Mouse wheel | Move the camera closer or further away |
 | Space | Jump. Hold it to jump higher |
 | Left Shift | Roll, or swim faster |
-| E | Open or close the gate in front of you, or climb into the walker, the buggy or the watercraft |
+| E | Open or close the gate in front of you, or climb into the walker, the buggy, the watercraft or the biplane |
 
 | Key | In the walker |
 | --- | --- |
@@ -108,6 +108,16 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | Space | Below the surface, blow the tanks: it shoots up and leaps out of the water |
 | E | Stop and climb out, also into the water |
 | V | Look from the cockpit or from behind |
+
+| Key | In the biplane |
+| --- | --- |
+| Mouse | Fly to where you look. It leans into its turns by itself |
+| W / S | More / less throttle, which stays where you put it. On the ground, W is enough to take off, and S brakes and then backs up |
+| A / D | Roll in the air, steer on the ground |
+| E | On the ground or on the water, stop and climb out |
+| V | Look from the cockpit or from behind |
+
+It lands on any fairly level ground: S to slow down, and then look down a little. Hitting something only makes it bounce. On the sea it floats and paddles slowly with W, but it has to reach a beach to take off again.
 
 | Key | On foot |
 | --- | --- |
@@ -160,9 +170,9 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ## Placing vehicles
 
-A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy, and a `Watercraft` line for a boat, which goes to the nearest place where the water is 0.6 to 1.1 m deep. The sea has to be about 4 m deep further out to dive properly.
+A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy, a `Biplane` line for an aeroplane, which needs some 40 m of open ground ahead of it to take off, and a `Watercraft` line for a boat, which goes to the nearest place where the water is 0.6 to 1.1 m deep. The sea has to be about 4 m deep further out to dive properly.
 
-The game moves the parts of `art/vehicles/walker.blend`, `buggy.blend` and `watercraft.blend` by name, so keep the names and origins of its objects: each part turns about its origin. Objects whose names start with `Glass` are drawn see-through.
+The game moves the parts of `art/vehicles/walker.blend`, `buggy.blend`, `watercraft.blend` and `biplane.blend` by name, so keep the names and origins of its objects: each part turns about its origin. Objects whose names start with `Glass` are drawn see-through.
 
 ## Building fences
 

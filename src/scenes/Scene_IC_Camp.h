@@ -34,6 +34,7 @@
 #include "environment/Buggy.h"
 #include "environment/Walker.h"
 #include "environment/Watercraft.h"
+#include "environment/Biplane.h"
 #include "environment/Weather.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
@@ -416,7 +417,7 @@ protected:
     /** @brief Where a level wants a vehicle, until the land there has loaded. */
     struct VehiclePlacement
     {
-        std::string kind; ///< "Walker", "Buggy" or "Watercraft", which are also the names of their models.
+        std::string kind; ///< "Walker", "Buggy", "Watercraft" or "Biplane", which are also the names of their models.
         glm::vec2 offset; ///< Metres east and south of the start.
         float     yaw;    ///< Degrees, counter-clockwise from north.
     };
@@ -435,6 +436,7 @@ protected:
     float     m_lookingUp     = 0.0f;                 ///< Radians.
     float     m_sinceLooked   = 0.0f;                 ///< Seconds since they last looked around with the mouse.
     float     m_vehicleStirred = 0.0f;                ///< Metres it drove through the water since its last splash.
+    float     m_cameraFlying  = 0.0f;                 ///< 0 to 1: how far the camera behind it looks along the flight.
     float     m_cameraUnder   = 0.0f;                 ///< 0 to 1: how far the camera behind it dives along.
     bool      m_splashesLeft  = false;                ///< Which side that was on.
     bool      m_fromCockpit   = true;                 ///< See through the driver's eyes, rather than from behind.
@@ -590,6 +592,9 @@ protected:
 
     /// Moves the vehicles, and carries whoever rides one.
     void updateVehicles(float dt);
+
+    /// Whether it flies too high to get out of.
+    bool isHighUp(const Vehicle& vehicle);
 
     /// Turns the view of the driver along with a vehicle that is steered, by radians clockwise.
     void lookFromVehicle(const Vehicle& vehicle, float turned, float dt);

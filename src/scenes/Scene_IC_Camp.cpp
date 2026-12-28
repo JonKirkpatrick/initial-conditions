@@ -922,20 +922,29 @@ void Scene_IC_Camp::steerCharacter(float dt)
     constexpr float SENSITIVITY = 0.002f; // Radians per pixel, as on foot
     const float turn = input.mouseDelta.x * SENSITIVITY; // Clockwise
     const bool  seesCockpit = m_riding != Riding::No && m_fromCockpit;
+    const bool  flies       = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->build().flies;
     if (m_riding != Riding::No)
     {
         constexpr float HIGHEST = 0.9f, LOWEST = -0.8f; // Radians
         m_lookingTo = Heading::rotated(m_lookingTo, turn);
         if (glm::length(glm::vec2(input.mouseDelta.x, input.mouseDelta.y)) > 0.5f) m_sinceLooked = 0.0f;
-        if (seesCockpit) m_lookingUp = std::clamp(m_lookingUp - input.mouseDelta.y * SENSITIVITY, LOWEST, HIGHEST);
-        else             m_lookingUp *= std::exp(-4.0f * dt); // Nobody aims from behind
+        if (flies)
+        {
+            // Its nose follows the view, so that must not get too far ahead of it
+            constexpr float FURTHEST = 1.5f; // Radians
+            const glm::vec2 way  = m_vehicles[m_ridden].vehicle->heading();
+            const float     away = Heading::angleTo(way, m_lookingTo);
+            if (std::abs(away) > FURTHEST) m_lookingTo = Heading::rotated(way, std::copysign(FURTHEST, away));
+        }
+        if (seesCockpit || flies) m_lookingUp = std::clamp(m_lookingUp - input.mouseDelta.y * SENSITIVITY, LOWEST, HIGHEST);
+        else if (!flies) m_lookingUp *= std::exp(-4.0f * dt); // Nobody aims from behind
     }
 
     // Pushing the mouse away sinks the camera, and pulling it back raises it.
     // Hands wander up and down while they turn, so only what goes clearly up or down counts
     constexpr float TILTING = 0.001f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
     const float clear = std::max(std::abs(input.mouseDelta.y) - WANDER * std::abs(input.mouseDelta.x), 0.0f);
-    if (!seesCockpit) m_followCamera.tilt(-std::copysign(clear, input.mouseDelta.y) * TILTING);
+    if (!seesCockpit && !flies) m_followCamera.tilt(-std::copysign(clear, input.mouseDelta.y) * TILTING);
     input.mouseDelta = { 0.0f, 0.0f };
 
     const int index = m_entityManager.getOrb(m_character).body;
@@ -1010,6 +1019,9 @@ FollowCamera::Subject Scene_IC_Camp::characterSubject()
         subject.velocity  = vehicle.velocity();
         subject.supported = !vehicle.isInAir();
         subject.under     = glm::smoothstep(0.0f, 1.0f, m_cameraUnder);
+        subject.flying    = glm::smoothstep(0.0f, 1.0f, m_cameraFlying);
+        constexpr float SLOW = 5.0f; // Metres per second
+        subject.climb     = std::atan2(subject.velocity.y, std::max(glm::length(Heading::flat(subject.velocity)), SLOW));
     }
     return subject;
 }
@@ -1019,6 +1031,9 @@ void Scene_IC_Camp::updateFollowCamera(float dt)
     constexpr float DEEP = 1.35f, DIVING = 1.6f; // Metres, more than it plunges after a leap, and per second
     const bool dives = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->depth() > DEEP;
     m_cameraUnder    = std::clamp(m_cameraUnder + (dives ? dt : -dt) * DIVING, 0.0f, 1.0f);
+
+    const bool flies = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->build().flies;
+    m_cameraFlying   = std::clamp(m_cameraFlying + (flies && m_vehicles[m_ridden].vehicle->isInAir() ? dt : -dt), 0.0f, 1.0f);
 
     const FollowCamera::Subject subject = characterSubject();
     const float highest = m_seaLevel + m_waterSurface->highestWave();
@@ -1054,7 +1069,8 @@ void Scene_IC_Camp::updateFollowCamera(float dt)
     const glm::vec2 heading  = upright ? Heading::of(attitude) : subject.heading;
     const sf::Vector3f& place   = m_entityManager.getTransform(m_player).pos;
     const sf::Vector3f  normal  = normalAt(place.x, place.z);
-    const float slope = place.y > m_seaLevel ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
+    const float land  = place.y > m_seaLevel ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
+    const float slope = glm::mix(land, std::tan(subject.climb), subject.flying);
     const float left  = std::remainder(std::atan2(-heading.x, -heading.y) - m_lampYaw, 2.0f * glm::pi<float>());
     m_lampYaw   += left * (1.0f - std::exp(-LAMP_TURN * dt));
     m_lampSlope += (slope - m_lampSlope) * (1.0f - std::exp(-LAMP_TILT * dt));
@@ -1562,7 +1578,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_fencesPath;
         }
-        else if (str == "Walker" || str == "Buggy" || str == "Watercraft")
+        else if (str == "Walker" || str == "Buggy" || str == "Watercraft" || str == "Biplane")
         {
             VehiclePlacement placement;
             placement.kind = str;
@@ -2035,6 +2051,7 @@ bool Scene_IC_Camp::addVehicle(const std::string& kind, glm::vec2 place, glm::ve
     {
         const glm::vec3 spot(at.x, 0.0f, at.y);
         if (kind == "Watercraft") return std::make_unique<Watercraft>(Watercraft::Frame::of(*model), spot, heading, world);
+        if (kind == "Biplane") return std::make_unique<Biplane>(Biplane::Frame::of(*model), spot, heading, world);
         if (kind == "Buggy") return std::make_unique<Buggy>(Buggy::Frame::of(*model), spot, heading, world);
         return std::make_unique<Walker>(Walker::Frame::of(*model), spot, heading, world);
     };
@@ -2042,7 +2059,8 @@ bool Scene_IC_Camp::addVehicle(const std::string& kind, glm::vec2 place, glm::ve
     // Rings around the place it should go to, until there is room
     const Vehicle::Build build = make(place)->build();
     const glm::vec2 reach = build.reach;
-    const float     room  = std::max(reach.x, reach.y) + 0.4f; // Metres
+    constexpr float WINGS = 3.2f;
+    const float     room  = build.flies ? WINGS : std::max(reach.x, reach.y) + 0.4f; // Metres
     constexpr float FURTHEST = 60.0f, SPACING = 1.5f;
     constexpr float LEVEL = 0.95f, DRY = 0.6f;                 // Height of the normal, metres above the sea
     const auto isClear = [&](glm::vec2 at)
@@ -2101,6 +2119,8 @@ bool Scene_IC_Camp::useVehicle()
     if (!m_playsCharacter) return false;
     if (m_riding == Riding::Seated)
     {
+        const Vehicle& vehicle = *m_vehicles[m_ridden].vehicle;
+        if (vehicle.build().flies && isHighUp(vehicle)) return true; // Nobody gets out up here
         m_riding = Riding::Stopping;
         return true;
     }
@@ -2146,10 +2166,11 @@ glm::vec3 Scene_IC_Camp::spotBeside(const Vehicle& vehicle)
 
     glm::vec3 best(0.0f);
     float     least = std::numeric_limits<float>::max();
-    for (const glm::vec2 way : { left * reach.x, -left * reach.x, -ahead * reach.y, ahead * reach.y })
+    const float     door   = vehicle.build().door; // Behind its wings, and further away from its tail
+    for (const glm::vec2 way : { left * reach.x - ahead * door, -left * reach.x - ahead * door, -ahead * (reach.y + door), ahead * reach.y })
     {
         const glm::vec2 spot = glm::vec2(at.x, at.z) + way;
-        const float floating = vehicle.build().floats ? seaAt(spot.x, spot.y).height - radius : -1.0e9f; // Swims beside a boat
+        const float floating = vehicle.isAfloat() ? seaAt(spot.x, spot.y).height - radius : -1.0e9f; // Swims beside it
         const glm::vec3 centre(spot.x, std::max(heightAt(spot.x, spot.y), floating) + radius + 0.02f, spot.y);
         float trouble = std::abs(centre.y - radius - at.y); // Metres up or down, and far more for a prop
         m_collision.forEachPropContact(centre, radius, [&](const glm::vec3&, float depth, float) { trouble += 10.0f + depth; });
@@ -2166,8 +2187,9 @@ void Scene_IC_Camp::updateVehicles(float dt)
         Vehicle&       vehicle  = *parked.vehicle;
         const bool     isRidden = m_riding != Riding::No && i == m_ridden;
         const Vehicle::Build& build = vehicle.build();
-        if (!isRidden && parked.isSolid && !build.floats) continue;
-        if (!isRidden && build.floats)
+        const bool isAfloat = vehicle.isAfloat();
+        if (!isRidden && parked.isSolid && !isAfloat) continue;
+        if (!isRidden && isAfloat)
         {
             // Bobs up and down as long as someone could see it. Further away the land may not even be loaded
             constexpr float SEEN = 250.0f; // Metres
@@ -2204,7 +2226,7 @@ void Scene_IC_Camp::updateVehicles(float dt)
             wish.jump   = input.jump;
             wish.dive   = input.crouch;
             constexpr float GUNS_DOWN = -0.35f, GUNS_UP = 0.6f; // Radians
-            wish.aim    = std::clamp(m_lookingUp, GUNS_DOWN, GUNS_UP);
+            wish.aim    = build.flies ? m_lookingUp : std::clamp(m_lookingUp, GUNS_DOWN, GUNS_UP);
         }
 
         const Vehicle::World world{
@@ -2223,8 +2245,13 @@ void Scene_IC_Camp::updateVehicles(float dt)
         {
             const glm::vec2 before = vehicle.heading();
             vehicle.update(wish, world, dt);
-            if (build.shovesOrbs && (isRidden || !build.floats)) shoveOrbs(vehicle);
-            if (isRidden && !build.turnsToLook) lookFromVehicle(vehicle, Heading::angleTo(before, vehicle.heading()), dt);
+            if (build.shovesOrbs && (isRidden || !vehicle.isAfloat())) shoveOrbs(vehicle);
+            if (isRidden && build.flies)
+            {
+                m_lookingTo = Heading::rotated(m_lookingTo, vehicle.steered());
+                if (m_riding == Riding::Stopping && isHighUp(vehicle)) m_riding = Riding::Seated; // Rolled off a cliff
+            }
+            if (isRidden && (!build.turnsToLook || (build.flies && m_riding == Riding::Entering))) lookFromVehicle(vehicle, Heading::angleTo(before, vehicle.heading()), dt);
         }
         if (isRidden) hearEngine(vehicle);
         wetVehicle(vehicle, dt);
@@ -2244,6 +2271,13 @@ void Scene_IC_Camp::updateVehicles(float dt)
         }
     }
     if (m_riding != Riding::No && dt > 0.0f) carryRider(dt);
+}
+
+bool Scene_IC_Camp::isHighUp(const Vehicle& vehicle)
+{
+    constexpr float HIGH = 2.5f; // Metres
+    const glm::vec3 at = vehicle.position();
+    return vehicle.isInAir() && at.y > std::max(heightAt(at.x, at.z), m_seaLevel) + HIGH;
 }
 
 void Scene_IC_Camp::lookFromVehicle(const Vehicle& vehicle, float turned, float dt)
@@ -2440,6 +2474,14 @@ void Scene_IC_Camp::updateCockpitCamera(float dt)
         const glm::quat leaning = glm::slerp(glm::quat(1.0f, 0.0f, 0.0f, 0.0f), body * glm::inverse(upright), LEANING);
         m_cockpitEye  = vehicle.onBody(vehicle.build().eyes) - glm::vec3(0.0f, vehicle.sway() * (1.0f - FELT), 0.0f);
         m_cockpitView = leaning * Heading::facing(m_lookingTo) * glm::angleAxis(m_lookingUp, glm::vec3(1.0f, 0.0f, 0.0f));
+        if (vehicle.build().flies)
+        {
+            // The horizon tilts with the wings, also upside down. The view leads the nose
+            const glm::vec3 nose    = body * glm::vec3(0.0f, 0.0f, -1.0f), up = body * glm::vec3(0.0f, 1.0f, 0.0f);
+            const glm::vec3 right   = glm::normalize(glm::cross(nose, glm::vec3(0.0f, 1.0f, 0.0f)));
+            const float     rolled  = std::atan2(glm::dot(up, right), glm::dot(up, glm::cross(right, nose)));
+            m_cockpitView = glm::angleAxis(rolled, nose) * Heading::facing(m_lookingTo) * glm::angleAxis(m_lookingUp, glm::vec3(1.0f, 0.0f, 0.0f));
+        }
     }
 
     const float     in       = glm::smoothstep(0.0f, 1.0f, m_inCockpit);

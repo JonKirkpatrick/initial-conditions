@@ -8,5 +8,6 @@ Character choose
 Walker 7 -4 150
 Buggy -7 -5 200
 Watercraft -12 -18 225
+Biplane 22 16 90
 DateTimePlace 2026 8 4 7.25
 CloudCover 0.4

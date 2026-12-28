@@ -84,7 +84,10 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
     constexpr float RESPONSE = 7.0f;                     // Per second, to the player
     const float before = m_tilt;
     glide(m_tilt, m_tiltPace, m_tiltGoal, RESPONSE, dt);
-    float pitch = glm::mix(wanted.pitch, std::max(wanted.pitch, LEVEL), subject.under) + m_tilt + slope * (slope < 0.0f ? DOWNHILL : UPHILL);
+    constexpr float ALONG = 0.8f, UPWARDS = 0.75f; // Share of the climb, radians it may look up at a climbing aeroplane
+    const float steepness = glm::mix(slope * (slope < 0.0f ? DOWNHILL : UPHILL), subject.climb * ALONG, subject.flying);
+    const float highest   = glm::mix(HIGHEST, UPWARDS, subject.flying);
+    float pitch = glm::mix(wanted.pitch, std::max(wanted.pitch, LEVEL), subject.under) + m_tilt + steepness;
 
     // Rises over any land in between, instead of moving in. Looks a little further, to be in time
     constexpr float MARGIN = 0.6f, FURTHER = 1.4f, STRIDE = 0.5f; // Metres, share of the distance, metres
@@ -93,7 +96,7 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
         const glm::vec2 point = here - ahead() * along;
         pitch = std::min(pitch, -std::atan2(world.floor(point.x, point.y) + MARGIN - m_focus.y, along));
     }
-    pitch = glm::clamp(pitch, LOWEST, HIGHEST);
+    pitch = glm::clamp(pitch, LOWEST, highest);
     // What the player asks for comes through at once, except below what the land allows. The rest takes its time
     const float asked = m_tilt - before;
     if (asked < 0.0f || m_pitch < pitch) m_pitch = asked < 0.0f ? std::max(m_pitch + asked, LOWEST) : std::min(m_pitch + asked, pitch);
@@ -113,9 +116,9 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
         m_above  = m_focus.y - ground;
         m_starts = false;
     }
-    const float height   = subject.supported ? above : glm::clamp(m_above, above - OFF_THE_GROUND, above + BELOW);
+    const float height   = subject.supported || subject.flying > 0.5f ? above : glm::clamp(m_above, above - OFF_THE_GROUND, above + BELOW);
     m_ground  += (ground - m_ground) * ease(12.0f, dt);
-    m_above   += (height - m_above) * ease(7.0f, dt);
+    m_above   += (height - m_above) * ease(glm::mix(7.0f, 12.0f, subject.flying), dt); // In the air the land must cancel out
     m_focus.x += (head.x - m_focus.x) * ease(12.0f, dt);
     m_focus.z += (head.z - m_focus.z) * ease(12.0f, dt);
     m_focus.y  = m_ground + m_above;

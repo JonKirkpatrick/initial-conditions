@@ -51,7 +51,7 @@ public:
         /// Moves a circle of radius() over the ground from one place towards another, and returns where it gets to.
         std::function<glm::vec2(glm::vec2 from, glm::vec2 to, float dt, glm::vec3& velocity)> slide;
         float seaLevel = -1.0e9f;
-        std::function<Sea(float x, float z)> sea; ///< With its waves. Only boats need it.
+        std::function<Sea(float x, float z)> sea; ///< With its waves. Only what can float needs it.
     };
 
     /// A foot that came down.
@@ -80,6 +80,8 @@ public:
         bool      turnsToLook;      ///< Goes where the driver looks. Otherwise it is steered, and they can look around.
         bool      shovesOrbs;       ///< Too fast to be stopped by them.
         bool      floats = false;   ///< A boat, with a cabin that keeps the sea out. It never quite lies still.
+        bool      flies  = false;   ///< Climbs and dives to where the driver looks.
+        float     door   = 0.0f;    ///< Metres behind its middle where one gets out to the side.
     };
 
     /// How its engine sounds.
@@ -110,6 +112,11 @@ public:
 
     /// 0 if whoever gets in or out would hit a closed canopy, 1 if nothing is in the way.
     virtual float opening() const { return 1.0f; }
+
+    virtual bool  isAfloat() const { return m_build.floats; }
+
+    /// Radians to the right that the keys turned it during the last update(), for what is steered by looking as well.
+    virtual float steered() const { return 0.0f; }
 
     virtual float depth() const { return 0.0f; } ///< Metres that a boat is below the surface.
     virtual float sway()  const { return 0.0f; } ///< Metres it is above its usual height for a moment.
