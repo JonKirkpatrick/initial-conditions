@@ -45,6 +45,7 @@ Model       RuralCorner     models/rural_corner.glb
 Model       RuralEnd        models/rural_end.glb
 Model       RuralGateFrame  models/rural_gate_frame.glb
 Model       RuralGate       models/rural_gate.glb
+Model       Walker              models/walker.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
