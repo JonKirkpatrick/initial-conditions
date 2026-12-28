@@ -53,14 +53,14 @@ int main(int, char** arguments)
             ck("sticks stay sticks", onPad(InputAction::MoveLeft) == Input());
             b.bind(InputAction::Interact, Device::Desk, sf::Mouse::Button::Right);
             b.clear(InputAction::ToggleHeadlight, Device::Pad);
-            b.feel = {1.7f, .5f, true, false};
+            b.feel = {1.7f, .5f, true, false, false};
             b.save();
 
             Bindings other;
             other.load(path);
             bool same = true;
             for (std::size_t i = 0; i < b.controls().size(); i++) same = same && b.controls()[i].desk == other.controls()[i].desk && b.controls()[i].pad == other.controls()[i].pad;
-            ck("comes back as it was saved", same && other.feel.mouse == 1.7f && other.feel.stick == .5f && other.feel.flipsLook && !other.feel.flipsFlying);
+            ck("comes back as it was saved", same && other.feel.mouse == 1.7f && other.feel.stick == .5f && other.feel.flipsLook && !other.feel.flipsFlying && !other.feel.leftTurns);
 
             const auto broken = [&](const char* text)
             {

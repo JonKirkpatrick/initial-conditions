@@ -64,7 +64,7 @@ A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, 
 
 ## Controls
 
-These are the controls the game comes with. To change them, open `Options` in the main menu, or press P (View on a controller) while playing, which pauses the game. The Controls tab also sets how quickly the mouse and the right stick turn, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
+These are the controls the game comes with. To change them, open `Options` in the main menu, or press P (View on a controller) while playing, which pauses the game. The Controls tab also sets how quickly the mouse and the stick turn, which stick turns, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
 
 Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
 
@@ -148,8 +148,8 @@ An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be s
 
 | Control | As a character or on foot | In a vehicle |
 | --- | --- | --- |
-| Left stick | Move. A gentle push goes slower | Steer. The walker goes where it points, and the biplane rolls |
-| Right stick | Turn, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there, and the biplane flies there |
+| Left stick | Ahead and back, and turn. A gentle push goes slower | Steer. The walker goes where it points, and the biplane rolls |
+| Right stick | Step to the sides, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there, and the biplane flies there |
 | Right trigger, or RB | Roll, run or swim faster | Throttle. The walker runs |
 | Left trigger, or LB | | Brake, and then reverse. In the biplane, less throttle |
 | A | Jump | Jump, handbrake or leap |
@@ -160,6 +160,8 @@ An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be s
 | Cross right | Toggle headlight | The same |
 | View | Pause, and open the options | The same |
 | Menu | To the menu, and from there back to the game | The same |
+
+`Left stick turns` in the options swaps turning and stepping to the sides. It is only about being without a vehicle.
 
 In the menu and while choosing a character, the left stick or the cross moves, and A picks.
 

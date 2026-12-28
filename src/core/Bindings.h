@@ -48,6 +48,7 @@ public:
         float stick = 1.0f;        ///< Likewise.
         bool  flipsLook  = false;  ///< Up and down the other way round.
         bool  flipsFlying = false; ///< The same in the biplane.
+        bool  leftTurns   = true;  ///< Without a vehicle the left stick turns and the right one steps aside, instead of the other way round.
     };
     static constexpr float SLOWEST = 0.2f, FASTEST = 3.0f;
 

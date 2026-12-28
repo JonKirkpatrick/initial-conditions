@@ -221,6 +221,15 @@ void Scene_IC_Camp::sPad(const PadState& pad)
     const float push = pad.right.length();
     input.stick  = { pad.left.x, -pad.left.y };
     input.look   = { pad.right.x * push * TURNING, pad.right.y * push * TILTING };
+    if (m_riding == Riding::No && m_game.bindings().feel.leftTurns)
+    {
+        // Every direction by itself, so that going ahead does not make it turn faster.
+        // Turning while going ahead does not slow it down either: a corner of the stick is all the way ahead
+        const float most  = std::max(std::abs(pad.left.x), std::abs(pad.left.y));
+        const float ahead = most > 0.0f ? -pad.left.y * pad.left.length() / most : 0.0f;
+        input.stick = { pad.right.x, ahead };
+        input.look  = { pad.left.x * std::abs(pad.left.x) * TURNING, pad.right.y * std::abs(pad.right.y) * TILTING };
+    }
     const float gas = m_game.bindings().pulled(InputAction::Sprint, pad);
     input.pedals = gas - m_game.bindings().pulled(InputAction::Brake, pad);
     input.hurry  = gas > HURRYING;
@@ -1021,7 +1030,8 @@ void Scene_IC_Camp::steerCharacter(float dt)
     // Pushing the mouse away sinks the camera, and pulling it back raises it.
     // Hands wander up and down while they turn, so only what goes clearly up or down counts
     constexpr float TILTING = 0.001f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
-    const float clear = std::max(std::abs(looked.y) - WANDER * std::abs(looked.x), 0.0f);
+    const bool  twoHands = m_riding == Riding::No && m_game.bindings().feel.leftTurns && input.look != sf::Vector2f(); // One turns, the other tilts
+    const float clear = std::max(std::abs(looked.y) - (twoHands ? 0.0f : WANDER * std::abs(looked.x)), 0.0f);
     if (!seesCockpit && !flies) m_followCamera.tilt(-std::copysign(clear, looked.y) * TILTING);
     input.mouseDelta = { 0.0f, 0.0f };
 

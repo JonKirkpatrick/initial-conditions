@@ -97,11 +97,34 @@ int main(int, char** arguments)
             ck("the trigger rolls", hopped && rolls && rolled > full);
 
             glm::vec2 before = heading();
-            const auto turn = [&](float x) { pad.right = {x, 0}; g.wait(.4f); pad.right = {}; g.run(2); const float a = Heading::angleTo(before, heading()); before = heading(); return a; };
+            const auto turn = [&](float x) { pad.left = {x, 0}; g.wait(.4f); pad.left = {}; g.run(2); const float a = Heading::angleTo(before, heading()); before = heading(); return a; };
             const float quick = turn(1), slow = turn(-.5f);
             printf("  turns %.2f and %.2f\n", quick, slow);
-            ck("the right stick turns to the right", quick > .8f && quick < 1.5f);
+            ck("the left stick turns to the right", quick > .8f && quick < 1.5f);
             ck("and half of it turns gently the other way", slow < -.1f && slow > -.45f);
+            const auto sideways = [&](PadState with)
+            {
+                const glm::vec2 ahead = heading(), right(-ahead.y, ahead.x), from = flat(self().position);
+                pad = with, g.wait(1), pad = {};
+                const glm::vec2 way = flat(self().position) - from;
+                const float turned = Heading::angleTo(ahead, heading());
+                g.wait(.8f);
+                before = heading();
+                return glm::vec2(glm::dot(way, right), turned);
+            };
+            PadState push, corner;
+            push.right = {1, 0}, corner.left = {.7071f, -.7071f};
+            const auto stepped = sideways(push);
+            ck("the right stick hops to the side without turning", stepped.x > 2 && std::abs(stepped.y) < .05f);
+            pad = corner, g.run(3);
+            ck("in a corner it goes all the way ahead, and turns", in.stick.y > .99f && in.stick.x == 0 && in.look.x > 1);
+            pad = {}, g.wait(.8f);
+            g.m_bindings.feel.leftTurns = false;
+            const auto swapped = sideways(push);
+            push.left = {1, 0}, push.right = {};
+            const auto other = sideways(push);
+            ck("or the other way round, as chosen", swapped.y > 1.5f && other.x > 2 && std::abs(other.y) < .05f);
+            g.m_bindings.feel.leftTurns = true;
             const float tilt = c->m_followCamera.m_tiltGoal;
             pad.right = {0, -1}, g.wait(.2f), pad.right = {};
             ck("up sinks the camera", c->m_followCamera.m_tiltGoal > tilt);
@@ -127,7 +150,7 @@ int main(int, char** arguments)
             const auto ahead = [&] { const glm::vec3 a = player.orientation() * glm::vec3(0, 0, -1); return glm::normalize(glm::vec2(a.x, a.z)); };
             const auto walk = [&](sf::Vector2f stick, float gas)
             {
-                pad.left = stick, pad.gas = gas;
+                pad.left = {0, stick.y}, pad.right = {stick.x, 0}, pad.gas = gas;
                 g.run(5);
                 const glm::vec2 from = flat(player.pos);
                 sf::Clock k;

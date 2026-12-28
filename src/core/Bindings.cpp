@@ -67,8 +67,8 @@ void Bindings::reset()
     m_controls = {
         { InputAction::MoveForward,     "Forward",              "Throttle in the buggy, the watercraft and the biplane.", Key::W, {}, "Left stick" },
         { InputAction::MoveBackward,    "Back",                 "In vehicles, brake and then reverse. In the biplane, less throttle.", Key::S, {}, "Left stick" },
-        { InputAction::MoveLeft,        "Left",                 "Steers the buggy and the watercraft, and rolls the biplane.", Key::A, {}, "Left stick" },
-        { InputAction::MoveRight,       "Right",                "Steers the buggy and the watercraft, and rolls the biplane.", Key::D, {}, "Left stick" },
+        { InputAction::MoveLeft,        "Left",                 "In vehicles it steers, and rolls the biplane. There it is always the left stick.", Key::A, {}, "Left stick" },
+        { InputAction::MoveRight,       "Right",                "In vehicles it steers, and rolls the biplane. There it is always the left stick.", Key::D, {}, "Left stick" },
         { InputAction::Jump,            "Jump",                 "Also the handbrake of the buggy, and the leap of the watercraft.", Key::Space, PadButton::A },
         { InputAction::Sprint,          "Roll or run",          "On the controller, also the throttle of vehicles.", Key::LShift, PadButton::RightTrigger },
         { InputAction::Brake,           "Brake",                "Brakes a vehicle and then reverses. In the biplane, less throttle.", {}, PadButton::LeftTrigger },
@@ -165,7 +165,7 @@ void Bindings::load(const std::string& path)
 
         const nlohmann::json& feels = saved.at("feel");
         const auto speed = [&](const char* name) { return std::clamp(feels.value(name, 1.0f), SLOWEST, FASTEST); };
-        loaded.feel = { speed("mouse"), speed("stick"), feels.value("flipsLook", false), feels.value("flipsFlying", false) };
+        loaded.feel = { speed("mouse"), speed("stick"), feels.value("flipsLook", false), feels.value("flipsFlying", false), feels.value("leftTurns", true) };
 
         m_controls = loaded.m_controls;
         feel       = loaded.feel;
@@ -182,7 +182,7 @@ void Bindings::save() const
     nlohmann::json saved;
     for (const Control& control : m_controls)
         saved["controls"][std::string(control.action)] = { { "desk", toJson(control.desk) }, { "pad", toJson(control.pad) } };
-    saved["feel"] = { { "mouse", feel.mouse }, { "stick", feel.stick }, { "flipsLook", feel.flipsLook }, { "flipsFlying", feel.flipsFlying } };
+    saved["feel"] = { { "mouse", feel.mouse }, { "stick", feel.stick }, { "flipsLook", feel.flipsLook }, { "flipsFlying", feel.flipsFlying }, { "leftTurns", feel.leftTurns } };
 
     // Never half a file, whatever happens meanwhile
     const std::string fresh = m_path + ".new";

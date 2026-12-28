@@ -13,7 +13,7 @@ namespace {
 constexpr std::array<const char*, 1> TABS{ "Controls" };
 
 // In units of a screen 1080 high
-constexpr float WIDTH = 1240.0f, HEIGHT = 1040.0f, MARGIN = 40.0f, FIRST_ROW = 132.0f, LINE = 33.0f;
+constexpr float WIDTH = 1240.0f, HEIGHT = 1040.0f, MARGIN = 40.0f, FIRST_ROW = 132.0f, LINE = 32.0f;
 constexpr float COLUMN = 340.0f, COLUMNS_AT = 520.0f, TAB = 220.0f, TABS_AT = 330.0f;
 
 } // namespace
@@ -36,7 +36,8 @@ void OptionsMenu::rebuild()
         Bindings::Feel& feel = m_bindings.feel;
         m_rows.push_back({ "Feel", "" });
         m_rows.push_back({ .label = "Mouse speed", .help = "How far the view turns with the mouse.", .amount = &feel.mouse });
-        m_rows.push_back({ .label = "Right stick speed", .help = "How quickly the view turns with the controller.", .amount = &feel.stick });
+        m_rows.push_back({ .label = "Stick speed", .help = "How quickly the view turns with the controller.", .amount = &feel.stick });
+        m_rows.push_back({ .label = "Left stick turns", .help = "Without a vehicle. The right stick then steps to the sides. With \"No\" they swap.", .toggle = &feel.leftTurns });
         m_rows.push_back({ .label = "Reverse up and down", .help = "For looking around, and for the camera behind you.", .toggle = &feel.flipsLook });
         m_rows.push_back({ .label = "Reverse it for flying", .help = "Pull back to climb in the biplane.", .toggle = &feel.flipsFlying });
         m_rows.push_back({ .label = "Reset to defaults", .help = "All controls and all of the above.", .pick = [this]
@@ -240,7 +241,7 @@ void OptionsMenu::pick()
     else if (row.toggle != nullptr) change(1);
     else if (!row.action.empty())
     {
-        if (isFixed(row, m_column)) m_notice = "The left stick always does this";
+        if (isFixed(row, m_column)) m_notice = "A stick always does this";
         else                        m_captures = true;
     }
 }
@@ -366,6 +367,8 @@ void OptionsMenu::draw(Renderer2D& renderer, sf::Vector2u size)
 
     const auto nameIn = [&](const Bindings::Control& control, int column)
     {
+        const bool isAside = control.action == InputAction::MoveLeft || control.action == InputAction::MoveRight;
+        if (column == 1 && isAside && m_bindings.feel.leftTurns) return std::string("Right stick");
         return column == 1 && !control.fixedPad.empty() ? std::string(control.fixedPad) : nameOf(column == 0 ? control.desk : control.pad);
     };
     for (std::size_t i = 0; i < m_rows.size(); ++i)
