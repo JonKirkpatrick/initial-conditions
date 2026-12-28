@@ -193,16 +193,18 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
 
     MeshBuilder builder;
     std::vector<ModelCollider> colliders;
+    std::vector<ModelNode>     nodes;
     const char* error = nullptr;
 
     const std::function<void(const cgltf_node&)> visit = [&](const cgltf_node& node)
     {
+        glm::mat4 toModel(1.0f);
+        cgltf_node_transform_world(&node, glm::value_ptr(toModel));
+        const bool collider   = isCollider(node);
+        const auto firstIndex = static_cast<GLsizei>(builder.indices.size());
+
         if (node.mesh != nullptr)
         {
-            glm::mat4 toModel(1.0f);
-            cgltf_node_transform_world(&node, glm::value_ptr(toModel));
-
-            const bool collider = isCollider(node);
             MeshBuilder shape;
 
             for (std::size_t i = 0; i < node.mesh->primitives_count && error == nullptr; ++i)
@@ -240,6 +242,11 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
                 else std::cerr << path << ": ignored collision shape " << node.name
                                << ", which has no width seen from above" << std::endl;
             }
+        }
+        if (!collider)
+        {
+            nodes.push_back({ node.name != nullptr ? node.name : "", glm::vec3(toModel[3]), firstIndex,
+                              static_cast<GLsizei>(builder.indices.size()) - firstIndex });
         }
         for (std::size_t i = 0; i < node.children_count && error == nullptr; ++i) visit(*node.children[i]);
     };
@@ -286,10 +293,58 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     m_indexCount = static_cast<GLsizei>(visibleIndices);
     m_colliderIndexCount = static_cast<GLsizei>(builder.indices.size() - visibleIndices);
     m_colliders = std::move(colliders);
+    m_nodes     = std::move(nodes);
 
     std::cout << "Loaded model: " << path << " (" << visibleIndices / 3 << " triangles, "
               << m_colliders.size() << " collision shapes)" << std::endl;
     return true;
+}
+
+/// Sets up the vertices of a model for the vertex array that is bound.
+static void readVerticesOf(const Model& model)
+{
+    // Locations must match the Mesh and MeshShadow targets in shader_locations.json
+    const auto at = [](std::size_t offset) { return reinterpret_cast<const void*>(offset); };
+
+    glBindBuffer(GL_ARRAY_BUFFER, model.vertexBuffer());
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ModelVertex), at(offsetof(ModelVertex, position)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(ModelVertex), at(offsetof(ModelVertex, normal)));
+    glVertexAttribIPointer(2, 1, GL_UNSIGNED_INT, sizeof(ModelVertex), at(offsetof(ModelVertex, material)));
+    for (GLuint location = 0; location <= 2; ++location) glEnableVertexAttribArray(location);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, model.indexBuffer());
+}
+
+ModelParts::ModelParts(const Model& model)
+    : m_model(model)
+{
+    glGenVertexArrays(1, &m_vao);
+    glBindVertexArray(m_vao);
+    readVerticesOf(model);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+ModelParts::~ModelParts()
+{
+    glDeleteVertexArrays(1, &m_vao);
+}
+
+void ModelParts::draw(const std::vector<ModelInstance>& places) const
+{
+    glBindVertexArray(m_vao);
+    for (std::size_t i = 0; i < std::min(places.size(), m_model.nodes().size()); ++i)
+    {
+        const ModelNode& node = m_model.nodes()[i];
+        if (node.indexCount == 0) continue;
+
+        // The same for every vertex, as this vertex array has no buffer for them
+        glVertexAttrib4fv(3, glm::value_ptr(places[i].positionAndScale));
+        glVertexAttrib4fv(4, glm::value_ptr(places[i].rotation));
+        glVertexAttrib4fv(5, glm::value_ptr(places[i].stretchAndRise));
+        glDrawElements(GL_TRIANGLES, node.indexCount, GL_UNSIGNED_INT,
+                       reinterpret_cast<const void*>(static_cast<std::size_t>(node.firstIndex) * sizeof(std::uint32_t)));
+    }
+    glBindVertexArray(0);
 }
 
 ModelBatch::ModelBatch(const Model& model)
@@ -299,15 +354,9 @@ ModelBatch::ModelBatch(const Model& model)
     glGenVertexArrays(1, &m_vao);
     glGenBuffers(1, &m_instanceBuffer);
     glBindVertexArray(m_vao);
+    readVerticesOf(model);
 
-    // Locations must match the Mesh and MeshShadow targets in shader_locations.json
     const auto at = [](std::size_t offset) { return reinterpret_cast<const void*>(offset); };
-
-    glBindBuffer(GL_ARRAY_BUFFER, model.vertexBuffer());
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ModelVertex), at(offsetof(ModelVertex, position)));
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(ModelVertex), at(offsetof(ModelVertex, normal)));
-    glVertexAttribIPointer(2, 1, GL_UNSIGNED_INT, sizeof(ModelVertex), at(offsetof(ModelVertex, material)));
-
     glBindBuffer(GL_ARRAY_BUFFER, m_instanceBuffer);
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, positionAndScale)));
     glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, rotation)));
@@ -316,8 +365,7 @@ ModelBatch::ModelBatch(const Model& model)
     glVertexAttribDivisor(4, 1);
     glVertexAttribDivisor(5, 1);
 
-    for (GLuint location = 0; location <= 5; ++location) glEnableVertexAttribArray(location);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, model.indexBuffer());
+    for (GLuint location = 3; location <= 5; ++location) glEnableVertexAttribArray(location);
 
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);

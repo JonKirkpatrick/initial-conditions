@@ -31,6 +31,7 @@
 #include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
+#include "environment/Walker.h"
 #include "environment/Weather.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
@@ -395,6 +396,44 @@ protected:
     float            m_lampSlope = 0.0f;          ///< Metres it rises per metre, to follow the ground.
 
     // =========================================================================
+    // Vehicles
+    // =========================================================================
+
+    /** @brief One walker in the world. */
+    struct ParkedWalker
+    {
+        Walker                     walker;
+        std::vector<std::uint32_t> shapes; ///< In m_collision, one per collider of its model.
+        bool                       isSolid = false; ///< Those are where it stands. While it moves they are out of the way.
+        std::vector<ModelInstance> places; ///< Of every object of the model, for drawing.
+    };
+
+    /** @brief Where a level wants a walker, until the land there has loaded. */
+    struct WalkerPlacement
+    {
+        glm::vec2 offset; ///< Metres east and south of the start.
+        float     yaw;    ///< Degrees, counter-clockwise from north.
+    };
+
+    /** @brief How far the character is with getting in or out. */
+    enum class Riding { No, Entering, Seated, Stopping, Leaving };
+
+    std::vector<WalkerPlacement> m_waitingWalkers;
+    std::vector<ParkedWalker>    m_walkers;
+    std::unique_ptr<ModelParts>  m_walkerParts;       ///< Draws them.
+    int       m_ridden        = -1;                   ///< In m_walkers, unless m_riding is No.
+    Riding    m_riding        = Riding::No;
+    float     m_hopped        = 0.0f;                 ///< Share of the hop into or out of the seat.
+    glm::vec3 m_hopEnd{ 0.0f };                       ///< Where the character hops from, or to when it leaves.
+    glm::quat m_hopFacing{ 1.0f, 0.0f, 0.0f, 0.0f };  ///< How it faced there.
+    glm::vec2 m_lookingTo{ 0.0f, -1.0f };             ///< World X and Z the driver looks in. The walker turns there.
+    float     m_lookingUp     = 0.0f;                 ///< Radians.
+    bool      m_fromCockpit   = true;                 ///< See through the driver's eyes, rather than from behind.
+    glm::vec3 m_cockpitEye{ 0.0f };                   ///< Where the camera is in there.
+    glm::quat m_cockpitView{ 1.0f, 0.0f, 0.0f, 0.0f };
+    float     m_inCockpit     = 0.0f;                 ///< 0 = the camera is outside, 1 = in the cockpit.
+
+    // =========================================================================
     // Player and Camera Feel
     // =========================================================================
 
@@ -528,8 +567,35 @@ protected:
      */
     float gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const;
 
-    /// Opens or closes the gate the player is looking at, if one is within reach.
-    void useGate();
+    /// Opens or closes the gate the player is looking at. Returns `false` if none is within reach.
+    bool useGate();
+
+    /// Gets in or out of a walker. Returns `false` if there is nothing to get into.
+    bool useWalker();
+
+    /// Stands a walker on clear, dry ground as near as possible to a place. Returns `false` if there is none.
+    bool addWalker(glm::vec2 place, glm::vec2 heading);
+
+    /// Adds the walkers of the level once the land has loaded.
+    void placeWaitingWalkers();
+
+    /// Lets the walkers walk, and carries whoever rides one.
+    void updateWalkers(float dt);
+
+    /// Moves the character along with its walker, or through the air on its way in or out.
+    void carryRider(float dt);
+
+    /// A clear spot beside the ridden walker, as the centre of the character standing there.
+    glm::vec3 spotBeside(const Walker& walker);
+
+    /// Moves the camera into the cockpit, or back out. Call after updateFollowCamera().
+    void updateCockpitCamera(float dt);
+
+    /// Whether an orb sits in a walker, or is on its way in or out.
+    bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_character; }
+
+    /// Draws every walker with the current program.
+    void drawWalkers() const;
 
     /// Swings the gates that are on their way. One waits while something blocks it.
     void updateGates(float dt);

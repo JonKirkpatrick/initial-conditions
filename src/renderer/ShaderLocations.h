@@ -343,6 +343,7 @@ namespace OrbCreature {
 
 namespace OrbFancy {
     UNIFORM_LOCATION(OrbFancy, Textures);
+    UNIFORM_LOCATION(OrbFancy, Hidden);
 }
 
 namespace Lighting {

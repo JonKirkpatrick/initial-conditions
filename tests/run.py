@@ -34,7 +34,9 @@ RULES = {
     "OrbFlight": [[MOVEMENT]],
     "WeatherRules": [[]],
     "CharacterMoves": [[]],
+    "WalkerGait": [[]],
 }
+TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "OrbMoods": [[]],
@@ -56,6 +58,7 @@ ENGINE = {
     "Character": [[]],
     "CameraHills": [[]],
     "ChooseCharacter": [[]],
+    "WalkerRide": [[]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
 
@@ -147,7 +150,7 @@ def main():
     jobs = []
     for name in rules:
         source = [f"tests/rules/{name}.cpp"]
-        source.append("src/environment/" + ("Weather.cpp" if name == "WeatherRules" else "OrbPhysics.cpp"))
+        source.append("src/environment/" + TESTED.get(name, "OrbPhysics.cpp"))
         jobs.append([*CXX, "-O2", *flags, *source, *LDFLAGS, "-o", OUT / name])
         if name in SANITIZED:
             jobs.append([*CXX, "-O1", *flags, "-fsanitize=address,undefined", *source, *LDFLAGS, "-o",

@@ -139,6 +139,7 @@ void Scene_IC_Camp::update()
     sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
     m_terrainStreamer->update({playerPos.x, playerPos.z});
     placeWaitingProps();
+    placeWaitingWalkers();
     
     m_entityManager.sUpdateTransformVectors();
     updateCamera(dt);
@@ -208,11 +209,13 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::Crouch)       { input.crouch   = true; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = true; }
         else if (action.name() == InputAction::Interact) {
-            if (!input.interact) useGate(); // Holding the key down may repeat it
+            // Holding the key down may repeat it. A driver opens gates from the seat
+            if (!input.interact) m_riding == Riding::No ? useWalker() || useGate() : useGate() || useWalker();
             input.interact = true;
         }
         else if (action.name() == InputAction::SwitchView) {
-            if (m_playsCharacter) leaveCharacter();
+            if (m_riding != Riding::No) m_fromCockpit = !m_fromCockpit;
+            else if (m_playsCharacter) leaveCharacter();
             else                  becomeCharacter(m_characterKind);
         }
         else if (action.name() == InputAction::MouseWheelScroll) { m_followCamera.zoom(action.scrollDelta()); }
@@ -608,6 +611,7 @@ void Scene_IC_Camp::sMovement(float dt)
 
             const float dx = t.pos.x - playerPos.x, dz = t.pos.z - playerPos.z;
             const float distanceSquared = dx * dx + dz * dz;
+            if (isRider(orb)) continue; // Goes where the walker goes
             const bool  joins = shape.body < 0 && distanceSquared < ORB_PHYSICS_RANGE * ORB_PHYSICS_RANGE
                 // Without its terrain, an orb would fall to height 0
                 && m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ t.pos.x, t.pos.z }, originTile));
@@ -638,14 +642,16 @@ void Scene_IC_Camp::sMovement(float dt)
 
     updateGates(dt);
     updateOrbPhysics(dt);
-    if (m_playsCharacter) followCharacter();
+    if (m_playsCharacter && m_riding == Riding::No) followCharacter();
     updateSplashes(dt);
     updateOrbEyes(dt);
 
     for (const bool fancy : { false, true })
     {
-        for (const SoAEntityHandle orb : nearby[fancy]) addOrbCollider(orb, fancy);
+        for (const SoAEntityHandle orb : nearby[fancy])
+            if (!isRider(orb)) addOrbCollider(orb, fancy);
     }
+    updateWalkers(dt);
 
     // 3. PARALLEL: Physics Entities (SoA / CPhysics)
     m_entityManager.forEachPhysics([this, dt](SoAEntityHandle e, CPhysics& p) {
@@ -768,7 +774,7 @@ void Scene_IC_Camp::playAs(SoAEntityHandle character, int kind)
 
 void Scene_IC_Camp::leaveCharacter()
 {
-    if (!m_playsCharacter) return;
+    if (!m_playsCharacter || m_riding != Riding::No) return;
 
     auto& player = m_entityManager.getTransform(m_player);
     player.pos.y = std::max(player.pos.y, heightAt(player.pos.x, player.pos.z));
@@ -913,12 +919,20 @@ void Scene_IC_Camp::steerCharacter(float dt)
     auto& input = m_entityManager.getInput(m_player);
     constexpr float SENSITIVITY = 0.002f; // Radians per pixel, as on foot
     const float turn = input.mouseDelta.x * SENSITIVITY; // Clockwise
+    const bool  seesCockpit = m_riding != Riding::No && m_fromCockpit;
+    if (m_riding != Riding::No)
+    {
+        constexpr float HIGHEST = 0.9f, LOWEST = -0.8f; // Radians
+        m_lookingTo = Heading::rotated(m_lookingTo, turn);
+        if (seesCockpit) m_lookingUp = std::clamp(m_lookingUp - input.mouseDelta.y * SENSITIVITY, LOWEST, HIGHEST);
+        else             m_lookingUp *= std::exp(-4.0f * dt); // Nobody aims from behind
+    }
 
     // Pushing the mouse away sinks the camera, and pulling it back raises it.
     // Hands wander up and down while they turn, so only what goes clearly up or down counts
     constexpr float TILTING = 0.001f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
     const float clear = std::max(std::abs(input.mouseDelta.y) - WANDER * std::abs(input.mouseDelta.x), 0.0f);
-    m_followCamera.tilt(-std::copysign(clear, input.mouseDelta.y) * TILTING);
+    if (!seesCockpit) m_followCamera.tilt(-std::copysign(clear, input.mouseDelta.y) * TILTING);
     input.mouseDelta = { 0.0f, 0.0f };
 
     const int index = m_entityManager.getOrb(m_character).body;
@@ -953,6 +967,15 @@ void Scene_IC_Camp::followCharacter()
     const auto& orb  = m_entityManager.getOrb(m_character);
     const auto& body = m_entityManager.getTransform(m_character);
     auto&       t    = m_entityManager.getTransform(m_player);
+    if (m_riding != Riding::No)
+    {
+        const Walker& walker = m_walkers[m_ridden].walker;
+        const glm::vec3 &at = walker.position(), &velocity = walker.velocity();
+        t.pos      = { at.x, at.y, at.z };
+        t.velocity = { velocity.x, velocity.y, velocity.z };
+        t.setOrientation(Heading::facing(m_characterControl.heading()));
+        return;
+    }
     t.pos = body.pos - sf::Vector3f(0.0f, orb.radius, 0.0f);
     if (orb.body >= 0)
     {
@@ -974,6 +997,15 @@ FollowCamera::Subject Scene_IC_Camp::characterSubject()
         const OrbBody& body = m_orbPhysics.bodies()[index];
         subject.velocity  = body.velocity;
         subject.supported = body.supported || m_characterControl.isSwimming();
+    }
+    if (m_riding != Riding::No)
+    {
+        // Without the bouncing of the walk
+        const Walker& walker = m_walkers[m_ridden].walker;
+        if (m_riding == Riding::Seated || m_riding == Riding::Stopping)
+            subject.position = glm::dvec3(walker.position()) + glm::dvec3(0.0, walker.frame().seat.y + m_entityManager.getOrb(m_character).radius, 0.0);
+        subject.velocity  = walker.velocity();
+        subject.supported = !walker.isInAir();
     }
     return subject;
 }
@@ -1033,6 +1065,12 @@ OrbPhysics::Player Scene_IC_Camp::playerAmongOrbs()
         .radius  = stance.colliderRadius,
         .height  = stance.isCrouching ? stance.crouchHeight : stance.standingHeight,
         .walking = { t.velocity.x, t.velocity.z } };
+    if (m_riding != Riding::No)
+    {
+        player.radius = Walker::RADIUS;
+        player.height = Walker::HEIGHT;
+        return player;
+    }
     if (m_playsCharacter || m_select)
     {
         constexpr double FAR_BELOW = 10000.0; // Metres
@@ -1044,6 +1082,7 @@ OrbPhysics::Player Scene_IC_Camp::playerAmongOrbs()
 
 float Scene_IC_Camp::playerEyeHeight() const
 {
+    if (m_riding != Riding::No) return Walker::HEIGHT; // Of the driver
     if (m_playsCharacter) return CHARACTER_HEIGHT * 0.5f;
     return m_playerConfig.HEIGHT_OFFSET * (1.0f - m_crouchFactor * 0.45f) - STRETCHED_OUT * m_diveFactor;
 }
@@ -1514,6 +1553,12 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_fencesPath;
         }
+        else if (str == "Walker")
+        {
+            WalkerPlacement placement;
+            file >> placement.offset.x >> placement.offset.y >> placement.yaw;
+            m_waitingWalkers.push_back(placement);
+        }
         else if (str == "OrbMovement")
         {
             file >> m_orbMovementPath;
@@ -1903,7 +1948,7 @@ float Scene_IC_Camp::gateTilt(const Model& gate, const glm::vec3& hinge, float y
     return tilt;
 }
 
-void Scene_IC_Camp::useGate()
+bool Scene_IC_Camp::useGate()
 {
     constexpr float REACH   = 3.0f; // Metres
     constexpr float IN_VIEW = 0.6f; // Cosine of the angle from straight ahead
@@ -1932,7 +1977,7 @@ void Scene_IC_Camp::useGate()
             nearestDistance = distance;
         }
     }
-    if (nearest == nullptr) return;
+    if (nearest == nullptr) return false;
 
     if (nearest->target != 0.0f) nearest->target = 0.0f;
     else if (std::abs(nearest->angle) > 1.0f)
@@ -1947,6 +1992,7 @@ void Scene_IC_Camp::useGate()
         const bool behind = glm::dot(position - glm::vec2(nearest->hinge.x, nearest->hinge.z), back) > 0.0f;
         nearest->target = behind ? -OPEN : OPEN;
     }
+    return true;
 }
 
 void Scene_IC_Camp::turnGate(Gate& gate, float angle, float turning)
@@ -1963,6 +2009,284 @@ void Scene_IC_Camp::turnGate(Gate& gate, float angle, float turning)
     gate.angle = angle;
 }
 
+bool Scene_IC_Camp::addWalker(glm::vec2 place, glm::vec2 heading)
+{
+    const Model* model = Assets::Instance().getModel("Walker");
+    if (model == nullptr) return false;
+
+    // Rings around the place it should go to, until there is room
+    constexpr float FURTHEST = 60.0f, SPACING = 1.5f, ROOM = 1.3f; // Metres
+    constexpr float LEVEL = 0.95f, DRY = 0.6f;                     // Height of the normal, metres above the sea
+    const auto isClear = [&](glm::vec2 at)
+    {
+        const float ground = heightAt(at.x, at.y);
+        if (ground < m_seaLevel + DRY || normalAt(at.x, at.y).y < LEVEL) return false;
+        bool blocked = false;
+        m_collision.forEachPropContact({ at.x, ground + 0.8f, at.y }, ROOM, [&](const glm::vec3&, float, float) { blocked = true; });
+        return !blocked;
+    };
+    bool found = isClear(place);
+    glm::vec2 spot = place;
+    for (float distance = SPACING; !found && distance <= FURTHEST; distance += SPACING)
+    {
+        const int count = static_cast<int>(glm::two_pi<float>() * distance / SPACING);
+        for (int i = 0; i < count && !found; ++i)
+        {
+            const float angle = glm::two_pi<float>() * static_cast<float>(i) / static_cast<float>(count);
+            spot  = place + distance * glm::vec2(std::cos(angle), std::sin(angle));
+            found = isClear(spot);
+        }
+    }
+    if (!found) return false;
+
+    const Walker::World world{
+        .height = [this](float x, float z) { return heightAt(x, z); },
+        .normal = [this](float x, float z) { return toGLMVec3(normalAt(x, z)); },
+        .slide  = {} };
+    ParkedWalker parked{ Walker(Walker::Frame::of(*model), { spot.x, 0.0f, spot.y }, heading, world), {}, false, {} };
+    const ModelInstance away = ModelInstance::make({ spot.x, -10000.0f, spot.y }, Heading::facing(heading), 1.0f);
+    for (const ModelCollider& shape : model->colliders()) parked.shapes.push_back(m_collision.addProp(shape, away));
+    m_walkers.push_back(std::move(parked));
+    if (!m_walkerParts) m_walkerParts = std::make_unique<ModelParts>(*model);
+    updateWalkers(0.0f);
+    return true;
+}
+
+void Scene_IC_Camp::placeWaitingWalkers()
+{
+    if (m_waitingWalkers.empty()) return;
+    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
+    std::erase_if(m_waitingWalkers, [&](const WalkerPlacement& placement)
+    {
+        const glm::vec2 place = glm::vec2(m_homeLocationXZ.x, m_homeLocationXZ.y) + placement.offset;
+        if (!m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ place.x, place.y }, originTile))) return false;
+
+        const float yaw = glm::radians(placement.yaw);
+        if (!addWalker(place, { -std::sin(yaw), -std::cos(yaw) }))
+            std::cerr << "There is no room for a walker near " << place.x << ", " << place.y << std::endl;
+        return true;
+    });
+}
+
+bool Scene_IC_Camp::useWalker()
+{
+    if (!m_playsCharacter) return false;
+    if (m_riding == Riding::Seated)
+    {
+        m_riding = Riding::Stopping;
+        return true;
+    }
+    if (m_riding != Riding::No) return true; // Busy
+
+    constexpr float REACH = 2.4f, IN_VIEW = 0.4f; // Metres from its middle, cosine of the angle from straight ahead
+    const glm::vec3 self = toGLMVec3(m_entityManager.getTransform(m_character).pos);
+    float nearest = REACH;
+    int   chosen  = -1;
+    for (int i = 0; i < static_cast<int>(m_walkers.size()); ++i)
+    {
+        const glm::vec3 offset   = m_walkers[i].walker.position() - self;
+        const float     distance = glm::length(glm::vec2(offset.x, offset.z));
+        if (distance >= nearest || std::abs(offset.y) > REACH
+            || glm::dot(glm::vec2(offset.x, offset.z), m_characterControl.heading()) < distance * IN_VIEW) continue;
+        nearest = distance;
+        chosen  = i;
+    }
+    if (chosen < 0) return false;
+
+    m_ridden    = chosen;
+    m_riding    = Riding::Entering;
+    m_hopped    = 0.0f;
+    m_hopEnd    = self;
+    m_hopFacing = m_entityManager.getTransform(m_character).orientation();
+    m_lookingTo = m_characterControl.heading(); // The walker turns to the driver, not the other way round
+    m_lookingUp = 0.0f;
+    const int body = m_entityManager.getOrb(m_character).body;
+    if (body >= 0) removeOrbBody(body);
+    m_entityManager.getTransform(m_character).velocity = { 0.0f, 0.0f, 0.0f };
+    return true;
+}
+
+glm::vec3 Scene_IC_Camp::spotBeside(const Walker& walker)
+{
+    constexpr float AWAY = 1.45f; // Metres
+    const float     radius = m_entityManager.getOrb(m_character).radius;
+    const glm::vec2 ahead  = walker.heading(), left(ahead.y, -ahead.x);
+    const glm::vec3 at     = walker.position();
+
+    glm::vec3 best(0.0f);
+    float     least = std::numeric_limits<float>::max();
+    for (const glm::vec2 way : { left, -left, -ahead, ahead })
+    {
+        const glm::vec2 spot = glm::vec2(at.x, at.z) + way * AWAY;
+        const glm::vec3 centre(spot.x, heightAt(spot.x, spot.y) + radius + 0.02f, spot.y);
+        float trouble = std::abs(centre.y - radius - at.y); // Metres up or down, and far more for a prop
+        m_collision.forEachPropContact(centre, radius, [&](const glm::vec3&, float depth, float) { trouble += 10.0f + depth; });
+        if (trouble < least - 0.3f) { least = trouble; best = centre; }
+    }
+    return best;
+}
+
+void Scene_IC_Camp::updateWalkers(float dt)
+{
+    const Model* model = Assets::Instance().getModel("Walker");
+    for (int i = 0; i < static_cast<int>(m_walkers.size()); ++i)
+    {
+        ParkedWalker& parked   = m_walkers[i];
+        Walker&       walker   = parked.walker;
+        const bool    isRidden = m_riding != Riding::No && i == m_ridden;
+        if (!isRidden && parked.isSolid) continue;
+
+        if (isRidden && parked.isSolid)
+        {
+            // The driver steers around things now, and this must not be one of them
+            const glm::vec3& at = walker.position();
+            const ModelInstance away = ModelInstance::make({ at.x, -10000.0f, at.z }, Heading::facing(walker.heading()), 1.0f);
+            for (std::size_t s = 0; s < parked.shapes.size(); ++s) m_collision.moveProp(parked.shapes[s], model->colliders()[s], away, 0.0f);
+            parked.isSolid = false;
+        }
+
+        Walker::Wish wish;
+        wish.facing = isRidden && m_riding == Riding::Entering ? m_lookingTo : walker.heading();
+        if (isRidden && m_riding == Riding::Seated)
+        {
+            const auto& input = m_entityManager.getInput(m_player);
+            wish.way = { static_cast<float>(input.right) - static_cast<float>(input.left),
+                         static_cast<float>(input.forward) - static_cast<float>(input.backward) };
+            if (glm::length(wish.way) > 1.0f) wish.way = glm::normalize(wish.way);
+            wish.facing = m_lookingTo;
+            wish.run    = input.sprint;
+            wish.jump   = input.jump;
+            constexpr float GUNS_DOWN = -0.35f, GUNS_UP = 0.6f; // Radians
+            wish.aim    = std::clamp(m_lookingUp, GUNS_DOWN, GUNS_UP);
+        }
+
+        const Walker::World world{
+            .height = [this](float x, float z) { return heightAt(x, z); },
+            .normal = [this](float x, float z) { return toGLMVec3(normalAt(x, z)); },
+            .slide  = [&](glm::vec2 from, glm::vec2 to, float step, glm::vec3& velocity)
+            {
+                const CollisionWorld::Body body{ .radius = Walker::RADIUS, .feet = walker.position().y + 0.1f,
+                                                 .head = walker.position().y + Walker::HEIGHT + 0.4f };
+                const sf::Vector2f end = m_collision.slide({ from.x, from.y }, { to.x, to.y }, step, body, velocity);
+                return glm::vec2(end.x, end.y);
+            },
+            .seaLevel = m_seaLevel };
+        if (dt > 0.0f) walker.update(wish, world, dt);
+
+        for (const Walker::Step& step : walker.steps())
+        {
+            const float depth = m_seaLevel - step.place.y;
+            if (depth > 0.03f)
+            {
+                m_splashes->splash(glm::dvec3(step.place.x, m_seaLevel, step.place.z), 0.3f, 1.0f + 2.5f * step.force);
+                m_seaSounds->wade(step.isLeft, depth, 2.0f + 5.0f * step.force);
+            }
+            // The footsteps of a person, but lower
+            constexpr float VOLUME = 70.0f, PITCH = 0.6f;
+            sf::Sound& sound = Assets::Instance().getSound(step.isLeft ? "FootLeft" : "FootRight");
+            sound.setPitch(PITCH);
+            AudioManager::Instance().sfx.playSound(sound, VOLUME * step.force * std::clamp(1.0f - depth, 0.0f, 1.0f));
+        }
+
+        if (!isRidden && walker.isResting())
+        {
+            const ModelInstance stands = ModelInstance::make(walker.position(), Heading::facing(walker.heading()), 1.0f);
+            for (std::size_t s = 0; s < parked.shapes.size(); ++s) m_collision.moveProp(parked.shapes[s], model->colliders()[s], stands, 0.0f);
+            parked.isSolid = true;
+        }
+
+        // The vertices of every object are given from the origin of the whole model, but it turns about its joint
+        parked.places.clear();
+        for (const ModelNode& node : model->nodes())
+        {
+            const auto name = std::ranges::find(Walker::PART_NAMES, node.name);
+            const int  part = name != Walker::PART_NAMES.end() ? static_cast<int>(name - Walker::PART_NAMES.begin()) : Walker::Body;
+            const Walker::Joint& joint = walker.joints()[part];
+            const glm::vec3 pivot = walker.frame().joints[part];
+            parked.places.push_back(ModelInstance::make(joint.position - joint.rotation * pivot, joint.rotation, 1.0f));
+        }
+    }
+    if (m_riding != Riding::No && dt > 0.0f) carryRider(dt);
+}
+
+void Scene_IC_Camp::carryRider(float dt)
+{
+    const Walker& walker = m_walkers[m_ridden].walker;
+    auto&         t      = m_entityManager.getTransform(m_character);
+    const float   radius = m_entityManager.getOrb(m_character).radius;
+    const glm::vec3 seat = walker.onBody(walker.frame().seat + glm::vec3(0.0f, radius, 0.0f));
+    const glm::quat body = walker.joints()[Walker::Body].rotation;
+
+    if (m_riding == Riding::Stopping && !walker.isInAir() && glm::length(walker.velocity()) < 0.3f)
+    {
+        m_riding    = Riding::Leaving;
+        m_hopped    = 0.0f;
+        m_hopEnd    = spotBeside(walker);
+        m_hopFacing = Heading::facing(walker.heading());
+    }
+
+    constexpr float HOP_TIME = 0.55f, HOP_HEIGHT = 0.75f; // Seconds, metres above the straight way
+    m_hopped = std::min(m_hopped + dt / HOP_TIME, 1.0f);
+    const bool  isHopping = m_riding == Riding::Entering || m_riding == Riding::Leaving;
+    const float inSeat    = !isHopping ? 1.0f : m_riding == Riding::Entering ? m_hopped : 1.0f - m_hopped;
+    const float arc       = isHopping ? 4.0f * HOP_HEIGHT * m_hopped * (1.0f - m_hopped) : 0.0f;
+    const glm::vec3 place = glm::mix(m_hopEnd, seat, inSeat) + glm::vec3(0.0f, arc, 0.0f);
+    t.pos = { place.x, place.y, place.z };
+    t.setOrientation(glm::slerp(m_hopFacing, body, glm::smoothstep(0.0f, 1.0f, inSeat)));
+    m_characterControl.reset(m_lookingTo);
+
+    if (m_riding == Riding::Entering && m_hopped >= 1.0f) m_riding = Riding::Seated;
+    if (m_riding == Riding::Leaving && m_hopped >= 1.0f)
+    {
+        // On its own again. The physics takes over with the next frame
+        m_riding   = Riding::No;
+        m_ridden   = -1;
+        t.velocity = { 0.0f, 0.0f, 0.0f };
+        m_characterControl.reset(Heading::of(t.orientation()));
+        for (const char* foot : { "FootLeft", "FootRight" }) Assets::Instance().getSound(foot).setPitch(1.0f);
+    }
+    followCharacter();
+}
+
+void Scene_IC_Camp::updateCockpitCamera(float dt)
+{
+    const bool  goesIn = m_fromCockpit && (m_riding == Riding::Entering || m_riding == Riding::Seated || m_riding == Riding::Stopping);
+    constexpr float MOVE_TIME = 0.8f; // Seconds
+    m_inCockpit = std::clamp(m_inCockpit + (goesIn ? dt : -dt) / MOVE_TIME, 0.0f, 1.0f);
+    if (m_inCockpit <= 0.0f) return;
+
+    // Eyes of the driver, a bit further back so that the rim of the cockpit is in sight
+    constexpr glm::vec3 EYES(0.0f, 1.64f, 0.22f);
+    constexpr float     FELT = 0.65f, LEANING = 0.35f; // Share of the bouncing and leaning of the walker
+    auto& camera = m_entityManager.getTransform(m_camera);
+    auto& view   = m_entityManager.getCamera(m_camera);
+    if (m_riding != Riding::No)
+    {
+        const Walker&   walker  = m_walkers[m_ridden].walker;
+        const glm::quat body    = walker.joints()[Walker::Body].rotation;
+        const glm::quat upright = Heading::facing(walker.heading());
+        const glm::quat leaning = glm::slerp(glm::quat(1.0f, 0.0f, 0.0f, 0.0f), body * glm::inverse(upright), LEANING);
+        m_cockpitEye  = walker.onBody(EYES) - glm::vec3(0.0f, walker.sway() * (1.0f - FELT), 0.0f);
+        m_cockpitView = leaning * Heading::facing(m_lookingTo) * glm::angleAxis(m_lookingUp, glm::vec3(1.0f, 0.0f, 0.0f));
+    }
+
+    const float     in       = glm::smoothstep(0.0f, 1.0f, m_inCockpit);
+    const glm::vec3 outside  = toGLMVec3(camera.pos);
+    glm::vec3       position = glm::mix(outside, m_cockpitEye, in);
+    if (m_inCockpit < 1.0f) position.y = std::max(position.y, heightAt(position.x, position.z) + 0.3f);
+    camera.pos = { position.x, position.y, position.z };
+    camera.setOrientation(glm::slerp(camera.orientation(), m_cockpitView, in));
+
+    constexpr float NEAREST = 0.1f; // Metres
+    view.nearPlane = std::min(view.nearPlane, glm::mix(view.nearPlane, NEAREST, in));
+}
+
+void Scene_IC_Camp::drawWalkers() const
+{
+    if (!m_walkerParts) return;
+    for (const ParkedWalker& parked : m_walkers) m_walkerParts->draw(parked.places);
+}
+
 void Scene_IC_Camp::updateGates(float dt)
 {
     constexpr float FAR_END_SPEED = 2.5f;        // Metres per second
@@ -1973,10 +2297,11 @@ void Scene_IC_Camp::updateGates(float dt)
     const auto& player = m_entityManager.getTransform(m_player);
     const auto& stance = m_entityManager.getPhysics(m_player);
     const sf::Vector2f playerPosition(player.pos.x, player.pos.z);
+    const bool rides = m_riding != Riding::No;
     const CollisionWorld::Body body{
-        .radius = stance.colliderRadius,
+        .radius = rides ? Walker::RADIUS : stance.colliderRadius,
         .feet   = player.pos.y,
-        .head   = player.pos.y + (stance.isCrouching ? stance.crouchHeight : stance.standingHeight) };
+        .head   = player.pos.y + (rides ? Walker::HEIGHT : stance.isCrouching ? stance.crouchHeight : stance.standingHeight) };
 
     for (Gate& gate : m_gates)
     {
@@ -1999,7 +2324,7 @@ void Scene_IC_Camp::updateGates(float dt)
         const auto playerOverlap = [&]
         {
             float most = 0.0f;
-            if (m_playsCharacter) return most; // It counts as an orb
+            if (m_playsCharacter && !rides) return most; // It counts as an orb
             for (const std::uint32_t shape : gate.shapes)
                 most = std::max(most, m_collision.overlap(shape, playerPosition, body));
             return most;
@@ -2130,6 +2455,7 @@ void Scene_IC_Camp::updateCamera(float dt)
     if (m_playsCharacter)
     {
         updateFollowCamera(dt);
+        updateCockpitCamera(dt);
         return;
     }
 
@@ -2503,6 +2829,7 @@ void Scene_IC_Camp::runShadowPass()
             glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                             1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
             for (const PropGroup& group : m_propGroups) group.batch->draw();
+            drawWalkers();
         }
     }
 
@@ -3164,6 +3491,22 @@ void Scene_IC_Camp::renderOrbFancy()
     glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getOrbFancyTextures());
     glUniform1i(Uniforms::OrbFancy::Textures, 0);
 
+    // Whoever drives must not block the view from the cockpit, but still casts a shadow
+    int hidden = -1;
+    if (m_riding != Riding::No)
+    {
+        const sf::Vector3f& driver = m_entityManager.getTransform(m_character).pos;
+        const sf::Vector3f& eye    = m_entityManager.getTransform(m_camera).pos;
+        const auto at = std::ranges::find_if(m_fancyStagingBuffer, [&](const OrbData& orb)
+        {
+            return glm::vec3(orb.centreAndSpeciesIdx) == toGLMVec3(driver);
+        });
+        const float room = m_entityManager.getOrb(m_character).radius * 1.8f;
+        if (at != m_fancyStagingBuffer.end() && (eye - driver).length() < room)
+            hidden = static_cast<int>(at - m_fancyStagingBuffer.begin());
+    }
+    glUniform1i(Uniforms::OrbFancy::Hidden, hidden);
+
     Assets::Instance().getSpeciesUBO().bind();
     Assets::Instance().getOrbFancyUBO().bind();
     glBindVertexArray(m_fancyVAO);
@@ -3179,6 +3522,7 @@ void Scene_IC_Camp::renderProps()
     Uniforms::useProgram(m_meshProgram);
     glDisable(GL_CULL_FACE); // mesh.frag lights both sides
     for (const PropGroup& group : m_propGroups) group.batch->draw();
+    drawWalkers();
 
     if (m_drawCollision)
     {
@@ -3286,6 +3630,12 @@ void Scene_IC_Camp::deferredLighting()
         constexpr float ABOVE = 0.1f, DOWN = 0.1f; // Metres, metres per metre
         lamp = toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, CHARACTER_HEIGHT + ABOVE, 0.0f);
         beam = glm::normalize(glm::vec3(-std::sin(m_lampYaw), m_lampSlope - DOWN, -std::cos(m_lampYaw)));
+        if (m_riding == Riding::Seated || m_riding == Riding::Stopping)
+        {
+            // In front of the lamp on the nose of the walker
+            const Walker& walker = m_walkers[m_ridden].walker;
+            lamp = walker.onBody({ 0.0f, 1.12f, -1.0f });
+        }
     }
     if (m_select)
     {
@@ -3893,6 +4243,20 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
         const glm::quat orientation = t.orientation();
         m_eyeBehaviour.update(eyes, toGLMVec3(t.pos) + orientation * between * orb.radius, orientation, daylight, dt);
     });
+
+    if (m_riding != Riding::No)
+    {
+        // The driver has no body among the orbs
+        const auto& t    = m_entityManager.getTransform(m_character);
+        const auto& orb  = m_entityManager.getOrb(m_character);
+        auto&       eyes = m_entityManager.getEyes(m_character);
+        const glm::vec4& eye    = Assets::Instance().getOrbFancyShape(orb.speciesIdx).eyeCentreAndSpecies;
+        const glm::vec3  centre = toGLMVec3(t.pos);
+        const glm::quat  orientation = t.orientation();
+        EyeBehaviour::lookAt(eyes, centre + glm::vec3(m_lookingTo.x, std::tan(m_lookingUp), m_lookingTo.y) * 10.0f);
+        EyeBehaviour::setMood(eyes, m_walkers[m_ridden].walker.isInAir() ? EyeMood::Happy : EyeMood::Calm);
+        m_eyeBehaviour.update(eyes, centre + orientation * glm::vec3(0.0f, eye.z, -eye.x) * orb.radius, orientation, daylight, dt);
+    }
 
     // What nobody reacted to by now is old news
     for (OrbBody& body : m_orbPhysics.bodies()) body.startled = false;

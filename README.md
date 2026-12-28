@@ -77,7 +77,17 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | Mouse wheel | Move the camera closer or further away |
 | Space | Jump. Hold it to jump higher |
 | Left Shift | Roll, or swim faster |
-| E | Open or close the gate in front of you |
+| E | Open or close the gate in front of you, or climb into the walker |
+
+| Key | In the walker |
+| --- | --- |
+| Mouse | Look around. The walker turns to where you look, and the guns follow |
+| W / S | Walk forward / backward |
+| A / D | Step to the left / right |
+| Left Shift | Run |
+| Space | Jump |
+| E | Open or close the gate in front of you. Without one, stop and climb out |
+| V | Look from the cockpit or from behind |
 
 | Key | On foot |
 | --- | --- |
@@ -91,7 +101,7 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 
 | Key | Always |
 | --- | --- |
-| V | Switch between the character and walking on foot |
+| V | Switch between the character and walking on foot (not in the walker) |
 | H | Toggle headlight |
 | F | Toggle mouse look |
 | F12 | Toggle the ImGui overlay |
@@ -127,6 +137,12 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 ```
 
 `x` and `z` are world metres, and the height comes from the terrain. `yaw` (degrees, counter-clockwise from above, 0 facing north) and `scale` are optional. To find a position in game, press F12, then F, and point at the ground: the Debug tab shows it as "World pos". Starting a New Game rereads the file. "Draw Debug" in the same tab outlines the collision shapes.
+
+## Placing walkers
+
+A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several.
+
+The game moves the parts of `art/vehicles/walker.blend` by name, so keep the names and origins of its objects: each part turns about its origin.
 
 ## Building fences
 

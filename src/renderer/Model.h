@@ -33,6 +33,16 @@ struct ModelCollider {
 };
 
 /**
+ * @brief One object of a model, which can be drawn apart from the others, or an empty that marks a place.
+ */
+struct ModelNode {
+    std::string name;
+    glm::vec3   origin;     ///< In the model's own space.
+    GLsizei     firstIndex; ///< In the index buffer.
+    GLsizei     indexCount; ///< 0 for an empty.
+};
+
+/**
  * @brief Geometry of one .glb file, merged into a single vertex and index buffer.
  *
  * Every vertex carries its material index, so a model takes one draw call however many
@@ -66,6 +76,7 @@ public:
     GLsizei colliderIndexCount() const { return m_colliderIndexCount; }
 
     const std::vector<ModelCollider>& colliders() const { return m_colliders; }
+    const std::vector<ModelNode>&     nodes()     const { return m_nodes; } ///< Without the collision shapes.
 
 private:
     GLuint  m_vbo = 0;
@@ -73,6 +84,7 @@ private:
     GLsizei m_indexCount = 0;
     GLsizei m_colliderIndexCount = 0;
     std::vector<ModelCollider> m_colliders;
+    std::vector<ModelNode>     m_nodes;
 };
 
 /**
@@ -91,6 +103,27 @@ struct ModelInstance {
     }
 };
 static_assert(sizeof(ModelInstance) == 48, "ModelInstance must be tightly packed");
+
+/**
+ * @brief Draws the objects of a model one by one, each in a place of its own. The model must outlive it.
+ */
+class ModelParts {
+public:
+    explicit ModelParts(const Model& model);
+    ~ModelParts();
+    ModelParts(const ModelParts&) = delete;
+    ModelParts& operator=(const ModelParts&) = delete;
+
+    /**
+     * @brief Draws with the current program.
+     * @param places One for each of the model's nodes(): where the model's origin is for that object.
+     */
+    void draw(const std::vector<ModelInstance>& places) const;
+
+private:
+    const Model& m_model;
+    GLuint       m_vao = 0;
+};
 
 /**
  * @brief Draws every copy of one model with a single instanced call. The model must outlive it.

@@ -9,6 +9,8 @@
 
 layout(location = X) in vec3 a_cubePos;
 
+uniform int u_hidden; // The one whose eyes the camera looks through, or -1
+
 flat out OrbData v_orb;
 
 void main()
@@ -21,5 +23,5 @@ void main()
     vec3 worldPos  = orb.centreAndSpeciesIdx.xyz + fancyBasis(orb) * local * orb.forwardAndRadius.w;
 
     v_orb          = orb;
-    gl_Position    = worldToClip(worldPos);
+    gl_Position    = gl_InstanceID == u_hidden ? vec4(2.0, 2.0, 2.0, 1.0) : worldToClip(worldPos);
 }
