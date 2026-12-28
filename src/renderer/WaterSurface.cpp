@@ -14,6 +14,20 @@ namespace {
 constexpr double GRAVITY = 9.81;
 constexpr double CIRCLE  = 6.283185307179586;
 
+const glm::dvec2 SWELL(-0.94, 0.34); // Comes in from the open Atlantic, whatever the wind does here
+
+// Must match common/water.glsl
+constexpr float SHORE_OMEGA = 0.9666f;
+constexpr float SHORE_SLOPE = 0.13f;
+constexpr float SHORE_SHELF = 34.6f;
+
+float shoreShare(float away) { return 1.0f - glm::smoothstep(45.0f, 140.0f, away); }
+
+float openShare(float away, float waveLength)
+{
+    return 1.0f - 0.85f * shoreShare(away) * glm::smoothstep(8.0f, 20.0f, waveLength);
+}
+
 /// Always gives the same numbers, so that every machine has the same sea.
 double randomShare(int i, int seed)
 {
@@ -172,16 +186,18 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
     for (Layer& layer : m_layers)
         layer.offset += glm::dvec2(glm::dot(moved, layer.across), glm::dot(moved, glm::dvec2(-layer.across.y, layer.across.x)));
 
-    // 3. Swell comes in from the open Atlantic, whatever the wind does here
+    // 3. Swell, and what it turns into along the shore
     const auto setWave = [&](Wave& wave, const glm::dvec2& direction, double waveLength, double height) {
         const double k = CIRCLE / waveLength;
         wave.vector = direction * k;
         wave.height = height;
         wave.phase  = std::fmod(wave.phase - std::sqrt(GRAVITY * k) * dt, CIRCLE); // Long waves are faster
     };
-    const glm::dvec2 swell(-0.94, 0.34);
-    setWave(m_waves[0], swell, 67.0, 0.24);
-    setWave(m_waves[1], turned(swell, 0.35), 43.0, 0.13);
+    setWave(m_waves[0], SWELL, 67.0, 0.24);
+    setWave(m_waves[1], turned(SWELL, 0.35), 43.0, 0.13);
+    m_shorePhase  = std::fmod(m_shorePhase + SHORE_OMEGA * dt, CIRCLE);
+    m_setPhase    = std::fmod(m_setPhase + 0.11 * dt, CIRCLE);
+    m_shoreHeight = static_cast<float>(0.18 + 0.045 * std::min(speed, 12.0));
 
     // 4. Waves that the wind has raised here, each standing for a band of the Pierson-Moskowitz
     // spectrum of a sea that has settled down to this wind
@@ -222,12 +238,53 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
     }
 }
 
+void WaterSurface::followShore(const glm::vec2& cameraXZ, const ShoreMap::HeightQuery& height, float seaLevel, int landVersion)
+{
+    m_shore.follow(cameraXZ, height, seaLevel, glm::vec2(SWELL), landVersion);
+}
+
+WaterSurface::ShoreWave WaterSurface::shoreWave(const ShoreMap::Shore& shore, const glm::vec2& xz, float depth) const
+{
+    // Step by step the same as in common/water.glsl, where it is explained
+    const float lone = std::min(glm::dot(shore.away, shore.away), 1.0f);
+    float       size = m_shoreHeight * shoreShare(shore.distance) * shore.exposure * lone;
+    if (size < 0.002f) return {};
+
+    const float gravity  = static_cast<float>(GRAVITY);
+    const float away     = std::max(shore.distance, 0.0f) + 1.0f;
+    const float felt     = std::min(away, SHORE_SHELF);
+    const float steepest = SHORE_OMEGA / std::sqrt(gravity * SHORE_SLOPE * felt);
+    const float bends    = 1.1f * std::sin(0.011f * xz.x + 0.3f) + 0.9f * std::sin(0.017f * xz.y + 1.0f) + 0.5f * std::sin(0.041f * (xz.x + xz.y));
+    const float phase    = static_cast<float>(m_shorePhase) + 2.0f * SHORE_OMEGA * std::sqrt(felt / (gravity * SHORE_SLOPE))
+                         + (away - felt) * steepest + bends;
+    size *= 0.75f + 0.25f * std::sin(0.021f * xz.x - 0.014f * xz.y + static_cast<float>(m_setPhase));
+
+    const float grown  = size * std::pow(SHORE_SHELF / felt, 0.25f);
+    const float near   = 1.0f - glm::smoothstep(8.0f, 45.0f, shore.distance);
+    const float tall   = 2.0f * std::min(grown, 0.28f * std::max(depth, 0.0f) + 0.03f);
+    const float lean   = 0.6f * near;
+    const float power  = 1.0f + 1.5f * near;
+    const float angle  = phase + lean * std::sin(phase);
+    const float rise   = std::max(0.5f + 0.5f * std::sin(angle), 0.0001f);
+    const float crest  = std::pow(rise, power);
+    const float change = power * crest / rise * 0.5f * std::cos(angle) * (1.0f + lean * std::cos(phase));
+
+    ShoreWave wave;
+    wave.height   = tall * (crest - glm::mix(0.5f, 0.34f, near));
+    wave.rising   = tall * change * SHORE_OMEGA;
+    wave.slope    = shore.away * (tall * change * steepest);
+    // Water moves with a crest and against a trough, faster where it is shallow
+    wave.velocity = shore.away * (-wave.height * std::sqrt(gravity / std::max(depth + wave.height, 0.5f)));
+    return wave;
+}
+
 WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, float seaLevel) const
 {
     // Must match shoreShelter in common/water.glsl and the choice of waves in ocean.vert
     const float shelter = glm::mix(0.3f, 1.0f, glm::smoothstep(0.0f, seaLevel * 0.95f, depth));
     const float quad    = std::max(0.5f, glm::distance(xz, m_origin) / 30.5f);
 
+    const ShoreMap::Shore shore = m_shore.at(xz);
     struct Seen { glm::vec2 direction; float k, height, phase, pace; };
     std::array<Seen, WAVES> seen;
     int count = 0;
@@ -236,6 +293,7 @@ WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, fl
     {
         const float k      = static_cast<float>(glm::length(wave.vector));
         const float height = static_cast<float>(wave.height) * shelter
+                           * openShare(shore.distance, static_cast<float>(CIRCLE) / k)
                            * glm::smoothstep(2.5f, 5.0f, static_cast<float>(CIRCLE) / k / quad);
         if (height < 0.0005f) continue;
         seen[count++] = { glm::vec2(wave.vector) / k, k, height,
@@ -268,6 +326,13 @@ WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, fl
     }
     slope /= std::max(1.0f - squeeze, 0.3f);
 
+    // Those towards the shore only move it up and down
+    const ShoreWave towardsShore = shoreWave(m_shore.at(xz + rest), xz + rest, depth);
+    height   += towardsShore.height;
+    slope    += towardsShore.slope;
+    rising   += towardsShore.rising;
+    sideways += towardsShore.velocity;
+
     // The wind drags the top of the sea along
     constexpr float DRAGGED = 0.04f;
     sideways += m_wind * (DRAGGED * shelter);
@@ -276,7 +341,7 @@ WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, fl
 
 float WaterSurface::highestWave() const
 {
-    double sum = 0.0;
+    double sum = 2.0 * 2.0 * m_shoreHeight; // Those along the shore grow to at most about twice their size
     for (const Wave& wave : m_waves) sum += wave.height;
     return static_cast<float>(sum);
 }
@@ -297,8 +362,11 @@ void WaterSurface::endSkyMap()
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void WaterSurface::bind(int skyMapUnit, int ripplesUnit) const
+void WaterSurface::bind(int skyMapUnit, int ripplesUnit, int shoreMapUnit) const
 {
+    m_shore.bind(shoreMapUnit);
+    glUniform3f(Uniforms::Ocean::ShoreWave, static_cast<float>(m_shorePhase), static_cast<float>(m_setPhase), m_shoreHeight);
+
     glActiveTexture(GL_TEXTURE0 + skyMapUnit);
     glBindTexture(GL_TEXTURE_2D, m_skyMap);
     glUniform1i(Uniforms::Ocean::SkyMap, skyMapUnit);

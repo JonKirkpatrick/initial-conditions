@@ -379,6 +379,9 @@ namespace Ocean {
     UNIFORM_LOCATION(Ocean, SeaLevel);
     UNIFORM_LOCATION(Ocean, SkyMap);
     UNIFORM_LOCATION(Ocean, Ripples);
+    UNIFORM_LOCATION(Ocean, ShoreMap);
+    UNIFORM_LOCATION(Ocean, ShoreArea);
+    UNIFORM_LOCATION(Ocean, ShoreWave);
     UNIFORM_LOCATION(Ocean, SplashMap);
     UNIFORM_LOCATION(Ocean, SplashArea);
     UNIFORM_LOCATION(Ocean, NightAmbientFloor);

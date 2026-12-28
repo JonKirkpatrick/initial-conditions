@@ -23,16 +23,23 @@ void main()
     // Only waves that span a few quads are given shape. This depends on nothing but distance, so
     // that neighbouring patches agree. ocean.frag shades the rest
     float quad    = max(0.5, distance(xz, u_cameraPos.xz) / 30.5);
-    float shelter = shoreShelter(seaDepth(xz));
+    float depth   = seaDepth(xz);
+    float shelter = shoreShelter(depth);
+    vec4  shore   = shoreAt(xz);
 
     vec3 moved = vec3(xz.x, u_seaLevel, xz.y);
     for (int i = 0; i < WAVES; ++i) {
         float waveLength = 6.2831853 / length(u_waves[i].xy);
-        float height     = u_waves[i].z * shelter * smoothstep(2.5, 5.0, waveLength / quad);
+        float height     = u_waves[i].z * shelter * openShare(shore.z, waveLength)
+                         * smoothstep(2.5, 5.0, waveLength / quad);
         float phase      = wavePhase(i, xz);
         moved.xz += normalize(u_waves[i].xy) * height * cos(phase);
         moved.y  += height * sin(phase);
     }
+
+    ShoreWave towardsShore = shoreWave(shore, xz, depth);
+    if (towardsShore.steepest > 0.0)
+        moved.y += towardsShore.height * smoothstep(2.5, 5.0, 6.2831853 / towardsShore.steepest / quad);
 
     v_restXZ    = xz;
     FragPos     = moved;

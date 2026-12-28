@@ -36,14 +36,14 @@ struct Surface {
 
 // What is too fine for the pixel turns from slope into roughness, so that far water shimmers less
 // and reflects a wider part of the sky
-Surface seaSurface(vec2 xz, float shelter)
+Surface seaSurface(vec2 xz, float shelter, float fromShore)
 {
     Surface surface = Surface(vec2(0.0), 0.0004, 0.0);
     vec2 acrossPixel = dFdx(xz), downPixel = dFdy(xz);
     for (int i = 0; i < WAVES; ++i) {
         vec2  wave      = u_waves[i].xy;
         float k         = length(wave);
-        float steepness = u_waves[i].z * k * shelter;
+        float steepness = u_waves[i].z * k * shelter * openShare(fromShore, 6.2831853 / k);
         float perPixel  = (abs(dot(wave, acrossPixel)) + abs(dot(wave, downPixel))) / 6.2831853;
         float seen      = 1.0 - smoothstep(0.12, 0.5, perPixel);
         surface.roughness += 0.5 * steepness * steepness * (1.0 - seen * seen);
@@ -70,7 +70,7 @@ Surface seaSurface(vec2 xz, float shelter)
 
 // Share of the water that foam covers: where crests spill over in strong wind, and where waves
 // reach the shore
-float foamCover(Surface surface, float bed, float splashed)
+float foamCover(Surface surface, float bed, float splashed, ShoreWave wave)
 {
     float crest = FragPos.y - u_seaLevel;
     float depth = max(FragPos.y - bed, 0.0);
@@ -78,6 +78,18 @@ float foamCover(Surface surface, float bed, float splashed)
     float whitecaps = smoothstep(0.10, 0.34, surface.squeeze) * u_whitecaps;
     float breaking  = smoothstep(0.15, 0.6, crest / max(depth, 0.15)) * (1.0 - smoothstep(1.5, 3.5, depth));
     float edge      = mix(0.35, 0.75, smoothstep(-0.12, 0.15, crest)) * (1.0 - smoothstep(0.1, 0.7, depth));
+
+    // A wave that breaks spills over here and there along its crest, and leaves a trail that slowly
+    // dissolves
+    float surf = 0.0;
+    if (wave.breaking > 0.0) {
+        float place  = 0.5 + 0.25 * sin(0.23 * v_restXZ.x + 0.9 * sin(0.11 * v_restXZ.y)) + 0.25 * sin(0.19 * v_restXZ.y - 0.8 * sin(0.13 * v_restXZ.x));
+        float torn   = texture(u_ripples, v_restXZ.yx / 13.7).a;
+        float spills = wave.breaking * smoothstep(0.1, 0.7, 0.75 * place + 0.35 * torn);
+        float front  = smoothstep(0.90 + 0.05 * torn, 1.0, wave.sinceCrest);
+        surf = spills * max(0.85 * front, 0.85 * exp(-2.4 * wave.sinceCrest) - 0.1);
+    }
+    splashed = max(splashed, surf);
     float amount    = clamp(max(max(whitecaps, splashed), max(breaking, edge)), 0.0, 1.0);
     if (amount <= 0.0) return 0.0;
 
@@ -150,7 +162,14 @@ void main()
 
     vec3 viewDir     = normalize(u_cameraPos - FragPos);
     float restDepth  = seaDepth(v_restXZ);
-    Surface surface  = seaSurface(v_restXZ, shoreShelter(restDepth));
+    vec4 shore       = shoreAt(v_restXZ);
+    Surface surface  = seaSurface(v_restXZ, shoreShelter(restDepth), shore.z);
+
+    ShoreWave towardsShore = shoreWave(shore, v_restXZ, restDepth);
+    float perPixel  = towardsShore.steepest * (length(dFdx(v_restXZ)) + length(dFdy(v_restXZ))) / 6.2831853;
+    float seen      = 1.0 - smoothstep(0.12, 0.5, perPixel);
+    surface.slope     += towardsShore.slope * seen;
+    surface.roughness += 0.5 * dot(towardsShore.slope, towardsShore.slope) * (1.0 - seen);
 
     // Rings around whatever moves in the water
     vec2 onMap  = (FragPos.xz - u_splashArea.xy) / u_splashArea.z;
@@ -196,7 +215,7 @@ void main()
     finalColor      += min(sparkle, vec3(1.5));
 
     // 7. Foam
-    float foam      = foamCover(surface, restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0, min(splash.z, 0.6));
+    float foam      = foamCover(surface, restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0, min(splash.z, 0.6), towardsShore);
     float foamSun   = max(dot(normalize(vec3(-surface.slope.x, 2.0, -surface.slope.y)), sunDirNorm), 0.0);
     vec3  foamLight = skyAmbient * 1.5 + u_sunColor.rgb * foamSun * sunlight * dayLightingFactor;
     finalColor      = mix(finalColor, vec3(0.80, 0.85, 0.88) * foamLight, foam);

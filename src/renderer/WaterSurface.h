@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "renderer/ShoreMap.h"
+
 #include <GL/glew.h>
 #include <array>
 #include <glm/glm.hpp>
@@ -33,6 +35,9 @@ public:
      */
     void update(float dt, const glm::vec2& windDirection, float windSpeed, const glm::vec2& cameraXZ);
 
+    /** @brief Keeps up with where the shore is. See ShoreMap::follow. */
+    void followShore(const glm::vec2& cameraXZ, const ShoreMap::HeightQuery& height, float seaLevel, int landVersion);
+
     /** @brief The surface at one place, the same as ocean.vert draws it. */
     struct Point
     {
@@ -58,8 +63,8 @@ public:
     /** @brief Finishes it by making the blurred versions that rough water reflects. */
     void endSkyMap();
 
-    /** @brief Gives the current program both textures, the waves and the ripples. */
-    void bind(int skyMapUnit, int ripplesUnit) const;
+    /** @brief Gives the current program the textures, the waves and the ripples. */
+    void bind(int skyMapUnit, int ripplesUnit, int shoreMapUnit) const;
 
 private:
     static constexpr int WAVES        = 14; ///< Must match common/water.glsl
@@ -81,6 +86,16 @@ private:
         glm::dvec2 offset{0.0}; ///< Place in the tile at m_origin.
     };
 
+    /// A wave that runs up the shore, at one place.
+    struct ShoreWave
+    {
+        float     height = 0.0f;
+        float     rising = 0.0f;    ///< Metres per second.
+        glm::vec2 slope{ 0.0f };
+        glm::vec2 velocity{ 0.0f }; ///< Of the water, along X and Z.
+    };
+    ShoreWave shoreWave(const ShoreMap::Shore& shore, const glm::vec2& xz, float depth) const;
+
     void makeRipples();
     void makeSkyMap();
 
@@ -90,6 +105,10 @@ private:
     glm::vec2 m_wind{0.0f};       ///< The wind as the sea feels it, in metres per second.
     bool      m_started = false;
     float     m_rippleStrength = 0.0f;
+    ShoreMap  m_shore;
+    double    m_shorePhase = 0.0;  ///< Of the waves that run up the shore.
+    double    m_setPhase = 0.0;    ///< Of the sets that those come in.
+    float     m_shoreHeight = 0.0f;///< Metres from their middle to the crest, in the open.
     float     m_whitecaps = 0.0f; ///< 0 in light wind, 1 in strong wind.
 
     GLuint m_skyMapProgram = 0;

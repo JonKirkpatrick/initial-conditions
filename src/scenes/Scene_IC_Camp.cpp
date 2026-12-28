@@ -123,6 +123,13 @@ void Scene_IC_Camp::update()
     m_clouds->drift(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed);
     const sf::Vector3f cameraPos = m_entityManager.getTransform(m_camera).pos;
     m_waterSurface->update(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed, { cameraPos.x, cameraPos.z });
+    // Only land as near as the shore map reaches counts, not what loads along the horizon
+    const auto& loaded = m_terrainStreamer->getActiveSliceUniforms();
+    int landNearby = 0;
+    for (int row = 2; row <= 6; ++row)
+        for (int col = 2; col <= 6; ++col)
+            landNearby += loaded[row * WorldCoordinates::Square::kVisibleGridDim + col];
+    m_waterSurface->followShore({ cameraPos.x, cameraPos.z }, [this](float x, float z) { return heightAt(x, z); }, m_seaLevel, landNearby);
 
     // 4. Systems Phase Updates
     sMovement(dt);
@@ -2950,7 +2957,7 @@ void Scene_IC_Camp::renderOceanGrid()
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_shadowDepthTexArray);
     glUniform1i(Uniforms::Shadows::ShadowMapArray, 1);
 
-    m_waterSurface->bind(2, 3);
+    m_waterSurface->bind(2, 3, 8);
     m_clouds->bind(4, 5);
     m_splashes->bind(7);
 
@@ -2996,7 +3003,7 @@ void Scene_IC_Camp::renderOceanGrid()
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    for (const int unit : { 2, 3, 4, 5, 7 }) {
+    for (const int unit : { 2, 3, 4, 5, 7, 8 }) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
