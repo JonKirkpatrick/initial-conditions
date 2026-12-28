@@ -141,10 +141,11 @@ void GameEngine::loadDefaultBindings()
     registerAction(sf::Keyboard::Scancode::W,       InputAction::MoveForward);
     registerAction(sf::Keyboard::Scancode::C,       InputAction::Crouch);
     registerAction(sf::Keyboard::Scancode::H,       InputAction::ToggleHeadlight);  // Custom action for toggling headlight state
-    registerAction(sf::Keyboard::Scancode::LControl,InputAction::Strafe);           // Hold for strafing (A/D for lateral movement instead of rotation)
+    registerAction(sf::Keyboard::Scancode::LControl,InputAction::Strafe);           // On foot: hold to turn with A/D instead of strafing
     registerAction(sf::Keyboard::Scancode::Space,   InputAction::Jump);
     registerAction(sf::Keyboard::Scancode::LShift,  InputAction::Sprint);
     registerAction(sf::Keyboard::Scancode::E,       InputAction::Interact);
+    registerAction(sf::Keyboard::Scancode::V,       InputAction::SwitchView);
     registerAction(sf::Mouse::Button::Left,         InputAction::LeftClick);
     registerAction(sf::Mouse::Button::Middle,       InputAction::MiddleClick);
     registerAction(sf::Mouse::Button::Right,        InputAction::RightClick);

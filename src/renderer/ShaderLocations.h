@@ -350,6 +350,8 @@ namespace Lighting {
     UNIFORM_LOCATION(Lighting, HeadlampIntensity);
     UNIFORM_LOCATION(Lighting, HeadlampRange);
     UNIFORM_LOCATION(Lighting, HeadlampEnabled);
+    UNIFORM_LOCATION(Lighting, HeadlampPos);
+    UNIFORM_LOCATION(Lighting, HeadlampDirection);
     UNIFORM_LOCATION(Lighting, SSAOTex);
 }
 

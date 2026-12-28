@@ -23,6 +23,8 @@ uniform vec3  u_nightAmbientFloor;
 uniform float u_headlampIntensity;
 uniform float u_headlampRange;
 uniform float u_headlampEnabled;
+uniform vec4  u_headlampPos;       // Worn by the player, who may not be where the camera is. w = its glow to all sides
+uniform vec3  u_headlampDirection;
 
 uniform sampler2D u_ssaoTex;
 
@@ -113,23 +115,37 @@ void main()
 
     // 3. Player Headlamp Light
     float lampIntensityMask = 0.0;
+    vec3  toLamp            = viewDir;
     if (u_headlampEnabled > 0.5) {
-        vec3 lightToFrag   = worldPos - u_cameraPos;
+        vec3 lightToFrag   = worldPos - u_headlampPos.xyz;
         float distToFrag   = length(lightToFrag);
         vec3 toFragDir     = normalize(lightToFrag);
+        toLamp             = -toFragDir;
 
         float distFalloff  = pow(max(0.0, 1.0 - distToFrag / u_headlampRange), 1.6);
         float nearFade     = smoothstep(0.0, 1.0, distToFrag);
-        float spotCos      = dot(u_cameraForward, toFragDir);
-        float spot         = pow(max(spotCos, 0.0), 48.0) + pow(max(spotCos, 0.0), 6.0) * 0.08;
-        
-        lampIntensityMask  = spot * distFalloff * nearFade * u_headlampIntensity;
-        if (eyeIsUnderwater()) lampIntensityMask *= 1.8; // The eye gets used to the dark
+        float spotCos      = dot(u_headlampDirection, toFragDir);
+        float ahead        = max(spotCos, 0.0);
+        float strength     = distFalloff * nearFade * u_headlampIntensity;
+        if (eyeIsUnderwater()) strength *= 1.8; // The eye gets used to the dark
 
-        if (lampIntensityMask > 0.001) {
-            float lampLambert = max(dot(normal, viewDir), 0.0);
-            vec3 lampColour   = vec3(1.0, 0.95, 0.85); 
-            diffuseLight     += lampColour * lampLambert * albedo * matAlbedoTint.rgb * lampIntensityMask;
+        // Eyes only shine back in the middle of the beam
+        lampIntensityMask  = (pow(ahead, 48.0) + pow(ahead, 6.0) * 0.08) * strength;
+
+        // Lets whoever wears it be seen
+        const float GLOW_REACH = 4.0; // Metres
+        float glow = u_headlampPos.w * pow(max(0.0, 1.0 - distToFrag / GLOW_REACH), 2.0) * (0.55 - 0.45 * dot(normal, toFragDir));
+        diffuseLight += vec3(1.0, 0.95, 0.85) * glow * albedo * matAlbedoTint.rgb;
+
+        float flood        = (pow(ahead, 14.0) + pow(ahead, 4.0) * 0.2) * strength;
+        if (flood > 0.001) {
+            // The ground is lit at a very flat angle. This brightens it without dazzling on what faces the lamp
+            const float FLATTER   = 0.55;
+            const float BRIGHTEST = 1.7; // Never reached, so that what is close by keeps its colours
+            float lampLambert   = pow(max(-dot(normal, toFragDir), 0.0), FLATTER);
+            vec3  lampColour    = vec3(1.0, 0.95, 0.85);
+            float lit           = BRIGHTEST * (1.0 - exp(-lampLambert * flood / BRIGHTEST));
+            diffuseLight       += lampColour * lit * albedo * matAlbedoTint.rgb;
         }
     }
 
@@ -150,7 +166,8 @@ void main()
             }
             gazeDirWorld = normalize(gazeDirWorld);
 
-            float alignment        = max(dot(viewDir, gazeDirWorld), 0.0);
+            // Shines back at the lamp, so it has to look at both the lamp and the camera
+            float alignment        = max(min(dot(viewDir, gazeDirWorld), dot(toLamp, gazeDirWorld)), 0.0);
             float retroReflection  = pow(alignment, 16.0) * lampIntensityMask;
             
             retroContribution      = sp.tapetumColourAndPresence.xyz * retroReflection * 15.0;

@@ -33,6 +33,7 @@ RULES = {
     "OrbBouncing": [[MOVEMENT]],
     "OrbFlight": [[MOVEMENT]],
     "WeatherRules": [[]],
+    "CharacterMoves": [[]],
 }
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
@@ -52,6 +53,8 @@ ENGINE = {
     "SeaSounds": [["w3", "3"]],
     "Diving": [["w3", "3"]],
     "WeatherChanges": [["w4", "4"]],
+    "Character": [[]],
+    "CameraHills": [[]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
 

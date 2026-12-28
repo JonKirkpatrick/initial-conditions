@@ -187,6 +187,8 @@
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampIntensity",   "glsl": "u_headlampIntensity" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampRange",       "glsl": "u_headlampRange" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampEnabled",     "glsl": "u_headlampEnabled" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampPos",         "glsl": "u_headlampPos" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampDirection",   "glsl": "u_headlampDirection" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "SSAOTex",             "glsl": "u_ssaoTex" },
             { "cppNamespace":   "Underwater",   "cppSymbol": "Eye",                 "glsl": "u_underwater" }
         ],

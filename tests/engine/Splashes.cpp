@@ -182,8 +182,10 @@ int main(int argc, char** argv)
             };
             step(.45, cnt);
             view("_hit");
+            cnt(); // Some may fall in during the frame for the picture
             step(.2, cnt);
             view("_hit2");
+            cnt();
             step(.7, cnt);
             view("_after");
             printf("  splashes %d, most drops %d, most rings %d\n", hits, most, mostR);

@@ -136,6 +136,9 @@ namespace InputAction
     /** @brief World object interaction action (`"INTERACT"`). */
     inline constexpr std::string_view Interact          = "INTERACT";
 
+    /** @brief Action to switch between playing as a character and walking in first person (`"SWITCH_VIEW"`). */
+    inline constexpr std::string_view SwitchView        = "SWITCH_VIEW";
+
     /** @brief Generic contextual action (`"ACTION"`). */
     inline constexpr std::string_view Action            = "ACTION";
 

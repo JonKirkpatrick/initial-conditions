@@ -205,6 +205,11 @@ void Scene_IC_Camp::sDoAction(const Action& action)
             if (!input.interact) useGate(); // Holding the key down may repeat it
             input.interact = true;
         }
+        else if (action.name() == InputAction::SwitchView) {
+            if (m_playsCharacter) leaveCharacter();
+            else                  becomeCharacter(m_characterKind);
+        }
+        else if (action.name() == InputAction::MouseWheelScroll) { m_followCamera.zoom(action.scrollDelta()); }
         else if (action.name() == InputAction::ShowGui)      { m_showGUI = !m_showGUI; }
         else if (action.name() == InputAction::ToggleHeadlight) {
             if (m_headlightState == HeadlightState::Off) {
@@ -314,6 +319,7 @@ void Scene_IC_Camp::initLevelState()
     spawnDebugOrbs(12000);
     spawnDebugFancy(12000);
     loadProps();
+    if (m_startsAsCharacter) becomeCharacter(m_characterKind);
     m_entityManager.update();
     initializeOrbShaderStorage();
 
@@ -550,7 +556,11 @@ void Scene_IC_Camp::sRender()
 void Scene_IC_Camp::sMovement(float dt)
 {
     // 1. Process Player Input specifically (Single-threaded)
-    if (m_entityManager.hasTransform(m_player))
+    if (m_playsCharacter)
+    {
+        steerCharacter(dt);
+    }
+    else if (m_entityManager.hasTransform(m_player))
     {
         handlePlayerMovement(m_player, dt);
     }
@@ -610,6 +620,7 @@ void Scene_IC_Camp::sMovement(float dt)
 
     updateGates(dt);
     updateOrbPhysics(dt);
+    if (m_playsCharacter) followCharacter();
     updateSplashes(dt);
     updateOrbEyes(dt);
 
@@ -621,6 +632,7 @@ void Scene_IC_Camp::sMovement(float dt)
     // 3. PARALLEL: Physics Entities (SoA / CPhysics)
     m_entityManager.forEachPhysics([this, dt](SoAEntityHandle e, CPhysics& p) {
         if (!m_entityManager.hasTransform(e)) return;
+        if (m_playsCharacter && e == m_player) return; // Goes where the character goes
         auto& t = m_entityManager.getTransform(e);
 
         if (!p.onGround)
@@ -678,8 +690,196 @@ constexpr float HEADLAMP_INTENSITY = 2.0f;
 constexpr float STRETCHED_OUT  = 1.20f; // Metres by which the eyes of a diver are closer to the lowest part of them
 }
 
+void Scene_IC_Camp::becomeCharacter(int kind)
+{
+    if (m_playsCharacter) leaveCharacter();
+
+    const auto& parts = m_orbFancyParts.at(kind);
+    float top = 0.0f; // Radii above the centre
+    for (const OrbPart& part : parts)
+        top = std::max(top, part.centre.y + glm::length(glm::vec3(part.semiAxes[0].y, part.semiAxes[1].y, part.semiAxes[2].y)));
+    const float radius = CHARACTER_HEIGHT / (1.0f + top);
+
+    const CTransform3D player = m_entityManager.getTransform(m_player);
+    const glm::vec2    ahead  = Heading::of(player.orientation());
+
+    CTransform3D t(player.pos + sf::Vector3f(0.0f, radius, 0.0f));
+    t.velocity = player.velocity;
+    t.setOrientation(Heading::facing(ahead));
+
+    m_character = m_entityManager.addEntity("orbFancy");
+    m_entityManager.addTransform(m_character, t);
+    m_entityManager.addOrb(m_character, COrb(radius));
+    m_entityManager.addBob(m_character, CBob(0.0f, 0.0f, 0.0f));
+    m_entityManager.addEyes(m_character, CEyes());
+    m_entityManager.getOrb(m_character).speciesIdx = kind;
+
+    // Nobody is on foot any more
+    auto& stance = m_entityManager.getPhysics(m_player);
+    stance.onGround   = stance.isCrouching = stance.isSprinting = stance.isSwimming = false;
+    stance.waterDepth = 0.0f;
+    m_isDiving        = m_eyesUnder = false;
+    m_crouchFactor    = m_diveFactor = m_eyeLift = 0.0f;
+    m_cameraBobOffset = { 0.0f, 0.0f, 0.0f };
+
+    m_playsCharacter = true;
+    m_characterKind  = kind;
+    m_characterControl.reset(ahead);
+    m_followCamera.place(characterSubject(), player.orientation());
+    m_lampYaw   = std::atan2(-ahead.x, -ahead.y);
+    m_lampSlope = 0.0f;
+}
+
+void Scene_IC_Camp::leaveCharacter()
+{
+    if (!m_playsCharacter) return;
+
+    auto& player = m_entityManager.getTransform(m_player);
+    player.pos.y = std::max(player.pos.y, heightAt(player.pos.x, player.pos.z));
+    m_playsCharacter = false;
+
+    const int body = m_entityManager.getOrb(m_character).body;
+    if (body >= 0) removeOrbBody(body);
+    m_entityManager.destroyEntity(m_character);
+}
+
+void Scene_IC_Camp::steerCharacter(float dt)
+{
+    auto& input = m_entityManager.getInput(m_player);
+    constexpr float SENSITIVITY = 0.002f; // Radians per pixel, as on foot
+    const float turn = input.mouseDelta.x * SENSITIVITY; // Clockwise
+
+    // Pushing the mouse away sinks the camera, and pulling it back raises it.
+    // Hands wander up and down while they turn, so only what goes clearly up or down counts
+    constexpr float TILTING = 0.001f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
+    const float clear = std::max(std::abs(input.mouseDelta.y) - WANDER * std::abs(input.mouseDelta.x), 0.0f);
+    m_followCamera.tilt(-std::copysign(clear, input.mouseDelta.y) * TILTING);
+    input.mouseDelta = { 0.0f, 0.0f };
+
+    const int index = m_entityManager.getOrb(m_character).body;
+    if (index < 0) return; // Its terrain has not loaded yet
+
+    // The same as on foot: the mouse turns the character, and the keys move it ahead, back or to either side
+    const glm::vec2 faced = m_characterControl.heading();
+    const glm::vec2 ahead = glm::normalize(faced * std::cos(turn) + glm::vec2(-faced.y, faced.x) * std::sin(turn));
+    const glm::vec2 right(-ahead.y, ahead.x);
+    glm::vec2 way(0.0f);
+    if (input.forward)  way += ahead;
+    if (input.backward) way -= ahead;
+    if (input.right)    way += right;
+    if (input.left)     way -= right;
+    if (glm::length(way) > 0.001f) way = glm::normalize(way);
+    else                           way = glm::vec2(0.0f);
+
+    const glm::dvec3 place = m_orbPhysics.bodies()[index].position;
+    const float x = static_cast<float>(place.x), z = static_cast<float>(place.z);
+    m_characterControl.update(m_orbPhysics, index, { way, input.jump, input.sprint, ahead }, toGLMVec3(normalAt(x, z)), seaAt(x, z), dt);
+
+    if (m_characterControl.hasHopped())
+    {
+        constexpr float VOLUME = 22.0f;
+        m_hopsLeft = !m_hopsLeft;
+        AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(m_hopsLeft ? "FootLeft" : "FootRight"), VOLUME);
+    }
+}
+
+void Scene_IC_Camp::followCharacter()
+{
+    const auto& orb  = m_entityManager.getOrb(m_character);
+    const auto& body = m_entityManager.getTransform(m_character);
+    auto&       t    = m_entityManager.getTransform(m_player);
+    t.pos = body.pos - sf::Vector3f(0.0f, orb.radius, 0.0f);
+    if (orb.body >= 0)
+    {
+        const glm::vec3& velocity = m_orbPhysics.bodies()[orb.body].velocity;
+        t.velocity = { velocity.x, velocity.y, velocity.z };
+    }
+    t.setOrientation(Heading::facing(m_characterControl.heading()));
+}
+
+FollowCamera::Subject Scene_IC_Camp::characterSubject()
+{
+    const sf::Vector3f& place = m_entityManager.getTransform(m_character).pos;
+    const int           index = m_entityManager.getOrb(m_character).body;
+
+    FollowCamera::Subject subject{ .position = { place.x, place.y, place.z }, .velocity = glm::vec3(0.0f) };
+    subject.heading = m_characterControl.heading();
+    if (index >= 0)
+    {
+        const OrbBody& body = m_orbPhysics.bodies()[index];
+        subject.velocity  = body.velocity;
+        subject.supported = body.supported || m_characterControl.isSwimming();
+    }
+    return subject;
+}
+
+void Scene_IC_Camp::updateFollowCamera(float dt)
+{
+    const FollowCamera::Subject subject = characterSubject();
+    const float highest = m_seaLevel + m_waterSurface->highestWave();
+    m_followCamera.update(subject, {
+        .floor = [&](float x, float z)
+        {
+            const float land = heightAt(x, z);
+            return land > highest ? land : std::max(land, seaAt(x, z).height);
+        },
+        .isSolid = [&](const glm::vec3& centre, float radius)
+        {
+            bool touches = false;
+            m_collision.forEachPropContact(centre, radius, [&](const glm::vec3&, float, float) { touches = true; });
+            return touches;
+        } }, dt);
+
+    auto& camera = m_entityManager.getTransform(m_camera);
+    const glm::vec3 position = m_followCamera.position();
+    camera.pos = { position.x, position.y, position.z };
+    camera.setOrientation(m_followCamera.orientation());
+
+    auto& view = m_entityManager.getCamera(m_camera);
+    constexpr float CLOSEST = 0.08f; // Metres
+    view.nearPlane = std::clamp(m_followCamera.nearestSight(), CLOSEST, std::max(m_cameraConfig.NEAR_PLANE, CLOSEST));
+
+    // The headlamp points where the character really faces, which lags behind where it is told to look.
+    // In a roll its face tumbles, so there the lamp points where it would look
+    constexpr float LAMP_TURN = 20.0f, LAMP_TILT = 5.0f; // Per second
+    constexpr float UPRIGHT = 0.7f;                      // Height of its up direction
+    const glm::quat attitude = m_entityManager.getTransform(m_character).orientation();
+    const bool      upright  = !m_characterControl.isRolling() && (attitude * glm::vec3(0.0f, 1.0f, 0.0f)).y > UPRIGHT;
+    const glm::vec2 heading  = upright ? Heading::of(attitude) : subject.heading;
+    const sf::Vector3f& place   = m_entityManager.getTransform(m_player).pos;
+    const sf::Vector3f  normal  = normalAt(place.x, place.z);
+    const float slope = place.y > m_seaLevel ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
+    const float left  = std::remainder(std::atan2(-heading.x, -heading.y) - m_lampYaw, 2.0f * glm::pi<float>());
+    m_lampYaw   += left * (1.0f - std::exp(-LAMP_TURN * dt));
+    m_lampSlope += (slope - m_lampSlope) * (1.0f - std::exp(-LAMP_TILT * dt));
+
+    // Opens up a little with speed
+    constexpr float WIDER = 0.14f, FAST = 18.0f; // Radians, metres per second
+    const float wide = m_cameraConfig.FOVY + WIDER * std::min(std::hypot(subject.velocity.x, subject.velocity.z) / FAST, 1.0f);
+    view.fovY += (wide - view.fovY) * (1.0f - std::exp(-4.0f * dt));
+}
+
+OrbPhysics::Player Scene_IC_Camp::playerAmongOrbs()
+{
+    const auto& t      = m_entityManager.getTransform(m_player);
+    const auto& stance = m_entityManager.getPhysics(m_player);
+    OrbPhysics::Player player{
+        .feet    = { t.pos.x, t.pos.y, t.pos.z },
+        .radius  = stance.colliderRadius,
+        .height  = stance.isCrouching ? stance.crouchHeight : stance.standingHeight,
+        .walking = { t.velocity.x, t.velocity.z } };
+    if (m_playsCharacter)
+    {
+        constexpr double FAR_BELOW = 10000.0; // Metres
+        player.feet.y -= FAR_BELOW;
+        player.walking = glm::vec2(0.0f);
+    }
+    return player;
+}
+
 float Scene_IC_Camp::playerEyeHeight() const
 {
+    if (m_playsCharacter) return CHARACTER_HEIGHT * 0.5f;
     return m_playerConfig.HEIGHT_OFFSET * (1.0f - m_crouchFactor * 0.45f) - STRETCHED_OUT * m_diveFactor;
 }
 
@@ -1168,6 +1368,18 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
                  >> m_playerConfig.POSITION_X
                  >> m_playerConfig.POSITION_Z;
         }
+        else if (str == "Character")
+        {
+            std::string name;
+            file >> name;
+            const Assets& assets = Assets::Instance();
+            const int     count  = assets.getOrbFancyUBO().count();
+            int kind = 0;
+            while (kind < count && assets.getOrbFancyName(kind) != name) ++kind;
+            m_startsAsCharacter = kind < count;
+            if (m_startsAsCharacter) m_characterKind = kind;
+            else std::cerr << filename << ": there is no character called " << name << std::endl;
+        }
         else if (str == "CloudCover")
         {
             file >> m_cloudCover;
@@ -1526,7 +1738,7 @@ void Scene_IC_Camp::useGate()
     const auto& player = m_entityManager.getTransform(m_player);
     const glm::vec2 position(player.pos.x, player.pos.z);
     const sf::Vector3f forward = forwardFromTransform(player);
-    const glm::vec2 ahead = glm::normalize(glm::vec2(forward.x, forward.z));
+    const glm::vec2 ahead = m_playsCharacter ? m_characterControl.heading() : glm::normalize(glm::vec2(forward.x, forward.z));
 
     Gate* nearest = nullptr;
     float nearestDistance = REACH;
@@ -1613,6 +1825,7 @@ void Scene_IC_Camp::updateGates(float dt)
         const auto playerOverlap = [&]
         {
             float most = 0.0f;
+            if (m_playsCharacter) return most; // It counts as an orb
             for (const std::uint32_t shape : gate.shapes)
                 most = std::max(most, m_collision.overlap(shape, playerPosition, body));
             return most;
@@ -1722,6 +1935,12 @@ void Scene_IC_Camp::placeWaitingProps()
 
 void Scene_IC_Camp::updateCamera(float dt) 
 {
+    if (m_playsCharacter)
+    {
+        updateFollowCamera(dt);
+        return;
+    }
+
     auto& camTransform = m_entityManager.getTransform(m_camera);
     auto& playerTransform = m_entityManager.getTransform(m_player);
     auto& playerPhysics = m_entityManager.getPhysics(m_player);
@@ -2864,6 +3083,20 @@ void Scene_IC_Camp::deferredLighting()
     glUniform1f(Uniforms::Lighting::HeadlampRange,     200.0f);
     glUniform1f(Uniforms::Lighting::HeadlampEnabled,   shouldHeadlightsBeOn() ? 1.0f : 0.0f);
 
+    const auto& eye = m_entityManager.getTransform(m_camera);
+    glm::vec3 lamp = toGLMVec3(eye.pos);
+    glm::vec3 beam = eye.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
+    if (m_playsCharacter)
+    {
+        // On top of its head, pointing where it faces and slightly down at the ground
+        constexpr float ABOVE = 0.1f, DOWN = 0.1f; // Metres, metres per metre
+        lamp = toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, CHARACTER_HEIGHT + ABOVE, 0.0f);
+        beam = glm::normalize(glm::vec3(-std::sin(m_lampYaw), m_lampSlope - DOWN, -std::cos(m_lampYaw)));
+    }
+    constexpr float GLOW = 0.5f;
+    glUniform4f(Uniforms::Lighting::HeadlampPos, lamp.x, lamp.y, lamp.z, m_playsCharacter ? GLOW : 0.0f);
+    glUniform3f(Uniforms::Lighting::HeadlampDirection, beam.x, beam.y, beam.z);
+
     // =========================================================================
     // Draw Fullscreen Composition Quad
     // =========================================================================
@@ -3127,6 +3360,15 @@ void Scene_IC_Camp::startOrbPhysics(SoAEntityHandle e, bool fancy)
     body.playerRadius = flies ? 0.0f : std::max(body.radius, orb.radius * 1.15f);
     body.inverseMass  = 1.0f / (orb.radius * orb.radius); // True weights differ so much that piles get crushed
 
+    if (m_playsCharacter && e == m_character)
+    {
+        // A plain ball, or its hair would make it stumble while rolling. Heavy enough to nudge others
+        constexpr float WEIGHT = 3.0f; // Times that of other orbs its size
+        body.parts        = nullptr;
+        body.radius       = orb.radius;
+        body.inverseMass /= WEIGHT;
+    }
+
     orb.body = m_orbPhysics.add(body);
 
     if (flies)
@@ -3145,24 +3387,36 @@ OrbPhysics::Water::Surface Scene_IC_Camp::seaAt(float x, float z)
     return { m_seaLevel + point.height, point.normal, point.velocity };
 }
 
+void Scene_IC_Camp::removeOrbBody(int index)
+{
+    const std::vector<OrbBody>& bodies = m_orbPhysics.bodies();
+    const auto tell = [&](int body) // Its owner, if that still exists
+    {
+        const SoAEntityHandle owner = bodies[index].owner;
+        if (m_entityManager.hasOrb(owner)) m_entityManager.getOrb(owner).body = body;
+    };
+
+    tell(-1);
+    m_orbPhysics.remove(index);
+    if (index < static_cast<int>(bodies.size())) tell(index);
+}
+
 void Scene_IC_Camp::updateOrbPhysics(float dt)
 {
     const sf::Clock clock;
     const auto& player = m_entityManager.getTransform(m_player);
-    const auto& stance = m_entityManager.getPhysics(m_player);
     std::vector<OrbBody>& bodies = m_orbPhysics.bodies();
 
     // Orbs are let go a little further out than they join, so none keeps switching at the edge
     constexpr double LEAVE_RANGE = ORB_PHYSICS_RANGE * 1.1;
     for (int i = static_cast<int>(bodies.size()) - 1; i >= 0; --i)
     {
+        if (m_playsCharacter && bodies[i].owner == m_character) continue; // The player is wherever it is
         const bool exists = m_entityManager.hasOrb(bodies[i].owner); // The debug overlay can destroy orbs
         const glm::dvec2 offset(bodies[i].position.x - player.pos.x, bodies[i].position.z - player.pos.z);
         if (exists && glm::dot(offset, offset) < LEAVE_RANGE * LEAVE_RANGE) continue;
 
-        if (exists) m_entityManager.getOrb(bodies[i].owner).body = -1;
-        m_orbPhysics.remove(i);
-        if (i < static_cast<int>(bodies.size())) m_entityManager.getOrb(bodies[i].owner).body = i;
+        removeOrbBody(i);
     }
 
     const OrbPhysics::GroundQuery ground = [this](float x, float z) -> OrbPhysics::Ground
@@ -3175,16 +3429,13 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     const OrbBehaviour::World world{ ground, m_seaLevel, m_collision, water };
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
+        if (m_playsCharacter && bodies[i].owner == m_character) continue; // Does as it is told
         COrb& orb = m_entityManager.getOrb(bodies[i].owner);
         const auto& movements = bodies[i].parts == &m_orbParts ? m_orbMovements : m_orbFancyMovements;
         m_orbBehaviour.update(m_orbPhysics, i, orb, movements[orb.speciesIdx], world, dt);
     }
 
-    m_orbPhysics.update(dt, ground, m_collision, {
-        .feet   = { player.pos.x, player.pos.y, player.pos.z },
-        .radius = stance.colliderRadius,
-        .height = stance.isCrouching ? stance.crouchHeight : stance.standingHeight,
-        .walking = { player.velocity.x, player.velocity.z } }, &water);
+    m_orbPhysics.update(dt, ground, m_collision, playerAmongOrbs(), &water);
 
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
@@ -3394,10 +3645,13 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
             world.landings.push_back({ body.position, body.radius });
     }
 
+    const sf::Vector3f& at = m_entityManager.getTransform(m_playsCharacter ? m_character : m_player).pos;
+    const glm::dvec3    character(at.x, at.y, at.z);
     forEachEyesWithin(EYES_DISTANCE, [&](OrbBody& body, CEyes& eyes)
     {
         const auto& t   = m_entityManager.getTransform(body.owner);
         auto&       orb = m_entityManager.getOrb(body.owner);
+        const bool  isPlayed = m_playsCharacter && body.owner == m_character;
 
         // Between the eyes. Creatures have them where orbCompound.glsl puts them
         glm::vec3 between(0.0f, 0.35f, -0.78f);
@@ -3406,8 +3660,23 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
             const glm::vec4& eye = Assets::Instance().getOrbFancyShape(orb.speciesIdx).eyeCentreAndSpecies;
             between = { 0.0f, eye.z, -eye.x };
         }
-        if (m_orbsReact) m_eyeReactions.update(eyes, orb, body, world, dt);
-        OrbBehaviour::followEyes(orb, body, eyes, dt);
+        if (isPlayed)
+        {
+            // Eyes on the way ahead, and wide open when it falls a long way
+            constexpr float FALLING = 9.0f, DIZZY = 4.0f; // Metres and radians per second
+            const glm::vec2 ahead = m_characterControl.heading() * 10.0f;
+            if (glm::length(body.spin) < DIZZY)
+                EyeBehaviour::lookAt(eyes, toGLMVec3(t.pos) + glm::vec3(ahead.x, 0.5f, ahead.y));
+            else EyeBehaviour::lookAhead(eyes);
+            EyeBehaviour::setMood(eyes, body.velocity.y < -FALLING ? EyeMood::Scared : EyeMood::Calm);
+        }
+        else
+        {
+            // They know very well who ran into them
+            if (m_playsCharacter && body.startled && glm::distance(body.startledFrom, character) < CHARACTER_HEIGHT) body.shoved = true;
+            if (m_orbsReact) m_eyeReactions.update(eyes, orb, body, world, dt);
+            OrbBehaviour::followEyes(orb, body, eyes, dt);
+        }
         const glm::quat orientation = t.orientation();
         m_eyeBehaviour.update(eyes, toGLMVec3(t.pos) + orientation * between * orb.radius, orientation, daylight, dt);
     });
@@ -3654,6 +3923,42 @@ void Scene_IC_Camp::sGUI()
             }
             ImGui::Separator();
 
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Character"))
+        {
+            ImGui::TextUnformatted("V switches between the character and walking on foot");
+            const int kinds = Assets::Instance().getOrbFancyUBO().count();
+            for (int kind = 0; kind < kinds; ++kind)
+            {
+                if (m_orbFancyMovements[kind].flight != OrbFlight::None) continue; // Not to be played
+                if (kind > 0) ImGui::SameLine();
+                if (ImGui::Button(Assets::Instance().getOrbFancyName(kind).c_str())) becomeCharacter(kind);
+            }
+
+            // Changes last until the game is closed; the defaults are in CharacterControl.h
+            CharacterControl::Settings& feel = m_characterControl.settings;
+            ImGui::SliderFloat("Hop Speed", &feel.hopSpeed, 1.0f, 12.0f, "%.1f m/s");
+            ImGui::SliderFloat("Hop Kick", &feel.hopKick, 0.5f, 6.0f, "%.1f m/s");
+            ImGui::SliderFloat("Jump Kick", &feel.jumpKick, 2.0f, 12.0f, "%.1f m/s");
+            ImGui::SliderFloat("Steering in the Air", &feel.airGrip, 0.0f, 40.0f, "%.0f m/s2");
+            ImGui::SliderFloat("Roll Speed", &feel.rollSpeed, 2.0f, 25.0f, "%.1f m/s");
+            ImGui::SliderFloat("Roll Push", &feel.rollPush, 1.0f, 25.0f, "%.0f m/s2");
+            ImGui::SliderFloat("Swim Speed", &feel.swimSpeed, 0.5f, 8.0f, "%.1f m/s");
+
+            ImGui::SeparatorText("Camera");
+            for (int i = 0; i < static_cast<int>(m_followCamera.styles.size()); ++i)
+            {
+                if (i > 0) ImGui::SameLine();
+                ImGui::RadioButton(m_followCamera.styles[i].name, &m_followCamera.style, i);
+            }
+            // Likewise, with the defaults in FollowCamera.h
+            FollowCamera::Style& style = m_followCamera.styles[m_followCamera.style];
+            ImGui::SliderFloat("Distance", &style.distance, 2.0f, 30.0f, "%.1f m");
+            ImGui::SliderAngle("Tilt", &style.pitch, -75.0f, 0.0f);
+            ImGui::SliderFloat("Turning", &style.swing, 0.0f, 4.0f, "%.1f rad/s");
+            ImGui::SliderFloat("Zoom", &m_followCamera.scale, 0.125f, 2.5f, "x %.2f");
             ImGui::EndTabItem();
         }
 

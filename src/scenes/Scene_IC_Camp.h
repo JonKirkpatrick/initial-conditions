@@ -12,6 +12,7 @@
 #include "scenes/Scene.h"
 #include "audio/SeaSounds.h"
 #include "renderer/Clouds.h"
+#include "renderer/FollowCamera.h"
 #include "renderer/SeaPatches.h"
 #include "renderer/Splashes.h"
 #include "renderer/WaterSurface.h"
@@ -20,6 +21,7 @@
 #include "renderer/TerrainPatches.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
+#include "environment/CharacterControl.h"
 #include "environment/CollisionWorld.h"
 #include "environment/OrbPhysics.h"
 #include "environment/EyeBehaviour.h"
@@ -371,6 +373,23 @@ protected:
     HUD_Data             m_hudData; ///< UI view model data binding container.
 
     // =========================================================================
+    // Playable Character
+    // =========================================================================
+
+    static constexpr float CHARACTER_HEIGHT = 1.0f; ///< Metres, hair or cap included.
+
+    // While they play as a character, the player entity goes wherever the character does
+    bool             m_playsCharacter = false; ///< Third person, as one of the orb fancies. Otherwise first person, on foot.
+    int              m_characterKind  = 0;     ///< Which one, as its index in orb_fancy.json.
+    SoAEntityHandle  m_character;              ///< Only while m_playsCharacter.
+    CharacterControl m_characterControl;
+    bool             m_startsAsCharacter = false; ///< Named by the level.
+    bool             m_hopsLeft = false;          ///< Which of the two footstep sounds the last hop made.
+    FollowCamera     m_followCamera;
+    float            m_lampYaw   = 0.0f;          ///< Radians, counter-clockwise from north. Where the headlamp of the character points.
+    float            m_lampSlope = 0.0f;          ///< Metres it rises per metre, to follow the ground.
+
+    // =========================================================================
     // Player and Camera Feel
     // =========================================================================
 
@@ -421,6 +440,12 @@ protected:
     
     /** @brief Instantiates player character entity in ECS world. */
     void spawnPlayer();
+
+    /** @brief Puts the player's character where the player is, and follows it with the camera. */
+    void becomeCharacter(int kind);
+
+    /** @brief Takes the character away and lets the player walk on from there in first person. */
+    void leaveCharacter();
 
     /** @brief Instantiates view camera entity in ECS world. */
     void spawnCamera();
@@ -568,6 +593,9 @@ protected:
     /** @brief Sends every orb within a distance to where the player is now. */
     void callOrbs(float distance);
 
+    /** @brief Takes an orb out of the simulation. Another may take over its index. */
+    void removeOrbBody(int index);
+
     /** @brief Hands an orb over to the physics, from where it is now. */
     void startOrbPhysics(SoAEntityHandle e, bool fancy);
 
@@ -631,6 +659,21 @@ protected:
 
     /** @brief Processes player input vectors to handle movement and rotation. */
     void handlePlayerMovement(SoAEntityHandle player, float dt);
+
+    /** @brief Turns the player's input into movement of their character. */
+    void steerCharacter(float dt);
+
+    /** @brief Moves the player entity to where the physics left the character. */
+    void followCharacter();
+
+    /** @brief Points the camera at the character from behind. */
+    void updateFollowCamera(float dt);
+
+    /** @brief What the camera has to know about the character. */
+    FollowCamera::Subject characterSubject();
+
+    /** @brief The player as the orbs feel them. Out of reach while there is a character to bump into instead. */
+    OrbPhysics::Player playerAmongOrbs();
 
     /** @brief Evaluates player gait state and triggers footstep audio events. */
     void sGaitAndFootsteps(float dt);

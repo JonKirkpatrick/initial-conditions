@@ -64,14 +64,32 @@ A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, 
 
 ## Controls
 
-| Key | Action |
+You play as one of the characters, seen from behind. V switches to walking on foot in first person, and back.
+
+| Key | As a character |
 | --- | --- |
+| Mouse left / right | Turn. The camera comes round behind you in its own time |
+| Mouse up / down | Sink the camera lower behind you / raise it to look down on you |
+| W / S | Hop forward / backward |
+| A / D | Hop to the left / right |
+| Mouse wheel | Move the camera closer or further away |
+| Space | Jump. Hold it to jump higher |
+| Left Shift | Roll, or swim faster |
+| E | Open or close the gate in front of you |
+
+| Key | On foot |
+| --- | --- |
+| Mouse | Look around |
 | W / S | Move forward / backward |
-| A / D | Turn (hold Left Ctrl to strafe) |
+| A / D | Move left / right (hold Left Ctrl to turn instead) |
 | Space | Jump, or kick up while swimming |
 | C | Crouch, or dive while swimming. Below the surface you swim where you look |
 | Left Shift | Sprint, or swim faster |
 | E | Open or close the gate you are looking at |
+
+| Key | Always |
+| --- | --- |
+| V | Switch between the character and walking on foot |
 | H | Toggle headlight |
 | F | Toggle mouse look |
 | F12 | Toggle the ImGui overlay |
