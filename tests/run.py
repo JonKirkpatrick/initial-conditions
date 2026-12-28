@@ -66,6 +66,7 @@ ENGINE = {
     "BuggyRide": [[]],
     "WatercraftRide": [[]],
     "BiplaneRide": [[]],
+    "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
 

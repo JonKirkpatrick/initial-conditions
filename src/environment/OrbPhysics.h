@@ -9,6 +9,7 @@
 #include <functional>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <optional>
 #include <vector>
 
 class CollisionWorld;
@@ -77,6 +78,9 @@ public:
         glm::vec3 normal;
     };
     using GroundQuery = std::function<Ground(float x, float z)>;
+
+    /// What there is to stand on above the terrain, such as a bridge, for an orb whose centre is at a place.
+    using PlatformQuery = std::function<std::optional<Ground>(const glm::vec3& centre)>;
 
     /// The sea, waves included.
     struct Water {
@@ -151,7 +155,8 @@ public:
     int awakeCount()   const { return static_cast<int>(m_awake.size()); }
     int contactCount() const { return static_cast<int>(m_contacts.size()); }
 
-    Settings settings;
+    Settings      settings;
+    PlatformQuery platform; ///< May be empty.
 
 private:
     struct Contact {

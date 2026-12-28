@@ -355,8 +355,9 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
     const glm::vec3 local(body.position - m_origin);
     const glm::vec3 world(body.position);
 
-    // Terrain, taken as flat around the point below the orb
-    const Ground below = ground(world.x, world.z);
+    // Terrain or a platform, taken as flat around the point below the orb
+    const std::optional<Ground> stand = platform ? platform(world) : std::nullopt;
+    const Ground below = stand ? *stand : ground(world.x, world.z);
     const float groundReach = reachAgainst(body, below.normal);
     const float groundDepth = groundReach - (static_cast<float>(body.position.y) - below.height) * below.normal.y;
     if (groundDepth > 0.0f) contacts.push_back({ index, -1, below.normal, groundDepth, groundReach });

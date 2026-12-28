@@ -31,6 +31,7 @@
 #include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
+#include "environment/Bridge.h"
 #include "environment/Buggy.h"
 #include "environment/Walker.h"
 #include "environment/Watercraft.h"
@@ -338,6 +339,8 @@ protected:
 
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
+    std::vector<BridgeLine> m_waitingBridges; ///< Their terrain has not loaded yet.
+    std::vector<Bridge>     m_bridges;
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
 
     /** @brief A gate that the player can open and close. */
@@ -898,6 +901,32 @@ protected:
     sf::Vector3f normalAt(float x, float z) const {
         return Topography::normalAt(getTerrainContext(), sf::Vector2f(x, z));
     }
+
+    /// The deck of a bridge that carries whatever is at a place. Something below the deck only has the terrain.
+    std::optional<Bridge::Deck> deckBelow(const glm::vec3& place) const;
+
+    /// Height of what there is to stand on for something at a height of `from`: a bridge or the terrain.
+    float floorAt(float x, float from, float z) const {
+        const auto deck = deckBelow({ x, from, z });
+        return deck ? deck->height : heightAt(x, z);
+    }
+
+    /// Normal of the same.
+    glm::vec3 floorNormalAt(float x, float from, float z) const {
+        const auto deck = deckBelow({ x, from, z });
+        if (deck) return deck->normal;
+        const sf::Vector3f normal = normalAt(x, z);
+        return { normal.x, normal.y, normal.z };
+    }
+
+    /// Height of the underside of a bridge above a place, or far up.
+    float ceilingAt(const glm::vec3& place) const;
+
+    /// What the follow camera takes for the ground while it looks at something at a place.
+    float cameraFloorAt(float x, float z, const glm::vec3& subject) const;
+
+    void placeWaitingBridges();
+    void addBridge(const BridgeLine& line);
 
     // =========================================================================
     // Coordinate and Color Utilities

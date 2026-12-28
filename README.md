@@ -196,6 +196,23 @@ Fences are listed in `bin/fences.json`. Give the points where a fence starts, tu
 
 A level names its fence file with a `Fences` line, as in `bin/open_world.txt`.
 
+## Building bridges
+
+Bridges are listed in `bin/bridges.json`. Give the points on both banks where the bridge starts and ends; the game fills in the deck, railings, towers and cables, and puts the ends level with the ground there.
+
+```json
+"bridges": [
+    { "from": [11562, 8684.5], "to": [11486, 8640.5], "rise": 3.2 }
+]
+```
+
+- `from` and `to` are world X and Z in metres, at least 40 m apart. The way onto the land takes another 3 m past either end, so leave some fairly level ground there.
+- `rise` is how far the middle is above the ends, in metres, up to a 16th of the length. Leave it out for 3 m. The deck is 1 m thick, and a boat needs some 3 m between it and the water.
+
+Everything can cross on top and pass underneath, except that the biplane is wider than the deck. The cables are only for show: nothing bumps into them.
+
+A level names its bridge file with a `Bridges` line. The pieces are in `art/props/bridge.blend`, and all run along X. The deck and its railings start at their origin and are 4 m long; the other pieces have it in the middle of the deck, or where the deck ends.
+
 ## Tuning how orbs move
 
 Orbs near the player wander about by bouncing, and roll down slopes on their way. Birds and wasps fly, and land to rest. `bin/orb_movement.json` sets how, under the names used in `species.json` and `orb_fancy.json`:
