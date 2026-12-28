@@ -70,3 +70,9 @@ clean:
 
 run: $(OUTPUT)
 	cd $(BIN_DIR) && ./$(OUTPUT)
+
+# Build and run the tests, or only some: make test ONLY="Diving Gates"
+test: $(OUTPUT)
+	CXX='$(CXX)' CXX_FLAGS='$(CXX_FLAGS)' INCLUDES='$(INCLUDES)' LDFLAGS='$(LDFLAGS)' python3 tests/run.py $(ONLY)
+
+.PHONY: test

@@ -2,6 +2,7 @@
 /bin/sfmlgame
 
 # Compiler intermediates
+/build/
 /src/*.o
 /src/*.d
 /src/imgui/*.o

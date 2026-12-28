@@ -26,6 +26,7 @@ src/
   audio/        audio manager
   thirdparty/   Dear ImGui
 bin/            runtime assets (shaders, textures, sounds, config)
+tests/          checks that play the real game in a hidden window
 terrain_generation/  DEM to tile conversion (Python)
 website/        Docusaurus documentation site
 ```
@@ -49,6 +50,17 @@ make clean
 macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`.
 
 The game must run from `bin/`, since it loads `assets.txt` and other files relative to it. `make run` does this for you.
+
+## Testing
+
+```sh
+make test                       # everything, in a few minutes
+make test ONLY="Diving Gates"   # only some
+```
+
+This needs Python 3 and a display. The tests in `tests/rules` check single classes. Those in `tests/engine` play the real game, muted and in a hidden window, from the start position in `tests/open_world.txt`, so changing `bin/open_world.txt` does not affect them. Logs go to `build/tests`, and pictures of what they saw to `build/tests/pictures`.
+
+A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, plus a line in `tests/run.py`.
 
 ## Controls
 
