@@ -23,6 +23,13 @@ void Scene_Menu::init()
     registerAction(sf::Keyboard::Scancode::D,       InputAction::Play);
     registerAction(sf::Keyboard::Scancode::Escape,  InputAction::Quit);
            
+    registerAction(PadButton::PadUp,     InputAction::Up);
+    registerAction(PadButton::PadDown,   InputAction::Down);
+    registerAction(PadButton::StickUp,   InputAction::Up);
+    registerAction(PadButton::StickDown, InputAction::Down);
+    registerAction(PadButton::A,         InputAction::Play);
+    registerAction(PadButton::Menu,      InputAction::Resume);
+
     m_title = "NOM-NOM-CO";
     m_menuStrings.push_back("New Game");
     m_menuStrings.push_back("Resume Game");
@@ -136,6 +143,10 @@ void Scene_Menu::sDoAction(const Action& action)
         else if (action.name() == InputAction::Play)
         {
             activateSelectedMenuItem();
+        }
+        else if (action.name() == InputAction::Resume)
+        {
+            m_game.changeScene("CAMP", nullptr, false, false);
         }
         else if (action.name() == InputAction::Quit)
         {

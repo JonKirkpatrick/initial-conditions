@@ -471,6 +471,7 @@ protected:
     bool m_drawTextures             = true;     ///< Toggle surface texture sampling vs untextured debug shading.
     bool m_drawCollision            = false;    ///< Toggle rendering of entity collision boundaries.
     bool m_showGUI                  = false;    ///< Toggle rendering of ImGui diagnostic overlay windows.
+    PadActionMap m_choosingPad;                 ///< Buttons of the controller while choosing a character.
     bool m_cursorMode               = false;    ///< Toggle active mouse picking cursor vs locked camera look.
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.
     bool m_debugShowSSAO            = false;    ///< Debug flag to display unblurred SSAO texture on screen.
@@ -975,6 +976,12 @@ public:
 
     /** @brief Handles user input actions dispatched by primary game loop. */
     void sDoAction(const Action& action) override;
+
+    /** @brief Takes over the sticks and triggers of the controller. */
+    void sPad(const PadState& pad) override;
+
+    /** @brief The buttons of the controller do something else while choosing a character. */
+    const PadActionMap& getPadActionMap() const override { return m_select ? m_choosingPad : m_padActionMap; }
 
     /** @brief Primary render invocation executing scene pipelines in order. */
     void sRender() override;

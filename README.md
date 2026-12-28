@@ -138,6 +138,28 @@ It lands on any fairly level ground: S to slow down, and then look down a little
 | P | Pause |
 | Esc | Quit |
 
+### Controller
+
+An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be switched on at any time, and the keyboard and mouse go on working beside it. What its buttons do is set in `Scene_IC_Camp` and `Scene_Menu`, with `registerAction`.
+
+| Control | As a character or on foot | In a vehicle |
+| --- | --- | --- |
+| Left stick | Move. A gentle push goes slower | Steer. The walker goes where it points, and the biplane rolls |
+| Right stick | Turn, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there, and the biplane flies there |
+| Right trigger or RB | Roll, run or swim faster | Throttle. The walker runs |
+| Left trigger or LB | | Brake, and then reverse. In the biplane, less throttle |
+| A | Jump | Jump, handbrake or leap |
+| B | Crouch or dive, on foot | Dive |
+| X | Gates, and climbing in | Gates, and climbing out |
+| Y | Switch between the character and walking on foot | Look from the cockpit or from behind |
+| Cross up / down | Move the camera closer or further away | The same |
+| Cross right | Toggle headlight | The same |
+| Menu | To the menu, and from there back to the game | The same |
+
+In the menu and while choosing a character, the left stick or the cross moves, and A picks.
+
+On macOS the triggers do not work, because SFML leaves them out. RB and LB do the same there.
+
 ## Terrain tiles
 
 To regenerate tiles you need Python 3 with `numpy`, `scipy`, `Pillow` and `rasterio`:

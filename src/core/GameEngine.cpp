@@ -7,6 +7,7 @@
 #include <iostream>
 #include <chrono>
 #include <thread>
+#include <utility>
 
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
@@ -313,6 +314,22 @@ void GameEngine::sUserInput()
     }
 }
 
+void GameEngine::sPadInput()
+{
+    const PadState before = std::exchange(m_pad, m_readPad());
+    for (std::size_t i = 0; i < m_pad.buttons.size(); ++i)
+    {
+        if (m_pad.buttons[i] == before.buttons[i]) continue;
+
+        // A button may change the scene, so ask for the current one every time
+        const std::shared_ptr<Scene> scene = currentScene();
+        const PadActionMap& actions = scene->getPadActionMap();
+        const auto it = actions.find(static_cast<PadButton>(i));
+        if (it != actions.end()) scene->doAction(Action(it->second, m_pad.buttons[i] ? "START" : "END"));
+    }
+    currentScene()->sPad(m_pad);
+}
+
 void GameEngine::recenterMouse()
 {
     const sf::Vector2i center(m_window.getSize() / 2u);
@@ -398,6 +415,8 @@ void GameEngine::update()
     if (m_sceneMap.empty()) { return; }
     
     sUserInput();
+    if (!isRunning()) { return; }
+    sPadInput();
     if (!isRunning()) { return; }
 
     m_imgui->beginFrame(m_deltaClock.restart(), m_mouseCaptured);

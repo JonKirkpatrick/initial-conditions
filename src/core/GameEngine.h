@@ -2,11 +2,13 @@
 
 #include "scenes/Scene.h"
 #include "core/Assets.h"
+#include "core/Gamepad.h"
 #include "core/InputBindings.h"
 #include "ui/ImGuiLayer.h"
 #include "ui/Renderer2D.h"
            
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -40,6 +42,10 @@ protected:
     SceneMap                m_sceneMap;         ///< Registry storing all loaded scene instances by name.
     ActionMap               m_actionMap;        ///< Mapping of keyboard scancodes to action names.
     MouseActionMap          m_mouseActionMap;   ///< Mapping of mouse buttons to action names.
+    Gamepad                 m_gamepad;          ///< Finds and reads the controller.
+    PadState                m_pad;              ///< What the controller did in the last frame.
+    /// Where the state of the controller comes from. It only plays while the window is in front.
+    std::function<PadState()> m_readPad = [this] { const PadState now = m_gamepad.read(); return m_window.hasFocus() ? now : PadState{}; };
     size_t                  m_simulationSpeed = 1; ///< Multiplier tick count for simulation updates per frame.
     bool                    m_running = true;   ///< Flag controlling the lifetime of the main loop.
     sf::Clock               m_deltaClock;       ///< Clock measuring frame delta time.
@@ -54,6 +60,11 @@ protected:
      * @param path File path to the engine configuration file.
      */
     void init(const std::string & path);
+
+    /**
+     * @brief Hands what the controller does to the current scene.
+     */
+    void sPadInput();
 
     /**
      * @brief Per-frame system update step driving input processing, logic updates, and rendering.

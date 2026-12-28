@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "core/Gamepad.h"
 #include "core/Action.hpp"
 #include "core/InputBindings.h"
 #include "ecs/EntityManager.hpp"
@@ -28,6 +29,7 @@ protected:
     GameEngine&     m_game;           ///< Reference to the host `GameEngine` driving execution.
     EntityManager   m_entityManager;  ///< Primary entity manager housing scene entities and components.
     ActionMap       m_actionMap;      ///< Key/input scancode mapping table binding inputs to named actions.
+    PadActionMap m_padActionMap; ///< Mapping of the buttons of the controller to action names.
     bool            m_paused = false; ///< Pause state flag; halts frame logic updates when `true`.
     bool            m_hasEnded = false; ///< Termination flag indicating the scene should be popped or transitioned.
     size_t          m_currentFrame = 0; ///< Cumulative count of simulated frames elapsed in this scene.
@@ -77,6 +79,17 @@ public:
     virtual void doAction(const Action& action);
 
     /**
+     * @brief Receives the sticks and triggers of the controller every frame. Buttons come as actions.
+     * @param pad What the controller is doing now.
+     */
+    virtual void sPad(const PadState& pad) { (void)pad; }
+
+    /**
+     * @brief What the buttons of the controller do in this scene at the moment.
+     */
+    virtual const PadActionMap& getPadActionMap() const { return m_padActionMap; }
+
+    /**
      * @brief Retrieves pointer to active Head-Up Display (HUD) if implemented by derived scene.
      * @return Pointer to scene `HUD` instance, or `nullptr` if no HUD exists.
      */
@@ -94,6 +107,11 @@ public:
      * @param actionName String label assigned to the action event.
      */
     void registerAction(sf::Keyboard::Scancode inputKey, std::string_view actionName);
+
+    /**
+     * @brief Binds a button of the controller to an abstract action name.
+     */
+    void registerAction(PadButton button, std::string_view actionName) { m_padActionMap[button] = std::string(actionName); }
 
     /**
      * @brief Gets active viewport pixel width from game engine context.

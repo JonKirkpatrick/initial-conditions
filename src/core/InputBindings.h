@@ -68,6 +68,9 @@ namespace InputAction
     /** @brief Action to start or resume gameplay (`"PLAY"`). */
     inline constexpr std::string_view Play              = "PLAY";
 
+    /** @brief Action to go back to the game in progress (`"RESUME"`). */
+    inline constexpr std::string_view Resume            = "RESUME";
+
     /** @brief Action to toggle player/entity headlight state (`"TOGGLE_HEADLIGHT"`). */
     inline constexpr std::string_view ToggleHeadlight   = "TOGGLE_HEADLIGHT";
 
@@ -89,6 +92,12 @@ namespace InputAction
 
     /** @brief Action to tilt camera pitch upward (`"CAMERA_PITCH_UP"`). */
     inline constexpr std::string_view CameraPitchUp     = "CAMERA_PITCH_UP";
+
+    /** @brief Action to bring the camera closer by one step (`"CAMERA_CLOSER"`). */
+    inline constexpr std::string_view CameraCloser      = "CAMERA_CLOSER";
+
+    /** @brief Action to move the camera further away by one step (`"CAMERA_FURTHER"`). */
+    inline constexpr std::string_view CameraFurther     = "CAMERA_FURTHER";
 
     /** @brief Action to tilt camera pitch downward (`"CAMERA_PITCH_DOWN"`). */
     inline constexpr std::string_view CameraPitchDown   = "CAMERA_PITCH_DOWN";

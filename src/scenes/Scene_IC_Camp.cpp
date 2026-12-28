@@ -89,6 +89,19 @@ Scene_IC_Camp::Scene_IC_Camp(GameEngine& game, const std::string& levelPath)
     : Scene(game)
     , m_levelPath(levelPath)
 {
+    registerAction(PadButton::A,        InputAction::Jump);
+    registerAction(PadButton::B,        InputAction::Crouch);
+    registerAction(PadButton::X,        InputAction::Interact);
+    registerAction(PadButton::Y,        InputAction::SwitchView);
+    registerAction(PadButton::Menu,     InputAction::Quit);
+    registerAction(PadButton::PadUp,    InputAction::CameraCloser);
+    registerAction(PadButton::PadDown,  InputAction::CameraFurther);
+    registerAction(PadButton::PadRight, InputAction::ToggleHeadlight);
+    for (const PadButton left : { PadButton::PadLeft, PadButton::StickLeft })    m_choosingPad[left]  = InputAction::MoveLeft;
+    for (const PadButton right : { PadButton::PadRight, PadButton::StickRight }) m_choosingPad[right] = InputAction::MoveRight;
+    m_choosingPad[PadButton::A]    = InputAction::Jump;
+    m_choosingPad[PadButton::Menu] = InputAction::Quit;
+
     initSceneConfiguration();
     initGraphicsPipelines();
     initLevelState();
@@ -165,6 +178,26 @@ void Scene_IC_Camp::update()
     m_entityManager.update();
 }
 
+void Scene_IC_Camp::sPad(const PadState& pad)
+{
+    auto& input = m_entityManager.getInput(m_player);
+    if (m_select || m_cursorMode)
+    {
+        input.stick = input.look = { 0.0f, 0.0f };
+        input.pedals = 0.0f;
+        input.hurry  = false;
+        return;
+    }
+
+    // Gentle near the middle for aiming, and quick at the rim
+    constexpr float TURNING = 2.8f, TILTING = 1.6f, HURRYING = 0.3f; // Radians per second, share of the trigger
+    const float push = pad.right.length();
+    input.stick  = { pad.left.x, -pad.left.y };
+    input.look   = { pad.right.x * push * TURNING, pad.right.y * push * TILTING };
+    input.pedals = pad.gas - pad.brake;
+    input.hurry  = pad.gas > HURRYING;
+}
+
 void Scene_IC_Camp::sDoAction(const Action& action) 
 {
     auto& input = m_entityManager.getInput(m_player);
@@ -220,6 +253,8 @@ void Scene_IC_Camp::sDoAction(const Action& action)
             else                  becomeCharacter(m_characterKind);
         }
         else if (action.name() == InputAction::MouseWheelScroll) { m_followCamera.zoom(action.scrollDelta()); }
+        else if (action.name() == InputAction::CameraCloser)  { m_followCamera.zoom(1.0f); }
+        else if (action.name() == InputAction::CameraFurther) { m_followCamera.zoom(-1.0f); }
         else if (action.name() == InputAction::ShowGui)      { m_showGUI = !m_showGUI; }
         else if (action.name() == InputAction::ToggleHeadlight) {
             if (m_headlightState == HeadlightState::Off) {
@@ -931,14 +966,15 @@ void Scene_IC_Camp::steerCharacter(float dt)
 {
     auto& input = m_entityManager.getInput(m_player);
     constexpr float SENSITIVITY = 0.002f; // Radians per pixel, as on foot
-    const float turn = input.mouseDelta.x * SENSITIVITY; // Clockwise
+    const sf::Vector2f looked = input.looked(dt);
+    const float turn = looked.x * SENSITIVITY; // Clockwise
     const bool  seesCockpit = m_riding != Riding::No && m_fromCockpit;
     const bool  flies       = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->build().flies;
     if (m_riding != Riding::No)
     {
         constexpr float HIGHEST = 0.9f, LOWEST = -0.8f; // Radians
         m_lookingTo = Heading::rotated(m_lookingTo, turn);
-        if (glm::length(glm::vec2(input.mouseDelta.x, input.mouseDelta.y)) > 0.5f) m_sinceLooked = 0.0f;
+        if (input.mouseDelta.length() > 0.5f || input.look.length() > 0.0f) m_sinceLooked = 0.0f;
         if (flies)
         {
             // Its nose follows the view, so that must not get too far ahead of it
@@ -947,15 +983,15 @@ void Scene_IC_Camp::steerCharacter(float dt)
             const float     away = Heading::angleTo(way, m_lookingTo);
             if (std::abs(away) > FURTHEST) m_lookingTo = Heading::rotated(way, std::copysign(FURTHEST, away));
         }
-        if (seesCockpit || flies) m_lookingUp = std::clamp(m_lookingUp - input.mouseDelta.y * SENSITIVITY, LOWEST, HIGHEST);
+        if (seesCockpit || flies) m_lookingUp = std::clamp(m_lookingUp - looked.y * SENSITIVITY, LOWEST, HIGHEST);
         else if (!flies) m_lookingUp *= std::exp(-4.0f * dt); // Nobody aims from behind
     }
 
     // Pushing the mouse away sinks the camera, and pulling it back raises it.
     // Hands wander up and down while they turn, so only what goes clearly up or down counts
     constexpr float TILTING = 0.001f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
-    const float clear = std::max(std::abs(input.mouseDelta.y) - WANDER * std::abs(input.mouseDelta.x), 0.0f);
-    if (!seesCockpit && !flies) m_followCamera.tilt(-std::copysign(clear, input.mouseDelta.y) * TILTING);
+    const float clear = std::max(std::abs(looked.y) - WANDER * std::abs(looked.x), 0.0f);
+    if (!seesCockpit && !flies) m_followCamera.tilt(-std::copysign(clear, looked.y) * TILTING);
     input.mouseDelta = { 0.0f, 0.0f };
 
     const int index = m_entityManager.getOrb(m_character).body;
@@ -965,17 +1001,13 @@ void Scene_IC_Camp::steerCharacter(float dt)
     const glm::vec2 faced = m_characterControl.heading();
     const glm::vec2 ahead = glm::normalize(faced * std::cos(turn) + glm::vec2(-faced.y, faced.x) * std::sin(turn));
     const glm::vec2 right(-ahead.y, ahead.x);
-    glm::vec2 way(0.0f);
-    if (input.forward)  way += ahead;
-    if (input.backward) way -= ahead;
-    if (input.right)    way += right;
-    if (input.left)     way -= right;
-    if (glm::length(way) > 0.001f) way = glm::normalize(way);
-    else                           way = glm::vec2(0.0f);
+    const sf::Vector2f course = input.course();
+    glm::vec2 way = ahead * course.y + right * course.x;
+    if (glm::length(way) > 1.0f) way = glm::normalize(way);
 
     const glm::dvec3 place = m_orbPhysics.bodies()[index].position;
     const float x = static_cast<float>(place.x), z = static_cast<float>(place.z);
-    m_characterControl.update(m_orbPhysics, index, { way, input.jump, input.sprint, ahead }, floorNormalAt(x, static_cast<float>(place.y), z), seaAt(x, z), dt);
+    m_characterControl.update(m_orbPhysics, index, { way, input.jump, input.sprint || input.hurry, ahead }, floorNormalAt(x, static_cast<float>(place.y), z), seaAt(x, z), dt);
 
     if (m_characterControl.hasHopped())
     {
@@ -1177,15 +1209,10 @@ void Scene_IC_Camp::swim(const sf::Vector3f& forward, float dt)
     phys.onGround    = false;
     phys.isCrouching = false;
 
-    glm::vec2 way(0.0f);
     const glm::vec2 ahead(forward.x, forward.z), right(-forward.z, forward.x);
-    if (input.forward)  way += ahead;
-    if (input.backward) way -= ahead;
-    if (!input.strafe)
-    {
-        if (input.left)  way -= right;
-        if (input.right) way += right;
-    }
+    const sf::Vector2f stroke = input.course(!input.strafe);
+    glm::vec2 way = ahead * stroke.y + right * stroke.x;
+    if (glm::length(way) > 1.0f) way = glm::normalize(way);
 
     constexpr float SHARE = 0.4f, FASTER = 2.0f; // Of the walking speed
     const OrbPhysics::Water::Surface sea = seaAt(t.pos.x, t.pos.z);
@@ -1205,14 +1232,13 @@ void Scene_IC_Camp::swim(const sf::Vector3f& forward, float dt)
     if (m_isDiving)
     {
         const glm::vec3 looking = t.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
-        const float     onwards = static_cast<float>(input.forward) - static_cast<float>(input.backward);
-        const glm::vec2 aside   = way - ahead * onwards;
-        glm::vec3 course = looking * onwards + glm::vec3(aside.x, 0.0f, aside.y);
+        const glm::vec2 aside   = right * stroke.x;
+        glm::vec3 course = looking * stroke.y + glm::vec3(aside.x, 0.0f, aside.y);
         course.y += static_cast<float>(input.jump) - static_cast<float>(input.crouch);
 
         constexpr float RISES = 0.4f; // Metres per second
         glm::vec3 wanted = sea.velocity * std::exp(-0.6f * std::max(eyesBelow, 0.0f)); // Waves do not reach deep
-        if (glm::length(course) > 0.001f) wanted += glm::normalize(course) * speed;
+        if (glm::length(course) > 0.001f) wanted += course / std::max(glm::length(course), 1.0f) * speed;
         else                              wanted.y += RISES;
 
         t.velocity.y += phys.gravity * dt; // The water carries them. sMovement adds gravity
@@ -1225,7 +1251,7 @@ void Scene_IC_Camp::swim(const sf::Vector3f& forward, float dt)
 
     // 1. Along the water, which moves by itself
     glm::vec2 wanted(sea.velocity.x, sea.velocity.z);
-    if (glm::length(way) > 0.001f) wanted += glm::normalize(way) * speed;
+    wanted += way * speed;
     const float follows = 1.0f - std::exp(-2.5f * dt);
     t.velocity.x += (wanted.x - t.velocity.x) * follows;
     t.velocity.z += (wanted.y - t.velocity.z) * follows;
@@ -1250,14 +1276,15 @@ void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
     auto& phys  = m_entityManager.getPhysics(e);
     // === Locomotion State ===
     phys.isCrouching = input.crouch;
-    phys.isSprinting = input.sprint && !phys.isCrouching;
+    phys.isSprinting = (input.sprint || input.hurry) && !phys.isCrouching;
 
     float moveSpeed = m_playerConfig.MOVE_SPEED;
     if (phys.isSprinting) moveSpeed *= 3.0f;
     else if (phys.isCrouching) moveSpeed *= 0.6f;
 
-    float yawDelta   = -input.mouseDelta.x * 0.002f;
-    float pitchDelta = -input.mouseDelta.y * 0.002f;
+    const sf::Vector2f looked = input.looked(dt);
+    float yawDelta   = -looked.x * 0.002f;
+    float pitchDelta = -looked.y * 0.002f;
     
     if (input.strafe)
     {
@@ -1343,14 +1370,9 @@ void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
     moveSpeed *= slopeFactor;
 
     // === Movement Direction ===
-    sf::Vector3f moveDir(0.f, 0.f, 0.f);
-    if (input.forward)  moveDir += terrainForward;
-    if (input.backward) moveDir -= terrainForward;
-    if (!input.strafe)
-    {
-        if (input.left)  moveDir -= right;
-        if (input.right) moveDir += right;
-    }
+    const sf::Vector2f course  = input.course(!input.strafe);
+    const sf::Vector3f moveDir = terrainForward * course.y + right * course.x;
+    moveSpeed *= std::min(course.length(), 1.0f); // A stick can be pushed gently
 
     // === Apply Movement ===
     if (length(moveDir) > 0.001f)
@@ -1450,7 +1472,7 @@ void Scene_IC_Camp::sGaitAndFootsteps(float dt)
             const auto& input = m_entityManager.getInput(e);
             const bool isLeft = previousPhase > gait.accumulator;
             const bool isStroke = isLeft || (previousPhase < 0.5f && gait.accumulator >= 0.5f);
-            if (isStroke && (input.forward || input.backward || input.left || input.right)) m_seaSounds->stroke(isLeft, phys.isSprinting);
+            if (isStroke && input.course().length() > 0.0f) m_seaSounds->stroke(isLeft, phys.isSprinting);
         }
         // else: phase holds steady — no striding while airborne or stationary.
 
@@ -2236,11 +2258,14 @@ void Scene_IC_Camp::updateVehicles(float dt)
         {
             const auto& input = m_entityManager.getInput(m_player);
             wish.stop = false;
-            wish.way  = { static_cast<float>(input.right) - static_cast<float>(input.left),
-                          static_cast<float>(input.forward) - static_cast<float>(input.backward) };
+            // What walks goes where the stick points. Anything else has pedals, and the stick only steers
+            const bool walks = build.turnsToLook && !build.flies;
+            const sf::Vector2f course = input.course();
+            const float pedals = static_cast<float>(input.forward) - static_cast<float>(input.backward) + input.pedals;
+            wish.way  = { course.x, walks ? course.y : std::clamp(pedals, -1.0f, 1.0f) };
             if (build.turnsToLook && glm::length(wish.way) > 1.0f) wish.way = glm::normalize(wish.way);
             wish.facing = m_lookingTo;
-            wish.run    = input.sprint;
+            wish.run    = input.sprint || (walks && input.hurry);
             wish.jump   = input.jump;
             wish.dive   = input.crouch;
             constexpr float GUNS_DOWN = -0.35f, GUNS_UP = 0.6f; // Radians

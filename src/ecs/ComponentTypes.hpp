@@ -10,6 +10,7 @@
 
 #include "core/Assets.h"
 #include "ui/Theme.h"
+#include <algorithm>
 #include <optional>
 #include <array>
 #include <limits>
@@ -294,6 +295,26 @@ struct CInput
     float xAxis = 0.f; ///< Normalized horizontal input axis value \f$[-1.0, 1.0]\f$.
     float yAxis = 0.f; ///< Normalized vertical input axis value \f$[-1.0, 1.0]\f$.
     sf::Vector2f mouseDelta = { 0.f, 0.f }; ///< Frame mouse movement delta \f$(\Delta x, \Delta y)\f$.
+
+    // The controller
+    sf::Vector2f stick;         ///< Where to go: to the right and ahead, no longer than 1.
+    sf::Vector2f look;          ///< Turning to the right and down, in radians per second.
+    float        pedals = 0.f;  ///< Right trigger minus left trigger, from -1 to 1.
+    bool         hurry  = false; ///< The right trigger is pulled, which on foot is for running.
+
+    /** @brief The keys and the stick together, to the right and ahead. Longer than 1 in the corners. */
+    sf::Vector2f course(bool sideKeys = true) const
+    {
+        const sf::Vector2f keys(sideKeys ? float(right) - float(left) : 0.f, float(forward) - float(backward));
+        return { std::clamp(keys.x + stick.x, -1.f, 1.f), std::clamp(keys.y + stick.y, -1.f, 1.f) };
+    }
+
+    /** @brief How far the view turns in this frame, with the stick as if it were a mouse. In pixels. */
+    sf::Vector2f looked(float dt) const
+    {
+        constexpr float SENSITIVITY = 0.002f; // Radians per pixel
+        return mouseDelta + look * (dt / SENSITIVITY);
+    }
 
     CInput() = default;
 };
