@@ -35,7 +35,7 @@ struct PadState
 /**
  * @brief Finds the first controller by itself, whenever it is switched on.
  *
- * Linux is asked directly, because SFML leaves out the triggers of controllers connected by Bluetooth.
+ * Linux and macOS are asked directly, because SFML leaves out the triggers of controllers connected by Bluetooth.
  */
 class Gamepad
 {
@@ -73,6 +73,10 @@ private:
     std::array<int, 1024> m_buttonCodes{};   ///< Likewise.
     std::map<int, float>  m_axes;            ///< By code, from -1 to 1.
     std::map<int, bool>   m_held;            ///< By code.
+#else
+    bool readSfml(Raw& raw); ///< For controllers that Apple does not know. Without triggers.
+
+    int  m_unknown = 0;      ///< Frames for which only SFML has known of one.
 #endif
     bool readRaw(Raw& raw);
 };

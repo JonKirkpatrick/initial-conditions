@@ -138,9 +138,11 @@ bool Gamepad::readRaw(Raw& raw)
 
 #else
 
+// readRaw() is in GamepadMac.mm
+
 Gamepad::~Gamepad() = default;
 
-bool Gamepad::readRaw(Raw& raw)
+bool Gamepad::readSfml(Raw& raw)
 {
     // The numbers are those of an Xbox controller connected by Bluetooth. SFML does not give its triggers
     using sf::Joystick::Axis;

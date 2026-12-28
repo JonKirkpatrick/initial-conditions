@@ -144,7 +144,7 @@ It lands on any fairly level ground: S to slow down, and then look down a little
 
 ### Controller
 
-An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be switched on at any time, and the keyboard and mouse go on working beside it. Its buttons can be changed in the options as well.
+An Xbox controller works as well, by Bluetooth, and on Linux by cable too. It can be switched on at any time, and the keyboard and mouse go on working beside it. Its buttons can be changed in the options as well.
 
 | Control | As a character or on foot | In a vehicle |
 | --- | --- | --- |
@@ -173,13 +173,13 @@ With the controller, the biplane is flown by its stick:
 | X | On the ground or on the water, stop and climb out |
 | Y | Look from the cockpit or from behind |
 
-Let go of the stick and the wings slowly come level, unless it is upside down: there it stays until you roll it back. Moving the mouse goes back to flying where you look, and touching the controller takes over again. On macOS the triggers cannot be read yet, so LB and RB are the throttle there, and the rudder has no button until you give it one.
+Let go of the stick and the wings slowly come level, unless it is upside down: there it stays until you roll it back. Moving the mouse goes back to flying where you look, and touching the controller takes over again.
 
 `Left stick turns` in the options swaps turning and stepping to the sides. It is only about being without a vehicle.
 
 In the menu and while choosing a character, the left stick or the cross moves, and A picks.
 
-On macOS the triggers do not work, because SFML leaves them out. RB and LB do the same there, as long as they are not used for something else.
+On macOS the controller is read through Apple's GameController framework. One that it does not know is read through SFML instead, which leaves out the triggers. RB and LB do the same outside the biplane, as long as they are not used for something else. If `bin/controls.json` was saved on a Mac before the triggers worked there, the rudder may have no button: `Reset the controls` in the options gives it LB and RB.
 
 ## Terrain tiles
 

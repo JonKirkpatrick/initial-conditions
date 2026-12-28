@@ -75,14 +75,8 @@ void Bindings::reset()
         { InputAction::Crouch,          "Crouch or dive",       "On foot, while swimming, and in the watercraft.", Key::C, PadButton::B },
         { InputAction::Interact,        "Use",                  "Opens gates, and gets in and out of vehicles.", Key::E, PadButton::X },
         { InputAction::Strafe,          "Hold to turn",         "On foot, left and right turn for as long as this is held.", Key::LControl, {} },
-#ifdef __APPLE__
-        // The triggers cannot be read there, so these two stay the pedals
-        { InputAction::RudderLeft,      "Rudder left",          "In the biplane.", {}, {} },
-        { InputAction::RudderRight,     "Rudder right",         "In the biplane.", {}, {} },
-#else
         { InputAction::RudderLeft,      "Rudder left",          "In the biplane. Elsewhere LB brakes, unless it has something else to do.", {}, PadButton::LB },
         { InputAction::RudderRight,     "Rudder right",         "In the biplane. Elsewhere RB is the right trigger, unless it has something else to do.", {}, PadButton::RB },
-#endif
         { InputAction::LookBehind,      "Look behind",          "In the biplane, for as long as it is held.", {}, PadButton::RightClick },
         { InputAction::SwitchView,      "Switch view",          "Character or on foot. In a vehicle, the cockpit or from behind.", Key::V, PadButton::Y },
         { InputAction::CameraCloser,    "Camera closer",        "The mouse wheel does this too.", {}, PadButton::PadUp },

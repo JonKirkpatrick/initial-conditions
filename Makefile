@@ -23,7 +23,7 @@ ifeq ($(OS), Darwin)
 	GLM_DIR   := /opt/homebrew/opt/glm
 	JSON_DIR  := /opt/homebrew/opt/nlohmann-json
     CXX_FLAGS := -O3 -std=c++23 -Wno-unused-result -Wno-deprecated-declarations -DGLEW_STATIC -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include
-	LDFLAGS   := -O3 -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio -L$(SFML_DIR)/lib -L$(GLEW_DIR)/lib -framework OpenGL -framework CoreGraphics -L/opt/homebrew/opt/libomp/lib -lomp -lGLEW
+	LDFLAGS   := -O3 -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio -L$(SFML_DIR)/lib -L$(GLEW_DIR)/lib -framework OpenGL -framework CoreGraphics -framework GameController -framework Foundation -L/opt/homebrew/opt/libomp/lib -lomp -lGLEW
 	INCLUDES  := -I$(SRC_DIR) -I$(SRC_DIR)/thirdparty -I$(SFML_DIR)/include -I$(GLEW_DIR)/include -I$(GLM_DIR)/include -I$(JSON_DIR)/include
 endif
 
@@ -38,6 +38,11 @@ SRC_FILES_C   := $(call rwildcard,$(SRC_DIR)/,*.c)
 # This transforms src/renderer/Camera.cpp into build/renderer/Camera.o
 OBJ_FILES := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRC_FILES_CPP)) \
              $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRC_FILES_C))
+
+# macOS also has Objective-C++ files
+ifeq ($(OS), Darwin)
+OBJ_FILES += $(patsubst $(SRC_DIR)/%.mm,$(OBJ_DIR)/%.o,$(call rwildcard,$(SRC_DIR)/,*.mm))
+endif
 
 # The included dependency files contain targets, so name the default one explicitly
 .DEFAULT_GOAL := all
@@ -55,6 +60,11 @@ $(OUTPUT): $(OBJ_FILES) Makefile
 
 # Compile C++ files and mirror the directory structure inside /build
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) -MMD -MP -c $(CXX_FLAGS) $(INCLUDES) $< -o $@
+
+# Compile Objective-C++ files likewise
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.mm
 	@mkdir -p $(dir $@)
 	$(CXX) -MMD -MP -c $(CXX_FLAGS) $(INCLUDES) $< -o $@
 
