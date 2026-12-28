@@ -471,7 +471,6 @@ protected:
     bool m_drawTextures             = true;     ///< Toggle surface texture sampling vs untextured debug shading.
     bool m_drawCollision            = false;    ///< Toggle rendering of entity collision boundaries.
     bool m_showGUI                  = false;    ///< Toggle rendering of ImGui diagnostic overlay windows.
-    PadActionMap m_choosingPad;                 ///< Buttons of the controller while choosing a character.
     bool m_cursorMode               = false;    ///< Toggle active mouse picking cursor vs locked camera look.
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.
     bool m_debugShowSSAO            = false;    ///< Debug flag to display unblurred SSAO texture on screen.
@@ -791,6 +790,9 @@ protected:
     /** @brief Turns the player's input into movement of their character. */
     void steerCharacter(float dt);
 
+    /** @brief How far the view turns in this frame to the right and down, in pixels of the mouse. */
+    sf::Vector2f looked(const CInput& input, float dt, bool flies = false) const;
+
     /** @brief Moves the player entity to where the physics left the character. */
     void followCharacter();
 
@@ -980,8 +982,11 @@ public:
     /** @brief Takes over the sticks and triggers of the controller. */
     void sPad(const PadState& pad) override;
 
-    /** @brief The buttons of the controller do something else while choosing a character. */
-    const PadActionMap& getPadActionMap() const override { return m_select ? m_choosingPad : m_padActionMap; }
+    /** @brief What the player chose in the options, except while choosing a character. */
+    std::string_view actionFor(const Input& input) const override;
+
+    void onPause() override;
+    void onResume() override;
 
     /** @brief Primary render invocation executing scene pipelines in order. */
     void sRender() override;

@@ -89,18 +89,17 @@ Scene_IC_Camp::Scene_IC_Camp(GameEngine& game, const std::string& levelPath)
     : Scene(game)
     , m_levelPath(levelPath)
 {
-    registerAction(PadButton::A,        InputAction::Jump);
-    registerAction(PadButton::B,        InputAction::Crouch);
-    registerAction(PadButton::X,        InputAction::Interact);
-    registerAction(PadButton::Y,        InputAction::SwitchView);
-    registerAction(PadButton::Menu,     InputAction::Quit);
-    registerAction(PadButton::PadUp,    InputAction::CameraCloser);
-    registerAction(PadButton::PadDown,  InputAction::CameraFurther);
-    registerAction(PadButton::PadRight, InputAction::ToggleHeadlight);
-    for (const PadButton left : { PadButton::PadLeft, PadButton::StickLeft })    m_choosingPad[left]  = InputAction::MoveLeft;
-    for (const PadButton right : { PadButton::PadRight, PadButton::StickRight }) m_choosingPad[right] = InputAction::MoveRight;
-    m_choosingPad[PadButton::A]    = InputAction::Jump;
-    m_choosingPad[PadButton::Menu] = InputAction::Quit;
+    // While choosing a character. Afterwards the bindings of the engine count
+    using Key = sf::Keyboard::Scancode;
+    for (const Input& left : { Input(Key::A), Input(Key::Left), Input(PadButton::PadLeft), Input(PadButton::StickLeft) })      registerAction(left, InputAction::MoveLeft);
+    for (const Input& right : { Input(Key::D), Input(Key::Right), Input(PadButton::PadRight), Input(PadButton::StickRight) }) registerAction(right, InputAction::MoveRight);
+    for (const Input& yes : { Input(Key::Space), Input(Key::Enter), Input(PadButton::A) }) registerAction(yes, InputAction::Play);
+    for (const Input& pause : { Input(Key::P), Input(PadButton::View) })                   registerAction(pause, InputAction::Options);
+    registerAction(sf::Mouse::Button::Left, InputAction::LeftClick);
+
+    // Always
+    for (const Input& leave : { Input(Key::Escape), Input(PadButton::Menu) }) registerAction(leave, InputAction::Quit);
+    registerAction(Key::F12, InputAction::ShowGui);
 
     initSceneConfiguration();
     initGraphicsPipelines();
@@ -178,6 +177,34 @@ void Scene_IC_Camp::update()
     m_entityManager.update();
 }
 
+std::string_view Scene_IC_Camp::actionFor(const Input& input) const
+{
+    if (m_select || !Bindings::reservedFor(input).empty()) return Scene::actionFor(input);
+    const std::string_view action = m_game.bindings().actionOf(input);
+    const bool isPad = std::holds_alternative<PadButton>(input);
+    return isPad && action == InputAction::Brake ? std::string_view{} : action; // sPad() knows how far it is pulled
+}
+
+sf::Vector2f Scene_IC_Camp::looked(const CInput& input, float dt, bool flies) const
+{
+    constexpr float SENSITIVITY = 0.002f; // Radians per pixel
+    const Bindings::Feel& feel = m_game.bindings().feel;
+    sf::Vector2f way = input.mouseDelta * feel.mouse + input.look * (feel.stick * dt / SENSITIVITY);
+    if (flies ? feel.flipsFlying : feel.flipsLook) way.y = -way.y;
+    return way;
+}
+
+void Scene_IC_Camp::onPause()
+{
+    onExit(); // Silence
+}
+
+void Scene_IC_Camp::onResume()
+{
+    m_lastFrameTime = 0.0f;
+    m_entityManager.getInput(m_player).mouseDelta = { 0.0f, 0.0f };
+}
+
 void Scene_IC_Camp::sPad(const PadState& pad)
 {
     auto& input = m_entityManager.getInput(m_player);
@@ -194,8 +221,9 @@ void Scene_IC_Camp::sPad(const PadState& pad)
     const float push = pad.right.length();
     input.stick  = { pad.left.x, -pad.left.y };
     input.look   = { pad.right.x * push * TURNING, pad.right.y * push * TILTING };
-    input.pedals = pad.gas - pad.brake;
-    input.hurry  = pad.gas > HURRYING;
+    const float gas = m_game.bindings().pulled(InputAction::Sprint, pad);
+    input.pedals = gas - m_game.bindings().pulled(InputAction::Brake, pad);
+    input.hurry  = gas > HURRYING;
 }
 
 void Scene_IC_Camp::sDoAction(const Action& action) 
@@ -241,6 +269,7 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::Strafe)       { input.strafe   = true; }
         else if (action.name() == InputAction::Jump)         { input.jump     = true; }
         else if (action.name() == InputAction::Crouch)       { input.crouch   = true; }
+        else if (action.name() == InputAction::Brake)        { input.brake    = true; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = true; }
         else if (action.name() == InputAction::Interact) {
             // Holding the key down may repeat it. A driver opens gates from the seat
@@ -275,6 +304,7 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::Strafe)       { input.strafe   = false; }
         else if (action.name() == InputAction::Jump)         { input.jump     = false; }
         else if (action.name() == InputAction::Crouch)       { input.crouch   = false; }
+        else if (action.name() == InputAction::Brake)        { input.brake    = false; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = false; }
         else if (action.name() == InputAction::Interact)     { input.interact = false; }
     }
@@ -282,6 +312,7 @@ void Scene_IC_Camp::sDoAction(const Action& action)
 
 void Scene_IC_Camp::onEnter() 
 {
+    m_lastFrameTime = 0.0f; // It stood still meanwhile
     m_entityManager.getInput(m_player).mouseDelta = {0.f, 0.f};
     sf::Vector2u size = m_game.window().getSize();
     m_game.setMouseCaptured(!m_select); // It points at the characters while choosing one
@@ -966,10 +997,10 @@ void Scene_IC_Camp::steerCharacter(float dt)
 {
     auto& input = m_entityManager.getInput(m_player);
     constexpr float SENSITIVITY = 0.002f; // Radians per pixel, as on foot
-    const sf::Vector2f looked = input.looked(dt);
-    const float turn = looked.x * SENSITIVITY; // Clockwise
     const bool  seesCockpit = m_riding != Riding::No && m_fromCockpit;
     const bool  flies       = m_riding != Riding::No && m_vehicles[m_ridden].vehicle->build().flies;
+    const sf::Vector2f looked = this->looked(input, dt, flies);
+    const float turn = looked.x * SENSITIVITY; // Clockwise
     if (m_riding != Riding::No)
     {
         constexpr float HIGHEST = 0.9f, LOWEST = -0.8f; // Radians
@@ -1282,7 +1313,7 @@ void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
     if (phys.isSprinting) moveSpeed *= 3.0f;
     else if (phys.isCrouching) moveSpeed *= 0.6f;
 
-    const sf::Vector2f looked = input.looked(dt);
+    const sf::Vector2f looked = this->looked(input, dt);
     float yawDelta   = -looked.x * 0.002f;
     float pitchDelta = -looked.y * 0.002f;
     
@@ -2261,7 +2292,7 @@ void Scene_IC_Camp::updateVehicles(float dt)
             // What walks goes where the stick points. Anything else has pedals, and the stick only steers
             const bool walks = build.turnsToLook && !build.flies;
             const sf::Vector2f course = input.course();
-            const float pedals = static_cast<float>(input.forward) - static_cast<float>(input.backward) + input.pedals;
+            const float pedals = static_cast<float>(input.forward) - static_cast<float>(input.backward || input.brake) + input.pedals;
             wish.way  = { course.x, walks ? course.y : std::clamp(pedals, -1.0f, 1.0f) };
             if (build.turnsToLook && glm::length(wish.way) > 1.0f) wish.way = glm::normalize(wish.way);
             wish.facing = m_lookingTo;

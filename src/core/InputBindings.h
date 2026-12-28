@@ -1,26 +1,6 @@
 #pragma once
 
-#include <SFML/Window/Keyboard.hpp>
-#include <SFML/Window/Mouse.hpp>
-
-#include <map>
-#include <string>
 #include <string_view>
-
-/**
- * @brief Map alias associating physical keyboard key scancodes with semantic action names.
- */
-using ActionMap = std::map<sf::Keyboard::Scancode, std::string>;
-
-/**
- * @brief Map alias associating semantic action names back to physical keyboard key scancodes.
- */
-using ReverseActionMap = std::map<std::string, sf::Keyboard::Scancode>;
-
-/**
- * @brief Map alias associating mouse buttons with semantic action names.
- */
-using MouseActionMap = std::map<sf::Mouse::Button, std::string>;
 
 /**
  * @brief Collection of standard semantic string identifiers for input action binding.
@@ -134,6 +114,9 @@ namespace InputAction
     /** @brief Sprint speed boost modifier action (`"SPRINT"`). */
     inline constexpr std::string_view Sprint            = "SPRINT";
 
+    /** @brief Brakes a vehicle and then reverses (`"BRAKE"`). */
+    inline constexpr std::string_view Brake             = "BRAKE";
+
     /** @brief Crouch / stance lower modifier action (`"CROUCH"`). */
     inline constexpr std::string_view Crouch            = "CROUCH";
 
@@ -158,6 +141,9 @@ namespace InputAction
 
     /** @brief Action to trigger frame capture mode (`"TOGGLE_CAPTURE"`). */
     inline constexpr std::string_view ToggleCapture     = "TOGGLE_CAPTURE";
+
+    /** @brief Action to pause and open the options (`"OPTIONS"`). */
+    inline constexpr std::string_view Options           = "OPTIONS";
 
     /** @brief Action to toggle visibility of ImGui debug overlay (`"SHOW_GUI"`). */
     inline constexpr std::string_view ShowGui           = "SHOW_GUI";

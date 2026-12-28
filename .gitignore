@@ -1,6 +1,10 @@
 # Build outputs
 /bin/sfmlgame
 
+# Written by the options menu, for each computer
+/bin/controls.json
+/bin/controls.json.new
+
 # Compiler intermediates
 /build/
 /src/*.o

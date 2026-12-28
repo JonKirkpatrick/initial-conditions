@@ -15,20 +15,16 @@
 /** @brief Buttons, named as on an Xbox controller. A stick pushed far to one side counts as one as well. */
 enum class PadButton
 {
-    A, B, X, Y, View, Menu, PadUp, PadDown, PadLeft, PadRight, StickUp, StickDown, StickLeft, StickRight, Count
+    A, B, X, Y, View, Menu, LB, RB, LeftTrigger, RightTrigger, LeftClick, RightClick,
+    PadUp, PadDown, PadLeft, PadRight, StickUp, StickDown, StickLeft, StickRight, Count
 };
-
-/**
- * @brief Map alias associating the buttons of a controller with semantic action names.
- */
-using PadActionMap = std::map<PadButton, std::string>;
 
 /** @brief What a controller is doing at one moment. Without a controller everything is let go. */
 struct PadState
 {
     sf::Vector2f left;          ///< Left stick, to the right and down, no longer than 1. Exactly 0 when let go.
     sf::Vector2f right;         ///< The same for the right stick.
-    float        brake = 0.0f;  ///< Left trigger, from 0 to 1. The button above it counts as pulling it fully.
+    float        brake = 0.0f;  ///< Left trigger, from 0 to 1. Pulled halfway it counts as a button as well.
     float        gas   = 0.0f;  ///< The same for the right trigger.
     std::bitset<static_cast<std::size_t>(PadButton::Count)> buttons; ///< Held down now.
 
@@ -61,8 +57,8 @@ private:
     {
         sf::Vector2f left, right, cross;
         float        brake = 0.0f, gas = 0.0f;
-        bool         leftShoulder = false, rightShoulder = false;
-        std::array<bool, 6> buttons{}; ///< In the order of PadButton.
+        std::array<bool, 8> buttons{}; ///< In the order of PadButton.
+        bool         leftClick = false, rightClick = false;
     };
 
     PadState m_last;

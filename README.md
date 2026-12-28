@@ -64,6 +64,10 @@ A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, 
 
 ## Controls
 
+These are the controls the game comes with. To change them, open `Options` in the main menu, or press P (View on a controller) while playing, which pauses the game. The Controls tab also sets how quickly the mouse and the right stick turn, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
+
+Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
+
 A new game starts by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/orb_fancy.json`, such as `Character Yaro`, the game starts as that one straight away.
 
 You play as one of the characters, seen from behind. V switches to walking on foot in first person, and back.
@@ -135,30 +139,31 @@ It lands on any fairly level ground: S to slow down, and then look down a little
 | H | Toggle headlight |
 | F | Toggle mouse look |
 | F12 | Toggle the ImGui overlay |
-| P | Pause |
-| Esc | Quit |
+| P | Pause, and open the options |
+| Esc | To the main menu, and from there quit |
 
 ### Controller
 
-An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be switched on at any time, and the keyboard and mouse go on working beside it. What its buttons do is set in `Scene_IC_Camp` and `Scene_Menu`, with `registerAction`.
+An Xbox controller works as well, by Bluetooth or by cable on Linux. It can be switched on at any time, and the keyboard and mouse go on working beside it. Its buttons can be changed in the options as well.
 
 | Control | As a character or on foot | In a vehicle |
 | --- | --- | --- |
 | Left stick | Move. A gentle push goes slower | Steer. The walker goes where it points, and the biplane rolls |
 | Right stick | Turn, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there, and the biplane flies there |
-| Right trigger or RB | Roll, run or swim faster | Throttle. The walker runs |
-| Left trigger or LB | | Brake, and then reverse. In the biplane, less throttle |
+| Right trigger, or RB | Roll, run or swim faster | Throttle. The walker runs |
+| Left trigger, or LB | | Brake, and then reverse. In the biplane, less throttle |
 | A | Jump | Jump, handbrake or leap |
 | B | Crouch or dive, on foot | Dive |
 | X | Gates, and climbing in | Gates, and climbing out |
 | Y | Switch between the character and walking on foot | Look from the cockpit or from behind |
 | Cross up / down | Move the camera closer or further away | The same |
 | Cross right | Toggle headlight | The same |
+| View | Pause, and open the options | The same |
 | Menu | To the menu, and from there back to the game | The same |
 
 In the menu and while choosing a character, the left stick or the cross moves, and A picks.
 
-On macOS the triggers do not work, because SFML leaves them out. RB and LB do the same there.
+On macOS the triggers do not work, because SFML leaves them out. RB and LB do the same there, as long as they are not used for something else.
 
 ## Terrain tiles
 

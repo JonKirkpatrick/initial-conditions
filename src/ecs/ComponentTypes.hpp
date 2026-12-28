@@ -290,6 +290,7 @@ struct CInput
     bool jump     = false; ///< Jump key pressed state.
     bool sprint   = false; ///< Sprint modifier key pressed state.
     bool interact = false; ///< Interaction key pressed state.
+    bool brake    = false; ///< Brake key pressed state, for vehicles.
     bool crouch   = false; ///< Crouch stance key pressed state.
 
     float xAxis = 0.f; ///< Normalized horizontal input axis value \f$[-1.0, 1.0]\f$.
@@ -307,13 +308,6 @@ struct CInput
     {
         const sf::Vector2f keys(sideKeys ? float(right) - float(left) : 0.f, float(forward) - float(backward));
         return { std::clamp(keys.x + stick.x, -1.f, 1.f), std::clamp(keys.y + stick.y, -1.f, 1.f) };
-    }
-
-    /** @brief How far the view turns in this frame, with the stick as if it were a mouse. In pixels. */
-    sf::Vector2f looked(float dt) const
-    {
-        constexpr float SENSITIVITY = 0.002f; // Radians per pixel
-        return mouseDelta + look * (dt / SENSITIVITY);
     }
 
     CInput() = default;

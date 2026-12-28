@@ -36,7 +36,7 @@ void GameEngine::init(const std::string & path)
     settings.majorVersion = 4;
     settings.minorVersion = 1;
 
-    loadDefaultBindings();
+    m_bindings.load("controls.json");
     std::cout << "Loading sprite sheets..." << std::endl;
     auto modes = sf::VideoMode::getFullscreenModes();
     if (modes.empty())
@@ -128,31 +128,6 @@ void GameEngine::init(const std::string & path)
     changeScene("MENU", std::make_shared<Scene_Menu>(*this));
 }
 
-void GameEngine::loadDefaultBindings()
-{
-    m_actionMap.clear();
-
-    registerAction(sf::Keyboard::Scancode::Enter,   InputAction::Play);
-    registerAction(sf::Keyboard::Scancode::P,       InputAction::Pause);
-    registerAction(sf::Keyboard::Scancode::Escape,  InputAction::Quit);
-    registerAction(sf::Keyboard::Scancode::F,       InputAction::ToggleCursor);     // This is for toggling mouse look on and off.
-    registerAction(sf::Keyboard::Scancode::F12,     InputAction::ShowGui);          // This is to toggle ImGUI on and off.
-    registerAction(sf::Keyboard::Scancode::A,       InputAction::MoveLeft);
-    registerAction(sf::Keyboard::Scancode::D,       InputAction::MoveRight);
-    registerAction(sf::Keyboard::Scancode::S,       InputAction::MoveBackward);
-    registerAction(sf::Keyboard::Scancode::W,       InputAction::MoveForward);
-    registerAction(sf::Keyboard::Scancode::C,       InputAction::Crouch);
-    registerAction(sf::Keyboard::Scancode::H,       InputAction::ToggleHeadlight);  // Custom action for toggling headlight state
-    registerAction(sf::Keyboard::Scancode::LControl,InputAction::Strafe);           // On foot: hold to turn with A/D instead of strafing
-    registerAction(sf::Keyboard::Scancode::Space,   InputAction::Jump);
-    registerAction(sf::Keyboard::Scancode::LShift,  InputAction::Sprint);
-    registerAction(sf::Keyboard::Scancode::E,       InputAction::Interact);
-    registerAction(sf::Keyboard::Scancode::V,       InputAction::SwitchView);
-    registerAction(sf::Mouse::Button::Left,         InputAction::LeftClick);
-    registerAction(sf::Mouse::Button::Middle,       InputAction::MiddleClick);
-    registerAction(sf::Mouse::Button::Right,        InputAction::RightClick);
-}
-
 size_t GameEngine::getTotalKeyPresses() const
 {
     return m_totalKeyPresses;
@@ -181,26 +156,6 @@ std::string GameEngine::getOneBeforeThat() const
 bool GameEngine::isRunning()
 { 
     return m_running && m_window.isOpen();
-}
-
-void GameEngine::registerAction(sf::Keyboard::Scancode inputKey, std::string_view actionName)
-{
-    m_actionMap[inputKey] = std::string(actionName);
-}
-
-void GameEngine::registerAction(sf::Mouse::Button inputButton, std::string_view actionName)
-{
-    m_mouseActionMap[inputButton] = std::string(actionName);
-}
-
-const MouseActionMap& GameEngine::getMouseActionMap() const
-{
-    return m_mouseActionMap;
-}
-
-const ActionMap& GameEngine::getActionMap() const
-{
-    return m_actionMap;
 }
 
 sf::RenderWindow & GameEngine::window()
@@ -236,52 +191,34 @@ void GameEngine::sUserInput()
             m_totalKeyPresses++;
             m_lastKeyPressed = keyPressed->scancode;
 
-            const auto& actionMap = getActionMap();
-            auto it = actionMap.find(keyPressed->scancode);
-            if (it != actionMap.end())
-            {
-                currentScene()->doAction(Action(it->second, "START"));
-            }
+            handle(keyPressed->scancode, true);
         }
 
         if (const auto* keyPressed = event->getIf<sf::Event::KeyReleased>())
         {
-            const auto& actionMap = getActionMap();
-            auto it = actionMap.find(keyPressed->scancode);
-            if (it != actionMap.end())
-            {
-                currentScene()->doAction(Action(it->second, "END"));
-            }
+            handle(keyPressed->scancode, false);
         }
 
         // If the mouse is over an ImGui window, don't process this mouse event.
-        if (m_imgui->wantsMouse())
+        if (m_imgui->wantsMouse() && !m_options.isOpen())
             continue;
 
         // process mouse events
         if (const auto* mb = event->getIf<sf::Event::MouseButtonPressed>())
         {
-            const auto& mouseActionMap = getMouseActionMap();
-            auto it = mouseActionMap.find(mb->button);
-            if (it != mouseActionMap.end())
-            {
-                currentScene()->doAction(Action(it->second, "START", mb->position));
-            }
+            handle(mb->button, true, mb->position);
         }
            
         if (const auto* mb = event->getIf<sf::Event::MouseButtonReleased>())
         {
-            const auto& mouseActionMap = getMouseActionMap();
-            auto it = mouseActionMap.find(mb->button);
-            if (it != mouseActionMap.end())
-            {
-                currentScene()->doAction(Action(it->second, "END", mb->position));
-            }
+            handle(mb->button, false, mb->position);
         }
 
         if (const auto* mm = event->getIf<sf::Event::MouseMoved>())
         {
-            if (m_mouseCaptured) {
+            if (m_options.isOpen()) {
+                m_options.point(sf::Vector2f(mm->position));
+            } else if (m_mouseCaptured) {
                 const sf::Vector2f delta(mm->position - sf::Vector2i(m_window.getSize() / 2u));
                 if (delta.x != 0 || delta.y != 0) {
                     currentScene()->doAction(Action(InputAction::MouseMove, "LOOK", delta));
@@ -293,7 +230,7 @@ void GameEngine::sUserInput()
             }
         }
 
-        if (const auto* mm = event->getIf<sf::Event::MouseWheelScrolled>())
+        if (const auto* mm = event->getIf<sf::Event::MouseWheelScrolled>(); mm && !m_options.isOpen())
         {
             const sf::Vector2i mpos(mm->position.x, mm->position.y);
             currentScene()->doAction(Action(InputAction::MouseWheelScroll, "START", mm->delta, mpos));
@@ -321,13 +258,48 @@ void GameEngine::sPadInput()
     {
         if (m_pad.buttons[i] == before.buttons[i]) continue;
 
-        // A button may change the scene, so ask for the current one every time
-        const std::shared_ptr<Scene> scene = currentScene();
-        const PadActionMap& actions = scene->getPadActionMap();
-        const auto it = actions.find(static_cast<PadButton>(i));
-        if (it != actions.end()) scene->doAction(Action(it->second, m_pad.buttons[i] ? "START" : "END"));
+        handle(static_cast<PadButton>(i), m_pad.buttons[i]);
     }
-    currentScene()->sPad(m_pad);
+    currentScene()->sPad(m_options.isOpen() ? PadState{} : m_pad);
+}
+
+void GameEngine::handle(const Input& input, bool isDown, sf::Vector2i mouse)
+{
+    if (m_options.isOpen())
+    {
+        if (isDown) m_options.press(input, sf::Vector2f(mouse));
+        else        m_options.release(input);
+        return;
+    }
+
+    // It may change the scene, so keep the one that is asked
+    const std::shared_ptr<Scene> scene = currentScene();
+    const std::string action(scene->actionFor(input));
+    if (action.empty()) return;
+    if (action != InputAction::Options) scene->doAction(Action(action, isDown ? "START" : "END", mouse));
+    else if (isDown)                    openOptions();
+}
+
+void GameEngine::openOptions()
+{
+    if (m_options.isOpen()) return;
+    flushInput();
+    currentScene()->sPad({});
+    if (!m_isPaused)
+    {
+        m_wasCaptured = m_mouseCaptured;
+        currentScene()->onPause();
+    }
+    m_isPaused = true;
+    setMouseCaptured(false);
+    m_options.open();
+}
+
+void GameEngine::resumeScene()
+{
+    m_isPaused = false;
+    setMouseCaptured(m_wasCaptured);
+    currentScene()->onResume();
 }
 
 void GameEngine::recenterMouse()
@@ -345,9 +317,9 @@ void GameEngine::recenterMouse()
 
 void GameEngine::flushInput()
 {
-    for (auto& [scancode, actionName] : getActionMap())
+    for (const Bindings::Control& control : m_bindings.controls())
     {
-        currentScene()->doAction(Action(actionName, "END"));
+        currentScene()->doAction(Action(control.action, "END"));
     }
 }
 
@@ -419,11 +391,21 @@ void GameEngine::update()
     sPadInput();
     if (!isRunning()) { return; }
 
-    m_imgui->beginFrame(m_deltaClock.restart(), m_mouseCaptured);
+    const sf::Time dt = m_deltaClock.restart();
+    m_options.update(dt.asSeconds());
+    if (m_isPaused && !m_options.isOpen()) resumeScene();
 
-    currentScene()->simulate(m_simulationSpeed);
+    m_imgui->beginFrame(dt, m_mouseCaptured);
+
+    if (!m_isPaused) currentScene()->simulate(m_simulationSpeed);
     currentScene()->sRender();
     m_window.setActive(true);
+    if (m_options.isOpen())
+    {
+        m_renderer2D->begin(m_window.getSize());
+        m_options.draw(*m_renderer2D, m_window.getSize());
+        m_renderer2D->end();
+    }
     m_imgui->render();
     m_window.display();
     waitForNextFrame();

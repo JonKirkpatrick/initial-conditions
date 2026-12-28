@@ -27,18 +27,19 @@ PadState Gamepad::read()
     if (!readRaw(raw)) return m_last = {};
 
     constexpr float SLACK = 0.08f; // Share of the way of a trigger
-    const auto pulled = [](float way, bool shoulder)
-    {
-        return shoulder ? 1.0f : std::clamp((way - SLACK) / (1.0f - SLACK), 0.0f, 1.0f);
-    };
+    const auto pulled = [](float way) { return std::clamp((way - SLACK) / (1.0f - SLACK), 0.0f, 1.0f); };
     PadState now;
     now.left  = withoutRest(raw.left);
     now.right = withoutRest(raw.right);
-    now.brake = pulled(raw.brake, raw.leftShoulder);
-    now.gas   = pulled(raw.gas, raw.rightShoulder);
+    now.brake = pulled(raw.brake);
+    now.gas   = pulled(raw.gas);
     for (std::size_t i = 0; i < raw.buttons.size(); ++i) now.buttons[i] = raw.buttons[i];
 
     constexpr float HALF = 0.5f;
+    now.set(PadButton::LeftTrigger,  now.brake > HALF);
+    now.set(PadButton::RightTrigger, now.gas > HALF);
+    now.set(PadButton::LeftClick,    raw.leftClick);
+    now.set(PadButton::RightClick,   raw.rightClick);
     now.set(PadButton::PadUp,    raw.cross.y < -HALF);
     now.set(PadButton::PadDown,  raw.cross.y > HALF);
     now.set(PadButton::PadLeft,  raw.cross.x < -HALF);
@@ -129,9 +130,9 @@ bool Gamepad::readRaw(Raw& raw)
     raw.cross = { m_axes[ABS_HAT0X], m_axes[ABS_HAT0Y] };
     raw.brake = trigger(hasPedals ? ABS_BRAKE : ABS_Z);
     raw.gas   = trigger(hasPedals ? ABS_GAS : ABS_RZ);
-    raw.leftShoulder  = m_held[BTN_TL];
-    raw.rightShoulder = m_held[BTN_TR];
-    raw.buttons = { m_held[BTN_A], m_held[BTN_B], m_held[BTN_X], m_held[BTN_Y], m_held[BTN_SELECT], m_held[BTN_START] };
+    raw.buttons = { m_held[BTN_A], m_held[BTN_B], m_held[BTN_X], m_held[BTN_Y], m_held[BTN_SELECT], m_held[BTN_START], m_held[BTN_TL], m_held[BTN_TR] };
+    raw.leftClick  = m_held[BTN_THUMBL];
+    raw.rightClick = m_held[BTN_THUMBR];
     return true;
 }
 
@@ -152,9 +153,9 @@ bool Gamepad::readRaw(Raw& raw)
     raw.left  = { axis(Axis::X), axis(Axis::Y) };
     raw.right = { axis(Axis::Z), axis(Axis::R) };
     raw.cross = { axis(Axis::PovX), -axis(Axis::PovY) };
-    raw.leftShoulder  = held(6);
-    raw.rightShoulder = held(7);
-    raw.buttons = { held(0), held(1), held(3), held(4), held(10), held(11) };
+    raw.buttons = { held(0), held(1), held(3), held(4), held(10), held(11), held(6), held(7) };
+    raw.leftClick  = held(13);
+    raw.rightClick = held(14);
     return true;
 }
 

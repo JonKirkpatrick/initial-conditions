@@ -4,7 +4,6 @@
 Scene::Scene(GameEngine& gameEngine)
     : m_game(gameEngine)
 {
-    m_actionMap = m_game.getActionMap();
 }
 
 void Scene::setPaused(bool paused)
@@ -32,14 +31,10 @@ bool Scene::hasEnded() const
     return m_hasEnded;
 }
 
-const ActionMap& Scene::getActionMap() const
+std::string_view Scene::actionFor(const Input& input) const
 {
-    return m_actionMap;
-}
-
-void Scene::registerAction(sf::Keyboard::Scancode inputKey, std::string_view actionName)
-{
-    m_actionMap[inputKey] = std::string(actionName);
+    const auto it = m_actions.find(input);
+    return it == m_actions.end() ? std::string_view{} : std::string_view(it->second);
 }
 
 void Scene::doAction(const Action& action)

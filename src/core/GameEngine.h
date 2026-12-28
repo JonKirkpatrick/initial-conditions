@@ -2,9 +2,11 @@
 
 #include "scenes/Scene.h"
 #include "core/Assets.h"
+#include "core/Bindings.h"
 #include "core/Gamepad.h"
 #include "core/InputBindings.h"
 #include "ui/ImGuiLayer.h"
+#include "ui/OptionsMenu.h"
 #include "ui/Renderer2D.h"
            
 #include <chrono>
@@ -40,8 +42,10 @@ protected:
     std::string             m_previousScene = "MENU"; ///< Key identifier for the immediately preceding scene.
     std::string             m_oneBeforeThat;    ///< Key identifier for the scene two transitions prior.
     SceneMap                m_sceneMap;         ///< Registry storing all loaded scene instances by name.
-    ActionMap               m_actionMap;        ///< Mapping of keyboard scancodes to action names.
-    MouseActionMap          m_mouseActionMap;   ///< Mapping of mouse buttons to action names.
+    Bindings                m_bindings;         ///< What keys and buttons do in the game.
+    OptionsMenu             m_options{ m_bindings }; ///< Over the current scene, which waits meanwhile.
+    bool                    m_isPaused = false; ///< The current scene waits for the options to close.
+    bool                    m_wasCaptured = false; ///< Whether the mouse was captured before that.
     Gamepad                 m_gamepad;          ///< Finds and reads the controller.
     PadState                m_pad;              ///< What the controller did in the last frame.
     /// Where the state of the controller comes from. It only plays while the window is in front.
@@ -62,9 +66,17 @@ protected:
     void init(const std::string & path);
 
     /**
-     * @brief Hands what the controller does to the current scene.
+     * @brief Hands what the controller does to the current scene, or to the options.
      */
     void sPadInput();
+
+    /**
+     * @brief A key or a button goes down or up, for the options or for the current scene.
+     */
+    void handle(const Input& input, bool isDown, sf::Vector2i mouse = {});
+
+    /** @brief Lets the scene go on once the options have closed. */
+    void resumeScene();
 
     /**
      * @brief Per-frame system update step driving input processing, logic updates, and rendering.
@@ -145,41 +157,16 @@ public:
     /// @name Input Handling & Registration
     /// @{
 
-    /**
-     * @brief Binds a keyboard key scancode to an abstract action name.
-     * @param inputKey The physical keyboard key scancode.
-     * @param actionName The semantic action identifier string.
-     */
-    void registerAction(sf::Keyboard::Scancode inputKey, std::string_view actionName);
+    /** @brief The controls that the player can change. */
+    const Bindings& bindings() const { return m_bindings; }
 
-    /**
-     * @brief Binds a mouse button to an abstract action name.
-     * @param inputButton The SFML mouse button enum.
-     * @param actionName The semantic action identifier string.
-     */
-    void registerAction(sf::Mouse::Button inputButton, std::string_view actionName);
+    /** @brief Pauses the current scene and shows the options over it. */
+    void openOptions();
 
     /**
      * @brief Clears pending input action queues and resets press state accumulators.
      */
     void flushInput();
-
-    /**
-     * @brief Loads the default set of key and mouse bindings.
-     */
-    void loadDefaultBindings();
-
-    /**
-     * @brief Retrieves the active mouse action map.
-     * @return Const reference to the `MouseActionMap`.
-     */
-    const MouseActionMap& getMouseActionMap() const;
-
-    /**
-     * @brief Retrieves the active keyboard action map.
-     * @return Const reference to the `ActionMap`.
-     */
-    const ActionMap& getActionMap() const;
 
     /**
      * @brief Retrieves total physical key press count since program start.

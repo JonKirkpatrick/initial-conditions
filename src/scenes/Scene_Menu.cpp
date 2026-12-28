@@ -21,7 +21,11 @@ void Scene_Menu::init()
     registerAction(sf::Keyboard::Scancode::W,       InputAction::Up);
     registerAction(sf::Keyboard::Scancode::S,       InputAction::Down);
     registerAction(sf::Keyboard::Scancode::D,       InputAction::Play);
+    registerAction(sf::Keyboard::Scancode::Up,      InputAction::Up);
+    registerAction(sf::Keyboard::Scancode::Down,    InputAction::Down);
+    registerAction(sf::Keyboard::Scancode::Enter,   InputAction::Play);
     registerAction(sf::Keyboard::Scancode::Escape,  InputAction::Quit);
+    registerAction(sf::Mouse::Button::Left,         InputAction::LeftClick);
            
     registerAction(PadButton::PadUp,     InputAction::Up);
     registerAction(PadButton::PadDown,   InputAction::Down);
@@ -78,6 +82,7 @@ void Scene_Menu::activateSelectedMenuItem()
             m_game.changeScene("CAMP", nullptr, false, false);
             break;
         case 2:
+            m_game.openOptions();
             break;
     }
 }

@@ -67,6 +67,7 @@ ENGINE = {
     "WatercraftRide": [[]],
     "BiplaneRide": [[]],
     "Controller": [["menus"], ["moving"], ["driving"], ["flying"]],
+    "Options": [["rules"], ["menu"], ["feel"]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
@@ -110,7 +111,7 @@ def prepare_run_folder():
     RUN.mkdir(parents=True)
     (OUT / "pictures").mkdir(exist_ok=True)
     for item in (ROOT / "bin").iterdir():
-        if item.name not in ("open_world.txt", "imgui.ini", "sfmlgame"):
+        if item.name not in ("open_world.txt", "imgui.ini", "sfmlgame", "controls.json"):
             (RUN / item.name).symlink_to(item)
     shutil.copy(ROOT / "tests" / "open_world.txt", RUN)
 

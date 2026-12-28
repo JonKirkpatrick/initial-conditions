@@ -3,18 +3,20 @@
  * @brief Abstract base class defining the lifecycle, state, and input dispatch interface for all game scenes.
  * 
  * Provides foundational infrastructure for scene management, including frame-based simulation, 
- * entity component lifecycle tracking, input action mapping (`ActionMap`), pausing, and window dimension queries.
+ * entity component lifecycle tracking, input action mapping (`registerAction`), pausing, and window dimension queries.
  */
 
 #pragma once
 
-#include "core/Gamepad.h"
+#include "core/Bindings.h"
 #include "core/Action.hpp"
 #include "core/InputBindings.h"
 #include "ecs/EntityManager.hpp"
 #include "ui/HUD.h"
 
+#include <map>
 #include <memory>
+#include <string>
 
 class GameEngine;
            
@@ -28,8 +30,7 @@ protected:
     
     GameEngine&     m_game;           ///< Reference to the host `GameEngine` driving execution.
     EntityManager   m_entityManager;  ///< Primary entity manager housing scene entities and components.
-    ActionMap       m_actionMap;      ///< Key/input scancode mapping table binding inputs to named actions.
-    PadActionMap m_padActionMap; ///< Mapping of the buttons of the controller to action names.
+    std::map<Input, std::string> m_actions; ///< What keys and buttons do in this scene.
     bool            m_paused = false; ///< Pause state flag; halts frame logic updates when `true`.
     bool            m_hasEnded = false; ///< Termination flag indicating the scene should be popped or transitioned.
     size_t          m_currentFrame = 0; ///< Cumulative count of simulated frames elapsed in this scene.
@@ -85,9 +86,13 @@ public:
     virtual void sPad(const PadState& pad) { (void)pad; }
 
     /**
-     * @brief What the buttons of the controller do in this scene at the moment.
+     * @brief What a key or a button does in this scene at the moment. Empty for nothing.
      */
-    virtual const PadActionMap& getPadActionMap() const { return m_padActionMap; }
+    virtual std::string_view actionFor(const Input& input) const;
+
+    /** @brief The options open over the scene, which stands still until onResume(). */
+    virtual void onPause() {}
+    virtual void onResume() {}
 
     /**
      * @brief Retrieves pointer to active Head-Up Display (HUD) if implemented by derived scene.
@@ -102,16 +107,9 @@ public:
     void simulate(const size_t frames);
 
     /**
-     * @brief Registers a keyboard scancode mapping to a named trigger action string.
-     * @param inputKey SFML keyboard scancode to bind.
-     * @param actionName String label assigned to the action event.
+     * @brief Binds a key or a button to a named action, for as long as the scene exists.
      */
-    void registerAction(sf::Keyboard::Scancode inputKey, std::string_view actionName);
-
-    /**
-     * @brief Binds a button of the controller to an abstract action name.
-     */
-    void registerAction(PadButton button, std::string_view actionName) { m_padActionMap[button] = std::string(actionName); }
+    void registerAction(const Input& input, std::string_view actionName) { m_actions[input] = std::string(actionName); }
 
     /**
      * @brief Gets active viewport pixel width from game engine context.
@@ -136,10 +134,4 @@ public:
      * @return `true` if scene has ended, `false` otherwise.
      */
     bool hasEnded() const;
-
-    /**
-     * @brief Gets reference to the active key/input binding map.
-     * @return Constant reference to `m_actionMap`.
-     */
-    const ActionMap& getActionMap() const;
 };
