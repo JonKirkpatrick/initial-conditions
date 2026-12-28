@@ -64,6 +64,8 @@ A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, 
 
 ## Controls
 
+A new game starts by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/orb_fancy.json`, such as `Character Yaro`, the game starts as that one straight away.
+
 You play as one of the characters, seen from behind. V switches to walking on foot in first person, and back.
 
 | Key | As a character |

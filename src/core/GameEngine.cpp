@@ -131,6 +131,7 @@ void GameEngine::loadDefaultBindings()
 {
     m_actionMap.clear();
 
+    registerAction(sf::Keyboard::Scancode::Enter,   InputAction::Play);
     registerAction(sf::Keyboard::Scancode::P,       InputAction::Pause);
     registerAction(sf::Keyboard::Scancode::Escape,  InputAction::Quit);
     registerAction(sf::Keyboard::Scancode::F,       InputAction::ToggleCursor);     // This is for toggling mouse look on and off.

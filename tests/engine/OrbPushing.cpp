@@ -155,7 +155,7 @@ int main()
         ck("every size can be pushed", all);
         ck("never walks into one", !through);
         {
-            const char* N[] = {"Mohawk", "Mushroom", "Beatle"};
+            const char* N[] = {"Yaro", "Tomosuke", "Ojo"};
             bool ok = true;
             for (int f = 0; f < 3; f++)
                 for (float yaw : {0.f, 1.57f, 3.14f, .8f})

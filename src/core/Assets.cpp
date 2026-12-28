@@ -531,6 +531,8 @@ void Assets::loadFromOrbFancyJSON(const std::string& path)
         shape.computeBounds();
         shapes.push_back(shape);
         m_orbFancyNames.push_back(name);
+        m_orbFancyTitles.push_back(entry.value("title", ""));
+        m_orbFancyNicknames.push_back(entry.value("nickname", ""));
         m_orbFancyHover.push_back(entry.value("hover", 0.0f));
 
         std::cout << "Loaded orb fancy: " << name << std::endl;

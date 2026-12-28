@@ -123,6 +123,8 @@ class Assets
     GLuint                                              m_orbFancyTextures = 0; ///< GL handle for the orb fancy 2D texture array (diffuse and normal maps).
     std::vector<OrbFancyShape>                          m_orbFancyShapes;      ///< CPU copy of the orb fancy table, for collisions.
     std::vector<std::string>                            m_orbFancyNames;       ///< Name per character.
+    std::vector<std::string>                            m_orbFancyTitles;      ///< Name to show, in UTF-8. Empty if it cannot be played.
+    std::vector<std::string>                            m_orbFancyNicknames;   ///< Likewise, and empty if it has none.
     std::vector<float>                                  m_orbFancyHover;       ///< Extra height above ground per character, in orb radii.
 
     void addTexture(const std::string& textureName, const std::string& path, bool smooth = false);
@@ -360,6 +362,12 @@ public:
 
     /** @brief Gets the name of an orb fancy character as given in orb_fancy.json. */
     const std::string& getOrbFancyName(int character) const { return m_orbFancyNames.at(character); }
+
+    /** @brief Returns the name to show for a character in UTF-8, or nothing if it cannot be played. */
+    const std::string& getOrbFancyTitle(int character) const { return m_orbFancyTitles.at(character); }
+
+    /** @brief Returns the nickname to show for a character in UTF-8, or nothing. */
+    const std::string& getOrbFancyNickname(int character) const { return m_orbFancyNicknames.at(character); }
 
     /**
      * @brief Accesses the species UBO wrapper.

@@ -24,7 +24,7 @@ uniform float u_headlampIntensity;
 uniform float u_headlampRange;
 uniform float u_headlampEnabled;
 uniform vec4  u_headlampPos;       // Worn by the player, who may not be where the camera is. w = its glow to all sides
-uniform vec3  u_headlampDirection;
+uniform vec4  u_headlampDirection; // w = how strongly eyes shine back at it
 
 uniform sampler2D u_ssaoTex;
 
@@ -124,7 +124,7 @@ void main()
 
         float distFalloff  = pow(max(0.0, 1.0 - distToFrag / u_headlampRange), 1.6);
         float nearFade     = smoothstep(0.0, 1.0, distToFrag);
-        float spotCos      = dot(u_headlampDirection, toFragDir);
+        float spotCos      = dot(u_headlampDirection.xyz, toFragDir);
         float ahead        = max(spotCos, 0.0);
         float strength     = distFalloff * nearFade * u_headlampIntensity;
         if (eyeIsUnderwater()) strength *= 1.8; // The eye gets used to the dark
@@ -170,7 +170,7 @@ void main()
             float alignment        = max(min(dot(viewDir, gazeDirWorld), dot(toLamp, gazeDirWorld)), 0.0);
             float retroReflection  = pow(alignment, 16.0) * lampIntensityMask;
             
-            retroContribution      = sp.tapetumColourAndPresence.xyz * retroReflection * 15.0;
+            retroContribution      = sp.tapetumColourAndPresence.xyz * retroReflection * 15.0 * u_headlampDirection.w;
         }
     }
 

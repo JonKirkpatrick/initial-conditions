@@ -1,6 +1,7 @@
 [
   {
-    "name": "Mohawk",
+    "name": "Yaro",
+    "title": "Yarō",
     "body": { "scale": [1.0, 1.0, 1.0], "colour": [0.906, 0.743, 0.125] },
     "part": { "centre": [-0.25, 0.0, 0.3333], "scale": [1.125, 0.25, 1.0], "pitch": 0.0, "colour": [0.019, 0.055, 0.906] },
     "eyes": { "centre": [0.8, 0.3333, 0.025], "radius": 0.25 },
@@ -8,7 +9,9 @@
     "tapetum": { "r": 0.10, "g": 0.80, "b": 0.60, "presence": 1.0 }
   },
   {
-    "name": "Mushroom",
+    "name": "Tomosuke",
+    "title": "Tomosuke",
+    "nickname": "Tomo",
     "body": { "scale": [1.0, 1.0, 1.0], "colour": [0.906, 0.742, 0.494], "normal": "images/fancy_textures/mushroom_body_normal.png" },
     "part": { "centre": [-0.25, 0.0, 0.625], "scale": [1.25, 1.25, 1.0], "pitch": 0.0, "diffuse": "images/fancy_textures/mushroom_cap_diffuse.jpg", "normal": "images/fancy_textures/mushroom_cap_normal.png" },
     "eyes": { "centre": [0.8, 0.3333, 0.025], "radius": 0.25 },
@@ -16,7 +19,8 @@
     "tapetum": { "r": 0.85, "g": 0.55, "b": 0.15, "presence": 1.0 }
   },
   {
-    "name": "Beatle",
+    "name": "Ojo",
+    "title": "Ojō",
     "body": { "scale": [1.0, 1.0, 1.0], "colour": [0.906, 0.743, 0.125] },
     "part": { "centre": [-0.3333, 0.0, 0.3333], "scale": [0.25, 1.125, 1.125], "pitch": -45.0, "colour": [0.019, 0.055, 0.906] },
     "eyes": { "centre": [0.8, 0.3333, 0.025], "radius": 0.25 },

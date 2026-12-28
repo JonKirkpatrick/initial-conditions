@@ -55,6 +55,7 @@ ENGINE = {
     "WeatherChanges": [["w4", "4"]],
     "Character": [[]],
     "CameraHills": [[]],
+    "ChooseCharacter": [[]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
 

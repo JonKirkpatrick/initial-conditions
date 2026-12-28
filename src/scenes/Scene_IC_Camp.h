@@ -13,6 +13,7 @@
 #include "audio/SeaSounds.h"
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
+#include "scenes/CharacterSelect.h"
 #include "renderer/SeaPatches.h"
 #include "renderer/Splashes.h"
 #include "renderer/WaterSurface.h"
@@ -376,6 +377,8 @@ protected:
     // Playable Character
     // =========================================================================
 
+    int              m_wanderingFancies = 0;     ///< Number of orb fancies that roam the land, from the level.
+
     static constexpr float CHARACTER_HEIGHT = 1.0f; ///< Metres, hair or cap included.
 
     // While they play as a character, the player entity goes wherever the character does
@@ -384,6 +387,8 @@ protected:
     SoAEntityHandle  m_character;              ///< Only while m_playsCharacter.
     CharacterControl m_characterControl;
     bool             m_startsAsCharacter = false; ///< Named by the level.
+    std::unique_ptr<CharacterSelect> m_select;    ///< Only while the player picks a character.
+    float            m_curtain = 0.0f;            ///< 1 = the picture is black, 0 = in full sight.
     bool             m_hopsLeft = false;          ///< Which of the two footstep sounds the last hop made.
     FollowCamera     m_followCamera;
     float            m_lampYaw   = 0.0f;          ///< Radians, counter-clockwise from north. Where the headlamp of the character points.
@@ -440,6 +445,30 @@ protected:
     
     /** @brief Instantiates player character entity in ECS world. */
     void spawnPlayer();
+
+    /** @brief Adds a character of the usual size that stands on a point. It is up to a CharacterControl to move it. */
+    SoAEntityHandle addCharacter(int kind, const sf::Vector3f& feet, glm::vec2 ahead);
+
+    /** @brief Hands a character over to the player, with the camera behind it. */
+    void playAs(SoAEntityHandle character, int kind);
+
+    /** @brief Takes a character out of the world. */
+    void removeCharacter(SoAEntityHandle character);
+
+    /** @brief Whether an orb is moved by a player or by the character selection, rather than by itself. */
+    bool isDirected(SoAEntityHandle e) const;
+
+    /** @brief Lines the characters up to choose from, once the land has loaded. */
+    void beginSelect();
+
+    /** @brief Moves the characters to choose from, and starts the game when the player has picked one. */
+    void updateSelect(float dt);
+
+    /** @brief Keys and mouse while choosing. */
+    void doSelectAction(const Action& action);
+
+    /** @brief From the world to the screen, through the camera. */
+    glm::mat4 cameraMatrix();
 
     /** @brief Puts the player's character where the player is, and follows it with the camera. */
     void becomeCharacter(int kind);
