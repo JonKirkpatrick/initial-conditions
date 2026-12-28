@@ -197,12 +197,7 @@
             { "cppNamespace":   "SSAO",         "cppSymbol": "NoiseTex",            "glsl": "u_texNoise" },
             { "cppNamespace":   "SSAO",         "cppSymbol": "Radius",              "glsl": "u_radius" },
             { "cppNamespace":   "SSAO",         "cppSymbol": "Bias",                "glsl": "u_bias" },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "NoiseScale",          "glsl": "u_noiseScale" },
             { "cppNamespace":   "SSAO",         "cppSymbol": "SampleCount",         "glsl": "u_sampleCount" },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "TopRight",            "glsl": "u_farTopRight" },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "TopLeft",             "glsl": "u_farTopLeft" },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "BottomLeft",          "glsl": "u_farBottomLeft" },
-            { "cppNamespace":   "SSAO",         "cppSymbol": "BottomRight",         "glsl": "u_farBottomRight" },
             { "cppNamespace":   "SSAO",         "cppSymbol": "KernelSample",        "glsl": "u_samples" }
         ],
         "SSAOBlur": 

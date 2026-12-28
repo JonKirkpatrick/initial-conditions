@@ -2145,8 +2145,8 @@ void Scene_IC_Camp::initSSAOFramebuffers()
     glGenTextures(1, &m_ssaoPipeline.colorTex);
     glBindTexture(GL_TEXTURE_2D, m_ssaoPipeline.colorTex);
     
-    // SSAO only needs a single grayscale channel. GL_RED or GL_R8 is perfect and fast.
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, m_gBufferWidth, m_gBufferHeight, 0, GL_RED, GL_FLOAT, nullptr);
+    // Drawn at half size, as four times the pixels hardly look better once blurred
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, (m_gBufferWidth + 1) / 2, (m_gBufferHeight + 1) / 2, 0, GL_RG, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     
@@ -2167,7 +2167,7 @@ void Scene_IC_Camp::initSSAOFramebuffers()
     glGenTextures(1, &m_ssaoPipeline.blurTex);
     glBindTexture(GL_TEXTURE_2D, m_ssaoPipeline.blurTex);
     
-    // Same single-channel setup for the blurred result
+    // The blur brings it back to full size, and only needs a single grayscale channel
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, m_gBufferWidth, m_gBufferHeight, 0, GL_RED, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -2247,34 +2247,14 @@ void Scene_IC_Camp::initSSAONoiseTexture()
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void Scene_IC_Camp::uploadViewRays(GLuint shaderProgram) 
-{
-    // Grab your camera properties
-    auto cameraData = m_entityManager.getCamera(m_camera);
-    float fov = cameraData.fovY; // in degrees
-    float aspect = cameraData.aspectRatio; // width / height
-    float farPlane = cameraData.farPlane;
-
-    // Calculate half-width and half-height of the frustum at the far plane
-    float tangent = std::tan(fov * 0.5f * (3.14159265f / 180.0f));
-    float farHeight = farPlane * tangent;
-    float farWidth = farHeight * aspect;
-
-    glUniform3f(Uniforms::SSAO::TopRight,   farWidth,  farHeight, -farPlane);
-    glUniform3f(Uniforms::SSAO::TopLeft,   -farWidth,  farHeight, -farPlane);
-    glUniform3f(Uniforms::SSAO::BottomLeft, -farWidth, -farHeight, -farPlane);
-    glUniform3f(Uniforms::SSAO::BottomRight, farWidth, -farHeight, -farPlane);
-}
-
 void Scene_IC_Camp::runSSAOPass() 
 {
     glBindFramebuffer(GL_FRAMEBUFFER, m_ssaoPipeline.fbo);
-    glViewport(0, 0, m_gBufferWidth, m_gBufferHeight);
+    glViewport(0, 0, (m_gBufferWidth + 1) / 2, (m_gBufferHeight + 1) / 2);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_DEPTH_TEST);
 
     Uniforms::useProgram(m_ssao);
-    uploadViewRays(m_ssao);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, m_gNormalTex);
@@ -2290,7 +2270,6 @@ void Scene_IC_Camp::runSSAOPass()
 
     // 2. Upload Kernel & Structural Parameters
     glUniform3fv(Uniforms::SSAO::KernelSample, static_cast<GLsizei>(m_ssaoKernel.size()), &m_ssaoKernel[0].x);
-    glUniform2f(Uniforms::SSAO::NoiseScale, (float)m_gBufferWidth / 4.0f, (float)m_gBufferHeight / 4.0f);
     glUniform1f(Uniforms::SSAO::Radius, m_debugSSAOKernelRadius);
     glUniform1f(Uniforms::SSAO::Bias, m_debugSSAOBias);
     glUniform1i(Uniforms::SSAO::SampleCount, static_cast<GLint>(m_sampleCount));

@@ -3,8 +3,8 @@
 #include "common/gBuffer.glsl"
 #include "common/optics.glsl"
 
-out float FragColor;
-in vec2 v_uv;
+// Drawn at half size: how open the surface is, and how far away, for ssao_blur.frag
+out vec2 FragColor;
 
 // ==============================================================================
 // == Texture Samplers ==========================================================
@@ -16,7 +16,6 @@ uniform sampler2D u_texNoise;
 // ==============================================================================
 uniform float u_radius;     
 uniform float u_bias;       
-uniform vec2  u_noiseScale;  
 uniform int   u_sampleCount;
 uniform vec3  u_samples[64];
 
@@ -37,15 +36,22 @@ vec3 getPositionInViewSpace(vec2 uv) {
 }
 
 void main() {
+    // One pixel of the full picture stands for each 2x2
+    ivec2 pixel = ivec2(gl_FragCoord.xy) * 2;
+    if (texelFetch(u_gDepth, pixel, 0).r == 1.0) { // Sky
+        FragColor = vec2(1.0, u_farPlane);
+        return;
+    }
+
     // Current pixel position (Guaranteed to be camera-rotation stable!)
-    vec3 fragPos = getPositionInViewSpace(v_uv);
+    vec3 fragPos = getPositionInViewSpace((vec2(pixel) + 0.5) / vec2(textureSize(u_gDepth, 0)));
     
     // Fetch and transform World Normals into View Space
-    vec3 worldNormal = normalize(texture(u_gNormal, v_uv).xyz);
+    vec3 worldNormal = normalize(texelFetch(u_gNormal, pixel, 0).xyz);
     vec3 normal      = normalize(mat3(u_view) * worldNormal);
 
     // Tangent-Bitangent-Normal rotation kernel matrix
-    vec3 randomVec = normalize(texture(u_texNoise, v_uv * u_noiseScale).xyz);
+    vec3 randomVec = normalize(texelFetch(u_texNoise, ivec2(gl_FragCoord.xy) & 3, 0).xyz);
     vec3 tangent   = normalize(randomVec - normal * dot(randomVec, normal));
     vec3 bitangent = cross(normal, tangent);
     mat3 TBN       = mat3(tangent, bitangent, normal);
@@ -74,5 +80,5 @@ void main() {
     }
     float samples = float(u_sampleCount);
     occlusion = 1.0 - (occlusion / samples);
-    FragColor = occlusion;
+    FragColor = vec2(occlusion, -fragPos.z);
 }

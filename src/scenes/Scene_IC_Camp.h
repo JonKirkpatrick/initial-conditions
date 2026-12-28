@@ -80,7 +80,7 @@ class Scene_IC_Camp : public Scene {
     struct SSAOPipeline {
         GLuint fbo = 0;      ///< Framebuffer object handle for raw SSAO pass.
         GLuint blurFBO = 0;  ///< Framebuffer object handle for SSAO blur pass.
-        GLuint colorTex = 0; ///< 2D texture storing unblurred ambient occlusion values.
+        GLuint colorTex = 0; ///< Half-size texture storing unblurred ambient occlusion and distance.
         GLuint blurTex = 0;  ///< 2D texture storing spatially blurred ambient occlusion values.
         GLuint noiseTex = 0; ///< 4x4 tiled noise texture storing random rotation vectors.
 
@@ -621,9 +621,6 @@ protected:
 
     /** @brief Fits a shadow cascade around the camera's view, and works out its light matrix. */
     void fitCascade(int cascade);
-
-    /** @brief Uploads view frustum corner rays to specified shader program. */
-    void uploadViewRays(GLuint shaderProgram);
 
     // =========================================================================
     // Movement and Physics

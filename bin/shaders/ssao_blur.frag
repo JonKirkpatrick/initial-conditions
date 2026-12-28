@@ -4,76 +4,53 @@
 #include "common/optics.glsl"
 
 out float FragColor;
-in vec2 v_uv;
 
 // ==============================================================================
 // == Texture Samplers ==========================================================
 // ==============================================================================
-uniform sampler2D u_ssaoInput; 
+uniform sampler2D u_ssaoInput; // Half size: openness, distance
 
-// Linearize the raw depth so we are working with actual world units (meters)
-float getLinearDepth(vec2 uv) {
-    float depth = texture(u_gDepth, uv).r;
-    return linearizeDepth(depth, u_nearPlane, u_farPlane);
-}
-
+// Smooths the half-size image and brings it to full size, without crossing the edges of things
 void main() {
-    float centerAo     = texture(u_ssaoInput, v_uv).r;
-    vec3  centerNormal = normalize(texture(u_gNormal, v_uv).xyz);
-    float centerDepth  = getLinearDepth(v_uv); // Flawless world distance
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    float depth = texelFetch(u_gDepth, pixel, 0).r;
+    if (depth == 1.0) { // Sky
+        FragColor = 1.0;
+        return;
+    }
+    float ahead  = linearizeDepth(depth, u_nearPlane, u_farPlane);
+    vec3  normal = mat3(u_view) * normalize(texelFetch(u_gNormal, pixel, 0).xyz);
 
-    float result      = 0.0;
-    float totalWeight = 0.0;
-    
-    vec2 texelSize = 1.0 / vec2(textureSize(u_ssaoInput, 0));
-    
-    // Standard 1D half-Gaussian weight curve values for a 4x4 coordinate space
-    // Indices [0, 1, 2] map to offsets of [0, 1, 2] pixels away from center
-    float gaussian[3] = float[](0.3989, 0.2419, 0.0539);
+    // From a position in the picture to a direction, as far as 1 m ahead
+    vec2 fullSize = vec2(textureSize(u_gDepth, 0));
+    vec2 toRay    = 2.0 / (fullSize * vec2(u_proj[0][0], u_proj[1][1]));
+    vec2 fromEdge = -1.0 / vec2(u_proj[0][0], u_proj[1][1]);
+    vec3 position = vec3((vec2(pixel) + 0.5) * toRay + fromEdge, -1.0) * ahead;
 
-    // Depth tolerance scales with distance from the camera, just like u_radius does
-    // in ssao.frag. A fixed "2.0 meters" cutoff zeroes out almost every neighbor at
-    // grazing angles or on distant/sloped geometry, since a couple of screen pixels
-    // there can represent many meters of depth change on a single continuous surface.
-    float depthTolerance = max(0.15, centerDepth * 0.02);
+    // How far a neighbour may lie from the plane of this surface. Grows with the size of a pixel.
+    float tolerance = max(0.05, ahead * 0.01);
 
-    for (int x = -2; x <= 2; ++x) {
-        for (int y = -2; y <= 2; ++y) {
-            vec2 offset = vec2(float(x), float(y)) * texelSize;
-            vec2 neighborUV = v_uv + offset;
+    // The noise repeats every 4 pixels of the half-size image, so a square exactly 4 wide evens it
+    // out. It covers 5 pixels, of which the outer ones only partly.
+    vec2  centre = vec2(pixel) * 0.5; // Each half-size pixel saw the first of its 2x2
+    ivec2 middle = ivec2(floor(centre));
+    vec2  within = centre - vec2(middle);
+    ivec2 last   = textureSize(u_ssaoInput, 0) - 1;
 
-            float neighborAo     = texture(u_ssaoInput, neighborUV).r;
-            vec3  neighborNormal = normalize(texture(u_gNormal, neighborUV).xyz);
-            float neighborDepth  = getLinearDepth(neighborUV);
+    float sum = 0.0, total = 0.0;
+    for (int y = -2; y <= 2; ++y) {
+        for (int x = -2; x <= 2; ++x) {
+            ivec2 at        = clamp(middle + ivec2(x, y), ivec2(0), last);
+            vec2  neighbour = texelFetch(u_ssaoInput, at, 0).rg;
 
-            // A. Calculate true Spatial Gaussian Weight
-            float spatialWeight = gaussian[abs(x)] * gaussian[abs(y)];
+            vec2  covered = clamp(2.5 - abs(vec2(x, y) - within), 0.0, 1.0);
+            vec3  there   = vec3((vec2(at * 2) + 0.5) * toRay + fromEdge, -1.0) * neighbour.g;
+            float away    = dot(there - position, normal) / tolerance;
+            float weight  = covered.x * covered.y * exp(-0.5 * away * away) + 1e-6;
 
-            // B. Normal weight, softened. An exponent of 16 required near-perfectly
-            // matching normals to contribute any weight at all - on terrain with
-            // detail/normal maps this zeroed out nearly every neighbor, so the "blur"
-            // was collapsing to just the center sample (i.e. no visible blur).
-            float normalWeight = max(dot(neighborNormal, centerNormal), 0.0);
-            normalWeight = pow(normalWeight, 4.0);
-
-            // C. Smooth depth weight with a distance-scaled tolerance instead of a
-            // hard cutoff. Falls off for anything far from centerDepth, but no longer
-            // discontinuous, and no longer over-eager to reject legitimate
-            // same-surface samples on sloped ground.
-            float depthDelta = neighborDepth - centerDepth;
-            float depthWeight = exp(-(depthDelta * depthDelta) / (2.0 * depthTolerance * depthTolerance));
-
-            // Combine weights safely
-            float weight = spatialWeight * normalWeight * depthWeight;
-
-            result      += neighborAo * weight;
-            totalWeight += weight;
+            sum   += neighbour.r * weight;
+            total += weight;
         }
     }
-
-    if (totalWeight > 0.0001) {
-        FragColor = result / totalWeight;
-    } else {
-        FragColor = centerAo;
-    }
+    FragColor = sum / total;
 }
