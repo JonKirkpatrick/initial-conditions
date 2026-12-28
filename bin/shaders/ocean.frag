@@ -11,6 +11,7 @@
 #include "common/optics.glsl"
 #include "common/fog.glsl"
 #include "common/gBuffer.glsl"
+#include "common/underwater.glsl"
 
 in vec3 FragPos;
 in vec2 v_restXZ; // Where this bit of water would be without waves
@@ -143,6 +144,36 @@ float glitter(Surface surface, vec3 viewDir, vec3 lightDir)
     return schlickFresnel(0.02, dot(viewDir, halfway)) * share / (4.0 * up4 * max(viewDir.y, 0.08));
 }
 
+// The surface from below: a round window to the sky straight above, and a mirror around it
+vec3 surfaceFromBelow(Surface surface, vec3 normal, vec3 viewDir, vec3 sunDir, vec3 sun, vec3 sunAtEye, vec3 sky, float foam)
+{
+    vec3  ray  = -viewDir;
+    float away = length(FragPos - u_cameraPos);
+
+    // Seen at a slant, a wave can show a side that should face away
+    float facing = dot(ray, normal);
+    if (facing < 0.03) normal = normalize(normal + ray * (0.03 - facing));
+
+    float mirrored = 1.0;
+    vec3  colour   = vec3(0.0);
+    vec3  through  = refract(ray, -normal, 1.333);
+    if (dot(through, through) > 0.0) {
+        mirrored = schlickFresnel(0.02, max(dot(through, normal), 0.0));
+        through.y  = max(through.y, 0.02);
+        float blur = 0.5 * sqrt(surface.roughness) * float(textureSize(u_skyMap, 0).x) * 0.5;
+        vec3  above = textureLod(u_skyMap, skyMapPlace(normalize(through)), log2(max(blur, 2.0))).rgb;
+        above  += min(sun * 9.0 * pow(max(dot(normalize(through), sunDir), 0.0), 350.0), vec3(4.0));
+        colour  = above * (1.0 - mirrored);
+    }
+
+    // The mirror shows the water below, lit from above
+    vec3 down   = reflect(ray, -normal);
+    vec3 deeper = WATER_GLOW * (sky + sun * 0.35) * exp(-WATER_FADE * 3.0 * max(-down.y, 0.0)) * 0.8;
+    colour     += deeper * mirrored;
+    colour      = mix(colour, (sky + sun * 0.4) * vec3(0.45, 0.62, 0.64), foam * 0.7);
+    return colour * throughWater(away) + waterAhead(ray, away, sunAtEye, sky, sunDir);
+}
+
 void main()
 {
     // 1. Depth of what lies behind the water. Water behind land never gets here
@@ -201,6 +232,15 @@ void main()
     // Low sun shines through the crests of waves in front of it
     float throughCrest = max(FragPos.y - u_seaLevel + 0.2, 0.0) * pow(max(dot(-viewDir, sunDirNorm), 0.0), 3.0);
     diffuseLight      += u_sunColor.rgb * vec3(0.01, 0.16, 0.14) * min(throughCrest, 1.0) * sunlight * dayLightingFactor;
+
+    if (eyeIsUnderwater()) {
+        float bed   = restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0;
+        float foam  = foamCover(surface, bed, min(splash.z, 0.6), towardsShore);
+        vec3  sun   = u_sunColor.rgb * dayLightingFactor * sunlight;
+        vec3  atEye = u_sunColor.rgb * dayLightingFactor * cloudShadow(u_cameraPos, sunDirNorm);
+        FragColor   = vec4(surfaceFromBelow(surface, norm, viewDir, sunDirNorm, sun, atEye, skyAmbient, foam), 1.0);
+        return;
+    }
 
     // 5. Sky Reflection. Land that shades the water also hides some of the sky from it
     vec4 reflection = reflectSky(surface, viewDir);

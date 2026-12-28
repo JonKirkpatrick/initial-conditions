@@ -57,7 +57,7 @@ The game must run from `bin/`, since it loads `assets.txt` and other files relat
 | W / S | Move forward / backward |
 | A / D | Turn (hold Left Ctrl to strafe) |
 | Space | Jump, or kick up while swimming |
-| C | Crouch |
+| C | Crouch, or dive while swimming. Below the surface you swim where you look |
 | Left Shift | Sprint, or swim faster |
 | E | Open or close the gate you are looking at |
 | H | Toggle headlight |

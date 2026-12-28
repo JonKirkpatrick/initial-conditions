@@ -370,6 +370,9 @@ namespace SSAOBlur {
     UNIFORM_LOCATION(SSAOBlur, SSAOInput);
 }
 
+namespace Underwater {
+    UNIFORM_LOCATION(Underwater, Eye);
+}
 namespace Ocean {
     UNIFORM_LOCATION(Ocean, Waves);
     UNIFORM_LOCATION(Ocean, WaveOrigin);

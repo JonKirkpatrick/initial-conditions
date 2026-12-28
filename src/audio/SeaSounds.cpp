@@ -22,6 +22,7 @@ SeaSounds::SeaSounds()
     };
     m_wash    = loop("SeaWash");
     m_lapping = loop("SeaLapping");
+    m_under   = loop("SeaUnder");
 }
 
 float SeaSounds::busVolume() const
@@ -49,7 +50,8 @@ sf::Vector3f SeaSounds::inFrontOf(const glm::vec2& towards, float spread) const
 float SeaSounds::heard(const Voice& voice) const
 {
     const float away = voice.isPlayers ? 0.0f : static_cast<float>(glm::distance(voice.place, m_listener.ears));
-    return voice.loudness / (1.0f + std::pow(away / voice.carries, 1.5f));
+    const float gets = m_listener.isUnder ? (voice.isPlayers ? 0.6f : 0.35f) : 1.0f; // Little gets through the surface
+    return voice.loudness * gets / (1.0f + std::pow(away / voice.carries, 1.5f));
 }
 
 void SeaSounds::settle(Voice& voice)
@@ -67,7 +69,7 @@ void SeaSounds::settle(Voice& voice)
 void SeaSounds::settle(Loop& loop, float wanted, const glm::vec2& towards, float spread, float dt)
 {
     if (!loop.sound) return;
-    loop.gain += (wanted - loop.gain) * (1.0f - std::exp(-1.5f * dt));
+    loop.gain += (wanted - loop.gain) * (1.0f - std::exp(-loop.follows * dt));
     if (loop.gain < 0.001f)
     {
         loop.sound->pause();
@@ -106,7 +108,7 @@ void SeaSounds::play(const sf::SoundBuffer* buffer, const Voice& voice, float pi
     free->sound     = std::move(sound);
     free->sound->setRelativeToListener(true);
     free->sound->setAttenuation(0.0f);
-    free->sound->setPitch(pitch * std::uniform_real_distribution<float>(0.92f, 1.08f)(m_rng));
+    free->sound->setPitch((m_listener.isUnder ? 0.6f : 1.0f) * pitch * std::uniform_real_distribution<float>(0.92f, 1.08f)(m_rng));
     settle(*free);
     free->sound->play();
 }
@@ -132,11 +134,16 @@ void SeaSounds::update(float dt, const Listener& listener, const WaterSurface& s
 
     const float wash = (0.25f + 0.45f * strong) * glm::mix(0.6f, 1.0f, shore.exposure) / (1.0f + std::pow(away / 35.0f, 1.5f))
                      * (1.0f - glm::smoothstep(0.7f * ShoreMap::FURTHEST, 0.95f * ShoreMap::FURTHEST, along));
-    settle(m_wash, wash, shore.distance > 0.0f ? -out : out, std::max(0.35f, 1.0f / (1.0f + away * 0.1f)), dt);
+    // Going under cuts the air off at once
+    const float open = listener.isUnder ? 0.15f : 1.0f;
+    m_wash.follows   = m_lapping.follows = m_under.follows = listener.isUnder != m_wasUnder ? 60.0f : std::max(m_wash.follows - 40.0f * dt, 1.5f);
+    m_wasUnder       = listener.isUnder;
+    settle(m_under, listener.isUnder ? 0.7f : 0.0f, glm::vec2(0.0f), 1.0f, dt);
+    settle(m_wash, wash * open, shore.distance > 0.0f ? -out : out, std::max(0.35f, 1.0f / (1.0f + away * 0.1f)), dt);
 
     // 2. The water around the player
     const float close = (1.0f - glm::smoothstep(0.8f, 3.5f, listener.aboveSea)) * glm::smoothstep(-6.0f, 1.0f, shore.distance);
-    settle(m_lapping, close * (0.35f + 0.35f * strong), glm::vec2(0.0f), 1.0f, dt);
+    settle(m_lapping, (listener.isUnder ? 0.0f : 1.0f) * close * (0.35f + 0.35f * strong), glm::vec2(0.0f), 1.0f, dt);
 
     // 3. Waves that break
     constexpr float APART = 22.0f; // Metres along the shore
@@ -219,7 +226,7 @@ void SeaSounds::wade(bool isLeft, float depth, float speed)
 void SeaSounds::pause()
 {
     m_isPaused = true;
-    for (Loop* loop : { &m_wash, &m_lapping })
+    for (Loop* loop : { &m_wash, &m_lapping, &m_under })
         if (loop->sound) loop->sound->pause();
     for (Voice& voice : m_voices)
         if (voice.sound->getStatus() == sf::Sound::Status::Playing) voice.sound->pause();

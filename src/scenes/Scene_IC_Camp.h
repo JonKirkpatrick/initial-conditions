@@ -376,6 +376,10 @@ protected:
     float m_bobLag                  = 0.16f;  ///< Smoothing interpolation factor for camera bobbing $[0, 1]$.
     float m_crouchFactor            = 0.0f;   ///< Crouch interpolation state scalar $[0 = \text{standing}, 1 = \text{crouched}]$.
     float                  m_playerStirred = 0.0f; ///< Metres the player moved through the water since their last ring on it.
+    bool                          m_isDiving      = false;              ///< The player swims below the surface.
+    float                         m_diveFactor    = 0.0f;               ///< 0 upright, 1 stretched out in the water.
+    bool                          m_eyesUnder     = false;              ///< Until they have come up all the way after a dive.
+    float                         m_eyeLift       = 0.0f;               ///< Metres that waves hold them up by.
 
     HeadlightState m_headlightState = HeadlightState::Auto; ///< Selected headlight activation behavior state.
 
@@ -570,6 +574,15 @@ protected:
 
     /** @brief Leaves rings and drops where orbs near the camera hit the sea or move through it. */
     void updateSplashes(float dt);
+
+    /** @brief Metres from the player's feet up to their eyes. */
+    float playerEyeHeight() const;
+
+    /** @brief True if the camera is below the surface of the sea, waves included. */
+    bool isCameraUnderwater();
+
+    /** @brief Tells the current program what common/underwater.glsl needs. */
+    void lookUnderwater(bool isUnderwater);
 
     /** @brief Lets the player hear the sea from where the camera is. */
     void updateSeaSounds(float dt);

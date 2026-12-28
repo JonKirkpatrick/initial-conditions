@@ -672,7 +672,26 @@ void Scene_IC_Camp::sMovement(float dt)
 
 namespace {
 constexpr float FLOATING_DEPTH = 1.30f; // Metres of the player under water when they float
-constexpr float EYES_ABOVE_SEA = 0.30f; // Metres. There is nothing to see below yet
+constexpr float EYES_ABOVE_SEA = 0.30f; // Metres, unless they dive
+constexpr float HEADLAMP_INTENSITY = 2.0f;
+constexpr float STRETCHED_OUT  = 1.20f; // Metres by which the eyes of a diver are closer to the lowest part of them
+}
+
+float Scene_IC_Camp::playerEyeHeight() const
+{
+    return m_playerConfig.HEIGHT_OFFSET * (1.0f - m_crouchFactor * 0.45f) - STRETCHED_OUT * m_diveFactor;
+}
+
+bool Scene_IC_Camp::isCameraUnderwater()
+{
+    const sf::Vector3f& eye = m_entityManager.getTransform(m_camera).pos;
+    return eye.y < m_seaLevel + m_waterSurface->highestWave() && eye.y < seaAt(eye.x, eye.z).height;
+}
+
+void Scene_IC_Camp::lookUnderwater(bool isUnderwater)
+{
+    glUniform4f(Uniforms::Underwater::Eye, isUnderwater ? 1.0f : 0.0f, m_seaLevel, m_lastFrameTime,
+                shouldHeadlightsBeOn() ? HEADLAMP_INTENSITY : 0.0f);
 }
 
 void Scene_IC_Camp::checkPlayerDepth()
@@ -685,16 +704,19 @@ void Scene_IC_Camp::checkPlayerDepth()
     {
         phys.waterDepth = 0.0f;
         phys.isSwimming = false;
+        m_isDiving      = false;
         return;
     }
 
+    // For a diver, as if they stood upright with their eyes at the same height
     const OrbPhysics::Water::Surface sea = seaAt(t.pos.x, t.pos.z);
     const bool wasDry = phys.waterDepth <= 0.0f;
-    phys.waterDepth   = std::max(sea.height - t.pos.y, 0.0f);
+    phys.waterDepth   = std::max(sea.height - (t.pos.y - STRETCHED_OUT * m_diveFactor), 0.0f);
 
     // Waves come and go, so it takes a bit more to lift someone who stands than to keep them afloat
     const float needed = FLOATING_DEPTH + (phys.isSwimming ? -0.1f : 0.1f);
     phys.isSwimming    = sea.height - ground > needed && phys.waterDepth > 0.0f;
+    m_isDiving         = m_isDiving && phys.isSwimming;
 
     constexpr float SPLASH_SPEED = 2.0f;
     const float     falling      = sea.velocity.y - t.velocity.y;
@@ -724,10 +746,43 @@ void Scene_IC_Camp::swim(const sf::Vector3f& forward, float dt)
         if (input.right) way += right;
     }
 
-    // 1. Along the water, which moves by itself
     constexpr float SHARE = 0.4f, FASTER = 2.0f; // Of the walking speed
     const OrbPhysics::Water::Surface sea = seaAt(t.pos.x, t.pos.z);
     const float speed = m_playerConfig.MOVE_SPEED * SHARE * (phys.isSprinting ? FASTER : 1.0f);
+
+    // Below the surface they go where they look, and slowly rise when they do nothing
+    const float eyesBelow = sea.height - (t.pos.y + playerEyeHeight());
+    if (input.crouch && !m_isDiving)
+    {
+        m_isDiving = true;
+        m_splashes->stir({ t.pos.x, sea.height, t.pos.z }, 0.5f, 1.5f);
+    }
+    else if (!input.crouch && eyesBelow <= -EYES_ABOVE_SEA)
+    {
+        m_isDiving = false;
+    }
+    if (m_isDiving)
+    {
+        const glm::vec3 looking = t.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
+        const float     onwards = static_cast<float>(input.forward) - static_cast<float>(input.backward);
+        const glm::vec2 aside   = way - ahead * onwards;
+        glm::vec3 course = looking * onwards + glm::vec3(aside.x, 0.0f, aside.y);
+        course.y += static_cast<float>(input.jump) - static_cast<float>(input.crouch);
+
+        constexpr float RISES = 0.4f; // Metres per second
+        glm::vec3 wanted = sea.velocity * std::exp(-0.6f * std::max(eyesBelow, 0.0f)); // Waves do not reach deep
+        if (glm::length(course) > 0.001f) wanted += glm::normalize(course) * speed;
+        else                              wanted.y += RISES;
+
+        t.velocity.y += phys.gravity * dt; // The water carries them. sMovement adds gravity
+        const float yields = 1.0f - std::exp(-2.5f * dt);
+        t.velocity.x += (wanted.x - t.velocity.x) * yields;
+        t.velocity.y += (wanted.y - t.velocity.y) * yields;
+        t.velocity.z += (wanted.z - t.velocity.z) * yields;
+        return;
+    }
+
+    // 1. Along the water, which moves by itself
     glm::vec2 wanted(sea.velocity.x, sea.velocity.z);
     if (glm::length(way) > 0.001f) wanted += glm::normalize(way) * speed;
     const float follows = 1.0f - std::exp(-2.5f * dt);
@@ -799,6 +854,11 @@ void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
         flatForward = Camera::normalize(flatForward);
 
     // === Water ===
+    // Stretching out or standing up leaves the eyes where they are
+    constexpr float STRETCHES = 2.5f; // Times per second
+    const float stretched = m_diveFactor;
+    m_diveFactor = std::clamp(m_diveFactor + (m_isDiving ? STRETCHES : -STRETCHES) * dt, 0.0f, 1.0f);
+    t.pos.y     += STRETCHED_OUT * (m_diveFactor - stretched);
     checkPlayerDepth();
     if (phys.isSwimming)
     {
@@ -1658,7 +1718,7 @@ void Scene_IC_Camp::updateCamera(float dt)
     m_crouchFactor = std::clamp(m_crouchFactor, 0.0f, 1.0f);
 
     // Eye height
-    float eyeHeight = m_playerConfig.HEIGHT_OFFSET * (1.0f - m_crouchFactor * 0.45f);
+    float eyeHeight = playerEyeHeight();
 
     sf::Vector3f headPos = playerTransform.pos + sf::Vector3f(0.f, eyeHeight, 0.f);
 
@@ -1711,9 +1771,23 @@ void Scene_IC_Camp::updateCamera(float dt)
     {
         constexpr float NEAREST = 0.2f; // Metres
         const float sea = seaAt(camTransform.pos.x, camTransform.pos.z).height;
-        camTransform.pos.y   = std::max(camTransform.pos.y, sea + EYES_ABOVE_SEA);
-        cameraData.nearPlane = glm::mix(std::min(NEAREST, m_cameraConfig.NEAR_PLANE), m_cameraConfig.NEAR_PLANE,
-                                        glm::smoothstep(0.6f, 1.4f, camTransform.pos.y - sea));
+        if (m_isDiving)                                       m_eyesUnder = true;
+        else if (camTransform.pos.y >= sea + EYES_ABOVE_SEA)  m_eyesUnder = false;
+
+        // Waves lift the eyes of a swimmer. Whoever dives slips out from under that lift
+        m_eyeLift = m_eyesUnder ? m_eyeLift * std::exp(-4.0f * dt) : std::max(sea + EYES_ABOVE_SEA - camTransform.pos.y, 0.0f);
+        camTransform.pos.y += m_eyeLift;
+
+        // Even less while they pass through the surface
+        constexpr float PASSING = 0.08f;
+        const float above    = camTransform.pos.y - sea;
+        cameraData.nearPlane = glm::mix(std::min(NEAREST, m_cameraConfig.NEAR_PLANE), m_cameraConfig.NEAR_PLANE, glm::smoothstep(0.6f, 1.4f, above));
+        cameraData.nearPlane = glm::mix(std::min(PASSING, m_cameraConfig.NEAR_PLANE), cameraData.nearPlane, glm::smoothstep(0.1f, 0.3f, std::abs(above)));
+    }
+    else
+    {
+        m_eyeLift   = 0.0f;
+        m_eyesUnder = false;
     }
     
     // Instead of assigning individual angles, copy the entire rotation basis!
@@ -2772,6 +2846,7 @@ void Scene_IC_Camp::deferredLighting()
     glUniform1i(Uniforms::Lighting::SSAOTex, 6);
 
     m_clouds->bind(7, 8);
+    lookUnderwater(isCameraUnderwater());
 
     // =========================================================================
     // Forward Light Projection & Cascade Specifics
@@ -2790,7 +2865,7 @@ void Scene_IC_Camp::deferredLighting()
     // Forward Player Specific Context State
     // =========================================================================
     glUniform3fv(Uniforms::Lighting::NightAmbientFloor, 1, &m_nightAmbientFloor[0]);
-    glUniform1f(Uniforms::Lighting::HeadlampIntensity, 2.0f);
+    glUniform1f(Uniforms::Lighting::HeadlampIntensity, HEADLAMP_INTENSITY);
     glUniform1f(Uniforms::Lighting::HeadlampRange,     200.0f);
     glUniform1f(Uniforms::Lighting::HeadlampEnabled,   shouldHeadlightsBeOn() ? 1.0f : 0.0f);
 
@@ -2956,7 +3031,9 @@ void Scene_IC_Camp::renderOceanGrid()
 
     Uniforms::useProgram(m_oceanProgram);
     
+    const bool isUnderwater = isCameraUnderwater();
     glUniform1f(Uniforms::Ocean::SeaLevel, m_seaLevel);
+    lookUnderwater(isUnderwater);
 
     // =========================================================================
     // Bind Textures for Ocean Pass
@@ -3001,7 +3078,7 @@ void Scene_IC_Camp::renderOceanGrid()
         glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
     m_seaPatches->select(viewProj, toGLMVec3(cameraTransform.pos), m_seaLevel);
     m_seaPatches->draw();
-    m_splashes->drawDrops(m_nightAmbientFloor);
+    if (!isUnderwater) m_splashes->drawDrops(m_nightAmbientFloor);
     
     // ==================== CLEANUP ====================
     glBindVertexArray(0);
@@ -3145,7 +3222,8 @@ void Scene_IC_Camp::updateSplashes(float dt)
         const OrbPhysics::Water::Surface sea = seaAt(player.pos.x, player.pos.z);
         const float speed = glm::length(toGLMVec3(player.velocity) - sea.velocity);
         m_playerStirred += speed * dt;
-        if (m_playerStirred > SPACING)
+        const bool isDeep = sea.height - (player.pos.y + playerEyeHeight()) > 0.4f;
+        if (m_playerStirred > SPACING && !isDeep)
         {
             m_playerStirred = 0.0f;
             m_splashes->stir({ player.pos.x, sea.height, player.pos.z }, WIDTH, speed);
@@ -3178,6 +3256,7 @@ void Scene_IC_Camp::updateSeaSounds(float dt)
     SeaSounds::Listener listener;
     listener.ears     = { camera.pos.x, camera.pos.y, camera.pos.z };
     listener.aboveSea = std::max(camera.pos.y - m_seaLevel, 0.0f);
+    listener.isUnder  = isCameraUnderwater();
     if (glm::length(flat) > 0.001f) listener.facing = glm::normalize(flat);
     m_seaSounds->update(dt, listener, *m_waterSurface, [this](const glm::vec2& xz) { return m_seaLevel - heightAt(xz.x, xz.y); }, m_windSpeed);
 }
@@ -3285,7 +3364,7 @@ void Scene_IC_Camp::forEachEyesWithin(float distance, F&& touch)
 
 glm::vec3 Scene_IC_Camp::playerFace()
 {
-    const float height = m_playerConfig.HEIGHT_OFFSET * (1.0f - m_crouchFactor * 0.45f);
+    const float height = playerEyeHeight();
     return toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, height, 0.0f);
 }
 

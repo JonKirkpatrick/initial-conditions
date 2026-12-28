@@ -13,6 +13,7 @@ Sound       FootLeft        sounds/left_foot.wav
 Sound       FootRight       sounds/right_foot.wav
 Sound       SeaWash         sounds/sea/wash.ogg
 Sound       SeaLapping      sounds/sea/lapping.ogg
+Sound       SeaUnder        sounds/sea/under.ogg
 Sound       SeaBreaker1     sounds/sea/breaker_1.ogg
 Sound       SeaBreaker2     sounds/sea/breaker_2.ogg
 Sound       SeaBreaker3     sounds/sea/breaker_3.ogg

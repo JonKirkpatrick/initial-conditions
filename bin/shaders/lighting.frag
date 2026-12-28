@@ -10,6 +10,7 @@
 #include "common/shadows.glsl"
 #include "common/optics.glsl"
 #include "common/fog.glsl"
+#include "common/underwater.glsl"
 #include "common/gBuffer.glsl"
 
 // ==============================================================================
@@ -29,7 +30,16 @@ void main()
 {
     float depth = texture(u_gDepth, v_uv).r;
     if (depth >= 1.0) {
-        discard; 
+        if (!eyeIsUnderwater()) discard;
+
+        // Nothing but water in that direction, up to the surface that is drawn over this
+        vec3  sun   = normalize(u_sunDir);
+        float day   = dayLightingFactor(sunElevationDegrees(sun));
+        vec3  sky   = (u_sunColor.rgb * 0.15 + cloudAmbient()) * day + mix(u_nightAmbientFloor, vec3(0.04, 0.06, 0.09), day);
+        vec3  ray   = normalize(fromCameraToPixel(v_uv, 1.0, u_proj, u_view));
+        FragColor    = vec4(waterAhead(ray, 200.0, u_sunColor.rgb * day * cloudShadow(u_cameraPos, sun), sky, sun), 1.0);
+        gl_FragDepth = 1.0;
+        return;
     }
 
     // Leaves the depth of the land in the window, so that the sea behind it is skipped
@@ -82,6 +92,12 @@ void main()
     int cascade                 = selectCascade(worldPos);
     float shadowContribution    = computeShadow(worldPos, normal, sunDirection, cascade) * cloudShadow(worldPos, sunDirection);
 
+    vec3 sunShare = vec3(1.0);
+    if (eyeIsUnderwater()) {
+        sunShare      = sunInWater(worldPos, sunDirection);
+        ambientLight *= skyInWater(worldPos);
+    }
+
     // --- SPECULAR REFLECTION (Data-Driven via Blended Material) ---
     vec3 halfDir      = normalize(sunDirection + viewDir);
     float specAngle   = max(dot(normal, halfDir), 0.0);
@@ -93,7 +109,7 @@ void main()
     vec3 specColor    = u_sunColor.rgb * specular * shadowContribution * dayLightingFactor;
     
     vec3 diffuseLight = (u_sunColor.rgb * sunLambert * albedo * matAlbedoTint.rgb + specColor) 
-                    * shadowContribution * dayLightingFactor;
+                    * shadowContribution * dayLightingFactor * sunShare;
 
     // 3. Player Headlamp Light
     float lampIntensityMask = 0.0;
@@ -108,6 +124,7 @@ void main()
         float spot         = pow(max(spotCos, 0.0), 48.0) + pow(max(spotCos, 0.0), 6.0) * 0.08;
         
         lampIntensityMask  = spot * distFalloff * nearFade * u_headlampIntensity;
+        if (eyeIsUnderwater()) lampIntensityMask *= 1.8; // The eye gets used to the dark
 
         if (lampIntensityMask > 0.001) {
             float lampLambert = max(dot(normal, viewDir), 0.0);
@@ -138,6 +155,15 @@ void main()
             
             retroContribution      = sp.tapetumColourAndPresence.xyz * retroReflection * 15.0;
         }
+    }
+
+    if (eyeIsUnderwater()) {
+        vec3  toPixel = worldPos - u_cameraPos;
+        float away    = length(toPixel);
+        vec3  seen    = (ambientLight + diffuseLight + retroContribution) * throughWater(away);
+        vec3  sun     = u_sunColor.rgb * dayLightingFactor * cloudShadow(u_cameraPos, sunDirection);
+        FragColor     = vec4(seen + waterAhead(toPixel / max(away, 0.001), away, sun, skyColor, sunDirection), 1.0);
+        return;
     }
 
     // 5. Exponential Height Fog Pass

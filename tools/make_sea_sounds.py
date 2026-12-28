@@ -104,3 +104,8 @@ for i in (1, 2):
     T = 0.7
     step = noise(T, 300, 3200, -3) * curve(T, [(0, 0), (0.015, 0.8), (0.12, 0.5), (0.25, 0.75), (0.65, 0)])
     save(f"wade_{i}", step + 0.6 * bubbles(T, curve(T, [(0, 0), (0.1, 70), (0.35, 30), (0.6, 0)]), 400, 1500), 0.15)
+
+# With the ears under water: a dull rumble, and bubbles close by. Loops
+T = 16
+save("under", noise(T, 35, 160, -4) * swell(T, 2, 6, 0.35) + 0.10 * noise(T, 160, 600, -8) * swell(T, 3, 9, 0.6)
+     + 0.5 * bubbles(T, 2.2 * swell(T, 2, 9, 1.0), 180, 520, wraps=True), 0.13)

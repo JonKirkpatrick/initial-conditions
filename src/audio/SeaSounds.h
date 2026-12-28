@@ -30,6 +30,7 @@ public:
         glm::dvec3 ears{ 0.0 };
         glm::vec2  facing{ 0.0f, -1.0f }; ///< Along X and Z.
         float      aboveSea = 0.0f;       ///< Metres from the still sea up to the ears.
+        bool       isUnder  = false;      ///< Below the surface.
     };
 
     SeaSounds();
@@ -66,6 +67,7 @@ private:
     {
         std::unique_ptr<sf::Sound> sound;
         float gain = 0.0f; ///< 0 to 1, follows what it should be.
+        float follows = 1.5f; ///< How fast, per second.
     };
 
     struct Voice
@@ -96,8 +98,10 @@ private:
     Listener m_listener;
     Loop     m_wash;    ///< All waves on the shore that are too far to tell apart.
     Loop     m_lapping; ///< Against the player, when close to the water.
+    Loop     m_under;   ///< The sea as heard from below the surface.
     std::vector<Voice>      m_voices;
     std::array<Spot, SPOTS> m_spots;
     std::mt19937            m_rng{ 17 };
     bool                    m_isPaused = false;
+    bool                    m_wasUnder = false;
 };
