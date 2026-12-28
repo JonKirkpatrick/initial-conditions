@@ -3,6 +3,7 @@
 #include "core/Assets.h"
 #include "scenes/Scene_Menu.h"
 #include "core/InputBindings.h"
+#include <algorithm>
 #include <iostream>
 #include <chrono>
 #include <thread>
@@ -54,6 +55,17 @@ void GameEngine::init(const std::string & path)
                 sf::State::Fullscreen, settings);
     m_window.setPosition({0, 0});
     m_window.setVerticalSyncEnabled(true);
+#ifdef __APPLE__
+    // macOS may ignore vertical sync for OpenGL, so also keep to the refresh rate of the screen
+    double refreshRate = 0.0;
+    if (CGDisplayModeRef mode = CGDisplayCopyDisplayMode(CGMainDisplayID()))
+    {
+        refreshRate = CGDisplayModeGetRefreshRate(mode);
+        CGDisplayModeRelease(mode);
+    }
+    if (refreshRate < 1.0) refreshRate = 60.0; // Some built-in screens do not tell
+    m_framePeriod = std::chrono::nanoseconds(static_cast<long long>(1e9 / refreshRate));
+#endif
     m_window.setKeyRepeatEnabled(false);
 
     // Give the window manager / compositor a brief window to apply fullscreen
@@ -393,6 +405,16 @@ void GameEngine::update()
     m_window.setActive(true);
     m_imgui->render();
     m_window.display();
+    waitForNextFrame();
+}
+
+void GameEngine::waitForNextFrame()
+{
+    if (m_framePeriod == m_framePeriod.zero()) return;
+
+    // Counted from the last planned time, so that waking up a little late does not add up
+    m_nextFrame = std::max(m_nextFrame + m_framePeriod, std::chrono::steady_clock::now());
+    std::this_thread::sleep_until(m_nextFrame);
 }
 
 const sf::Clock& GameEngine::getElapsedClock() const

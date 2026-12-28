@@ -6,6 +6,7 @@
 #include "ui/ImGuiLayer.h"
 #include "ui/Renderer2D.h"
            
+#include <chrono>
 #include <map>
 #include <memory>
 #include <optional>
@@ -42,6 +43,8 @@ protected:
     size_t                  m_simulationSpeed = 1; ///< Multiplier tick count for simulation updates per frame.
     bool                    m_running = true;   ///< Flag controlling the lifetime of the main loop.
     sf::Clock               m_deltaClock;       ///< Clock measuring frame delta time.
+    std::chrono::steady_clock::duration   m_framePeriod{}; ///< Shortest time from frame to frame, or 0 for no limit.
+    std::chrono::steady_clock::time_point m_nextFrame;     ///< When the next frame may start.
     sf::Clock               m_elapsedTime;      ///< Total runtime clock since initialization.
     size_t                  m_totalKeyPresses = 0; ///< Lifetime counter of physical key presses.
     sf::Keyboard::Scancode  m_lastKeyPressed = sf::Keyboard::Scancode::Unknown; ///< Most recently pressed key scancode.
@@ -56,6 +59,9 @@ protected:
      * @brief Per-frame system update step driving input processing, logic updates, and rendering.
      */
     void update();
+
+    /** @brief Waits as long as the frame limit asks, if there is one. */
+    void waitForNextFrame();
 
     /**
      * @brief Polls window events, processes input, and routes actions to the current scene.
