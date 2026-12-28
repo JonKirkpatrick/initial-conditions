@@ -49,6 +49,7 @@ Model       RuralGate       models/rural_gate.glb
 Model       Walker              models/walker.glb
 Model       Buggy               models/buggy.glb
 Model       Watercraft          models/watercraft.glb
+Model       Biplane             models/biplane.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
