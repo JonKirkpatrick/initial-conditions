@@ -46,13 +46,29 @@ Walker::Frame Walker::Frame::of(const Model& model)
 }
 
 Walker::Walker(const Frame& frame, const glm::vec3& place, glm::vec2 heading, const World& world)
-    : m_frame(frame), m_position(place), m_yaw(std::atan2(-heading.x, -heading.y))
+    : Vehicle({ .radius = RADIUS, .height = HEIGHT, .reach = { 0.9f, 0.9f }, .seat = frame.seat, .eyes = { 0.0f, 1.64f, 0.22f },
+                .lamp = { 0.0f, 1.12f, -1.0f }, .turnsToLook = true, .shovesOrbs = false }),
+      m_frame(frame), m_position(place), m_yaw(std::atan2(-heading.x, -heading.y))
 {
     m_position.y = world.height(place.x, place.z);
     for (int side = 0; side < 2; ++side) putDown(m_legs[side], side, world, 0.0f);
     m_steps.clear();
     for (int i = 0; i < 60; ++i) carryBody(world, 1.0f / 60.0f); // Settles on uneven ground
     bend();
+}
+
+Vehicle::PlacedPart Walker::part(std::string_view name) const
+{
+    const auto it   = std::ranges::find(PART_NAMES, name);
+    const int  part = it != PART_NAMES.end() ? static_cast<int>(it - PART_NAMES.begin()) : Body;
+    return { m_frame.joints[part], m_joints[part] };
+}
+
+void Walker::bump(const glm::vec3& shift, const glm::vec3& change)
+{
+    m_position += glm::vec3(shift.x, 0.0f, shift.z);
+    m_velocity += glm::vec3(change.x, 0.0f, change.z);
+    m_isResting = false;
 }
 
 glm::vec2 Walker::heading() const { return { -std::sin(m_yaw), -std::cos(m_yaw) }; }

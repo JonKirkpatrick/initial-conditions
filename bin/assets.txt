@@ -11,6 +11,7 @@ Music       MusicTitle      music/title_menu.mp3
 
 Sound       FootLeft        sounds/left_foot.wav
 Sound       FootRight       sounds/right_foot.wav
+Sound       Engine          sounds/engine.wav
 Sound       SeaWash         sounds/sea/wash.ogg
 Sound       SeaLapping      sounds/sea/lapping.ogg
 Sound       SeaUnder        sounds/sea/under.ogg

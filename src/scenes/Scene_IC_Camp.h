@@ -31,6 +31,7 @@
 #include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
+#include "environment/Buggy.h"
 #include "environment/Walker.h"
 #include "environment/Weather.h"
 #include "ecs/SoAEntityManager.hpp"
@@ -399,18 +400,21 @@ protected:
     // Vehicles
     // =========================================================================
 
-    /** @brief One walker in the world. */
-    struct ParkedWalker
+    /** @brief One vehicle in the world. */
+    struct ParkedVehicle
     {
-        Walker                     walker;
+        std::unique_ptr<Vehicle>    vehicle;
+        const Model*                model = nullptr;
+        std::unique_ptr<ModelParts> parts; ///< Draws it.
         std::vector<std::uint32_t> shapes; ///< In m_collision, one per collider of its model.
         bool                       isSolid = false; ///< Those are where it stands. While it moves they are out of the way.
         std::vector<ModelInstance> places; ///< Of every object of the model, for drawing.
     };
 
-    /** @brief Where a level wants a walker, until the land there has loaded. */
-    struct WalkerPlacement
+    /** @brief Where a level wants a vehicle, until the land there has loaded. */
+    struct VehiclePlacement
     {
+        std::string kind; ///< "Walker" or "Buggy", which are also the names of their models.
         glm::vec2 offset; ///< Metres east and south of the start.
         float     yaw;    ///< Degrees, counter-clockwise from north.
     };
@@ -418,16 +422,18 @@ protected:
     /** @brief How far the character is with getting in or out. */
     enum class Riding { No, Entering, Seated, Stopping, Leaving };
 
-    std::vector<WalkerPlacement> m_waitingWalkers;
-    std::vector<ParkedWalker>    m_walkers;
-    std::unique_ptr<ModelParts>  m_walkerParts;       ///< Draws them.
-    int       m_ridden        = -1;                   ///< In m_walkers, unless m_riding is No.
+    std::vector<VehiclePlacement> m_waitingVehicles;
+    std::vector<ParkedVehicle>    m_vehicles;
+    int       m_ridden        = -1;                   ///< In m_vehicles, unless m_riding is No.
     Riding    m_riding        = Riding::No;
     float     m_hopped        = 0.0f;                 ///< Share of the hop into or out of the seat.
     glm::vec3 m_hopEnd{ 0.0f };                       ///< Where the character hops from, or to when it leaves.
     glm::quat m_hopFacing{ 1.0f, 0.0f, 0.0f, 0.0f };  ///< How it faced there.
-    glm::vec2 m_lookingTo{ 0.0f, -1.0f };             ///< World X and Z the driver looks in. The walker turns there.
+    glm::vec2 m_lookingTo{ 0.0f, -1.0f };             ///< World X and Z the driver looks in. A walker turns there.
     float     m_lookingUp     = 0.0f;                 ///< Radians.
+    float     m_sinceLooked   = 0.0f;                 ///< Seconds since they last looked around with the mouse.
+    float     m_vehicleStirred = 0.0f;                ///< Metres it drove through the water since its last splash.
+    bool      m_splashesLeft  = false;                ///< Which side that was on.
     bool      m_fromCockpit   = true;                 ///< See through the driver's eyes, rather than from behind.
     glm::vec3 m_cockpitEye{ 0.0f };                   ///< Where the camera is in there.
     glm::quat m_cockpitView{ 1.0f, 0.0f, 0.0f, 0.0f };
@@ -570,32 +576,44 @@ protected:
     /// Opens or closes the gate the player is looking at. Returns `false` if none is within reach.
     bool useGate();
 
-    /// Gets in or out of a walker. Returns `false` if there is nothing to get into.
-    bool useWalker();
+    /// Gets in or out of a vehicle. Returns `false` if there is nothing to get into.
+    bool useVehicle();
 
-    /// Stands a walker on clear, dry ground as near as possible to a place. Returns `false` if there is none.
-    bool addWalker(glm::vec2 place, glm::vec2 heading);
+    /// Stands a vehicle on clear, dry ground as near as possible to a place. Returns `false` if there is none.
+    bool addVehicle(const std::string& kind, glm::vec2 place, glm::vec2 heading);
 
-    /// Adds the walkers of the level once the land has loaded.
-    void placeWaitingWalkers();
+    /// Adds the vehicles of the level once the land has loaded.
+    void placeWaitingVehicles();
 
-    /// Lets the walkers walk, and carries whoever rides one.
-    void updateWalkers(float dt);
+    /// Moves the vehicles, and carries whoever rides one.
+    void updateVehicles(float dt);
 
-    /// Moves the character along with its walker, or through the air on its way in or out.
+    /// Turns the view of the driver along with a vehicle that is steered, by radians clockwise.
+    void lookFromVehicle(const Vehicle& vehicle, float turned, float dt);
+
+    /// Knocks away the orbs that a vehicle runs into. The heavy ones also stop the vehicle.
+    void shoveOrbs(Vehicle& vehicle);
+
+    /// Plays the engine of the ridden vehicle, if it has one.
+    void hearEngine(const Vehicle& vehicle);
+
+    /// Splashes and footsteps of a vehicle.
+    void wetVehicle(const Vehicle& vehicle, float dt);
+
+    /// Moves the character along with its vehicle, or through the air on its way in or out.
     void carryRider(float dt);
 
-    /// A clear spot beside the ridden walker, as the centre of the character standing there.
-    glm::vec3 spotBeside(const Walker& walker);
+    /// A clear spot beside the ridden vehicle, as the centre of the character standing there.
+    glm::vec3 spotBeside(const Vehicle& vehicle);
 
     /// Moves the camera into the cockpit, or back out. Call after updateFollowCamera().
     void updateCockpitCamera(float dt);
 
-    /// Whether an orb sits in a walker, or is on its way in or out.
+    /// Whether an orb sits in a vehicle, or is on its way in or out.
     bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_character; }
 
-    /// Draws every walker with the current program.
-    void drawWalkers() const;
+    /// Draws every vehicle with the current program.
+    void drawVehicles() const;
 
     /// Swings the gates that are on their way. One waits while something blocks it.
     void updateGates(float dt);

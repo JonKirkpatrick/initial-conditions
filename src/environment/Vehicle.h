@@ -1,0 +1,108 @@
+/**
+ * @file Vehicle.h
+ * @brief What everything that a character can drive has in common.
+ */
+
+#pragma once
+#include <functional>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <string_view>
+#include <vector>
+
+/**
+ * @brief Something to climb into and drive. It knows nothing about who drives it, so there can be any number.
+ */
+class Vehicle {
+public:
+    struct Joint {
+        glm::vec3 position; ///< World.
+        glm::quat rotation;
+    };
+
+    /// One object of the model.
+    struct PlacedPart {
+        glm::vec3 pivot; ///< What it turns about, in the model.
+        Joint     joint; ///< Where that is now, and which way it is turned.
+    };
+
+    /// What the driver asks for.
+    struct Wish {
+        glm::vec2 way{ 0.0f };           ///< To the right and ahead, no longer than 1.
+        glm::vec2 facing{ 0.0f, -1.0f }; ///< World X and Z the driver looks in.
+        float     aim  = 0.0f;           ///< Radians upwards.
+        bool      run  = false;
+        bool      jump = false;
+        bool      stop = false;          ///< Come to a halt and stay there.
+    };
+
+    /// What it moves on and runs into.
+    struct World {
+        std::function<float(float x, float z)>     height;
+        std::function<glm::vec3(float x, float z)> normal;
+        /// Moves a circle of radius() over the ground from one place towards another, and returns where it gets to.
+        std::function<glm::vec2(glm::vec2 from, glm::vec2 to, float dt, glm::vec3& velocity)> slide;
+        float seaLevel = -1.0e9f;
+    };
+
+    /// A foot that came down.
+    struct Step {
+        glm::vec3 place;
+        bool      isLeft;
+        float     force; ///< 0 to 1.
+    };
+
+    /// What does not change about it. Places are given in the model, which faces -Z.
+    struct Build {
+        float     radius;           ///< Metres of room it needs around its centre, or around either end if it is long.
+        float     height;           ///< Metres, with the driver.
+        glm::vec2 reach;            ///< Metres from its middle to its side and to its front.
+        glm::vec3 seat;             ///< Underneath whoever sits in it.
+        glm::vec3 eyes;             ///< Where the camera goes.
+        glm::vec3 lamp;
+        bool      turnsToLook;      ///< Goes where the driver looks. Otherwise it is steered, and they can look around.
+        bool      shovesOrbs;       ///< Too fast to be stopped by them.
+    };
+
+    /// How its engine sounds.
+    struct Voice {
+        float volume = 0.0f; ///< 0 to 1.
+        float pitch  = 1.0f;
+    };
+
+    virtual ~Vehicle() = default;
+
+    virtual void update(const Wish& wish, const World& world, float dt) = 0;
+
+    virtual glm::vec3 position()  const = 0; ///< On the ground below it.
+    virtual glm::vec3 velocity()  const = 0;
+    virtual glm::vec2 heading()   const = 0;
+    virtual bool      isInAir()   const = 0;
+    virtual bool      isResting() const = 0; ///< Nothing about it moves any more.
+    virtual Joint     body()      const = 0; ///< Where the origin of the model is.
+
+    /// Where an object of the model is. Those it does not know go along with the body.
+    virtual PlacedPart part(std::string_view name) const = 0;
+
+    /// Something heavy runs into it. Moves it by some metres and changes its speed.
+    virtual void bump(const glm::vec3& shift, const glm::vec3& change) = 0;
+
+    virtual float sway()  const { return 0.0f; } ///< Metres it is above its usual height for a moment.
+    virtual Voice voice() const { return {}; }
+
+    const Build&             build() const { return m_build; }
+    const std::vector<Step>& steps() const { return m_steps; } ///< During the last update().
+
+    /// World position of a point given in the model, on the body.
+    glm::vec3 onBody(const glm::vec3& point) const
+    {
+        const Joint joint = body();
+        return joint.position + joint.rotation * point;
+    }
+
+protected:
+    explicit Vehicle(const Build& build) : m_build(build) {}
+
+    Build             m_build;
+    std::vector<Step> m_steps;
+};

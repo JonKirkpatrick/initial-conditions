@@ -17,11 +17,11 @@ int main()
         auto& in = E.getInput(c->m_player);
         g.wait(1);
         const auto start = E.getTransform(c->m_player).pos;
-        ck("no walker without a line in the level", c->m_walkers.empty());
-        ck("finds room for one", c->addWalker({start.x + 4, start.z - 3}, {-0.6f, 0.8f}) && c->m_walkers.size() == 1);
+        ck("no walker without a line in the level", c->m_vehicles.empty());
+        ck("finds room for one", c->addVehicle("Walker", {start.x + 4, start.z - 3}, {-0.6f, 0.8f}) && c->m_vehicles.size() == 1);
         g.run(5);
-        auto& parked = c->m_walkers[0];
-        auto& w = parked.walker;
+        auto& parked = c->m_vehicles[0];
+        auto& w = static_cast<Walker&>(*parked.vehicle);
         const glm::vec3 stood = w.position();
         const auto solid = [&](glm::vec3 at)
         {
@@ -31,7 +31,7 @@ int main()
         };
         ck("it stands on the ground, and is solid", w.isResting() && solid(stood + glm::vec3(0, .7f, 0)) &&
                                                         std::abs(stood.y - c->heightAt(stood.x, stood.z)) < .2f);
-        ck("on foot nobody gets in", !c->useWalker() && c->m_riding == Scene_IC_Camp::Riding::No);
+        ck("on foot nobody gets in", !c->useVehicle() && c->m_riding == Scene_IC_Camp::Riding::No);
 
         // An open, level place to drive south from
         const auto open = [&](float x, float z)
@@ -86,7 +86,7 @@ int main()
             g.act(InputAction::Interact), in.interact = false;
             ck("gets in when it is close", c->m_riding == Scene_IC_Camp::Riding::Entering);
             g.wait(1.6f);
-            const auto seat = w.onBody(w.frame().seat);
+            const auto seat = w.onBody(w.build().seat);
             const float radius = E.getOrb(c->m_character).radius;
             ck("sits in the seat", c->m_riding == Scene_IC_Camp::Riding::Seated && E.getOrb(c->m_character).body < 0 &&
                                        std::abs(rider().y - seat.y - radius) < .05f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .1f);
@@ -157,7 +157,7 @@ int main()
         {
             const glm::vec3 tree = *std::ranges::min_element(trees, {}, [&](auto& t) { return glm::distance(t, w.position()); });
             float nearest = 1e9f;
-            c->useWalker();
+            c->useVehicle();
             c->m_ridden = 0, c->m_riding = Scene_IC_Camp::Riding::Seated;
             const int body = E.getOrb(c->m_character).body;
             if (body >= 0) c->removeOrbBody(body);

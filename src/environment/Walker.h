@@ -4,21 +4,17 @@
  */
 
 #pragma once
+#include "environment/Vehicle.h"
 #include <array>
-#include <functional>
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <vector>
 
 class Model;
 
 /**
  * @brief Moves one walker and works out where all of its parts are.
  *
- * A foot that is down stays where it is until it is lifted, and the legs bend to suit. It knows nothing
- * about who rides it, so there can be any number of them.
+ * A foot that is down stays where it is until it is lifted, and the legs bend to suit.
  */
-class Walker {
+class Walker : public Vehicle {
 public:
     /// The separate parts of the model. Those in pairs have the left one first.
     enum Part { Body, ThighL, ThighR, ShinL, ShinR, FootL, FootR, GunL, GunR, PART_COUNT };
@@ -31,36 +27,6 @@ public:
         glm::vec3 seat{ 0.0f, 1.0f, 0.0f };         ///< Underneath whoever sits in it.
 
         static Frame of(const Model& model);
-    };
-
-    struct Joint {
-        glm::vec3 position; ///< World.
-        glm::quat rotation;
-    };
-
-    /// What the driver asks for.
-    struct Wish {
-        glm::vec2 way{ 0.0f };          ///< To the right and ahead, no longer than 1.
-        glm::vec2 facing{ 0.0f, -1.0f }; ///< World X and Z to turn to.
-        float     aim  = 0.0f;          ///< Radians upwards, for the guns.
-        bool      run  = false;
-        bool      jump = false;
-    };
-
-    /// What it walks on and runs into.
-    struct World {
-        std::function<float(float x, float z)>     height;
-        std::function<glm::vec3(float x, float z)> normal;
-        /// Moves over the ground from one place towards another, and returns where it gets to.
-        std::function<glm::vec2(glm::vec2 from, glm::vec2 to, float dt, glm::vec3& velocity)> slide;
-        float seaLevel = -1.0e9f;
-    };
-
-    /// A foot that came down.
-    struct Step {
-        glm::vec3 place;
-        bool      isLeft;
-        float     force; ///< 0 to 1.
     };
 
     /// Metres and seconds.
@@ -80,22 +46,20 @@ public:
 
     Walker(const Frame& frame, const glm::vec3& place, glm::vec2 heading, const World& world);
 
-    void update(const Wish& wish, const World& world, float dt);
+    void update(const Wish& wish, const World& world, float dt) override;
 
-    const glm::vec3& position() const { return m_position; } ///< On the ground below it.
-    const glm::vec3& velocity() const { return m_velocity; }
-    glm::vec2 heading()   const;
-    bool      isInAir()   const { return m_isInAir; }
-    bool      isResting() const { return m_isResting; } ///< Nothing about it moves any more.
+    glm::vec3  position()  const override { return m_position; }
+    glm::vec3  velocity()  const override { return m_velocity; }
+    glm::vec2  heading()   const override;
+    bool       isInAir()   const override { return m_isInAir; }
+    bool       isResting() const override { return m_isResting; }
+    Joint      body()      const override { return m_joints[Body]; }
+    PlacedPart part(std::string_view name) const override;
+    void       bump(const glm::vec3& shift, const glm::vec3& change) override;
+    float      sway()      const override { return m_sway; } ///< Through walking and landing.
 
     const std::array<Joint, PART_COUNT>& joints() const { return m_joints; }
-    const std::vector<Step>&             steps()  const { return m_steps; } ///< During the last update().
-
-    /// World position of a point given in the model, on the body.
-    glm::vec3 onBody(const glm::vec3& point) const { return m_joints[Body].position + m_joints[Body].rotation * point; }
-    const Frame& frame() const { return m_frame; }
-
-    float sway() const { return m_sway; } ///< Metres the body is above its usual height, through walking and landing.
+    const Frame&                         frame()  const { return m_frame; }
 
     Settings settings;
 
@@ -145,5 +109,4 @@ private:
     glm::vec2 m_gained{ 0.0f };     ///< Change of speed per second, to the right and ahead.
 
     std::array<Joint, PART_COUNT> m_joints;
-    std::vector<Step>             m_steps;
 };
