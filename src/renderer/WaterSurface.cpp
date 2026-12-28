@@ -174,6 +174,7 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
     const float     length = glm::length(windDirection);
     const glm::vec2 wind   = (length > 0.001f ? windDirection / length : glm::vec2(1.0f, 0.0f)) * std::max(windSpeed, CALM);
     m_wind    = m_started ? glm::mix(wind, m_wind, std::exp(-dt / 4.0f)) : wind;
+    const bool isFirst = !m_started;
     m_started = true;
 
     const double     speed   = std::max(glm::length(m_wind), 0.01f);
@@ -206,6 +207,12 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
     const double     ratio   = std::pow(SHORTEST / LONGEST, 1.0 / BANDS);
     const double     peak    = 0.855 * GRAVITY / speed;
     double           slopes  = 0.0; // Mean square, of all of them
+
+    // A wave that turned would sweep sideways far from the camera. So when the wind has turned, a
+    // few at a time fade out instead, and come back with its new direction
+    constexpr double STRAYED = 0.12, FADES = 3.0; // Radians, seconds
+    constexpr int    AT_ONCE = 5;
+    int fading = static_cast<int>(std::count_if(m_waves.begin(), m_waves.end(), [](const Wave& wave) { return wave.isFading || wave.shown < 1.0; }));
     for (int i = 0; i < BANDS; ++i)
     {
         const double longer     = LONGEST * std::pow(ratio, i);
@@ -218,8 +225,28 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
 
         // Short waves stray further from the wind than long ones
         const double stray = (2.0 * randomShare(i, 2) - 1.0) * (0.35 + 0.65 * i / BANDS);
-        setWave(m_waves[SWELLS + i], turned(heading, stray), waveLength, height);
-        slopes += 0.5 * std::pow(height * CIRCLE / waveLength, 2.0);
+        const glm::dvec2 wanted = turned(heading, stray);
+        Wave&            wave   = m_waves[SWELLS + i];
+        if (isFirst)
+        {
+            wave.heading  = wanted;
+            wave.shown    = 1.0;
+            wave.isFading = false;
+        }
+        else if (!wave.isFading && wave.shown >= 1.0 && fading < AT_ONCE && glm::dot(wave.heading, wanted) < std::cos(STRAYED))
+        {
+            wave.isFading = true;
+            ++fading;
+        }
+        wave.shown = std::clamp(wave.shown + (wave.isFading ? -dt : dt) / FADES, 0.0, 1.0);
+        if (wave.isFading && wave.shown <= 0.0)
+        {
+            wave.heading  = wanted;
+            wave.isFading = false;
+        }
+        const double seen = height * glm::smoothstep(0.0, 1.0, wave.shown);
+        setWave(wave, wave.heading, waveLength, seen);
+        slopes += 0.5 * std::pow(seen * CIRCLE / waveLength, 2.0);
     }
 
     // 5. Ripples make up for the rest of the slopes. Measured at sea, their mean square grows evenly
@@ -232,7 +259,12 @@ void WaterSurface::update(float dt, const glm::vec2& windDirection, float windSp
     for (int i = 0; i < LAYERS; ++i)
     {
         const double pace = std::sqrt(GRAVITY * TILES[i] / 8.0 / CIRCLE); // Most of their waves are 1/8 of a tile
-        m_layers[i].across    = turned(heading, ANGLES[i]) / TILES[i];
+        // Ripples are only seen close by, where turning them slowly does not show
+        constexpr double TURNS = 0.005; // Radians per second
+        Layer&       layer = m_layers[i];
+        const double off   = std::remainder(std::atan2(heading.y, heading.x) + ANGLES[i] - layer.angle, CIRCLE);
+        layer.angle  += isFirst ? off : std::clamp(off, -TURNS * dt, TURNS * dt);
+        layer.across  = glm::dvec2(std::cos(layer.angle), std::sin(layer.angle)) / TILES[i];
         m_layers[i].offset.x -= pace * dt / TILES[i];
         m_layers[i].offset   -= glm::floor(m_layers[i].offset);
     }

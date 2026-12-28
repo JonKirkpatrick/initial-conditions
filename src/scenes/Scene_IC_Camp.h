@@ -28,6 +28,7 @@
 #include "environment/OrbMovement.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
+#include "environment/Weather.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
 #include <SFML/System.hpp>
@@ -156,6 +157,7 @@ protected:
     // =========================================================================
 
     float                   m_cloudCover                            = 0.4f;     ///< Share of the sky that clouds fill [0, 1].
+    Weather                 m_weather{ std::random_device{}() };                ///< Changes the wind and the clouds.
     std::unique_ptr<Clouds> m_clouds;                                           ///< Draws them and their shadow.
 
     // =========================================================================
@@ -580,6 +582,9 @@ protected:
 
     /** @brief True if the camera is below the surface of the sea, waves included. */
     bool isCameraUnderwater();
+
+    /** @brief Lets the wind and the clouds change. */
+    void updateWeather(float dt);
 
     /** @brief Tells the current program what common/underwater.glsl needs. */
     void lookUnderwater(bool isUnderwater);

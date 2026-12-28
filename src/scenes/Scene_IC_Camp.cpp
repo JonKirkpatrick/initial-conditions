@@ -120,6 +120,7 @@ void Scene_IC_Camp::update()
     Astro::advanceCalendar(dt, kRealSecondsPerGameHour, m_gameTimeOfDay, 
                            m_gameDayOfMonth, m_gameMonth, m_gameYear);
 
+    updateWeather(dt);
     m_clouds->drift(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed);
     const sf::Vector3f cameraPos = m_entityManager.getTransform(m_camera).pos;
     m_waterSurface->update(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed, { cameraPos.x, cameraPos.z });
@@ -1100,6 +1101,15 @@ void Scene_IC_Camp::updateAstronomySystem()
     if (static_cast<int>(m_gameTimeOfDay * 60.0) != m_shadowSunMinute) updateShadowSun();
 }
 
+void Scene_IC_Camp::updateWeather(float dt)
+{
+    Weather::Now now{ { m_windDirection.x, m_windDirection.y }, m_windSpeed, m_cloudCover };
+    m_weather.update(dt, now);
+    m_windDirection = { now.windDirection.x, now.windDirection.y };
+    m_windSpeed     = now.windSpeed;
+    m_cloudCover    = now.cloudCover;
+}
+
 void Scene_IC_Camp::updateShadowSun()
 {
     m_shadowSunDirection = glm::normalize(toGLMVec3(m_astroState.sunDirection));
@@ -1161,6 +1171,12 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         else if (str == "CloudCover")
         {
             file >> m_cloudCover;
+        }
+        else if (str == "Weather")
+        {
+            std::string changes;
+            file >> changes;
+            m_weather.changesByItself = changes != "fixed";
         }
         else if (str == "DateTimePlace")
         {
@@ -3748,8 +3764,25 @@ void Scene_IC_Camp::sGUI()
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Wind and Clouds"))
+        if (ImGui::BeginTabItem("Weather"))
         {
+            ImGui::Checkbox("Changes by Itself", &m_weather.changesByItself);
+            const std::string_view name = Weather::KINDS[m_weather.kind()].name;
+            if (m_weather.isTurning())
+                ImGui::Text("Turning into %s, done in %.0f s", name.data(), m_weather.remaining());
+            else if (m_weather.changesByItself)
+                ImGui::Text("%s, next change in %.0f s", name.data(), m_weather.remaining());
+            else
+                ImGui::Text("%s", name.data());
+            ImGui::SliderFloat("Pace of Changes", &m_weather.pace, 0.2f, 20.0f, "%.1f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+
+            constexpr float QUICKLY = 20.0f; // Seconds
+            for (int i = 0; i < static_cast<int>(Weather::KINDS.size()); ++i)
+            {
+                if (i % 3 != 0) ImGui::SameLine();
+                if (ImGui::Button(Weather::KINDS[i].name)) m_weather.headFor(i, QUICKLY * m_weather.pace);
+            }
+            ImGui::Separator();
             ImGui::SliderFloat("Wind Speed", &m_windSpeed, 0.0f, 10.0f);
             float blowsTowards = glm::degrees(std::atan2(m_windDirection.x, -m_windDirection.y));
             if (blowsTowards < 0.0f) blowsTowards += 360.0f;

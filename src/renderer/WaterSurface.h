@@ -90,12 +90,16 @@ private:
         glm::dvec2 vector{0.0}; ///< Direction times radians per metre.
         double     height = 0.0;///< Metres from the middle to the crest.
         double     phase  = 0.0;///< Radians along the wave at m_origin.
+        glm::dvec2 heading{ 1.0, 0.0 };
+        double     shown    = 1.0;   ///< Share of its height, while it fades.
+        bool       isFading = false; ///< Out, to come back with another heading.
     };
 
     struct Layer
     {
         glm::dvec2 across{0.0}; ///< Direction divided by the size of a tile.
         glm::dvec2 offset{0.0}; ///< Place in the tile at m_origin.
+        double     angle = 0.0; ///< That it runs in.
     };
 
     /// A wave that runs up the shore, at one place.
