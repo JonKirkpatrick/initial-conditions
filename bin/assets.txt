@@ -11,6 +11,19 @@ Music       MusicTitle      music/title_menu.mp3
 
 Sound       FootLeft        sounds/left_foot.wav
 Sound       FootRight       sounds/right_foot.wav
+Sound       SeaWash         sounds/sea/wash.ogg
+Sound       SeaLapping      sounds/sea/lapping.ogg
+Sound       SeaBreaker1     sounds/sea/breaker_1.ogg
+Sound       SeaBreaker2     sounds/sea/breaker_2.ogg
+Sound       SeaBreaker3     sounds/sea/breaker_3.ogg
+Sound       SeaPlop1        sounds/sea/plop_1.ogg
+Sound       SeaPlop2        sounds/sea/plop_2.ogg
+Sound       SeaSplash1      sounds/sea/splash_1.ogg
+Sound       SeaSplash2      sounds/sea/splash_2.ogg
+Sound       SeaStroke1      sounds/sea/stroke_1.ogg
+Sound       SeaStroke2      sounds/sea/stroke_2.ogg
+Sound       SeaWade1        sounds/sea/wade_1.ogg
+Sound       SeaWade2        sounds/sea/wade_2.ogg
 
 Font        Good            fonts/good-timing-bd.otf
 

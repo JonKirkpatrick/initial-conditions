@@ -54,6 +54,18 @@ public:
      */
     Point surfaceAt(const glm::vec2& xz, float depth, float seaLevel) const;
 
+    /** @brief A wave that runs up the shore, at one place. */
+    struct Breaker
+    {
+        float height;     ///< Metres from trough to crest.
+        float breaking;   ///< 0 to 1.
+        float sinceCrest; ///< Share of a wave that has gone by since its crest.
+    };
+    Breaker breakerAt(const glm::vec2& xz, float depth) const;
+
+    /** @brief How far it is to the shore, and which way. */
+    ShoreMap::Shore shoreAt(const glm::vec2& xz) const { return m_shore.at(xz); }
+
     /** @brief Metres above the sea level that no wave exceeds. */
     float highestWave() const;
 
@@ -93,6 +105,7 @@ private:
         float     rising = 0.0f;    ///< Metres per second.
         glm::vec2 slope{ 0.0f };
         glm::vec2 velocity{ 0.0f }; ///< Of the water, along X and Z.
+        Breaker   breaker{};
     };
     ShoreWave shoreWave(const ShoreMap::Shore& shore, const glm::vec2& xz, float depth) const;
 

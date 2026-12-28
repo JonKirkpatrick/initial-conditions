@@ -261,7 +261,8 @@ WaterSurface::ShoreWave WaterSurface::shoreWave(const ShoreMap::Shore& shore, co
 
     const float grown  = size * std::pow(SHORE_SHELF / felt, 0.25f);
     const float near   = 1.0f - glm::smoothstep(8.0f, 45.0f, shore.distance);
-    const float tall   = 2.0f * std::min(grown, 0.28f * std::max(depth, 0.0f) + 0.03f);
+    const float most   = 0.28f * std::max(depth, 0.0f) + 0.03f;
+    const float tall   = 2.0f * std::min(grown, most);
     const float lean   = 0.6f * near;
     const float power  = 1.0f + 1.5f * near;
     const float angle  = phase + lean * std::sin(phase);
@@ -270,12 +271,19 @@ WaterSurface::ShoreWave WaterSurface::shoreWave(const ShoreMap::Shore& shore, co
     const float change = power * crest / rise * 0.5f * std::cos(angle) * (1.0f + lean * std::cos(phase));
 
     ShoreWave wave;
+    wave.breaker  = { tall, glm::smoothstep(0.8f, 1.3f, grown / most) * glm::smoothstep(-0.2f, 0.3f, depth),
+                      static_cast<float>(glm::fract((angle - CIRCLE / 4.0) / CIRCLE)) };
     wave.height   = tall * (crest - glm::mix(0.5f, 0.34f, near));
     wave.rising   = tall * change * SHORE_OMEGA;
     wave.slope    = shore.away * (tall * change * steepest);
     // Water moves with a crest and against a trough, faster where it is shallow
     wave.velocity = shore.away * (-wave.height * std::sqrt(gravity / std::max(depth + wave.height, 0.5f)));
     return wave;
+}
+
+WaterSurface::Breaker WaterSurface::breakerAt(const glm::vec2& xz, float depth) const
+{
+    return shoreWave(m_shore.at(xz), xz, depth).breaker;
 }
 
 WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, float seaLevel) const

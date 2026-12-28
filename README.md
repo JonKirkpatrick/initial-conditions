@@ -11,7 +11,7 @@ This is a work in progress. The renderer targets OpenGL 4.1, the newest version 
 - **Real elevation data.** `terrain_generation/generate_tileset.py` builds the tiles from a Copernicus DEM of the St. John's area.
 - **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
 - **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`, along with how cloudy it is).
-- **UI and audio.** Dear ImGui overlays, a compass HUD, and SFML audio.
+- **UI and audio.** Dear ImGui overlays, a compass HUD, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place.
 
 ## Layout
 

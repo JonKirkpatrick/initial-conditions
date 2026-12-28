@@ -256,6 +256,9 @@ public:
      */
     sf::Sound& getSound(const std::string& soundName);
 
+    /** @brief Retrieves the samples of a sound, to play it more than once at a time. Null if it is not loaded. */
+    const sf::SoundBuffer* findSoundBuffer(const std::string& soundName) const;
+
     /**
      * @brief Retrieves a music stream by name.
      * @param musicName Registered music track identifier.

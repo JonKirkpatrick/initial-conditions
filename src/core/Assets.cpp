@@ -940,6 +940,12 @@ GLuint Assets::getGLProgram(const std::string& name) const
     return m_glProgramMap.at(name);
 }
 
+const sf::SoundBuffer* Assets::findSoundBuffer(const std::string& soundName) const
+{
+    const auto it = m_soundBufferMap.find(soundName);
+    return it == m_soundBufferMap.end() ? nullptr : &it->second;
+}
+
 sf::Sound& Assets::getSound(const std::string& soundName)
 {
     assert(m_soundMap.find(soundName) != m_soundMap.end());

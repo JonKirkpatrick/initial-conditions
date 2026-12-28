@@ -10,6 +10,7 @@
 #pragma once
 #include <GL/glew.h>
 #include "scenes/Scene.h"
+#include "audio/SeaSounds.h"
 #include "renderer/Clouds.h"
 #include "renderer/SeaPatches.h"
 #include "renderer/Splashes.h"
@@ -189,6 +190,7 @@ protected:
 
     // ocean pipeline
     std::unique_ptr<SeaPatches>   m_seaPatches;                         ///< Mesh of the sea around the camera.
+    std::unique_ptr<SeaSounds>    m_seaSounds;                          ///< Surf, splashes and swimming.
     std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where orbs hit or stir the sea.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
@@ -568,6 +570,9 @@ protected:
 
     /** @brief Leaves rings and drops where orbs near the camera hit the sea or move through it. */
     void updateSplashes(float dt);
+
+    /** @brief Lets the player hear the sea from where the camera is. */
+    void updateSeaSounds(float dt);
 
     /** @brief The surface of the sea at a place, waves included. It carries on below the land. */
     OrbPhysics::Water::Surface seaAt(float x, float z);

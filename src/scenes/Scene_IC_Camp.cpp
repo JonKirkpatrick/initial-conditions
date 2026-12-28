@@ -141,6 +141,7 @@ void Scene_IC_Camp::update()
     
     m_entityManager.sUpdateTransformVectors();
     updateCamera(dt);
+    updateSeaSounds(dt);
     updateHUDData();
     updateAstronomySystem();
     updateOrbShaderStorage();
@@ -249,6 +250,7 @@ void Scene_IC_Camp::onEnter()
 
 void Scene_IC_Camp::onExit() 
 {
+    m_seaSounds->pause();
 }
 
 void Scene_IC_Camp::onEnd() 
@@ -295,6 +297,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
     m_clouds = std::make_unique<Clouds>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     m_waterSurface = std::make_unique<WaterSurface>();
     m_splashes = std::make_unique<Splashes>();
+    m_seaSounds = std::make_unique<SeaSounds>();
 }
 
 void Scene_IC_Camp::initLevelState() 
@@ -696,7 +699,11 @@ void Scene_IC_Camp::checkPlayerDepth()
     constexpr float SPLASH_SPEED = 2.0f;
     const float     falling      = sea.velocity.y - t.velocity.y;
     if (wasDry && phys.waterDepth > 0.0f && falling > SPLASH_SPEED)
-        m_splashes->splash({ t.pos.x, sea.height, t.pos.z }, 0.6f, falling);
+    {
+        const glm::dvec3 place(t.pos.x, sea.height, t.pos.z);
+        m_splashes->splash(place, 0.6f, falling);
+        m_seaSounds->splash(place, 0.6f, falling);
+    }
 }
 
 void Scene_IC_Camp::swim(const sf::Vector3f& forward, float dt)
@@ -937,6 +944,11 @@ void Scene_IC_Camp::sGaitAndFootsteps(float dt)
         {
             constexpr float STROKES = 0.45f; // For each step on land
             gait.accumulator = std::fmod(gait.accumulator + gait.strideRate * STROKES * 60.0f * dt, 1.0f);
+
+            const auto& input = m_entityManager.getInput(e);
+            const bool isLeft = previousPhase > gait.accumulator;
+            const bool isStroke = isLeft || (previousPhase < 0.5f && gait.accumulator >= 0.5f);
+            if (isStroke && (input.forward || input.backward || input.left || input.right)) m_seaSounds->stroke(isLeft, phys.isSprinting);
         }
         // else: phase holds steady — no striding while airborne or stationary.
 
@@ -969,6 +981,7 @@ void Scene_IC_Camp::sGaitAndFootsteps(float dt)
                 {
                     const glm::dvec3 foot(t.pos.x, t.pos.y + phys.waterDepth, t.pos.z);
                     if (phys.waterDepth < 0.8f) m_splashes->splash(foot, 0.25f, std::min(horizSpeed * 0.35f, 3.5f));
+                    m_seaSounds->wade(isLeft, phys.waterDepth, horizSpeed);
                     volume *= std::max(1.0f - phys.waterDepth / 0.6f, 0.0f);
                 }
                 if (volume > 0.0f)
@@ -3141,7 +3154,9 @@ void Scene_IC_Camp::updateSplashes(float dt)
 
     for (const OrbPhysics::Splash& splash : m_orbPhysics.splashes())
     {
-        if (isNear(splash.place)) m_splashes->splash(splash.place, splash.radius, splash.speed);
+        if (!isNear(splash.place)) continue;
+        m_splashes->splash(splash.place, splash.radius, splash.speed);
+        m_seaSounds->splash(splash.place, splash.radius, splash.speed);
     }
 
     for (OrbBody& body : m_orbPhysics.bodies())
@@ -3152,6 +3167,19 @@ void Scene_IC_Camp::updateSplashes(float dt)
         if (!body.asleep && body.submerged > 0.0f && isNear(body.position))
             m_splashes->stir(body.position, body.groundRadius, body.stirring);
     }
+}
+
+void Scene_IC_Camp::updateSeaSounds(float dt)
+{
+    const auto&        camera  = m_entityManager.getTransform(m_camera);
+    const sf::Vector3f forward = Camera::getForward(camera);
+    const glm::vec2    flat(forward.x, forward.z);
+
+    SeaSounds::Listener listener;
+    listener.ears     = { camera.pos.x, camera.pos.y, camera.pos.z };
+    listener.aboveSea = std::max(camera.pos.y - m_seaLevel, 0.0f);
+    if (glm::length(flat) > 0.001f) listener.facing = glm::normalize(flat);
+    m_seaSounds->update(dt, listener, *m_waterSurface, [this](const glm::vec2& xz) { return m_seaLevel - heightAt(xz.x, xz.y); }, m_windSpeed);
 }
 
 void Scene_IC_Camp::loadOrbMovement()
@@ -3652,6 +3680,7 @@ void Scene_IC_Camp::sGUI()
                 m_windDirection = { std::sin(angle), -std::cos(angle) };
             }
             ImGui::SliderFloat("Cloud Cover", &m_cloudCover, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SliderFloat("Sea Sounds", &m_seaSounds->volume, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::Separator();
             ImGui::EndTabItem();
         }
