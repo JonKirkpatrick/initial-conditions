@@ -92,6 +92,9 @@ public:
     /** @brief The surface of the sea at a place, waves included. It carries on below the land. */
     OrbPhysics::Water::Surface seaAt(float x, float z) const;
 
+    /** @brief Height of the sea without waves. */
+    float seaLevel() const { return m_seaLevel; }
+
     /** @brief Height that no wave goes above. */
     float highestSea() const;
 

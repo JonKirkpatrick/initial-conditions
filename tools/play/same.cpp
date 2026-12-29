@@ -209,7 +209,7 @@ int main(int count, char** arguments)
         // ---- Gate, fences ----
         go({10435.2f, 9711}, {1, 0}), press(InputAction::Interact), play(.5f), snap("10_gate_closing"), play(2);
         press(InputAction::Interact), play(2), in.forward = true, play(1.5f), snap("11_through_gate");
-        go({10435.2f, 9711}, {1, 0}), c->dropOrbs(40), play(1.5f); // Orbs in its way
+        go({10435.2f, 9711}, {1, 0}), c->m_orbs->dropOrbs(40), play(1.5f); // Orbs in its way
         for (int i = 0; i < 3; ++i)
         {
             auto& orb = P.bodies().back();
@@ -230,13 +230,13 @@ int main(int count, char** arguments)
         in.forward = true, play(12), snap("14_swimming");
         in.crouch = true, play(4), snap("15_diving"), mouse(0, -8, 1), snap("16_looking_up");
         in = CInput(), look(out, -.15f), in.jump = true, play(4), snap("17_coming_up");
-        in = CInput(), c->dropOrbs(60), play(3), snap("18_orbs_in_water");
+        in = CInput(), c->m_orbs->dropOrbs(60), play(3), snap("18_orbs_in_water");
 
     }
     if (part == "orbs")
     {
         // ---- Orbs ----
-        go(field, {0, -1}), c->dropOrbs(150), play(2), snap("19_dropped");
+        go(field, {0, -1}), c->m_orbs->dropOrbs(150), play(2), snap("19_dropped");
         c->callOrbs(100), play(4), snap("20_called");
         P.toss({me.pos.x, me.pos.y, me.pos.z}, 60, 10), play(1), snap("21_tossed"), play(6), snap("22_settled");
         go({11874 + 150, 8309 - 40}, {-1, .2f}), play(3), snap("23_fancies");
@@ -309,7 +309,7 @@ int main(int count, char** arguments)
         play(3), in.right = true, mouse(5, 1, 1.5f), in.right = false, snap(n + "_driving");
         press(InputAction::SwitchView), play(2), in.left = true, play(1), snap(n + "_behind"), in.left = false;
         if (std::string(kind) == "Watercraft") in.crouch = true, play(4), snap(n + "_under"), in.crouch = false, in.jump = true, play(4), snap(n + "_up");
-        else c->dropOrbs(40), play(3), snap(n + "_shoving");
+        else c->m_orbs->dropOrbs(40), play(3), snap(n + "_shoving");
         in = CInput(), press(InputAction::Interact), play(5), snap(n + "_left");
     }
 

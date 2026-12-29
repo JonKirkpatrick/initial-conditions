@@ -143,8 +143,8 @@ int main(int argc, char** argv)
             for (auto& b : P.bodies())
             {
                 auto& o = E.getOrb(b.owner);
-                bool fancy = b.parts != &c->m_orbParts;
-                auto f = fancy ? c->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
+                bool fancy = b.parts != &c->m_orbs->m_orbParts;
+                auto f = fancy ? c->m_orbs->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
                 auto& v = f == OrbFlight::Glide ? birds : f == OrbFlight::Hover ? wasps : walkers;
                 if (v.size() < 8 && (f != OrbFlight::None || b.groundRadius < 1.2)) v.push_back(b.owner);
             }

@@ -19,6 +19,7 @@
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
 #include "scenes/Gates.h"
+#include "scenes/Orbs.h"
 #include "scenes/PlacedProps.h"
 #include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
@@ -250,21 +251,16 @@ protected:
 
     std::unique_ptr<PlacedProps> m_placedProps;
     std::unique_ptr<Gates>       m_gates;
+    std::unique_ptr<Orbs>        m_orbs;
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
-    std::string            m_orbMovementPath;     ///< Orb movement file named by the level, or empty.
-    std::vector<OrbMovement> m_orbMovements;      ///< By species.
-    std::vector<OrbMovement> m_orbFancyMovements; ///< By character.
     OrbBehaviour           m_orbBehaviour; ///< What those orbs decide to do.
     EyeBehaviour           m_eyeBehaviour; ///< Blinking, looking and expressions.
     EyeReactions           m_eyeReactions; ///< What they look at, and in what mood.
     bool                   m_orbsReact = true;        ///< Lets m_eyeReactions decide. The overlay turns it off to try things out.
     bool                   m_orbsWatchPlayer = false; ///< Orbs near the player keep looking at them. Set in the overlay.
     float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
-    std::vector<OrbPart>   m_orbParts;   ///< True shape of every orb creature.
-    std::vector<std::vector<OrbPart>> m_orbFancyParts; ///< True shape of each fancy character.
-    static constexpr int   SPECIES_COUNT = 7; ///< Orb creature species, the first ones in species.json.
     static constexpr float ORB_PHYSICS_RANGE = 1000.0f; ///< Metres from the player. Orbs further off only bob.
 
 
@@ -281,7 +277,6 @@ protected:
 
     int              m_wanderingFancies = 0;     ///< Number of orb fancies that roam the land, from the level.
 
-    static constexpr float CHARACTER_HEIGHT = 1.0f; ///< Metres, hair or cap included.
 
     // While they play as a character, the player entity goes wherever the character does
     bool             m_playsCharacter = false; ///< Third person, as one of the orb fancies. Otherwise first person, on foot.
@@ -395,9 +390,6 @@ protected:
     /** @brief Instantiates player character entity in ECS world. */
     void spawnPlayer();
 
-    /** @brief Adds a character of the usual size that stands on a point. It is up to a CharacterControl to move it. */
-    SoAEntityHandle addCharacter(int kind, const sf::Vector3f& feet, glm::vec2 ahead);
-
     /** @brief Hands a character over to the player, with the camera behind it. */
     void playAs(SoAEntityHandle character, int kind);
 
@@ -427,41 +419,6 @@ protected:
 
     /** @brief Instantiates view camera entity in ECS world. */
     void spawnCamera();
-
-    /**
-     * @brief Spawns an orb creature entity batch within specified hex coordinate bounds.
-     * @param hexQ Axial Q hex coordinate center.
-     * @param hexR Axial R hex coordinate center.
-     * @param radius Dispersion radius around hex center.
-     * @param bobRate Vertical bob oscillation frequency.
-     * @param bobMagnitude Vertical bob oscillation magnitude.
-     * @param eyes Eye component attributes for creature batch.
-     * @param yaw Yaw rotation angle in degrees.
-     * @param species Ocular species identifier mapping into `SpeciesUBO`.
-     */
-    void spawnOrbFauna(int hexQ, int hexR, float radius,
-                      float bobRate = 2.0f, float bobMagnitude = 8.0f,
-                      const CEyes& eyes = CEyes(), float yaw = 0.0f, int species = 0);
-
-    /** @brief Spawns stress-test batch of debug orb entities. */
-    void spawnDebugOrbs(int count);
-
-    /**
-     * @brief Spawns one orb fancy character.
-     * @param hexQ Axial Q hex coordinate.
-     * @param hexR Axial R hex coordinate.
-     * @param character Index of the character in orb_fancy.json.
-     * @param radius Orb radius in metres; every part scales with it.
-     * @param bobRate Vertical bob oscillation frequency.
-     * @param bobMagnitude Vertical bob oscillation magnitude.
-     * @param eyes Eye component attributes.
-     * @param yawRad Yaw rotation angle in radians.
-     */
-    void spawnOrbFancy(int hexQ, int hexR, int character, float radius,
-                       float bobRate, float bobMagnitude, const CEyes& eyes, float yawRad);
-
-    /** @brief Spawns every orb fancy character in a row facing the player, then scatters the rest nearby. */
-    void spawnDebugFancy(int count);
 
     /** @brief Stands waiting props on the ground once the terrain under them has loaded, and makes their gates work. */
     void placeWaitingProps();
@@ -557,12 +514,6 @@ protected:
     /** @brief Updates movement head-bobbing animation offsets for entity. */
     void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
 
-    /** @brief Works out the shapes of the orbs, as the shaders draw them. */
-    void buildOrbParts();
-
-    /** @brief Reads how each kind of orb gets around. Can be called again to pick up changes. */
-    void loadOrbMovement();
-
     /** @brief Sends every orb within a distance to where the player is now. */
     void callOrbs(float distance);
 
@@ -604,9 +555,6 @@ protected:
 
     /** @brief Lets the player float on the waves and swim. */
     void swim(const sf::Vector3f& forward, float dt);
-
-    /** @brief Drops new orb creatures in front of the player, to try out the physics. */
-    void dropOrbs(int count);
 
     /** @brief Where to look to meet the player's eyes. */
     glm::vec3 playerFace();
