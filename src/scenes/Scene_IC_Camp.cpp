@@ -403,7 +403,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
 
 void Scene_IC_Camp::initLevelState() 
 {
-    initMinimapTarget();
+    m_minimap = std::make_unique<Minimap>();
 
     loadLevel(m_levelPath);
     buildOrbParts();
@@ -435,14 +435,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     m_ambientOcclusion.reset();
 
     m_skyPass.reset();
-    if (m_minimapFBO != 0) {
-        glDeleteFramebuffers(1, &m_minimapFBO);
-        m_minimapFBO = 0;
-    }
-    if (m_minimapTexture != 0) {
-        glDeleteTextures(1, &m_minimapTexture);
-        m_minimapTexture = 0;
-    }
+    m_minimap.reset();
 
     if (m_cameraUBO != 0) {
         glDeleteBuffers(1, &m_cameraUBO);
@@ -3100,7 +3093,8 @@ void Scene_IC_Camp::updateHUDData()
 
     float currentHeading = Astro::toDeg(-std::atan2(forward.x, forward.z));
 
-    updateMinimapTexture();
+    m_minimap->render(m_entityManager.getTransform(m_player).pos, m_homeLocationXZ, m_seaLevel, m_topdownMaxHeight,
+                      *m_terrainStreamer, m_game.renderer2D(), m_fullscreenVAO);
 
     m_hudData.position = currentLocation;
     m_hudData.mousePos = m_cachedMousePos;
@@ -3109,8 +3103,8 @@ void Scene_IC_Camp::updateHUDData()
     m_hudData.cameraYaw = currentHeading;
     m_hudData.headlightState = static_cast<int>(m_headlightState);
     m_hudData.headlightEnabled = shouldHeadlightsBeOn();
-    m_hudData.minimapTex = m_minimapTexture;
-    m_hudData.minimapTexSize = m_minimapTextureSize;
+    m_hudData.minimapTex = m_minimap->texture();
+    m_hudData.minimapTexSize = m_minimap->size();
 }
 
 void Scene_IC_Camp::buildHud()
@@ -3512,107 +3506,6 @@ void Scene_IC_Camp::runTerrainPass()
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     Uniforms::useProgram(0);
-}
-
-void Scene_IC_Camp::initMinimapTarget()
-{
-    glGenTextures(1, &m_minimapTexture);
-    glBindTexture(GL_TEXTURE_2D, m_minimapTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_minimapTextureSize, m_minimapTextureSize, 0,
-                 GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glBindTexture(GL_TEXTURE_2D, 0);
-
-    glGenFramebuffers(1, &m_minimapFBO);
-    glBindFramebuffer(GL_FRAMEBUFFER, m_minimapFBO);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_minimapTexture, 0);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        std::cerr << "Minimap FBO incomplete!" << std::endl;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void Scene_IC_Camp::updateMinimapTexture()
-{
-    const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
-    const float texSize  = static_cast<float>(m_minimapTextureSize);  // 256
-    const float center   = texSize * 0.5f;
-    const float worldRadius = 2560.f;
-
-    glBindFramebuffer(GL_FRAMEBUFFER, m_minimapFBO);
-    glViewport(0, 0, m_minimapTextureSize, m_minimapTextureSize);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_BLEND);
-    glClearColor(0.f, 0.f, 0.f, 0.f);
-    glClear(GL_COLOR_BUFFER_BIT);
-
-    Uniforms::useProgram(m_minimapProgram);
-
-    // Uniforms
-    glUniform2f(Uniforms::MiniMap::PlayerXZ, playerPos.x, playerPos.z);
-    glUniform1f(Uniforms::MiniMap::WorldRadius, worldRadius);
-    glUniform1f(Uniforms::MiniMap::SeaLevel, m_seaLevel);
-    glUniform1f(Uniforms::SharedTerrain::HeightMax, m_topdownMaxHeight);
-
-    // Bind the terrain height array texture safely to texture unit 0
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
-    glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 0);
-
-    sf::Vector2f gridOrigin = m_terrainStreamer->getVisibleGridWorldOrigin();
-    glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
-
-    constexpr float kTileWorldSize =
-        WorldCoordinates::Square::kTexelSizeM * WorldCoordinates::Square::kTileResolution;
-    glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, kTileWorldSize);
-
-    glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81, m_terrainStreamer->getActiveSliceUniforms().data());
-
-    // Draw fullscreen triangle using the zero-attribute VAO trick
-    glBindVertexArray(m_fullscreenVAO);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glBindVertexArray(0);
-
-    // Unbind shader and texture to clean up raw GL states
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    Uniforms::useProgram(0);
-
-    // Home marker, clamped to the edge of the map
-    sf::Vector2f delta = m_homeLocationXZ - sf::Vector2f(playerPos.x, playerPos.z);
-    float dist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
-    const float circleRadiusPx = center - 2.f;
-    const float homeMarkerRadius = 5.5f;
-    const float maxMarkerDist = std::max(0.f, circleRadiusPx - homeMarkerRadius - 1.f);
-    const float worldToPixel = circleRadiusPx / worldRadius;
-
-    if (dist > 0.0001f)
-    {
-        sf::Vector2f homePx = sf::Vector2f(center, center) + delta * worldToPixel;
-        sf::Vector2f diff = homePx - sf::Vector2f(center, center);
-        float markerDist = std::sqrt(diff.x * diff.x + diff.y * diff.y);
-        if (markerDist > maxMarkerDist)
-        {
-            sf::Vector2f dir = diff / markerDist;
-            homePx = sf::Vector2f(center, center) + dir * maxMarkerDist;
-        }
-
-        sf::CircleShape homeHex(homeMarkerRadius, 6);
-        homeHex.setOrigin({homeMarkerRadius, homeMarkerRadius});
-        homeHex.setPosition(homePx);
-        homeHex.setFillColor(sf::Color(245, 225, 98, 255));
-        homeHex.setOutlineThickness(1.f);
-        homeHex.setOutlineColor(sf::Color(88, 70, 24, 240));
-        
-        Renderer2D& renderer = m_game.renderer2D();
-        renderer.begin({m_minimapTextureSize, m_minimapTextureSize});
-        renderer.draw(homeHex);
-        renderer.end();
-    }
-
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 void Scene_IC_Camp::renderOrbCreature()

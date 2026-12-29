@@ -14,6 +14,7 @@
 #include "renderer/AmbientOcclusion.h"
 #include "renderer/GBuffer.h"
 #include "renderer/LightingPass.h"
+#include "renderer/Minimap.h"
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
@@ -156,7 +157,6 @@ protected:
     // Rendering — OpenGL Programs
     // =========================================================================
 
-    GLuint              m_minimapProgram        = Assets::Instance().getGLProgram("MiniMap");       ///< Shader program for radar minimap.
     GLuint              m_terrainProgram        = Assets::Instance().getGLProgram("Terrain");       ///< Shader program for terrain surface.
     GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
@@ -174,9 +174,6 @@ protected:
     // Rendering — Render Textures and OpenGL Resources
     // =========================================================================
 
-    GLuint              m_minimapFBO                                = 0;    ///< Framebuffer for rendering the tactical minimap.
-    GLuint              m_minimapTexture                            = 0;    ///< Colour texture backing the tactical minimap display.
-    unsigned int        m_minimapTextureSize                        = 256;  ///< Resolution dimension for minimap texture.
 
     // ocean pipeline
     std::unique_ptr<SeaPatches>   m_seaPatches;                         ///< Mesh of the sea around the camera.
@@ -218,6 +215,7 @@ protected:
 
     std::unique_ptr<LightingPass> m_lightingPass;
     std::unique_ptr<SkyPass>      m_skyPass;
+    std::unique_ptr<Minimap>      m_minimap;
 
     // =========================================================================
     // Rendering — Shadow Map
@@ -616,12 +614,6 @@ protected:
 
     /** @brief Refreshes HUD UI data bindings from active game state. */
     void updateHUDData();
-
-    /** @brief Creates the framebuffer and texture the minimap is rendered into. */
-    void initMinimapTarget();
-
-    /** @brief Renders and updates minimap radar texture. */
-    void updateMinimapTexture();
 
     /** @brief Recalculates astronomical celestial positions and sky lighting vectors. */
     void updateAstronomySystem();
