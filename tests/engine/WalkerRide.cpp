@@ -31,7 +31,7 @@ int main()
         };
         ck("it stands on the ground, and is solid", w.isResting() && solid(stood + glm::vec3(0, .7f, 0)) &&
                                                         std::abs(stood.y - c->heightAt(stood.x, stood.z)) < .2f);
-        ck("on foot nobody gets in", !c->useVehicle() && c->m_riding == Scene_IC_Camp::Riding::No);
+        ck("on foot nobody gets in", !c->m_ride->useVehicle() && c->m_ride->m_riding == Ride::Riding::No);
 
         // An open, level place to drive south from
         const auto open = [&](float x, float z)
@@ -78,27 +78,27 @@ int main()
             place({1, 0}, 5);
             g.run(3);
             g.act(InputAction::Interact), in.interact = false;
-            ck("too far away to get in", c->m_riding == Scene_IC_Camp::Riding::No);
+            ck("too far away to get in", c->m_ride->m_riding == Ride::Riding::No);
             place({1, 0}, 1.8f);
             g.wait(.4f);
             if (kind == 0) c->m_played->m_followCamera.style = 1, g.wait(1.2f), g.snap("walker_beside"), c->m_played->m_followCamera.style = 0;
             const std::size_t bodies = P.bodies().size();
             g.act(InputAction::Interact), in.interact = false;
-            ck("gets in when it is close", c->m_riding == Scene_IC_Camp::Riding::Entering);
+            ck("gets in when it is close", c->m_ride->m_riding == Ride::Riding::Entering);
             g.wait(1.6f);
             const auto seat = w.onBody(w.build().seat);
             const float radius = E.getOrb(c->m_played->m_character).radius;
-            ck("sits in the seat", c->m_riding == Scene_IC_Camp::Riding::Seated && E.getOrb(c->m_played->m_character).body < 0 &&
+            ck("sits in the seat", c->m_ride->m_riding == Ride::Riding::Seated && E.getOrb(c->m_played->m_character).body < 0 &&
                                        std::abs(rider().y - seat.y - radius) < .05f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .1f);
             const auto eye = E.getTransform(c->m_camera).pos;
-            ck("the camera is in the cockpit", c->m_inCockpit == 1 && (eye - rider()).length() < .7f);
+            ck("the camera is in the cockpit", c->m_ride->m_inCockpit == 1 && (eye - rider()).length() < .7f);
             ck("and the walker does not block itself", !solid(w.position() + glm::vec3(0, .7f, 0)));
             if (kind == 0) g.snap("walker_cockpit");
 
             ck("it turned to where the character looked", glm::dot(w.heading(), {1, 0}) > .99f);
 
             // Drives off, looking around
-            c->m_lookingTo = {0, 1};
+            c->m_ride->m_lookingTo = {0, 1};
             g.wait(.8f);
             const glm::vec3 from = w.position();
             float fastest = 0, jolt = 0;
@@ -124,13 +124,13 @@ int main()
                 g.act(InputAction::SwitchView);
                 c->m_played->m_followCamera.style = 1;
                 g.wait(1.5f);
-                ck("V looks at it from behind", c->m_inCockpit == 0 && c->m_riding == Scene_IC_Camp::Riding::Seated &&
+                ck("V looks at it from behind", c->m_ride->m_inCockpit == 0 && c->m_ride->m_riding == Ride::Riding::Seated &&
                                                     (E.getTransform(c->m_camera).pos - rider()).length() > 2);
                 g.snap("walker_behind");
                 c->m_played->m_followCamera.style = 0;
                 g.act(InputAction::SwitchView);
                 g.wait(1);
-                ck("and V goes back in", c->m_inCockpit == 1);
+                ck("and V goes back in", c->m_ride->m_inCockpit == 1);
             }
 
             // Out again, at full speed
@@ -140,12 +140,12 @@ int main()
             const auto out = rider();
             const float away = std::hypot(out.x - w.position().x, out.z - w.position().z);
             printf("  got out %.2f m from it\n", away);
-            ck("stops and gets out beside it", c->m_riding == Scene_IC_Camp::Riding::No && away > 1.1f && away < 3 &&
+            ck("stops and gets out beside it", c->m_ride->m_riding == Ride::Riding::No && away > 1.1f && away < 3 &&
                                                    std::abs(out.y - c->heightAt(out.x, out.z) - radius) < .25f);
             ck("is an orb again", E.getOrb(c->m_played->m_character).body >= 0 && std::abs(int(P.bodies().size()) - int(bodies)) < 12);
             ck("the walker stays, and is solid again", w.isResting() && parked.isSolid && solid(w.position() + glm::vec3(0, .7f, 0)));
-            printf("  cockpit %.2f, camera %.1f m away\n", c->m_inCockpit, (E.getTransform(c->m_camera).pos - out).length());
-            ck("the camera is behind the character again", c->m_inCockpit == 0 && (E.getTransform(c->m_camera).pos - out).length() > 5);
+            printf("  cockpit %.2f, camera %.1f m away\n", c->m_ride->m_inCockpit, (E.getTransform(c->m_camera).pos - out).length());
+            ck("the camera is behind the character again", c->m_ride->m_inCockpit == 0 && (E.getTransform(c->m_camera).pos - out).length() > 5);
         }
 
         // Into the nearest tree or fence post, and it must not get through
@@ -157,12 +157,12 @@ int main()
         {
             const glm::vec3 tree = *std::ranges::min_element(trees, {}, [&](auto& t) { return glm::distance(t, w.position()); });
             float nearest = 1e9f;
-            c->useVehicle();
-            c->m_ridden = 0, c->m_riding = Scene_IC_Camp::Riding::Seated;
+            c->m_ride->useVehicle();
+            c->m_ride->m_ridden = 0, c->m_ride->m_riding = Ride::Riding::Seated;
             const int body = E.getOrb(c->m_played->m_character).body;
             if (body >= 0) c->m_orbs->removeOrbBody(body);
             w.m_position = {tree.x, c->heightAt(tree.x, tree.z + 5), tree.z + 5};
-            c->m_lookingTo = {0, -1};
+            c->m_ride->m_lookingTo = {0, -1};
             in.forward = true;
             for (sf::Clock k; k.getElapsedTime().asSeconds() < 3;)
             {

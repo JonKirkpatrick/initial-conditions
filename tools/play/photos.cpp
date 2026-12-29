@@ -81,7 +81,7 @@ int main(int n, char** a)
     };
     auto go = [&](float x, float z) {
         if (c->m_played->m_playsCharacter) c->leaveCharacter();
-        c->m_riding = Scene_IC_Camp::Riding::No;
+        c->m_ride->m_riding = Ride::Riding::No;
         photoCamera = nullptr;
         in = CInput();
         photoHidesHud = true;
@@ -160,10 +160,10 @@ int main(int n, char** a)
         c->becomeCharacter(who);
         int b = E.getOrb(c->m_played->m_character).body;
         if (b >= 0) c->m_orbs->removeOrbBody(b);
-        c->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
-        c->m_riding = Scene_IC_Camp::Riding::Seated;
-        c->m_lookingTo = heading;
-        c->m_lookingUp = 0;
+        c->m_ride->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
+        c->m_ride->m_riding = Ride::Riding::Seated;
+        c->m_ride->m_lookingTo = heading;
+        c->m_ride->m_lookingUp = 0;
         c->m_vehicles->m_vehicles.back().isSolid = false;
         return *c->m_vehicles->m_vehicles.back().vehicle;
     };
@@ -223,7 +223,7 @@ int main(int n, char** a)
         v.m_centre.y = std::max(H(p.x, p.y), sea) + h;
         v.m_velocity = vec3(way.x, 0, way.y) * 20.f;
         c->m_vehicles->m_vehicles.back().isSolid = false;
-        c->m_lookingTo = way;
+        c->m_ride->m_lookingTo = way;
         in.forward = true;
         return v;
     };

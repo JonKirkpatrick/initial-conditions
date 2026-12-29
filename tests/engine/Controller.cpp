@@ -10,7 +10,7 @@
 #include <fstream>
 
 const sf::Vector2u testWindow{1280, 720};
-using Riding = Scene_IC_Camp::Riding;
+using Riding = Ride::Riding;
 
 int main(int, char** arguments)
 {
@@ -232,17 +232,17 @@ int main(int, char** arguments)
                 {
                     // Sits down without wading there
                     c->m_orbs->removeOrbBody(E.getOrb(c->m_played->m_character).body);
-                    c->m_ridden = (int)c->m_vehicles->m_vehicles.size() - 1, c->m_riding = Riding::Seated;
-                    c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
+                    c->m_ride->m_ridden = (int)c->m_vehicles->m_vehicles.size() - 1, c->m_ride->m_riding = Riding::Seated;
+                    c->m_ride->m_lookingTo = v.heading(), c->m_ride->m_lookingUp = 0;
                 }
                 else
                 {
                     tap(PadButton::X);
-                    ck("X climbs in", c->m_riding == Riding::Entering);
+                    ck("X climbs in", c->m_ride->m_riding == Riding::Entering);
                     g.wait(1.8f);
                 }
-                ck("and sits down", c->m_riding == Riding::Seated);
-                if (c->m_riding != Riding::Seated) continue;
+                ck("and sits down", c->m_ride->m_riding == Riding::Seated);
+                if (c->m_ride->m_riding != Riding::Seated) continue;
 
                 const glm::vec2 ahead = v.heading();
                 const glm::vec3 from = v.position();
@@ -299,7 +299,7 @@ int main(int, char** arguments)
                     ck("the throttle stays", b.m_throttle > .95f);
                     b.m_centre.y += 60; // Clear of the hills
                     g.wait(.3f);
-                    ck("the controller flies it", c->m_fliesByHand);
+                    ck("the controller flies it", c->m_ride->m_fliesByHand);
                     pad.left = {0, 1}, g.wait(.7f), pad = {};
                     const float raised = b.pitch(), height = b.position().y;
                     g.wait(1);
@@ -335,7 +335,7 @@ int main(int, char** arguments)
                     for (const bool inside : {true, false})
                     {
                         const std::string from = inside ? " from the cockpit" : " from behind";
-                        if (c->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
                         level(), g.wait(.5f);
                         was = b.heading();
                         const auto off = [&] { return Heading::angleTo(glm::normalize(flat(nose())), glm::normalize(flat(view()))); };
@@ -360,7 +360,7 @@ int main(int, char** arguments)
                     for (const bool inside : {false, true})
                     {
                         const std::string from = inside ? " from the cockpit" : " from behind";
-                        if (c->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
                         level(), g.wait(.3f);
                         was = b.heading();
                         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
@@ -390,11 +390,11 @@ int main(int, char** arguments)
                     // The mouse takes over as soon as it moves, and the stick takes it back
                     level(), g.wait(.3f);
                     in.mouseDelta = {30, 0}, g.run(1);
-                    ck("the mouse takes over", !c->m_fliesByHand);
+                    ck("the mouse takes over", !c->m_ride->m_fliesByHand);
                     g.wait(1);
-                    ck("and flies where one looks", std::abs(Heading::angleTo(b.heading(), c->m_lookingTo)) < .2f);
+                    ck("and flies where one looks", std::abs(Heading::angleTo(b.heading(), c->m_ride->m_lookingTo)) < .2f);
                     pad.left = {.5f, 0}, g.run(2);
-                    ck("until the stick moves", c->m_fliesByHand);
+                    ck("until the stick moves", c->m_ride->m_fliesByHand);
                     pad = {}, pad.brake = 1, g.wait(.5f);
                     ck("the other trigger closes the throttle", b.m_throttle < .7f);
                     break;
@@ -403,8 +403,8 @@ int main(int, char** arguments)
                 if (name == "Watercraft") break; // Out at sea now
                 g.wait(1);
                 tap(PadButton::X);
-                for (sf::Clock k; c->m_riding != Riding::No && k.getElapsedTime().asSeconds() < 8;) g.run(1);
-                ck("X climbs out", c->m_riding == Riding::No);
+                for (sf::Clock k; c->m_ride->m_riding != Riding::No && k.getElapsedTime().asSeconds() < 8;) g.run(1);
+                ck("X climbs out", c->m_ride->m_riding == Riding::No);
                 v.bump({200, 0, 0}, {0, 0, 0}); // Out of the way of the next
                 g.wait(.5f);
             }

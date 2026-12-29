@@ -81,19 +81,19 @@ int main()
             place({1, 0}, 5);
             g.run(3);
             g.act(InputAction::Interact), in.interact = false;
-            ck("too far away to get in", c->m_riding == Scene_IC_Camp::Riding::No);
+            ck("too far away to get in", c->m_ride->m_riding == Ride::Riding::No);
             place({1, 0}, 2);
             g.wait(.4f);
             if (kind == 0) c->m_played->m_followCamera.style = 1, g.wait(1.2f), g.snap("buggy_beside"), c->m_played->m_followCamera.style = 0;
             g.act(InputAction::Interact), in.interact = false;
-            ck("gets in when it is close", c->m_riding == Scene_IC_Camp::Riding::Entering);
+            ck("gets in when it is close", c->m_ride->m_riding == Ride::Riding::Entering);
             g.wait(1.8f);
             const auto seat = b.onBody(b.build().seat);
             const float radius = E.getOrb(c->m_played->m_character).radius;
-            ck("sits in the seat", c->m_riding == Scene_IC_Camp::Riding::Seated && E.getOrb(c->m_played->m_character).body < 0 &&
+            ck("sits in the seat", c->m_ride->m_riding == Ride::Riding::Seated && E.getOrb(c->m_played->m_character).body < 0 &&
                                        std::abs(rider().y - seat.y - radius) < .06f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .12f);
-            ck("the camera is in the cockpit", c->m_inCockpit == 1 && glm::distance(c->m_cockpitEye, b.onBody(b.build().eyes)) < .1f);
-            ck("the buggy has not turned to the driver, but the view to the buggy", glm::dot(b.heading(), {0, 1}) > .98f && glm::dot(c->m_lookingTo, b.heading()) > .97f);
+            ck("the camera is in the cockpit", c->m_ride->m_inCockpit == 1 && glm::distance(c->m_ride->m_cockpitEye, b.onBody(b.build().eyes)) < .1f);
+            ck("the buggy has not turned to the driver, but the view to the buggy", glm::dot(b.heading(), {0, 1}) > .98f && glm::dot(c->m_ride->m_lookingTo, b.heading()) > .97f);
             ck("its engine runs", engine.getStatus() == sf::Sound::Status::Playing);
             if (kind == 0) g.snap("buggy_cockpit");
 
@@ -101,7 +101,7 @@ int main()
             const glm::vec2 before = b.heading();
             for (int i = 0; i < 20; i++) in.mouseDelta = {12, 0}, g.run(1);
             in.mouseDelta = {0, 0};
-            const float looked = std::abs(Heading::angleTo(b.heading(), c->m_lookingTo));
+            const float looked = std::abs(Heading::angleTo(b.heading(), c->m_ride->m_lookingTo));
             printf("  looked round by %.2f\n", looked);
             ck("the mouse looks around without steering", looked > .1f && glm::dot(before, b.heading()) > .9999f);
             if (kind == 0) g.snap("buggy_looking");
@@ -122,7 +122,7 @@ int main()
             printf("  went %.1f m, up to %.1f m/s, at most %.2f m in a frame, upright %.2f\n", glm::distance(from, b.position()), fastest, jolt, lowest);
             ck("drives", glm::distance(from, b.position()) > 12 && fastest > 9 && fastest < 24 && jolt < 2.4f && lowest > .8f);
             ck("D steers to the right", Heading::angleTo(glm::vec2(0, 1), b.heading()) * Heading::angleTo(glm::vec2(0, 1), glm::vec2(-1, .01f)) > .02f);
-            ck("the view goes back to the way ahead", std::abs(Heading::angleTo(b.heading(), c->m_lookingTo)) < .15f);
+            ck("the view goes back to the way ahead", std::abs(Heading::angleTo(b.heading(), c->m_ride->m_lookingTo)) < .15f);
             const auto feet = E.getTransform(c->m_player).pos;
             ck("the player goes along", glm::distance(glm::vec3(feet.x, feet.y, feet.z), b.position()) < .01f);
             if (kind == 0)
@@ -133,12 +133,12 @@ int main()
                 c->m_played->m_followCamera.style = 1;
                 in.forward = false;
                 g.wait(1.3f);
-                ck("V looks at it from behind", c->m_inCockpit == 0 && (E.getTransform(c->m_camera).pos - rider()).length() > 2);
+                ck("V looks at it from behind", c->m_ride->m_inCockpit == 0 && (E.getTransform(c->m_camera).pos - rider()).length() > 2);
                 g.snap("buggy_behind");
                 c->m_played->m_followCamera.style = 0;
                 g.act(InputAction::SwitchView);
                 g.wait(1);
-                ck("and V goes back in", c->m_inCockpit == 1);
+                ck("and V goes back in", c->m_ride->m_inCockpit == 1);
             }
 
             in.forward = in.right = false;
@@ -147,7 +147,7 @@ int main()
             const auto out = rider();
             const float away = std::hypot(out.x - b.position().x, out.z - b.position().z);
             printf("  got out %.2f m from it\n", away);
-            ck("stops and gets out beside it", c->m_riding == Scene_IC_Camp::Riding::No && away > 1.1f && away < 3.2f &&
+            ck("stops and gets out beside it", c->m_ride->m_riding == Ride::Riding::No && away > 1.1f && away < 3.2f &&
                                                    std::abs(out.y - c->heightAt(out.x, out.z) - radius) < .25f);
             ck("is an orb again", E.getOrb(c->m_played->m_character).body >= 0);
             ck("the buggy stays, and is solid again", b.isResting() && parked.isSolid && solid(b.position() + glm::vec3(0, .6f, 0)));
@@ -159,12 +159,12 @@ int main()
         {
             const int body = E.getOrb(c->m_played->m_character).body;
             if (body >= 0) c->m_orbs->removeOrbBody(body);
-            c->m_ridden = 0, c->m_riding = Scene_IC_Camp::Riding::Seated;
+            c->m_ride->m_ridden = 0, c->m_ride->m_riding = Ride::Riding::Seated;
         };
         clearOrbs();
         putBuggy(X, Z, {0, 1});
         sitDown();
-        c->m_lookingTo = {0, 1};
+        c->m_ride->m_lookingTo = {0, 1};
         g.run(3);
         std::vector<SoAEntityHandle> hit;
         for (auto& o : P.bodies())

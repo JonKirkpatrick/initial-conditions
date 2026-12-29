@@ -22,6 +22,7 @@
 #include "scenes/Orbs.h"
 #include "scenes/PlacedProps.h"
 #include "scenes/PlayedCharacter.h"
+#include "scenes/Ride.h"
 #include "scenes/Vehicles.h"
 #include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
@@ -277,30 +278,8 @@ protected:
     // Vehicles
     // =========================================================================
 
-    /** @brief How far the character is with getting in or out. */
-    enum class Riding { No, Entering, Seated, Stopping, Leaving };
-
     std::unique_ptr<Vehicles> m_vehicles;
-    int       m_ridden        = -1;                   ///< In m_vehicles, unless m_riding is No.
-    Riding    m_riding        = Riding::No;
-    float     m_hopped        = 0.0f;                 ///< Share of the hop into or out of the seat.
-    glm::vec3 m_hopEnd{ 0.0f };                       ///< Where the character hops from, or to when it leaves.
-    glm::quat m_hopFacing{ 1.0f, 0.0f, 0.0f, 0.0f };  ///< How it faced there.
-    glm::vec2 m_lookingTo{ 0.0f, -1.0f };             ///< World X and Z the driver looks in. A walker turns there.
-    float     m_lookingUp     = 0.0f;                 ///< Radians.
-    float     m_sinceLooked   = 0.0f;                 ///< Seconds since they last looked around with the mouse.
-    bool      m_fliesByHand   = false;                ///< With the stick of the controller, not to where one looks.
-    float     m_handView      = 0.0f;                 ///< 0 to 1: how much the view from the cockpit goes along with that.
-    glm::vec2 m_glance{ 0.0f };                       ///< Radians to the right and up that the pilot looks away from the nose.
-    float     m_sinceGlance   = 10.0f;                ///< Seconds.
-    glm::vec2 m_flightHeading{ 0.0f, -1.0f };         ///< Where it flies, as the camera sees it: a loop does not turn it round.
-    float     m_upsideDown    = 0.0f;                 ///< Seconds that it has been.
-    float     m_cameraFlying  = 0.0f;                 ///< 0 to 1: how far the camera behind it looks along the flight.
-    float     m_cameraUnder   = 0.0f;                 ///< 0 to 1: how far the camera behind it dives along.
-    bool      m_fromCockpit   = true;                 ///< See through the driver's eyes, rather than from behind.
-    glm::vec3 m_cockpitEye{ 0.0f };                   ///< Where the camera is in there.
-    glm::quat m_cockpitView{ 1.0f, 0.0f, 0.0f, 0.0f };
-    float     m_inCockpit     = 0.0f;                 ///< 0 = the camera is outside, 1 = in the cockpit.
+    std::unique_ptr<Ride>     m_ride;
 
     // =========================================================================
     // Player and Camera Feel
@@ -385,27 +364,6 @@ protected:
 
     /// Opens or closes the gate the player is looking at. Returns `false` if none is within reach.
     bool useGate();
-
-    /// Gets in or out of a vehicle. Returns `false` if there is nothing to get into.
-    bool useVehicle();
-
-    /// What the character does with the vehicle it is in, or on its way in or out of.
-    std::optional<Vehicles::Driver> driver();
-
-    /// Turns the view of the driver along with a vehicle that is steered, by radians clockwise.
-    void lookFromVehicle(const Vehicle& vehicle, float turned, float dt);
-
-    /// Moves the character along with its vehicle, or through the air on its way in or out.
-    void carryRider(float dt);
-
-    /// A clear spot beside the ridden vehicle, as the centre of the character standing there.
-    glm::vec3 spotBeside(const Vehicle& vehicle);
-
-    /// Moves the camera into the cockpit, or back out. Call after updateFollowCamera().
-    void updateCockpitCamera(float dt);
-
-    /// Whether an orb sits in a vehicle, or is on its way in or out.
-    bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_played->character(); }
 
     /// Draws the glass of the vehicles over the finished picture and its depth.
     void renderGlass();
@@ -503,23 +461,8 @@ protected:
     /** @brief Turns the player's input into movement of their character. */
     void steerCharacter(float dt);
 
-    /** @brief The aeroplane the player sits in, or nullptr. */
-    const Vehicle* flownVehicle() const;
-
-    /** @brief Whether the mouse or the controller flies it, and where the pilot looks besides that. */
-    void steerFlight(float dt);
-
     /** @brief How far the view turns in this frame to the right and down, in pixels of the mouse. */
     sf::Vector2f looked(const CInput& input, float dt, bool flies = false) const;
-
-    /** @brief Moves the player entity to where the physics left the character. */
-    void followCharacter();
-
-    /** @brief Points the camera at the character from behind. */
-    void updateFollowCamera(float dt);
-
-    /** @brief What the camera has to know about the character. */
-    FollowCamera::Subject characterSubject();
 
     /** @brief The player as the orbs feel them. Out of reach while there is a character to bump into instead. */
     OrbPhysics::Player playerAmongOrbs();
@@ -529,9 +472,6 @@ protected:
 
     /** @brief Resolves entity terrain collision and ground snapping. */
     void resolveEntityPosition(SoAEntityHandle e, float dt);
-
-    /** @brief Where the character sits if they are in the way of the camera. */
-    std::optional<glm::vec3> hiddenDriver() const;
 
     /** @brief The boats that the sea has to stay out of. */
     OceanPass::Cabins nearestCabins() const;

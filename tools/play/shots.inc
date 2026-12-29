@@ -142,7 +142,7 @@ shots.push_back({"11_biplane", [&] {
     vec2 w = turn(sunWay(), 60);
     auto& v = fly({11640, 8590}, 34, w, 0);
     g.wait(.5f);
-    c->m_lookingTo = turn(w, -90);
+    c->m_ride->m_lookingTo = turn(w, -90);
     chase(v, 5.5f, -5, 2.2f, 1, 50);
     take("11_biplane", .6f);
     chase(v, -4, -7, 3, .8f, 50);

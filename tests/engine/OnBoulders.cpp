@@ -215,8 +215,8 @@ int main(int, char** arguments)
                 auto& vehicle = *c->m_vehicles->m_vehicles.back().vehicle;
                 const int body2 = E.getOrb(c->m_played->m_character).body;
                 if (body2 >= 0) c->m_orbs->removeOrbBody(body2);
-                c->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
-                c->m_riding = Scene_IC_Camp::Riding::Seated;
+                c->m_ride->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
+                c->m_ride->m_riding = Ride::Riding::Seated;
                 const glm::vec2 way = glm::normalize(glm::vec2(rock.x, rock.z) - glm::vec2(vehicle.position().x, vehicle.position().z));
                 in = CInput();
                 in.forward = in.sprint = true;
@@ -224,7 +224,7 @@ int main(int, char** arguments)
                 bool  whole = true;
                 for (sf::Clock clock; clock.getElapsedTime().asSeconds() < 3;)
                 {
-                    c->m_lookingTo = way;
+                    c->m_ride->m_lookingTo = way;
                     g.run(1);
                     const glm::vec3 at = vehicle.position();
                     whole &= std::isfinite(at.x + at.y + at.z) && at.y > c->heightAt(at.x, at.z) - .5f;
@@ -245,7 +245,7 @@ int main(int, char** arguments)
                 upright += tilt > .7f;
                 if (i == 3 || i == 8) g.snap("boulder_" + part + std::to_string(i));
                 in = CInput();
-                c->m_riding = Scene_IC_Camp::Riding::No;
+                c->m_ride->m_riding = Ride::Riding::No;
                 c->becomeCharacter(0);
                 g.run(3);
             }

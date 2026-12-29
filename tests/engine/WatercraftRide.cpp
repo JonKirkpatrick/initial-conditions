@@ -78,21 +78,21 @@ int main()
             g.wait(.4f);
             if (kind == 0) c->m_played->m_followCamera.style = 1, g.wait(1.2f), g.snap("watercraft_beside"), c->m_played->m_followCamera.style = 0;
             g.act(InputAction::Interact), in.interact = false;
-            ck("gets in when it is close", c->m_riding == Scene_IC_Camp::Riding::Entering);
+            ck("gets in when it is close", c->m_ride->m_riding == Ride::Riding::Entering);
             g.wait(.35f);
             ck("the canopy opens first", b.opening() > .5f);
             g.wait(2);
             const auto seat = b.onBody(b.build().seat);
             const float radius = E.getOrb(c->m_played->m_character).radius;
-            ck("sits in the seat with the canopy closed", c->m_riding == Scene_IC_Camp::Riding::Seated && b.opening() == 0 &&
+            ck("sits in the seat with the canopy closed", c->m_ride->m_riding == Ride::Riding::Seated && b.opening() == 0 &&
                                                               std::abs(rider().y - seat.y - radius) < .1f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .2f);
             ck("its engine runs", engine.getStatus() == sf::Sound::Status::Playing);
-            ck("the camera is in the cockpit", c->m_inCockpit == 1);
+            ck("the camera is in the cockpit", c->m_ride->m_inCockpit == 1);
             if (kind == 0) g.snap("watercraft_cockpit");
 
             // Out to sea. The heading is set, as steering is up to the rules test
             b.m_yaw = std::atan2(-out.x, -out.y);
-            c->m_lookingTo = out;
+            c->m_ride->m_lookingTo = out;
             clearOrbs();
             const glm::vec2 from = at();
             in.forward = true;
@@ -141,8 +141,8 @@ int main()
             {
                 g.run(1);
                 highest = std::max(highest, b.position().y - c->m_seaLevel);
-                if (highest > 1 && k.getElapsedTime().asSeconds() > 1.3f) stays &= c->m_cameraUnder == 0;
-                if (!shown && b.position().y - c->m_seaLevel > 1) g.act(InputAction::SwitchView), c->m_inCockpit = 0, c->m_played->m_followCamera.style = 1, g.run(3), g.snap("watercraft_leap"), g.act(InputAction::SwitchView), shown = true;
+                if (highest > 1 && k.getElapsedTime().asSeconds() > 1.3f) stays &= c->m_ride->m_cameraUnder == 0;
+                if (!shown && b.position().y - c->m_seaLevel > 1) g.act(InputAction::SwitchView), c->m_ride->m_inCockpit = 0, c->m_played->m_followCamera.style = 1, g.run(3), g.snap("watercraft_leap"), g.act(InputAction::SwitchView), shown = true;
             }
             in.jump = in.forward = false;
             printf("  leapt %.2f m\n", highest);
@@ -150,22 +150,22 @@ int main()
             ck("the camera behind stays up when it plunges back in", stays);
             c->m_played->m_followCamera.style = 0;
             g.wait(1.5f); // Until it floats again
-            ck("the camera comes up with it", !isUnder() && c->m_cameraUnder == 0);
+            ck("the camera comes up with it", !isUnder() && c->m_ride->m_cameraUnder == 0);
 
             g.act(InputAction::Interact), in.interact = false;
-            for (sf::Clock k; c->m_riding != Scene_IC_Camp::Riding::No && k.getElapsedTime().asSeconds() < 10;) g.run(1);
+            for (sf::Clock k; c->m_ride->m_riding != Ride::Riding::No && k.getElapsedTime().asSeconds() < 10;) g.run(1);
             g.wait(.8f);
             const auto place = rider();
             const float away = std::hypot(place.x - at().x, place.z - at().y);
             printf("  got out %.2f m from it, %.2f m above the sea\n", away, place.y - c->m_seaLevel);
-            ck("gets out into the water beside it", c->m_riding == Scene_IC_Camp::Riding::No && E.getOrb(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
+            ck("gets out into the water beside it", c->m_ride->m_riding == Ride::Riding::No && E.getOrb(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
                                                         std::abs(place.y - c->m_seaLevel) < 1.6f);
             ck("its engine stops", engine.getStatus() != sf::Sound::Status::Playing);
             ck("the boat floats on, and is solid again", parked.isSolid && std::abs(b.depth()) < .4f);
         }
 
         // Nothing of the sea may show inside the cabin, which is lower than the waves
-        c->useVehicle();
+        c->m_ride->useVehicle();
         c->m_gameTimeOfDay = 23;
         g.wait(1.5f);
         g.snap("watercraft_night");

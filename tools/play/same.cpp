@@ -64,7 +64,7 @@ int main(int count, char** arguments)
     auto& P  = c->m_orbs->m_orbPhysics;
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
-    using Riding = Scene_IC_Camp::Riding;
+    using Riding = Ride::Riding;
     const float sea = c->m_seaLevel;
 
     // ---- Numbers ----
@@ -98,7 +98,7 @@ int main(int count, char** arguments)
             fprintf(numbers, "\n");
         }
         fprintf(numbers, "%d %zu orbs %016llx, wind %.9g %.9g %.9g clouds %.9g hour %.12g diving %.9g riding %d\n", frame, P.bodies().size(), sum,
-                c->m_windDirection.x, c->m_windDirection.y, c->m_windSpeed, c->m_cloudCover, double(c->m_gameTimeOfDay), c->m_diveFactor, int(c->m_riding));
+                c->m_windDirection.x, c->m_windDirection.y, c->m_windSpeed, c->m_cloudCover, double(c->m_gameTimeOfDay), c->m_diveFactor, int(c->m_ride->m_riding));
         for (auto& gate : c->m_gates->m_gates) fprintf(numbers, "%d gate %.9g\n", frame, gate.angle);
     };
     const auto play = [&](float seconds)
@@ -116,7 +116,7 @@ int main(int count, char** arguments)
         writeThem(true);
         fflush(numbers);
         const vec3 at(me.pos.x, me.pos.y, me.pos.z);
-        printf("%-22s at %.0f %.1f %.0f, %zu orbs, riding %d\n", name.c_str(), at.x, at.y, at.z, P.bodies().size(), int(c->m_riding));
+        printf("%-22s at %.0f %.1f %.0f, %zu orbs, riding %d\n", name.c_str(), at.x, at.y, at.z, P.bodies().size(), int(c->m_ride->m_riding));
         fflush(stdout);
     };
 
@@ -136,7 +136,7 @@ int main(int count, char** arguments)
     {
         in = CInput();
         if (c->m_played->m_playsCharacter) c->leaveCharacter();
-        c->m_riding = Riding::No;
+        c->m_ride->m_riding = Riding::No;
         me.velocity = {};
         me.pos = {place.x, std::max(c->heightAt(place.x, place.y), sea) + 2, place.y};
         play(.2f); // The land loads
@@ -273,7 +273,7 @@ int main(int count, char** arguments)
         c->becomeCharacter(index % 3), play(.5f);
         for (float side : {1.f, -1.f}) // Whichever side it can get in from
         {
-            if (c->m_riding != Riding::No) break;
+            if (c->m_ride->m_riding != Riding::No) break;
             const vec2 ahead = vehicle().heading(), beside = at() + vec2(-ahead.y, ahead.x) * side * (vehicle().build().reach.x + .7f);
             auto& body = P.bodies()[E.getOrb(c->m_played->m_character).body];
             body.position = body.previous = {beside.x, std::max(c->heightAt(beside.x, beside.y), sea - .4f) + body.groundRadius + .02, beside.y};
@@ -281,13 +281,13 @@ int main(int count, char** arguments)
             c->m_played->m_characterControl.reset(glm::normalize(at() - beside));
             play(.3f), press(InputAction::Interact);
         }
-        if (c->m_riding != Riding::Entering)
+        if (c->m_ride->m_riding != Riding::Entering)
         {
             printf("Could not get into the %s\n", kind);
             return 1;
         }
         const std::string n = name;
-        c->m_fromCockpit = true;
+        c->m_ride->m_fromCockpit = true;
         play(.3f), snap(n + "_getting_in"), play(3), snap(n + "_cockpit");
         in.forward = true;
         if (std::string(kind) == "Biplane")
@@ -304,7 +304,7 @@ int main(int count, char** arguments)
         {
             const vec2 away = toDeep(at());
             static_cast<Watercraft&>(vehicle()).m_yaw = std::atan2(-away.x, -away.y);
-            c->m_lookingTo = away;
+            c->m_ride->m_lookingTo = away;
         }
         play(3), in.right = true, mouse(5, 1, 1.5f), in.right = false, snap(n + "_driving");
         press(InputAction::SwitchView), play(2), in.left = true, play(1), snap(n + "_behind"), in.left = false;

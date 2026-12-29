@@ -91,7 +91,7 @@ int main()
             body().velocity = body().spin = glm::vec3(0);
             c->m_played->m_characterControl.reset({-std::sin(glm::radians(yaw)), -std::cos(glm::radians(yaw))});
             g.run(1);
-            c->m_played->m_followCamera.place(c->characterSubject(), glm::angleAxis(glm::radians(yaw), glm::vec3(0, 1, 0)));
+            c->m_played->m_followCamera.place(c->m_ride->characterSubject(), glm::angleAxis(glm::radians(yaw), glm::vec3(0, 1, 0)));
             g.wait(.6f);
         };
 

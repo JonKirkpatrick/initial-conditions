@@ -8,7 +8,7 @@
 #include "Harness.h"
 
 const sf::Vector2u testWindow{1280, 720};
-using Riding = Scene_IC_Camp::Riding;
+using Riding = Ride::Riding;
 
 int main(int, char** arguments)
 {
@@ -49,7 +49,7 @@ int main(int, char** arguments)
             o.position = {at.x, c->floorAt(at.x, deck(b, along) + 1, at.y) + o.radius + .05, at.y};
             o.velocity = {0, 0, 0};
             c->m_played->m_characterControl.reset(heading);
-            c->m_played->m_followCamera.place(c->characterSubject(), Heading::facing(heading));
+            c->m_played->m_followCamera.place(c->m_ride->characterSubject(), Heading::facing(heading));
         };
 
         // What it looks like, and how it fits the land
@@ -234,14 +234,14 @@ int main(int, char** arguments)
                 {
                     const int body = E.getOrb(c->m_played->m_character).body;
                     if (body >= 0) c->m_orbs->removeOrbBody(body);
-                    c->m_ridden = which, c->m_riding = Riding::Seated, c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
+                    c->m_ride->m_ridden = which, c->m_ride->m_riding = Riding::Seated, c->m_ride->m_lookingTo = v.heading(), c->m_ride->m_lookingUp = 0;
                 }
                 if (!isUnder)
                 {
                     put(spot(b, -7), b.m_way);
-                    c->m_lookingTo = b.m_way;
+                    c->m_ride->m_lookingTo = b.m_way;
                     c->m_played->m_followCamera.style = 0;
-                    if (c->m_inCockpit > 0) g.act(InputAction::SwitchView);
+                    if (c->m_ride->m_inCockpit > 0) g.act(InputAction::SwitchView);
                     g.wait(1.5f);
                     in.forward = true, in.sprint = true;
                     float lowest = 9, highest = -9, aside = 0, cameraLow = 9;
@@ -252,7 +252,7 @@ int main(int, char** arguments)
                     {
                         // Keeps it straight, as a driver would
                         const float off = Heading::angleTo(v.heading(), glm::normalize(b.m_way * 8.f - b.m_side * at().y));
-                        if (v.build().turnsToLook) c->m_lookingTo = b.m_way;
+                        if (v.build().turnsToLook) c->m_ride->m_lookingTo = b.m_way;
                         else in.right = off > .04f, in.left = off < -.04f;
                         g.run(1);
                         if (at().x > 1 && at().x < b.length() - 1)
@@ -272,7 +272,7 @@ int main(int, char** arguments)
 
                     // Into the railing, and then someone gets out on the bridge
                     put(spot(b, 40), glm::normalize(b.m_way + b.m_side));
-                    c->m_lookingTo = v.heading();
+                    c->m_ride->m_lookingTo = v.heading();
                     in.forward = true;
                     float furthest = 0;
                     wait(2.5f, [&] { furthest = std::max(furthest, std::abs(at().y)); });
@@ -281,10 +281,10 @@ int main(int, char** arguments)
                     ck("the railing holds", furthest < 2 && std::abs(v.position().y - deck(b, at().x)) < .4f);
                     put(spot(b, 44), b.m_way);
                     g.wait(1);
-                    c->m_riding = Riding::Seated;
+                    c->m_ride->m_riding = Riding::Seated;
                     g.act(InputAction::Interact), in.interact = false;
                     g.wait(3);
-                    ck("one can get out on the bridge", c->m_riding == Riding::No && E.getOrb(c->m_played->m_character).body >= 0);
+                    ck("one can get out on the bridge", c->m_ride->m_riding == Riding::No && E.getOrb(c->m_played->m_character).body >= 0);
                     if (E.getOrb(c->m_played->m_character).body >= 0)
                     {
                         const auto& o = self();
@@ -307,9 +307,9 @@ int main(int, char** arguments)
                         it->m_centre.y = c->m_seaLevel + 1.2f;
                         it->m_velocity = glm::vec3(A.m_side.x, 0, A.m_side.y) * 24.f, it->m_throttle = 1, it->m_sinceGround = 10;
                     }
-                    c->m_lookingTo = A.m_side, c->m_lookingUp = 0;
+                    c->m_ride->m_lookingTo = A.m_side, c->m_ride->m_lookingUp = 0;
                     c->m_played->m_followCamera.style = 0;
-                    c->m_played->m_followCamera.place(c->characterSubject(), Heading::facing(A.m_side));
+                    c->m_played->m_followCamera.place(c->m_ride->characterSubject(), Heading::facing(A.m_side));
                     in.forward = true;
                     bool hits = false, shown = false;
                     float cameraIn = 0, past = -28;
@@ -347,7 +347,7 @@ int main(int, char** arguments)
                         put(spot(A, 44), A.m_way);
                         it->m_centre.y += 5;
                         it->m_isResting = false;
-                        c->m_riding = Riding::Stopping;
+                        c->m_ride->m_riding = Riding::Stopping;
                         float lowest = 9;
                         wait(4, [&] { const glm::vec2 at = A.locate({v.position().x, v.position().z}); if (std::abs(at.y) < 2.2f) lowest = std::min(lowest, v.position().y - deck(A, at.x)); });
                         printf("  dropped onto the deck: lowest %.2f m, %.1f m aside\n", lowest, A.locate({v.position().x, v.position().z}).y);
@@ -355,8 +355,8 @@ int main(int, char** arguments)
                         g.snap("bridge_landed");
                     }
                 }
-                c->m_riding = Riding::No, c->m_ridden = -1;
-                c->m_inCockpit = 0;
+                c->m_ride->m_riding = Riding::No, c->m_ride->m_ridden = -1;
+                c->m_ride->m_inCockpit = 0;
                 c->becomeCharacter(0);
                 g.wait(.2f);
             }

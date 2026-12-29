@@ -47,7 +47,7 @@ int main()
                     c->sMovement(dt);
                     camera.m_tiltGoal = 0;
                     if (k % 2) camera.tilt(5); // Sunk as low as it will go
-                    camera.place(c->characterSubject(), glm::angleAxis(-turned, glm::vec3(0, 1, 0)));
+                    camera.place(c->m_ride->characterSubject(), glm::angleAxis(-turned, glm::vec3(0, 1, 0)));
 
                     auto& in = E.getInput(c->m_player);
                     in = CInput();
@@ -104,7 +104,7 @@ int main()
             body.velocity = body.spin = {};
             c->m_played->m_characterControl.reset({0, -1});
             c->sMovement(1 / 60.f);
-            camera.place(c->characterSubject(), glm::quat(1, 0, 0, 0));
+            camera.place(c->m_ride->characterSubject(), glm::quat(1, 0, 0, 0));
             auto& in = E.getInput(c->m_player);
             in = CInput();
             in.forward = true;
