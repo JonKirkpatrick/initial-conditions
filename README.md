@@ -213,6 +213,10 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ## Placing vehicles
 
+The trees are `EvergreenTree`, `PineTree`, `HorseChestnut`, `OakTree`, `MapleTree`, `MountainAsh` and `BirchTree`. All but the first are in `art/props/trees.blend`, each in a collection of its own. They are made of three objects, such as `OakTreeWood`, `OakTreeLeaves` and `OakTreeFruit`, and each kind has leaf colours of its own, such as `OakDark`, `OakMid` and `OakLight`, so that seasons can change them later. Only the trunks are solid.
+
+The smaller plants are `BlueberryBush`, `PartridgeberryPatch`, `HollyBush`, `LongGrass`, `Bulrushes` and `PitcherPlant`, in `art/props/plants.blend`. Everything goes straight through them. Their objects are split likewise, into stems, leaves and fruit, except for those that do not have all three.
+
 A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy, a `Biplane` line for an aeroplane, which needs some 40 m of open ground ahead of it to take off, and a `Watercraft` line for a boat, which goes to the nearest place where the water is 0.6 to 1.1 m deep. The sea has to be about 4 m deep further out to dive properly.
 
 The game moves the parts of `art/vehicles/walker.blend`, `buggy.blend`, `watercraft.blend` and `biplane.blend` by name, so keep the names and origins of its objects: each part turns about its origin. Objects whose names start with `Glass` are drawn see-through.

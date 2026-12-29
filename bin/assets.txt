@@ -32,6 +32,18 @@ Font        Good            fonts/good-timing-bd.otf
 Cubemap     NightSky        images/skymap
 
 Model       EvergreenTree   models/evergreen_tree.glb
+Model       PineTree        models/pine_tree.glb
+Model       HorseChestnut   models/horse_chestnut.glb
+Model       OakTree         models/oak_tree.glb
+Model       MapleTree       models/maple_tree.glb
+Model       MountainAsh     models/mountain_ash.glb
+Model       BirchTree       models/birch_tree.glb
+Model       BlueberryBush   models/blueberry_bush.glb
+Model       PartridgeberryPatch models/partridgeberry_patch.glb
+Model       HollyBush       models/holly_bush.glb
+Model       LongGrass       models/long_grass.glb
+Model       Bulrushes       models/bulrushes.glb
+Model       PitcherPlant    models/pitcher_plant.glb
 Model       PicketStraightA models/picket_straight_a.glb
 Model       PicketStraightB models/picket_straight_b.glb
 Model       PicketStraightC models/picket_straight_c.glb
