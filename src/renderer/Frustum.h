@@ -44,6 +44,19 @@ public:
         return true;
     }
 
+    /** @brief Whether an axis-aligned box lies inside with all of its corners. */
+    bool contains(const glm::vec3& boxMin, const glm::vec3& boxMax) const
+    {
+        for (const glm::vec4& plane : m_planes)
+        {
+            const glm::vec3 corner(plane.x >= 0.f ? boxMin.x : boxMax.x,
+                                   plane.y >= 0.f ? boxMin.y : boxMax.y,
+                                   plane.z >= 0.f ? boxMin.z : boxMax.z);
+            if (glm::dot(glm::vec3(plane), corner) + plane.w < 0.f) { return false; }
+        }
+        return true;
+    }
+
 private:
     std::array<glm::vec4, 6> m_planes; ///< Inward normal in xyz, offset in w.
 };

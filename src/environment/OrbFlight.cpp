@@ -15,7 +15,7 @@ using namespace Heading;
 
 namespace {
 
-constexpr float PROP_HEIGHT = 7.0f; // Metres. The tallest tree; its collision shape is only the lower part
+constexpr float PROP_HEIGHT = 7.0f; // Metres. Only bridges are solid above it: of tall trees, just the lower part of the trunk is
 constexpr float WINGSPAN    = 2.5f; // Radii from the centre to a wing tip
 constexpr float FLATTEST    = 0.97f; // Height of the ground's normal; about 14 degrees. Steeper is no place to land
 constexpr float OUT_OF_TIME = 45.0f; // Seconds to reach a place before trying another

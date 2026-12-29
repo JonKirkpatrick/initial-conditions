@@ -153,6 +153,7 @@ void Scene_IC_Camp::update()
     m_terrainStreamer->update({playerPos.x, playerPos.z});
     placeWaitingProps();
     placeWaitingBridges();
+    updateWildPlants();
     placeWaitingVehicles();
     
     m_entityManager.sUpdateTransformVectors();
@@ -475,6 +476,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     }
 
     m_propGroups.clear();
+    m_wildPlants.reset();
     m_terrainPatches.reset();
     m_clouds.reset();
     m_waterSurface.reset();
@@ -1744,6 +1746,12 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
             file >> path;
             m_plantKinds = loadPlantKinds(path);
         }
+        else if (str == "PlantSeed")
+        {
+            std::uint32_t seed = 0;
+            file >> seed;
+            m_plantSeed = seed;
+        }
         else if (str == "Fences")
         {
             file >> m_fencesPath;
@@ -2946,6 +2954,53 @@ void Scene_IC_Camp::placeWaitingProps()
     }
 }
 
+void Scene_IC_Camp::updateWildPlants()
+{
+    if (!m_plantSeed) return;
+    if (!m_wildPlants)
+    {
+        m_wildPlants = std::make_unique<WildPlants>(m_plantKinds, *m_plantSeed,
+                                                    [](const std::string& name) { return Assets::Instance().getModel(name); });
+        m_propsKeptClear = std::numeric_limits<std::size_t>::max();
+    }
+
+    // Leave room for everything that was put somewhere on purpose
+    std::size_t placed = 0;
+    for (const PropGroup& group : m_propGroups) placed += group.placed.size();
+    if (placed != m_propsKeptClear)
+    {
+        m_propsKeptClear = placed;
+        constexpr float HOME_CLEARING = 40.0f, TREE_ROOM = 2.5f, UNDER_TREES = 0.8f; // Metres
+        std::vector<KeepClear> places{ { { m_homeLocationXZ.x, m_homeLocationXZ.y }, HOME_CLEARING, 0.0f } };
+        for (const PropGroup& group : m_propGroups)
+        {
+            const bool isPlant = std::ranges::any_of(m_plantKinds, [&](const auto& kind) { return Assets::Instance().getModel(kind.first) == group.model; });
+            for (const ModelInstance& prop : group.placed)
+            {
+                const float radius = group.model->radius() * prop.positionAndScale.w * std::max(prop.stretchAndRise.x, 1.0f);
+                places.push_back({ { prop.positionAndScale.x, prop.positionAndScale.z }, radius + TREE_ROOM,
+                                   isPlant ? std::min(radius, UNDER_TREES) : radius });
+            }
+        }
+        m_wildPlants->keepClear(std::move(places), m_collision);
+    }
+
+    // Beyond the edge of the map there is nothing to wait for
+    using namespace WorldCoordinates::Square;
+    const TerrainManifest& manifest = m_terrainStreamer->getManifest();
+    const TileCoord        origin   = m_terrainStreamer->getOriginTile();
+    const auto isLoaded = [&](float x, float z)
+    {
+        const TileCoord tile = worldPosToAbsoluteTile({ x, z }, origin);
+        return tile.row < manifest.tileBoundsUpperLeft.row || tile.row > manifest.tileBoundsLowerRight.row
+            || tile.col < manifest.tileBoundsUpperLeft.col || tile.col > manifest.tileBoundsLowerRight.col
+            || m_terrainStreamer->getTileData(tile) != nullptr;
+    };
+    const sf::Vector3f camera = m_entityManager.getTransform(m_camera).pos, player = m_entityManager.getTransform(m_player).pos;
+    m_wildPlants->update({ camera.x, camera.z }, { player.x, player.z },
+                         { [this](float x, float z) { return heightAt(x, z); }, m_seaLevel }, isLoaded, m_collision);
+}
+
 void Scene_IC_Camp::updateCamera(float dt) 
 {
     // The curtain opens slowly, and closes when the choice is made
@@ -3343,6 +3398,13 @@ void Scene_IC_Camp::runShadowPass()
             glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                             1, GL_FALSE, &m_lightViewProjCascades[cascade][0][0]);
             for (const PropGroup& group : m_propGroups) group.batch->draw();
+            if (m_wildPlants)
+            {
+                // A low sun throws the shadows of trees far. Those of grass are lost beyond the finest cascades
+                constexpr float SHADOW_LENGTH = 110.0f;
+                const float end = CASCADE_ENDS[cascade];
+                m_wildPlants->draw({ m_lightViewProjCascades[cascade], cameraPos, end + SHADOW_LENGTH, cascade < 2 ? end + 5.0f : 0.0f });
+            }
             drawVehicles();
         }
     }
@@ -4036,6 +4098,13 @@ void Scene_IC_Camp::renderProps()
     Uniforms::useProgram(m_meshProgram);
     glDisable(GL_CULL_FACE); // mesh.frag lights both sides
     for (const PropGroup& group : m_propGroups) group.batch->draw();
+    if (m_wildPlants)
+    {
+        const CTransform3D& camera = m_entityManager.getTransform(m_camera);
+        const glm::mat4 view = glm::make_mat4(Camera::getViewMatrix(camera).data());
+        const glm::mat4 proj = glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data());
+        m_wildPlants->draw({ proj * glm::mat4(glm::mat3(view)), toGLMVec3(camera.pos) });
+    }
     drawVehicles();
 
     if (m_drawCollision)

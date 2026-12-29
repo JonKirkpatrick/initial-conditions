@@ -1,6 +1,7 @@
 Terrain ./stjohns_manifest.json
 Props ./props.json
 Plants ./plants.json
+PlantSeed 1497
 Fences ./fences.json
 Bridges ./bridges.json
 OrbMovement ./orb_movement.json

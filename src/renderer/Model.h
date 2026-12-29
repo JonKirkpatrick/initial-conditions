@@ -63,7 +63,8 @@ public:
      * @brief Loads a .glb or .gltf file and uploads its triangles.
      *
      * Reads every mesh in the default scene with its node transforms applied. Objects whose
-     * names start with "col_" become collision shapes and are not drawn. Textures, skins and
+     * names start with "col_" become collision shapes and are not drawn. Those that start with
+     * "mid_", "far_" and "tiny_" are simpler versions of the whole model, for ModelLevels. Textures, skins and
      * animations are ignored for now.
      * @return `false`, after printing the reason, if the file cannot be used.
      */
@@ -73,17 +74,35 @@ public:
     GLuint  indexBuffer()  const { return m_ebo; }
     GLsizei indexCount()   const { return m_indexCount; }
 
-    /// Indices that draw the collision shapes; they follow the visible ones in the buffer.
+    /// Indices that draw the collision shapes; they follow all others in the buffer.
     GLsizei colliderIndexCount() const { return m_colliderIndexCount; }
+    GLsizei firstColliderIndex() const { return m_firstColliderIndex; }
+
+    /// Part of the index buffer.
+    struct IndexRange {
+        GLsizei first = 0;
+        GLsizei count = 0;
+    };
+    static constexpr int LEVELS = 4; ///< All of it, its "mid_" objects, its "far_" ones, and its "tiny_" ones.
+
+    /// What to draw at a level of detail. A model without that level gives the next more detailed one.
+    IndexRange level(int level) const;
+
+    float radius() const { return m_radius; } ///< How far it reaches sideways from its origin, in metres.
+    float height() const { return m_height; } ///< How far it reaches up from its origin, in metres.
 
     const std::vector<ModelCollider>& colliders() const { return m_colliders; }
-    const std::vector<ModelNode>&     nodes()     const { return m_nodes; } ///< Without the collision shapes.
+    const std::vector<ModelNode>&     nodes()     const { return m_nodes; } ///< Without the collision shapes and simpler versions.
 
 private:
     GLuint  m_vbo = 0;
     GLuint  m_ebo = 0;
     GLsizei m_indexCount = 0;
     GLsizei m_colliderIndexCount = 0;
+    GLsizei m_firstColliderIndex = 0;
+    IndexRange m_simpler[LEVELS - 1];
+    float   m_radius = 0.0f;
+    float   m_height = 0.0f;
     std::vector<ModelCollider> m_colliders;
     std::vector<ModelNode>     m_nodes;
 };
@@ -94,7 +113,7 @@ private:
 struct ModelInstance {
     glm::vec4 positionAndScale; ///< XYZ world position of the model's origin + W uniform scale.
     glm::vec4 rotation;         ///< Unit quaternion as XYZW.
-    glm::vec4 stretchAndRise;   ///< X scale along the model's X axis + Y metres it rises per metre of that axis, before stretching + how far the wind bends it. W spare.
+    glm::vec4 stretchAndRise;   ///< X scale along the model's X axis + Y metres it rises per metre of that axis, before stretching + how far the wind bends it. The shaders leave W alone.
 
     static ModelInstance make(const glm::vec3& position, const glm::quat& rotation, float scale,
                               float stretch = 1.0f, float rise = 0.0f, float bends = 0.0f)
@@ -151,5 +170,31 @@ private:
     GLuint  m_instanceBuffer = 0;
     GLsizei m_indexCount = 0;
     GLsizei m_colliderIndexCount = 0;
+    GLsizei m_firstColliderIndex = 0;
     GLsizei m_instanceCount = 0;
+};
+
+/**
+ * @brief Draws copies of one model, all of it or a simpler version, with places from a buffer that many
+ *        models share. The model must outlive it.
+ */
+class ModelLevels {
+public:
+    explicit ModelLevels(const Model& model);
+    ~ModelLevels();
+    ModelLevels(const ModelLevels&) = delete;
+    ModelLevels& operator=(const ModelLevels&) = delete;
+
+    /**
+     * @brief Draws with the current program.
+     * @param instances Buffer of ModelInstance.
+     * @param first The first of them to draw, and `count` how many.
+     */
+    void draw(int level, GLuint instances, std::size_t first, GLsizei count) const;
+
+    const Model& model() const { return m_model; }
+
+private:
+    const Model& m_model;
+    GLuint       m_vao = 0;
 };

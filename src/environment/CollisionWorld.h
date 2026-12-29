@@ -36,6 +36,9 @@ public:
     /// Adds one collision shape of a placed prop. Returns a number to move it by.
     std::uint32_t addProp(const ModelCollider& shape, const ModelInstance& instance);
 
+    /// Takes a prop's shape away. Its number may be given to another one later.
+    void removeProp(std::uint32_t prop);
+
     /**
      * @brief Turns a prop's shape about the prop's origin, as when a gate swings.
      * @param instance Where the prop is now.
@@ -127,6 +130,7 @@ private:
     bool pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& movers, glm::vec2& velocity) const;
 
     std::vector<Shape> m_props;
+    std::vector<std::uint32_t> m_freeProps; ///< Places in m_props that are empty.
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> m_cells; ///< Prop indices per grid cell.
     std::vector<Ellipsoid> m_movers;
 };

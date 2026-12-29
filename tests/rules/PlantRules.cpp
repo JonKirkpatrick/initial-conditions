@@ -30,6 +30,21 @@ int main(int, char** arguments)
     ck("a broken file gives nothing", loadPlantKinds(path).empty() && loadPlantKinds("no such file").empty());
     remove(path);
 
+    int trees = 0, plants = 0;
+    for (const auto& [name, kind] : kinds)
+        if (kind.growth) ++(kind.growth->size == PlantSize::Tree ? trees : plants);
+    ck("eleven trees and six plants grow by themselves", trees == 11 && plants == 6);
+    ofstream(path) << R"({ "Good": { "grows": { "size": "tree", "perHectare": 5, "height": [1, 9], "woods": [0.5, 1] } },
+        "Size": { "grows": { "size": "huge", "perHectare": 5 } }, "Missing": { "grows": { "size": "tree" } }, "Order": { "grows": { "size": "tree", "perHectare": 5, "slope": [9, 1] } },
+        "Short": { "grows": { "size": "tree", "perHectare": 5, "height": [1] } }, "Unknown": { "grows": { "size": "tree", "perHectare": 5, "soil": 1 } } })";
+    const PlantKinds rules = loadPlantKinds(path);
+    ck("rules that are wrong are left out", rules.size() == 1 && rules.at("Good").growth->height.most == 9 && rules.at("Good").growth->woods.least == .5f && rules.at("Good").growth->slope.most == 25);
+    ofstream(path) << R"({ "Old": { "grows": { "size": "tree", "perHectare": 5, "with": "Young", "room": 9 } }, "Young": { "grows": { "size": "tree", "perHectare": 5 } },
+        "Lost": { "grows": { "size": "tree", "perHectare": 5, "with": "Nobody" } }, "Wide": { "grows": { "size": "tree", "perHectare": 5, "room": 50 } } })";
+    const PlantKinds old = loadPlantKinds(path);
+    ck("company and room are read", old.size() == 3 && old.at("Old").growth->with == "Young" && old.at("Old").growth->room == 9 && old.at("Lost").growth->with.empty());
+    remove(path);
+
     // An hour of wind that keeps changing
     for (float fps : {30.f, 144.f})
     {

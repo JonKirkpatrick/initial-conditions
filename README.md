@@ -213,7 +213,7 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ## Placing vehicles
 
-The trees are `BalsamFir`, `PineTree`, `HorseChestnut`, `OakTree`, `MapleTree`, `MountainAsh` and `BirchTree`. They are in `art/props/trees.blend`, each in a collection of its own. They are made of three objects, such as `OakTreeWood`, `OakTreeLeaves` and `OakTreeFruit`, and each kind has leaf colours of its own, such as `OakDark`, `OakMid` and `OakLight`, so that seasons can change them later. Only the trunks are solid.
+The trees are `BalsamFir`, `PineTree`, `HorseChestnut`, `OakTree`, `MapleTree`, `MountainAsh` and `BirchTree`, and `OldPine`, `OldHorseChestnut`, `OldOak` and `OldMaple`, which are fully grown and up to 22 m high. They are in `art/props/trees.blend`, each in a collection of its own. They are made of three objects, such as `OakTreeWood`, `OakTreeLeaves` and `OakTreeFruit`, and each kind has leaf colours of its own, such as `OakDark`, `OakMid` and `OakLight`, so that seasons can change them later. Only the trunks are solid.
 
 The smaller plants are `BlueberryBush`, `PartridgeberryPatch`, `HollyBush`, `LongGrass`, `Bulrushes` and `PitcherPlant`, in `art/props/plants.blend`. Everything goes straight through them. Their objects are split likewise, into stems, leaves and fruit, except for those that do not have all three.
 
@@ -223,7 +223,36 @@ The smaller plants are `BlueberryBush`, `PartridgeberryPatch`, `HollyBush`, `Lon
 "Bulrushes": { "bends": 0.028 }
 ```
 
-`bends` is how far a plant leans, in radians for every metre of its height and every metre per second of wind. Gusts travel over the land with the wind of the weather, and plants that are not in the file stand still.
+`bends` is how far a plant leans, in radians for every metre of its height and every metre per second of wind. Gusts travel over the land with the wind of the weather, and plants without it stand still.
+
+#### Letting the land plant itself
+
+A level with a `PlantSeed` line grows plants by itself, over the whole map. The same number always grows the same plants, and another number grows others. What grows where is also in `bin/plants.json`:
+
+```json
+"MapleTree": {
+    "grows": { "size": "tree", "perHectare": 30, "height": [5, 140], "slope": [0, 18],
+               "woods": [0.4, 0.95], "patches": 190, "scale": [0.8, 1.1] }
+}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `size` | `tree` is seen up to 3 km away, and its trunk is solid. `plant` only grows within 140 m of the camera. |
+| `perHectare` | How many grow on 100 by 100 metres where everything suits them. At most about 240 trees and 2,500 plants of all kinds fit. |
+| `height` | Lowest and highest place, in metres above the sea. |
+| `slope` | Flattest and steepest ground, in degrees. |
+| `woods` | 0 is open land and 1 is deep in the woods. |
+| `patches` | Metres across the patches it grows in. Without it, it is spread evenly. |
+| `with` | Another kind that it shares its patches with, such as the young trees of the same kind. |
+| `room` | Metres to the next tree that wants room, at most 12. For large trees. |
+| `nearWater` | Metres it grows at most from the sea. |
+| `inHollows` | `true` if it only grows where the land around is higher. |
+| `scale` | Smallest and largest size. More are small than large. |
+
+Nothing grows by itself on top of props, fences and bridges, and trees leave the starting place free.
+
+From a distance the game draws simpler versions of a model, if it has them: objects whose names start with `mid_` from 45 m, `far_` from 170 m, and `tiny_` from 750 m, and later for trees that are higher than 5.5 m. For smaller plants, `far_` starts at 28 m. They stand in the same place as the full model, and are hidden in Blender. Props that you place yourself are always drawn in full.
 
 A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy, a `Biplane` line for an aeroplane, which needs some 40 m of open ground ahead of it to take off, and a `Watercraft` line for a boat, which goes to the nearest place where the water is 0.6 to 1.1 m deep. The sea has to be about 4 m deep further out to dive properly.
 

@@ -31,6 +31,7 @@
 #include "environment/OrbMovement.h"
 #include "environment/Plants.h"
 #include "environment/PropPlacements.h"
+#include "renderer/WildPlants.h"
 #include "environment/Topography.h"
 #include "environment/Bridge.h"
 #include "environment/Buggy.h"
@@ -341,6 +342,9 @@ protected:
 
     PlantKinds             m_plantKinds; ///< By the names of their models.
     Gusts                  m_gusts;
+    std::optional<std::uint32_t> m_plantSeed;  ///< Named by the level if its land plants itself.
+    std::unique_ptr<WildPlants>  m_wildPlants;
+    std::size_t                  m_propsKeptClear = 0; ///< How many placed props the wild plants leave room for.
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
     std::vector<BridgeLine> m_waitingBridges; ///< Their terrain has not loaded yet.
@@ -582,6 +586,9 @@ protected:
 
     /** @brief Stands waiting props on the ground once the terrain under them has loaded. */
     void placeWaitingProps();
+
+    /// Lets plants grow by themselves around the camera, if the level has a seed for them.
+    void updateWildPlants();
 
     /**
      * @brief How steeply a gate must tilt up to pass over the ground it points across.

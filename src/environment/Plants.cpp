@@ -6,7 +6,47 @@
 #include <fstream>
 #include <glm/gtc/constants.hpp>
 #include <iostream>
+#include <set>
 #include <stdexcept>
+
+namespace {
+
+void readRange(const nlohmann::json& entry, const char* key, PlantRange& range)
+{
+    if (!entry.contains(key)) return;
+    const auto& pair = entry.at(key);
+    if (!pair.is_array() || pair.size() != 2) throw std::runtime_error(std::string(key) + " must be [least, most]");
+    range = { pair[0].get<float>(), pair[1].get<float>() };
+    if (!(range.least <= range.most)) throw std::runtime_error(std::string(key) + " must have the smaller number first");
+}
+
+PlantGrowthRules readGrowth(const nlohmann::json& entry)
+{
+    static const std::set<std::string> KNOWN{ "size", "perHectare", "height", "slope", "woods", "scale", "patches", "nearWater", "inHollows", "with", "room" };
+    for (const auto& [key, value] : entry.items())
+        if (!KNOWN.contains(key)) throw std::runtime_error("unknown setting \"" + key + "\" in grows");
+
+    PlantGrowthRules rules;
+    const std::string size = entry.at("size").get<std::string>();
+    if (size != "tree" && size != "plant") throw std::runtime_error("size must be \"tree\" or \"plant\"");
+    rules.size       = size == "tree" ? PlantSize::Tree : PlantSize::Plant;
+    rules.perHectare = entry.at("perHectare").get<float>();
+    rules.patches    = entry.value("patches", rules.patches);
+    rules.nearWater  = entry.value("nearWater", rules.nearWater);
+    rules.with       = entry.value("with", rules.with);
+    rules.room       = entry.value("room", rules.room);
+    rules.inHollows  = entry.value("inHollows", rules.inHollows);
+    readRange(entry, "height", rules.height);
+    readRange(entry, "slope", rules.slope);
+    readRange(entry, "woods", rules.woods);
+    readRange(entry, "scale", rules.scale);
+    if (!(rules.perHectare >= 0.0f)) throw std::runtime_error("perHectare must not be below 0");
+    if (!(rules.room >= 0.0f && rules.room <= 12.0f)) throw std::runtime_error("room must be from 0 to 12");
+    if (!(rules.scale.least > 0.0f)) throw std::runtime_error("scale must be above 0");
+    return rules;
+}
+
+} // namespace
 
 PlantKinds loadPlantKinds(const std::string& path)
 {
@@ -36,16 +76,23 @@ PlantKinds loadPlantKinds(const std::string& path)
         try
         {
             for (const auto& [key, value] : entry.items())
-                if (key != "bends") throw std::runtime_error("unknown setting \"" + key + "\"");
+                if (key != "bends" && key != "grows") throw std::runtime_error("unknown setting \"" + key + "\"");
             PlantKind kind;
             kind.bends = entry.value("bends", kind.bends);
             if (!(kind.bends >= 0.0f)) throw std::runtime_error("bends must not be below 0");
+            if (entry.contains("grows")) kind.growth = readGrowth(entry.at("grows"));
             kinds[model] = kind;
         }
         catch (const std::exception& e)
         {
             std::cerr << path << ": skipped " << model << ": " << e.what() << std::endl;
         }
+    }
+    for (auto& [model, kind] : kinds)
+    {
+        if (!kind.growth || kind.growth->with.empty() || kinds.contains(kind.growth->with)) continue;
+        std::cerr << path << ": " << model << " grows with " << kind.growth->with << ", which is not in the file" << std::endl;
+        kind.growth->with.clear();
     }
     return kinds;
 }

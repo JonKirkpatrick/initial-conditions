@@ -53,6 +53,13 @@ const char* describe(cgltf_result result)
     }
 }
 
+/// 1 for "mid_", 2 for "far_", 3 for "tiny_", and 0 for everything else.
+int levelOf(const cgltf_node& node)
+{
+    const std::string_view name(node.name != nullptr ? node.name : "");
+    return name.starts_with("mid_") ? 1 : name.starts_with("far_") ? 2 : name.starts_with("tiny_") ? 3 : 0;
+}
+
 bool isCollider(const cgltf_node& node)
 {
     constexpr std::string_view PREFIX = "col_";
@@ -194,6 +201,7 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     MeshBuilder builder;
     std::vector<ModelCollider> colliders;
     std::vector<ModelNode>     nodes;
+    std::vector<std::uint32_t> simpler[LEVELS - 1];
     const char* error = nullptr;
 
     const std::function<void(const cgltf_node&)> visit = [&](const cgltf_node& node)
@@ -243,7 +251,13 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
                                << ", which has no width seen from above" << std::endl;
             }
         }
-        if (!collider)
+        if (const int level = levelOf(node); level > 0)
+        {
+            const auto from = builder.indices.begin() + firstIndex;
+            simpler[level - 1].insert(simpler[level - 1].end(), from, builder.indices.end());
+            builder.indices.erase(from, builder.indices.end());
+        }
+        else if (!collider)
         {
             nodes.push_back({ node.name != nullptr ? node.name : "", glm::vec3(toModel[3]), firstIndex,
                               static_cast<GLsizei>(builder.indices.size()) - firstIndex,
@@ -256,8 +270,23 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     if (error != nullptr) return fail(error);
     if (builder.indices.empty()) return fail("it contains no triangles");
 
-    // Append the sides of each collision shape, so they can be drawn for debugging
     const std::size_t visibleIndices = builder.indices.size();
+    m_radius = m_height = 0.0f;
+    for (const std::uint32_t i : builder.indices)
+    {
+        const glm::vec3& p = builder.vertices[i].position;
+        m_radius = std::max(m_radius, glm::length(glm::vec2(p.x, p.z)));
+        m_height = std::max(m_height, p.y);
+    }
+
+    for (int i = 0; i < LEVELS - 1; ++i)
+    {
+        m_simpler[i] = { static_cast<GLsizei>(builder.indices.size()), static_cast<GLsizei>(simpler[i].size()) };
+        builder.indices.insert(builder.indices.end(), simpler[i].begin(), simpler[i].end());
+    }
+
+    // Append the sides of each collision shape, so they can be drawn for debugging
+    const std::size_t firstOfColliders = builder.indices.size();
     if (!colliders.empty())
     {
         MaterialData marker{};
@@ -292,13 +321,21 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     glBufferData(GL_ARRAY_BUFFER, builder.vertices.size() * sizeof(ModelVertex), builder.vertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     m_indexCount = static_cast<GLsizei>(visibleIndices);
-    m_colliderIndexCount = static_cast<GLsizei>(builder.indices.size() - visibleIndices);
+    m_colliderIndexCount = static_cast<GLsizei>(builder.indices.size() - firstOfColliders);
+    m_firstColliderIndex = static_cast<GLsizei>(firstOfColliders);
     m_colliders = std::move(colliders);
     m_nodes     = std::move(nodes);
 
     std::cout << "Loaded model: " << path << " (" << visibleIndices / 3 << " triangles, "
               << m_colliders.size() << " collision shapes)" << std::endl;
     return true;
+}
+
+Model::IndexRange Model::level(int level) const
+{
+    for (; level > 0; --level)
+        if (m_simpler[level - 1].count > 0) return m_simpler[level - 1];
+    return { 0, m_indexCount };
 }
 
 /// Sets up the vertices of a model for the vertex array that is bound.
@@ -313,6 +350,52 @@ static void readVerticesOf(const Model& model)
     glVertexAttribIPointer(2, 1, GL_UNSIGNED_INT, sizeof(ModelVertex), at(offsetof(ModelVertex, material)));
     for (GLuint location = 0; location <= 2; ++location) glEnableVertexAttribArray(location);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, model.indexBuffer());
+}
+
+/// Sets where the bound vertex array reads its copies from.
+static void readPlacesFrom(GLuint buffer, std::size_t first)
+{
+    const auto at = [first](std::size_t offset) { return reinterpret_cast<const void*>(first * sizeof(ModelInstance) + offset); };
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, positionAndScale)));
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, rotation)));
+    glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, stretchAndRise)));
+}
+
+static void enablePlaces()
+{
+    for (GLuint location = 3; location <= 5; ++location)
+    {
+        glVertexAttribDivisor(location, 1); // Advance once per copy, not once per vertex
+        glEnableVertexAttribArray(location);
+    }
+}
+
+ModelLevels::ModelLevels(const Model& model)
+    : m_model(model)
+{
+    glGenVertexArrays(1, &m_vao);
+    glBindVertexArray(m_vao);
+    readVerticesOf(model);
+    enablePlaces();
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+ModelLevels::~ModelLevels()
+{
+    glDeleteVertexArrays(1, &m_vao);
+}
+
+void ModelLevels::draw(int level, GLuint instances, std::size_t first, GLsizei count) const
+{
+    const Model::IndexRange range = m_model.level(level);
+    glBindVertexArray(m_vao);
+    readPlacesFrom(instances, first); // OpenGL 4.1 cannot start from a later copy by itself
+    glDrawElementsInstanced(GL_TRIANGLES, range.count, GL_UNSIGNED_INT,
+                            reinterpret_cast<const void*>(static_cast<std::size_t>(range.first) * sizeof(std::uint32_t)), count);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 ModelParts::ModelParts(const Model& model)
@@ -351,22 +434,15 @@ void ModelParts::draw(const std::vector<ModelInstance>& places, bool glass) cons
 ModelBatch::ModelBatch(const Model& model)
     : m_indexCount(model.indexCount())
     , m_colliderIndexCount(model.colliderIndexCount())
+    , m_firstColliderIndex(model.firstColliderIndex())
 {
     glGenVertexArrays(1, &m_vao);
     glGenBuffers(1, &m_instanceBuffer);
     glBindVertexArray(m_vao);
     readVerticesOf(model);
 
-    const auto at = [](std::size_t offset) { return reinterpret_cast<const void*>(offset); };
-    glBindBuffer(GL_ARRAY_BUFFER, m_instanceBuffer);
-    glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, positionAndScale)));
-    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, rotation)));
-    glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance), at(offsetof(ModelInstance, stretchAndRise)));
-    glVertexAttribDivisor(3, 1); // Advance once per copy, not once per vertex
-    glVertexAttribDivisor(4, 1);
-    glVertexAttribDivisor(5, 1);
-
-    for (GLuint location = 3; location <= 5; ++location) glEnableVertexAttribArray(location);
+    readPlacesFrom(m_instanceBuffer, 0);
+    enablePlaces();
 
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -399,6 +475,6 @@ void ModelBatch::drawColliders() const
     if (m_instanceCount == 0 || m_colliderIndexCount == 0) return;
     glBindVertexArray(m_vao);
     glDrawElementsInstanced(GL_TRIANGLES, m_colliderIndexCount, GL_UNSIGNED_INT,
-                            reinterpret_cast<const void*>(m_indexCount * sizeof(std::uint32_t)), m_instanceCount);
+                            reinterpret_cast<const void*>(m_firstColliderIndex * sizeof(std::uint32_t)), m_instanceCount);
     glBindVertexArray(0);
 }

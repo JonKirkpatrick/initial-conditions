@@ -222,10 +222,28 @@ void CollisionWorld::forEachCellOf(const Shape& shape, Visit&& visit)
 
 std::uint32_t CollisionWorld::addProp(const ModelCollider& shape, const ModelInstance& instance)
 {
-    const auto index = static_cast<std::uint32_t>(m_props.size());
-    m_props.push_back(makeShape(shape, instance));
-    forEachCellOf(m_props.back(), [&](std::uint64_t cell) { m_cells[cell].push_back(index); });
+    auto index = static_cast<std::uint32_t>(m_props.size());
+    if (m_freeProps.empty()) m_props.emplace_back();
+    else
+    {
+        index = m_freeProps.back();
+        m_freeProps.pop_back();
+    }
+    m_props[index] = makeShape(shape, instance);
+    forEachCellOf(m_props[index], [&](std::uint64_t cell) { m_cells[cell].push_back(index); });
     return index;
+}
+
+void CollisionWorld::removeProp(std::uint32_t prop)
+{
+    forEachCellOf(m_props[prop], [&](std::uint64_t cell)
+    {
+        const auto it = m_cells.find(cell);
+        std::erase(it->second, prop);
+        if (it->second.empty()) m_cells.erase(it);
+    });
+    m_props[prop] = {};
+    m_freeProps.push_back(prop);
 }
 
 void CollisionWorld::moveProp(std::uint32_t prop, const ModelCollider& shape, const ModelInstance& instance, float spin)

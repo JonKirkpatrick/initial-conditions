@@ -6,11 +6,37 @@
 #pragma once
 #include <glm/glm.hpp>
 #include <map>
+#include <optional>
 #include <string>
+
+/// From the least to the most of something.
+struct PlantRange {
+    float least = 0.0f;
+    float most  = 0.0f;
+};
+
+/// Trees are seen from far away. Everything else only grows near the camera.
+enum class PlantSize { Tree, Plant };
+
+/// Where a kind of plant grows by itself.
+struct PlantGrowthRules {
+    PlantSize  size       = PlantSize::Plant;
+    float      perHectare = 0.0f;             ///< How many, where everything suits it.
+    PlantRange height     { 0.5f, 1000.0f };  ///< Metres above the sea.
+    PlantRange slope      { 0.0f, 25.0f };    ///< Degrees.
+    PlantRange woods      { 0.0f, 1.0f };     ///< 0 is open land and 1 is deep in the woods.
+    PlantRange scale      { 0.8f, 1.1f };
+    float      patches    = 0.0f;             ///< Metres across the patches it grows in, or 0 to be spread evenly.
+    std::string with;                         ///< Another kind that it shares its patches with, or empty.
+    float      room       = 0.0f;             ///< Metres to the next tree that wants room, at most 12, or 0 to stand anywhere.
+    float      nearWater  = 0.0f;             ///< Metres it grows at most from the sea, or 0 for anywhere.
+    bool       inHollows  = false;            ///< Only where the land around is higher.
+};
 
 /// What one kind of plant is like.
 struct PlantKind {
     float bends = 0.0f; ///< Radians per metre of its height, for every metre per second of wind. 0 stands still.
+    std::optional<PlantGrowthRules> growth; ///< Empty for those that never grow by themselves.
 };
 
 /// By the model name given in assets.txt.
