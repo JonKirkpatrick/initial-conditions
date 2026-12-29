@@ -1,32 +1,29 @@
 #include <GL/glew.h>
 #include "scenes/Scene_IC_Camp.h"
-#include "environment/FencePlacements.h"
-#include "environment/Heading.h"
-#include "core/WorldCoordinates.hpp"
-#include "core/GameEngine.h"
 #include "core/Assets.h"
+#include "core/GameEngine.h"
 #include "core/ToGlm.h"
+#include "core/WorldCoordinates.hpp"
+#include "ecs/EntityManager.hpp"
+#include "environment/CharacterControl.h"
+#include "environment/EyeBehaviour.h"
+#include "environment/Heading.h"
+#include "environment/TerrainStreamer.h"
+#include "renderer/Camera.h"
+#include "renderer/ShaderLocations.h"
+#include "renderer/gl/RenderTypes.h"
 #include <SFML/Graphics.hpp>
-#include <SFML/OpenGL.hpp>
 #include <SFML/Graphics/CoordinateType.hpp>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
+#include <SFML/OpenGL.hpp>
 #include <algorithm>
 #include <cmath>
-#include "thirdparty/imgui/imgui.h"
-#include "renderer/Camera.h"
-#include "environment/Astro.hpp"
-#include "environment/TerrainStreamer.h"
-#include "renderer/ShaderLocations.h"
-#include <random>
-#include <set>
-#include <glm/gtc/constants.hpp>
-#include <array>
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <omp.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <random>
 
 // =========================================================================
 // File-Local Static Helper Utilities
@@ -50,7 +47,6 @@ static sf::Vector3f cross(const sf::Vector3f& a, const sf::Vector3f& b)
 // Namespace Aliases
 // =========================================================================
 
-namespace WCS = WorldCoordinates::Square;
 namespace WCH = WorldCoordinates::Hex;
 
 // =========================================================================

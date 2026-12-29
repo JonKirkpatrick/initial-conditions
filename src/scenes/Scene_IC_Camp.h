@@ -1,64 +1,61 @@
 /**
  * @file Scene_IC_Camp.h
- * @brief Main interactive campaign scene class ("IC Camp").
- * 
- * Implements a full 3D environment scene integrating terrain streaming, dynamic astronomical illumination, 
- * ocean mesh synthesis, multi-cascade shadow mapping (CSM), deferred G-Buffer rendering with SSAO, 
- * and entity-component-system (SoA) orb creature fauna streaming.
+ * @brief The camp: the open world, and everything in it.
+ *
+ * It loads a level, passes on the input, and says in which order everything moves and is drawn. What is moved and drawn is
+ * up to classes of their own, which it holds. New things belong in such a class too.
  */
 
 #pragma once
 #include <GL/glew.h>
-#include "scenes/Scene.h"
 #include "audio/SeaSounds.h"
+#include "core/Assets.h"
+#include "ecs/SoAEntityManager.hpp"
+#include "environment/Astro.hpp"
+#include "environment/CollisionWorld.h"
+#include "environment/Land.h"
+#include "environment/OrbPhysics.h"
+#include "environment/Plants.h"
+#include "environment/Topography.h"
+#include "environment/Weather.h"
 #include "renderer/AmbientOcclusion.h"
+#include "renderer/Clouds.h"
 #include "renderer/GBuffer.h"
 #include "renderer/LightingPass.h"
 #include "renderer/Minimap.h"
-#include "renderer/Clouds.h"
-#include "renderer/FollowCamera.h"
+#include "renderer/OceanPass.h"
+#include "renderer/OrbPass.h"
+#include "renderer/ShadowMaps.h"
+#include "renderer/SkyPass.h"
+#include "renderer/Splashes.h"
+#include "renderer/TerrainPass.h"
+#include "renderer/WaterSurface.h"
+#include "renderer/WildPlants.h"
 #include "scenes/CharacterSelect.h"
 #include "scenes/Gates.h"
-#include "scenes/Orbs.h"
 #include "scenes/OnFoot.h"
+#include "scenes/Orbs.h"
 #include "scenes/Overlay.h"
 #include "scenes/PlacedProps.h"
 #include "scenes/PlayedCharacter.h"
 #include "scenes/Ride.h"
+#include "scenes/Scene.h"
 #include "scenes/Vehicles.h"
-#include "renderer/OceanPass.h"
-#include "renderer/ShadowMaps.h"
-#include "renderer/SkyPass.h"
-#include "renderer/Splashes.h"
-#include "renderer/WaterSurface.h"
-#include "renderer/Model.h"
-#include "renderer/OrbPass.h"
-#include "renderer/TerrainPass.h"
-#include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
-#include "environment/CharacterControl.h"
-#include "environment/CollisionWorld.h"
-#include "environment/OrbPhysics.h"
-#include "environment/EyeBehaviour.h"
-#include "environment/EyeReactions.h"
-#include "environment/OrbBehaviour.h"
-#include "environment/OrbMovement.h"
-#include "environment/Plants.h"
-#include "environment/PropPlacements.h"
-#include "renderer/WildPlants.h"
-#include "environment/Topography.h"
-#include "environment/Bridge.h"
-#include "environment/Land.h"
-#include "environment/Weather.h"
-#include "ecs/SoAEntityManager.hpp"
-#include "environment/Astro.hpp"
+#include <SFML/Graphics.hpp>
 #include <SFML/System.hpp>
+#include <cstdint>
+#include <glm/glm.hpp>
+#include <memory>
 #include <optional>
+#include <random>
+#include <string>
+#include <string_view>
 
 class TerrainStreamer;
 
 /**
- * @brief Interactive campaign campsite scene class managing physics, rendering pipelines, and UI.
+ * @brief Holds the parts of the world and runs them, frame by frame.
  */
 class Scene_IC_Camp : public Scene {
 
@@ -155,13 +152,10 @@ protected:
     GLuint              m_glassProgram          = Assets::Instance().getGLProgram("Glass");         ///< Shader program for the glass of vehicles.
     GLuint              m_meshShadowProgram     = Assets::Instance().getGLProgram("MeshShadow");    ///< Shader program for model shadow depth render.
 
-
     // =========================================================================
-    // Rendering — Render Textures and OpenGL Resources
+    // Rendering — Sea, Land and Buffers
     // =========================================================================
 
-
-    // ocean pipeline
     std::unique_ptr<SeaSounds>    m_seaSounds;                          ///< Surf, splashes and swimming.
     std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where orbs hit or stir the sea.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
@@ -170,7 +164,6 @@ protected:
     std::unique_ptr<OceanPass>    m_oceanPass;
 
     GLuint              m_fullscreenVAO                             = 0;    ///< Empty vertex array for full-screen passes that need no vertex data.
-
 
     // G-Buffer for deferred lighting
     std::unique_ptr<GBuffer> m_gBuffer;
@@ -182,7 +175,6 @@ protected:
     GLuint              m_envUBO                                    = 0;    ///< UBO handle for `EnvironmentBlock` memory.
     GLuint              m_atmoUBO                                   = 0;    ///< UBO handle for `AtmosphereBlock` memory.
 
-
     // =========================================================================
     // Rendering — Blit
     // =========================================================================
@@ -191,7 +183,7 @@ protected:
     GLuint              m_blitVBO                                   = 0;    ///< Full-screen quad vertex buffer object.
 
     // =========================================================================
-    // Rendering — Deferred Lighting
+    // Rendering — Light, Sky and Minimap
     // =========================================================================
 
     std::unique_ptr<LightingPass> m_lightingPass;
@@ -204,7 +196,6 @@ protected:
 
     std::unique_ptr<ShadowMaps> m_shadowMaps;
 
-
     // =========================================================================
     // Rendering — Sun and Atmosphere
     // =========================================================================
@@ -213,18 +204,13 @@ protected:
     float               m_atmosphereTint        = 0.0f;  ///< Atmospheric scattering tint scalar.
 
     // =========================================================================
-    // Rendering — Moon
-    // =========================================================================
-
-
-    // =========================================================================
     // Rendering — Orbs
     // =========================================================================
 
     std::unique_ptr<OrbPass> m_orbPass;
 
     // =========================================================================
-    // Rendering — Props
+    // Props, Plants, Orbs and the Land They Stand On
     // =========================================================================
 
     PlantKinds             m_plantKinds; ///< By the names of their models.
@@ -241,7 +227,6 @@ protected:
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
 
-
     // =========================================================================
     // Rendering — HUD
     // =========================================================================
@@ -254,7 +239,6 @@ protected:
     // =========================================================================
 
     int              m_wanderingFancies = 0;     ///< Number of orb fancies that roam the land, from the level.
-
 
     std::unique_ptr<PlayedCharacter> m_played;
     bool             m_startsAsCharacter = false; ///< Named by the level.
@@ -269,7 +253,7 @@ protected:
     std::unique_ptr<Ride>     m_ride;
 
     // =========================================================================
-    // Player and Camera Feel
+    // The Player on Foot
     // =========================================================================
 
     std::unique_ptr<OnFoot> m_onFoot;
@@ -418,7 +402,6 @@ protected:
     /** @brief Moves the eyes of the orbs near enough for it to show. */
     void updateOrbEyes(float dt);
 
-
     // =========================================================================
     // Movement and Physics
     // =========================================================================
@@ -456,7 +439,6 @@ protected:
 
     /** @brief Blits final scene render target texture to default screen framebuffer. */
     void blitToScreen(GLuint tex);
-
 
     // =========================================================================
     // Terrain Query Helpers
