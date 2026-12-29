@@ -60,11 +60,11 @@ int main()
                 t.velocity = {};
                 t.pos = {10362, c->heightAt(10362, 9737), 9737};
                 g.run(1);
-                glm::dmat4 m(c->m_lightViewProjCascades[0]);
+                glm::dmat4 m(c->m_shadowMaps->m_lightViewProjCascades[0]);
                 auto& cp = E.getTransform(c->m_camera).pos;
                 glm::dvec4 q = m * glm::dvec4(10365 - double(cp.x), c->heightAt(10365, 9715) - double(cp.y),
                                               9715 - double(cp.z), 1);
-                glm::dvec2 u = glm::dvec2(q) * .5 * double(c->m_shadowMapSize);
+                glm::dvec2 u = glm::dvec2(q) * .5 * double(c->m_shadowMaps->m_shadowMapSize);
                 glm::dvec2 fr = u - glm::floor(u);
                 if (f > 20)
                 {
@@ -73,10 +73,10 @@ int main()
                     double x = std::max(d.x, d.y);
                     worst = std::max(worst, x);
                     sum += x;
-                    if (std::memcmp(&lm, &c->m_lightViewProjCascades[0], 64)) steps++;
+                    if (std::memcmp(&lm, &c->m_shadowMaps->m_lightViewProjCascades[0], 64)) steps++;
                 }
                 last = fr;
-                lm = c->m_lightViewProjCascades[0];
+                lm = c->m_shadowMaps->m_lightViewProjCascades[0];
             }
             printf("  %s: shadow grid slides %.4f texels a frame on average, %.4f at most; light matrix changed in %d "
                    "of 129 frames\n",

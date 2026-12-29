@@ -16,6 +16,7 @@
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
 #include "renderer/SeaPatches.h"
+#include "renderer/ShadowMaps.h"
 #include "renderer/Splashes.h"
 #include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
@@ -158,7 +159,6 @@ protected:
     GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
     GLuint              m_lightingProgram       = Assets::Instance().getGLProgram("Lighting");      ///< Shader program for deferred lighting accumulation.
-    GLuint              m_terrainShadowProgram  = Assets::Instance().getGLProgram("TerrainShadow"); ///< Shader program for terrain shadow map depth render.
     GLuint              m_orbShadowProgram      = Assets::Instance().getGLProgram("OrbShadow");     ///< Shader program for orb creature shadow depth render.
     GLuint              m_orbFancyProgram       = Assets::Instance().getGLProgram("OrbFancy");      ///< Shader program for instanced orb fancy characters.
     GLuint              m_orbFancyShadowProgram = Assets::Instance().getGLProgram("OrbFancyShadow");///< Shader program for orb fancy shadow depth render.
@@ -230,31 +230,7 @@ protected:
     // Rendering — Shadow Map
     // =========================================================================
 
-    GLuint                  m_shadowFBO                             = 0;     ///< Shadow map depth generation framebuffer.
-    GLuint                  m_shadowDepthTexArray                   = 0;     ///< 2D Texture Array (`GL_TEXTURE_2D_ARRAY`) for CSM cascade depth maps.
-    unsigned int            m_shadowMapSize                         = 2048;  ///< Resolution dimension per cascade shadow slice.
-    static constexpr int    NUM_CASCADES                            = 5;     ///< Total number of active shadow map cascades. Must match shadows.glsl.
-    static constexpr int    FAR_CASCADE                             = NUM_CASCADES - 1; ///< Holds terrain only, and is kept from frame to frame.
-    static constexpr int    NUM_FINE_SHADOW_CASCADES                = 2;     ///< Nearest cascades drawn with full-detail terrain, the rest at half. Raise if terrain shows false shadows up close.
-
-    /// Metres from the camera to where each cascade ends. Closer ends give sharper shadows.
-    static constexpr float  CASCADE_ENDS[NUM_CASCADES]              = { 14.0f, 42.0f, 130.0f, 400.0f, 4600.0f };
-
-    glm::mat4               m_lightViewProjCascades[NUM_CASCADES]   = {};    ///< Light View-Projection matrices per shadow cascade, from positions relative to the camera.
-    glm::dvec3              m_cascadeCentres[NUM_CASCADES]          = {};    ///< Middle of each cascade, on axes that point along the light.
-    float                   m_texelWorldSize[NUM_CASCADES]          = {};    ///< Texel side length in world space per cascade.
-
-    /** @brief What the far cascade was last drawn from. It is only drawn again when this changes. */
-    struct FarShadowSource
-    {
-        glm::dvec3            centre{0.0};
-        glm::vec3             sunDirection{0.0f};
-        sf::Vector2f          gridOrigin;
-        std::array<GLint, 81> loadedTiles{};
-
-        bool operator==(const FarShadowSource&) const = default;
-    };
-    FarShadowSource         m_farShadowSource;
+    std::unique_ptr<ShadowMaps> m_shadowMaps;
 
     bool                    m_debugShowShadowMap                    = false;///< Debug flag to display shadow map texture array on HUD.
     bool                    m_debugShowCascadeColors                = false;///< Debug flag tinting terrain fragments by cascade index.
@@ -290,7 +266,7 @@ protected:
     static constexpr std::size_t    MAX_ORB_CAPACITY = 256000;          ///< Maximum GPU capacity for orb creature instance buffer.
     OrbInstanceBuffer               m_orbInstances{MAX_ORB_CAPACITY};   ///< Per-instance vertex buffer for orbs.
     /// How many orbs from the start of an instance buffer can cast a shadow into each cascade.
-    using CasterCounts = std::array<int, NUM_CASCADES>;
+    using CasterCounts = std::array<int, ShadowMaps::NUM_CASCADES>;
     CasterCounts                    m_orbCasters{};                     ///< For orb creatures.
     CasterCounts                    m_fancyCasters{};                   ///< For orb fancies.
 
@@ -640,12 +616,6 @@ protected:
     /** @brief Destroys and cleans up allocated G-Buffer textures and framebuffer. */
     void destroyGBuffer();
 
-    /** @brief Allocates 2D Texture Array and framebuffer for Cascaded Shadow Mapping. */
-    void initializeShadowMap(unsigned int size);
-
-    /** @brief Releases shadow mapping textures and framebuffer handles. */
-    void destroyShadowMap();
-
     /** @brief Constructs Uniform Buffer Objects (UBOs) for camera and environment data blocks. */
     void initUBOs();
 
@@ -752,8 +722,6 @@ protected:
     /** @brief Updates vertical bobbing oscillation for orb fauna entity. */
     void updateOrbBobbing(SoAEntityHandle e, float dt);
 
-    /** @brief Fits a shadow cascade around the camera's view, and works out its light matrix. */
-    void fitCascade(int cascade);
 
     // =========================================================================
     // Movement and Physics
@@ -802,8 +770,8 @@ protected:
     // Render Passes
     // =========================================================================
 
-    /** @brief Renders depth maps for active CSM cascades into shadow texture array. */
-    void runShadowPass();
+    /** @brief Draws everything but the land into one of the shadow maps. */
+    void drawShadowCasters(int cascade);
 
     /** @brief Executes main terrain geometry deferred rendering pass into G-Buffer. */
     void runTerrainPass();
