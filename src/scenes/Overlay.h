@@ -72,7 +72,7 @@ public:
     void draw();
 
     // Whoever draws the picture asks for these
-    bool m_drawHexGrid            = false; ///< Toggle visibility of tactical hex cell grid lines.
+    bool m_drawHexGrid            = true;  ///< Toggle visibility of tactical hex cell grid lines.
     bool m_drawCollision          = false; ///< Toggle rendering of entity collision boundaries.
     bool m_debugShowSSAOBlur      = false; ///< Debug flag to display blurred SSAO texture on screen.
 

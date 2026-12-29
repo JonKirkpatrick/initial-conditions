@@ -220,10 +220,10 @@ int main(int count, char** arguments)
 
         // ---- Cursor ----
         in = CInput(), look({1, .3f}, -.2f);
-        press(InputAction::ToggleCursor), c->m_overlay->m_drawHexGrid = true, play(.2f), snap("12_cursor");
+        press(InputAction::ToggleCursor), play(.2f), snap("12_cursor");
         const auto pointed = c->screenToWorld(sameMouse);
         fprintf(numbers, "pointing at %.9g %.9g %.9g\n", pointed.x, pointed.y, pointed.z);
-        c->m_overlay->m_drawHexGrid = false, press(InputAction::ToggleCursor);
+        press(InputAction::ToggleCursor);
 
         // ---- Water ----
         go(shore, out), snap("13_wading");

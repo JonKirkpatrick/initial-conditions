@@ -46,10 +46,39 @@ int main()
         }
 
         open("Debug");
+        // The colours of the ground straight ahead, before any light falls on it
+        E.getTransform(c->m_player).setRotation(-60, 0, 0);
+        const auto ground = [&]
+        {
+            g.run(30);
+            int wide = 0, high = 0;
+            glBindTexture(GL_TEXTURE_2D, c->m_gBuffer->m_gAlbedoTex);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &wide);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &high);
+            std::vector<unsigned char> all(size_t(wide) * high * 4);
+            glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, all.data());
+            glBindTexture(GL_TEXTURE_2D, 0);
+            return all;
+        };
+        const auto change = [](const std::vector<unsigned char>& one, const std::vector<unsigned char>& other) // Share of the pixels
+        {
+            int changed = 0;
+            for (size_t i = 0; i < one.size(); i += 4) changed += std::abs(one[i] - other[i]) + std::abs(one[i + 1] - other[i + 1]) + std::abs(one[i + 2] - other[i + 2]) > 6;
+            return changed / (one.size() / 4.0);
+        };
+        const bool wasOn = c->m_overlay->m_drawHexGrid;
+        const auto lined = ground(), again = ground();
+        g.snap("hex_grid_on");
         click("Draw Hex Grid");
-        ck("the hex grid goes on", c->m_overlay->m_drawHexGrid);
+        const bool wentOff = !c->m_overlay->m_drawHexGrid;
+        const auto bare = ground();
+        g.snap("hex_grid_off");
         click("Draw Hex Grid");
-        ck("and off", !c->m_overlay->m_drawHexGrid);
+        ck("the hex grid goes off", wasOn && wentOff);
+        ck("and on", c->m_overlay->m_drawHexGrid);
+        const auto back = ground();
+        printf("  share of the ground that changes: %.4f by itself, %.4f without the grid, %.4f once it is back\n", change(lined, again), change(lined, bare), change(lined, back));
+        ck("it is on the ground only while it is on", change(lined, bare) > .01 && change(lined, again) < .002 && change(lined, back) < .002);
         E.getTransform(c->m_player).setRotation(10, 50, 0);
         click("Reset Orientation");
         ck("the player looks north again", E.getTransform(c->m_player).forward().z < -.99f);
