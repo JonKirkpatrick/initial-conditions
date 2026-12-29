@@ -638,7 +638,6 @@ void Scene_IC_Camp::sMovement(float dt)
     // 2. PARALLEL: Orbs. Those near the player are left to the physics; the rest bob in place
     m_collision.clearMovers();
     const sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
-    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
     std::vector<SoAEntityHandle> nearby[2]; // Creatures, then fancies
     for (const bool fancy : { false, true })
     {
@@ -663,7 +662,7 @@ void Scene_IC_Camp::sMovement(float dt)
             if (isRider(orb)) continue; // Goes where the walker goes
             const bool  joins = shape.body < 0 && distanceSquared < ORB_PHYSICS_RANGE * ORB_PHYSICS_RANGE
                 // Without its terrain, an orb would fall to height 0
-                && m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ t.pos.x, t.pos.z }, originTile));
+                && m_land->isLoaded(t.pos.x, t.pos.z);
             if (joins)
             {
                 #pragma omp critical
@@ -718,7 +717,7 @@ void Scene_IC_Camp::sMovement(float dt)
 
         // Bumps their head
         const float tall    = p.isCrouching ? p.crouchHeight : p.standingHeight;
-        const float ceiling = ceilingAt(before);
+        const float ceiling = m_land->ceilingAt(before);
         if (t.velocity.y > 0.0f && t.pos.y + tall > ceiling)
         {
             t.pos.y      = std::max(before.y, ceiling - tall);
@@ -853,7 +852,7 @@ bool Scene_IC_Camp::isDirected(SoAEntityHandle e) const
 void Scene_IC_Camp::beginSelect()
 {
     const sf::Vector3f& start = m_entityManager.getTransform(m_player).pos;
-    if (!m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ start.x, start.z }, m_terrainStreamer->getOriginTile()))) return;
+    if (!m_land->isLoaded(start.x, start.z)) return;
     const glm::vec2 centre(start.x, start.z);
     const float     ground = heightAt(start.x, start.z);
 
@@ -1079,7 +1078,7 @@ void Scene_IC_Camp::steerCharacter(float dt)
 
     const glm::dvec3 place = m_orbPhysics.bodies()[index].position;
     const float x = static_cast<float>(place.x), z = static_cast<float>(place.z);
-    m_characterControl.update(m_orbPhysics, index, { way, input.jump, input.sprint || input.hurry, ahead }, floorNormalAt(x, static_cast<float>(place.y), z), seaAt(x, z), dt);
+    m_characterControl.update(m_orbPhysics, index, { way, input.jump, input.sprint || input.hurry, ahead }, m_land->floorNormalAt(x, static_cast<float>(place.y), z), seaAt(x, z), dt);
 
     if (m_characterControl.hasHopped())
     {
@@ -1160,11 +1159,11 @@ void Scene_IC_Camp::updateFollowCamera(float dt)
         filmed.climb   = subject.climb * std::cos(m_glance.x) + m_glance.y / FURTHER;
         filmed.hurry   = m_sinceGlance < AFTER ? QUICKER : 1.0f;
     }
-    const float highest = m_seaLevel + m_waterSurface->highestWave();
+    const float highest = m_land->highestSea();
     m_followCamera.update(filmed, {
         .floor = [&](float x, float z)
         {
-            const float land = cameraFloorAt(x, z, glm::vec3(subject.position));
+            const float land = m_land->cameraFloorAt(x, z, glm::vec3(subject.position));
             return land > highest ? land : glm::mix(std::max(land, seaAt(x, z).height), land, subject.under);
         },
         .isSolid = [&](const glm::vec3& centre, float radius)
@@ -1192,7 +1191,7 @@ void Scene_IC_Camp::updateFollowCamera(float dt)
     const bool      upright  = !m_characterControl.isRolling() && (attitude * glm::vec3(0.0f, 1.0f, 0.0f)).y > UPRIGHT;
     const glm::vec2 heading  = upright ? Heading::of(attitude) : subject.heading;
     const sf::Vector3f& place   = m_entityManager.getTransform(m_player).pos;
-    const glm::vec3     normal  = floorNormalAt(place.x, place.y, place.z);
+    const glm::vec3     normal  = m_land->floorNormalAt(place.x, place.y, place.z);
     const float land  = place.y > m_seaLevel ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
     const float slope = glm::mix(land, std::tan(subject.climb), subject.flying);
     const float left  = std::remainder(std::atan2(-heading.x, -heading.y) - m_lampYaw, 2.0f * glm::pi<float>());
@@ -1239,7 +1238,7 @@ float Scene_IC_Camp::playerEyeHeight() const
 bool Scene_IC_Camp::isCameraUnderwater()
 {
     const sf::Vector3f& eye = m_entityManager.getTransform(m_camera).pos;
-    return eye.y < m_seaLevel + m_waterSurface->highestWave() && eye.y < seaAt(eye.x, eye.z).height;
+    return eye.y < m_land->highestSea() && eye.y < seaAt(eye.x, eye.z).height;
 }
 
 void Scene_IC_Camp::checkPlayerDepth()
@@ -1248,7 +1247,7 @@ void Scene_IC_Camp::checkPlayerDepth()
     auto& phys = m_entityManager.getPhysics(m_player);
 
     const float ground = heightAt(t.pos.x, t.pos.z);
-    if (ground > m_seaLevel + m_waterSurface->highestWave())
+    if (ground > m_land->highestSea())
     {
         phys.waterDepth = 0.0f;
         phys.isSwimming = false;
@@ -1412,7 +1411,7 @@ void Scene_IC_Camp::handlePlayerMovement(SoAEntityHandle e, float dt)
     moveSpeed *= glm::mix(1.0f, 0.35f, glm::smoothstep(0.15f, FLOATING_DEPTH, phys.waterDepth));
 
     // === Terrain Info ===
-    const glm::vec3 below = floorNormalAt(t.pos.x, t.pos.y, t.pos.z);
+    const glm::vec3 below = m_land->floorNormalAt(t.pos.x, t.pos.y, t.pos.z);
     sf::Vector3f normal(below.x, below.y, below.z);
 
     sf::Vector3f terrainForward = flatForward - normal * dot(flatForward, normal);
@@ -1772,6 +1771,8 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         }
     }
     
+    m_land = std::make_unique<Land>(getTerrainContext(), *m_terrainStreamer, m_collision, *m_waterSurface, m_seaLevel);
+
     std::srand(std::time(0));
     m_homeLocationXZ = WCH::hexToWorld(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
     m_homeLocation3D = sf::Vector3f(m_homeLocationXZ.x, heightAt(m_homeLocationXZ.x, m_homeLocationXZ.y), m_homeLocationXZ.y);
@@ -2230,11 +2231,10 @@ bool Scene_IC_Camp::addVehicle(const std::string& kind, glm::vec2 place, glm::ve
 void Scene_IC_Camp::placeWaitingVehicles()
 {
     if (m_waitingVehicles.empty()) return;
-    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
     std::erase_if(m_waitingVehicles, [&](const VehiclePlacement& placement)
     {
         const glm::vec2 place = glm::vec2(m_homeLocationXZ.x, m_homeLocationXZ.y) + placement.offset;
-        if (!m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ place.x, place.y }, originTile))) return false;
+        if (!m_land->isLoaded(place.x, place.y)) return false;
 
         const float yaw = glm::radians(placement.yaw);
         if (!addVehicle(placement.kind, place, { -std::sin(yaw), -std::cos(yaw) }))
@@ -2369,7 +2369,7 @@ void Scene_IC_Camp::updateVehicles(float dt)
 
         const Vehicle::World world{
             .height = [&](float x, float z) { return floorAt(x, vehicle.position().y, z); },
-            .normal = [&](float x, float z) { return floorNormalAt(x, vehicle.position().y, z); },
+            .normal = [&](float x, float z) { return m_land->floorNormalAt(x, vehicle.position().y, z); },
             .slide  = [&](glm::vec2 from, glm::vec2 to, float step, glm::vec3& velocity)
             {
                 const float feet = vehicle.position().y;
@@ -2387,7 +2387,7 @@ void Scene_IC_Camp::updateVehicles(float dt)
             // Bumps into a bridge from below. With as much room as slide() keeps, or that would push it aside
             constexpr float ROOM = 0.45f, BOUNCE = 0.3f; // Metres, share of the speed
             const glm::vec3 at   = vehicle.position();
-            const float     over = at.y + build.height + ROOM - ceilingAt(at);
+            const float     over = at.y + build.height + ROOM - m_land->ceilingAt(at);
             if (over > 0.0f && at.y - over > heightAt(at.x, at.z))
                 vehicle.bump({ 0.0f, -over, 0.0f }, { 0.0f, -std::max(vehicle.velocity().y, 0.0f) * (1.0f + BOUNCE), 0.0f });
             if (build.shovesOrbs && (isRidden || !vehicle.isAfloat())) shoveOrbs(vehicle);
@@ -2750,10 +2750,9 @@ void Scene_IC_Camp::updateGates(float dt)
 void Scene_IC_Camp::placeWaitingBridges()
 {
     if (m_waitingBridges.empty()) return;
-    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
     const auto hasTerrain = [&](glm::vec2 place)
     {
-        return m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile({ place.x, place.y }, originTile)) != nullptr;
+        return m_land->isLoaded(place.x, place.y);
     };
     std::erase_if(m_waitingBridges, [&](const BridgeLine& line)
     {
@@ -2789,62 +2788,11 @@ void Scene_IC_Camp::addBridge(const BridgeLine& line)
         if (std::ranges::find(changed, &*group) == changed.end()) changed.push_back(&*group);
     }
     for (const PropGroup* group : changed) group->batch->setInstances(group->placed);
-    m_bridges.push_back(bridge);
-}
-
-std::optional<Bridge::Deck> Scene_IC_Camp::deckBelow(const glm::vec3& place) const
-{
-    constexpr float STEP = 0.5f; // Metres below the top of the deck from which one still gets onto it
-    for (const Bridge& bridge : m_bridges)
-    {
-        const auto deck = bridge.deckAt({ place.x, place.z });
-        if (deck && place.y > deck->height - STEP && deck->height > heightAt(place.x, place.z)) return deck;
-    }
-    return std::nullopt;
-}
-
-std::optional<Bridge::Deck> Scene_IC_Camp::standBelow(const glm::vec3& place) const
-{
-    std::optional<Bridge::Deck> stand = deckBelow(place);
-    const auto top = m_collision.topAt({ place.x, place.z }, place.y);
-    if (top && top->height > (stand ? stand->height : heightAt(place.x, place.z))) stand = Bridge::Deck{ top->height, top->normal };
-    return stand;
-}
-
-float Scene_IC_Camp::ceilingAt(const glm::vec3& place) const
-{
-    float lowest = std::numeric_limits<float>::max();
-    if (deckBelow(place)) return lowest;
-    for (const Bridge& bridge : m_bridges)
-    {
-        const auto deck = bridge.deckAt({ place.x, place.z });
-        if (deck && place.y < deck->height) lowest = std::min(lowest, deck->height - Bridge::THICKNESS);
-    }
-    return lowest;
-}
-
-float Scene_IC_Camp::cameraFloorAt(float x, float z, const glm::vec3& subject) const
-{
-    constexpr float NEAR = 30.0f, ASIDE = 8.0f;  // Metres past an end, and to either side
-    constexpr float BELOW = 0.8f, ABOVE = 5.0f;  // Metres from the deck
-    float floor = heightAt(x, z);
-    for (const Bridge& bridge : m_bridges)
-    {
-        const glm::vec2 on = { subject.x, subject.z }, at = bridge.locate(on);
-        const float     above = subject.y - bridge.heightBeside(on);
-        if (above < -BELOW || above > ABOVE || at.x < -NEAR || at.x > bridge.length() + NEAR || std::abs(at.y) > ASIDE) continue;
-
-        // For someone on the deck it goes on to either side, or the camera would sink as soon as they look across it
-        if (bridge.deckAt(on)) floor = std::max(floor, bridge.heightBeside({ x, z }));
-        else if (const auto deck = bridge.deckAt({ x, z })) floor = std::max(floor, deck->height);
-    }
-    return floor;
+    m_land->addBridge(bridge);
 }
 
 void Scene_IC_Camp::placeWaitingProps()
 {
-    const WCS::TileCoord originTile = m_terrainStreamer->getOriginTile();
-
     for (PropGroup& group : m_propGroups)
     {
         const std::size_t placed = std::erase_if(group.waiting, [&](const PropPlacement& p)
@@ -2852,7 +2800,7 @@ void Scene_IC_Camp::placeWaitingProps()
             const auto [x, z] = p.position;
             const auto hasTerrain = [&](sf::Vector2f point)
             {
-                return m_terrainStreamer->getTileData(WCS::worldPosToAbsoluteTile(point, originTile)) != nullptr;
+                return m_land->isLoaded(point.x, point.y);
             };
             if (!hasTerrain(p.position)) return false;
 
@@ -2945,7 +2893,7 @@ void Scene_IC_Camp::updateWildPlants()
         const TileCoord tile = worldPosToAbsoluteTile({ x, z }, origin);
         return tile.row < manifest.tileBoundsUpperLeft.row || tile.row > manifest.tileBoundsLowerRight.row
             || tile.col < manifest.tileBoundsUpperLeft.col || tile.col > manifest.tileBoundsLowerRight.col
-            || m_terrainStreamer->getTileData(tile) != nullptr;
+            || m_land->isLoaded(x, z);
     };
     const sf::Vector3f camera = m_entityManager.getTransform(m_camera).pos, player = m_entityManager.getTransform(m_player).pos;
     m_wildPlants->update({ camera.x, camera.z }, { player.x, player.z },
@@ -3367,12 +3315,6 @@ void Scene_IC_Camp::startOrbPhysics(SoAEntityHandle e, bool fancy)
     }
 }
 
-OrbPhysics::Water::Surface Scene_IC_Camp::seaAt(float x, float z)
-{
-    const WaterSurface::Point point = m_waterSurface->surfaceAt({ x, z }, m_seaLevel - heightAt(x, z), m_seaLevel);
-    return { m_seaLevel + point.height, point.normal, point.velocity };
-}
-
 void Scene_IC_Camp::removeOrbBody(int index)
 {
     const std::vector<OrbBody>& bodies = m_orbPhysics.bodies();
@@ -3411,7 +3353,7 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     };
     m_orbPhysics.platform = [this](const glm::vec3& centre) -> std::optional<OrbPhysics::Ground>
     {
-        const auto deck = deckBelow(centre);
+        const auto deck = m_land->deckBelow(centre);
         if (!deck) return std::nullopt;
         return OrbPhysics::Ground{ deck->height, deck->normal };
     };
@@ -3419,11 +3361,11 @@ void Scene_IC_Camp::updateOrbPhysics(float dt)
     float from = 0.0f;
     const OrbPhysics::GroundQuery floor = [&](float x, float z) -> OrbPhysics::Ground
     {
-        return { floorAt(x, from, z), floorNormalAt(x, from, z) };
+        return { floorAt(x, from, z), m_land->floorNormalAt(x, from, z) };
     };
     const OrbPhysics::Water water{
         .at = [this](float x, float z) { return seaAt(x, z); },
-        .highest = m_seaLevel + m_waterSurface->highestWave() };
+        .highest = m_land->highestSea() };
     const OrbBehaviour::World world{ floor, m_seaLevel, m_collision, water };
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {

@@ -27,8 +27,8 @@ int main(int, char** arguments)
         player.pos = {lines[0].from.x, 20, lines[0].from.y};
         c->m_waitingBridges = lines;
         for (sf::Clock k; !c->m_waitingBridges.empty() && k.getElapsedTime().asSeconds() < 20;) g.run(1), player.pos.y = 20;
-        ck("both stand once their terrain has loaded", c->m_bridges.size() == 2);
-        if (c->m_bridges.size() != 2) return 1;
+        ck("both stand once their terrain has loaded", c->m_land->m_bridges.size() == 2);
+        if (c->m_land->m_bridges.size() != 2) return 1;
 
         const auto spot = [&](const Bridge& b, float along, float across = 0) { return b.m_from + b.m_way * along + b.m_side * across; };
         const auto deck = [&](const Bridge& b, float along) { return b.heightBeside(spot(b, along)); };
@@ -36,7 +36,7 @@ int main(int, char** arguments)
         const auto clearOrbs = [&]
         {
             for (auto& o : P.bodies())
-                if (!c->isDirected(o.owner) && glm::distance(glm::vec2(o.position.x, o.position.z), spot(c->m_bridges[0], 80)) < 200) o.position.x += 400, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
+                if (!c->isDirected(o.owner) && glm::distance(glm::vec2(o.position.x, o.position.z), spot(c->m_land->m_bridges[0], 80)) < 200) o.position.x += 400, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
         };
         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
         const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_character).body]; };
@@ -53,7 +53,7 @@ int main(int, char** arguments)
         };
 
         // What it looks like, and how it fits the land
-        for (const Bridge& b : c->m_bridges)
+        for (const Bridge& b : c->m_land->m_bridges)
         {
             const float mid = b.length() / 2, bed = c->heightAt(spot(b, mid).x, spot(b, mid).y);
             float step = 0, poke = -9;
@@ -69,8 +69,8 @@ int main(int, char** arguments)
             ck("there is water below, and room for a boat", bed < c->m_seaLevel - 1 && deck(b, mid) - Bridge::THICKNESS > c->m_seaLevel + 3);
             ck("one can step onto it", step < .45f && poke < .05f);
         }
-        const Bridge& A = c->m_bridges[0];
-        const Bridge& B = c->m_bridges[1];
+        const Bridge& A = c->m_land->m_bridges[0];
+        const Bridge& B = c->m_land->m_bridges[1];
 
         if (part == "walk")
         {
@@ -215,7 +215,7 @@ int main(int, char** arguments)
                 auto& parked = c->m_vehicles[which];
                 auto& v = *parked.vehicle;
                 const Vehicle::World world{.height = [&](float x, float z) { return c->floorAt(x, 100, z); },
-                                           .normal = [&](float x, float z) { return c->floorNormalAt(x, 100, z); },
+                                           .normal = [&](float x, float z) { return c->m_land->floorNormalAt(x, 100, z); },
                                            .seaLevel = c->m_seaLevel,
                                            .sea = [&](float x, float z) { const auto s = c->seaAt(x, z); return Vehicle::Sea{s.height, s.velocity}; }};
                 const auto put = [&](glm::vec2 at, glm::vec2 heading)

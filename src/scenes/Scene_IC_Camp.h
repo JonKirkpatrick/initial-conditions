@@ -40,6 +40,7 @@
 #include "renderer/WildPlants.h"
 #include "environment/Topography.h"
 #include "environment/Bridge.h"
+#include "environment/Land.h"
 #include "environment/Buggy.h"
 #include "environment/Walker.h"
 #include "environment/Watercraft.h"
@@ -255,7 +256,6 @@ protected:
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
     std::vector<BridgeLine> m_waitingBridges; ///< Their terrain has not loaded yet.
-    std::vector<Bridge>     m_bridges;
     std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
 
     /** @brief A gate that the player can open and close. */
@@ -272,6 +272,7 @@ protected:
         float       speed = 0.0f; ///< Degrees per second, always positive.
     };
     std::vector<Gate>      m_gates;
+    std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
     std::string            m_orbMovementPath;     ///< Orb movement file named by the level, or empty.
@@ -634,9 +635,6 @@ protected:
     /** @brief Lets the player hear the sea from where the camera is. */
     void updateSeaSounds(float dt);
 
-    /** @brief The surface of the sea at a place, waves included. It carries on below the land. */
-    OrbPhysics::Water::Surface seaAt(float x, float z);
-
     /** @brief Works out how deep the player stands in the water, and whether they swim. */
     void checkPlayerDepth();
 
@@ -736,51 +734,11 @@ protected:
      */
     float getCameraHeightAboveGround(const sf::Vector3f& cameraPos) const;
 
-    /**
-     * @brief Queries terrain height elevation at world XZ coordinates.
-     * @param x World space X position coordinate.
-     * @param z World space Z position coordinate.
-     * @return Elevation height in meters.
-     */
-    float heightAt(float x, float z) const {
-        return Topography::heightAt(getTerrainContext(), sf::Vector2f(x, z));
-    }
-
-    /**
-     * @brief Queries terrain surface normal vector at world XZ coordinates.
-     * @param x World space X position coordinate.
-     * @param z World space Z position coordinate.
-     * @return Normalized 3D surface normal vector.
-     */
-    sf::Vector3f normalAt(float x, float z) const {
-        return Topography::normalAt(getTerrainContext(), sf::Vector2f(x, z));
-    }
-
-    /// The deck of a bridge that carries whatever is at a place. Something below the deck only has the terrain.
-    std::optional<Bridge::Deck> deckBelow(const glm::vec3& place) const;
-
-    /// The same for a bridge or a boulder, whichever is higher.
-    std::optional<Bridge::Deck> standBelow(const glm::vec3& place) const;
-
-    /// Height of what there is to stand on for something at a height of `from`: a bridge, a boulder or the terrain.
-    float floorAt(float x, float from, float z) const {
-        const auto stand = standBelow({ x, from, z });
-        return stand ? stand->height : heightAt(x, z);
-    }
-
-    /// Normal of the same.
-    glm::vec3 floorNormalAt(float x, float from, float z) const {
-        const auto stand = standBelow({ x, from, z });
-        if (stand) return stand->normal;
-        const sf::Vector3f normal = normalAt(x, z);
-        return { normal.x, normal.y, normal.z };
-    }
-
-    /// Height of the underside of a bridge above a place, or far up.
-    float ceilingAt(const glm::vec3& place) const;
-
-    /// What the follow camera takes for the ground while it looks at something at a place.
-    float cameraFloorAt(float x, float z, const glm::vec3& subject) const;
+    // What `Land` says, for the many who ask
+    float heightAt(float x, float z) const { return m_land->heightAt(x, z); }
+    sf::Vector3f normalAt(float x, float z) const { return m_land->normalAt(x, z); }
+    float floorAt(float x, float from, float z) const { return m_land->floorAt(x, from, z); }
+    OrbPhysics::Water::Surface seaAt(float x, float z) const { return m_land->seaAt(x, z); }
 
     void placeWaitingBridges();
     void addBridge(const BridgeLine& line);

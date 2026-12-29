@@ -26,7 +26,7 @@ shots.push_back({"03_bridge_deck", [&] {
     go(11530, 8700);
     when(2026, 8, 4, 8.6);
     air(3, .4f);
-    auto& b = c->m_bridges.at(0);
+    auto& b = c->m_land->m_bridges.at(0);
     vec2 q = b.m_from + b.m_way * 34.f;
     me.pos = {q.x, b.heightBeside(q), q.y};
     c->becomeCharacter(0);
@@ -154,7 +154,7 @@ shots.push_back({"12_under_bridge", [&] {
     go(11530, 8700);
     when(2026, 8, 4, 16.5);
     air(2, .12f);
-    auto& b = c->m_bridges.at(0);
+    auto& b = c->m_land->m_bridges.at(0);
     vec2 mid = b.m_from + b.m_way * (b.length() * .5f), w = b.m_side;
     if (glm::dot(w, sunWay()) < 0) w = -w;
     printf("mid height %.1f bed %.1f\n", b.heightBeside(mid), H(mid.x, mid.y));
