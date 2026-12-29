@@ -18,6 +18,7 @@
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
+#include "scenes/Gates.h"
 #include "scenes/PlacedProps.h"
 #include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
@@ -247,21 +248,8 @@ protected:
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
 
-    /** @brief A gate that the player can open and close. */
-    struct Gate
-    {
-        std::size_t group;     ///< In m_placedProps.
-        std::size_t index;     ///< In that group's placed copies.
-        std::vector<std::uint32_t> shapes; ///< In m_collision, one per collider of its model.
-        glm::vec3   hinge;     ///< World position.
-        float       length;    ///< Metres from the hinge to the far end.
-        float       closedYaw; ///< Degrees, as in PropPlacement.
-        float       angle;     ///< Degrees it is open: positive towards the back of the fence, negative towards the front.
-        float       target;    ///< Angle it swings to.
-        float       speed = 0.0f; ///< Degrees per second, always positive.
-    };
-    std::vector<Gate>      m_gates;
     std::unique_ptr<PlacedProps> m_placedProps;
+    std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
@@ -531,9 +519,6 @@ protected:
 
     /// Swings the gates that are on their way. One waits while something blocks it.
     void updateGates(float dt);
-
-    /// Puts a gate at an angle, turning at a speed in degrees per second towards larger angles.
-    void turnGate(Gate& gate, float angle, float turning);
 
     /** @brief Constructs HUD layout components. */
     void buildHud();

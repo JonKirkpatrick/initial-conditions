@@ -71,8 +71,8 @@ int main()
             }
             in.forward = false;
         };
-        ck("two gates", c->m_gates.size() == 2);
-        for (auto& G : c->m_gates)
+        ck("two gates", c->m_gates->m_gates.size() == 2);
+        for (auto& G : c->m_gates->m_gates)
         {
             bool R = G.length > 3;
             const char* n = R ? "paddock" : "yard";
@@ -246,13 +246,13 @@ int main()
         }
         {
             wait(.5);
-            c->m_gates[0].target = 0;
+            c->m_gates->m_gates[0].target = 0;
             sf::Clock k;
             for (int i = 0; i < 200; i++)
             {
-                c->m_gates[0].target = c->m_gates[0].target == 0 && c->m_gates[0].angle == 0 ? 90
-                                       : c->m_gates[0].angle == 90                           ? 0
-                                                                                             : c->m_gates[0].target;
+                c->m_gates->m_gates[0].target = c->m_gates->m_gates[0].target == 0 && c->m_gates->m_gates[0].angle == 0 ? 90
+                                       : c->m_gates->m_gates[0].angle == 90                           ? 0
+                                                                                             : c->m_gates->m_gates[0].target;
                 c->updateGates(1 / 60.f);
             }
             printf("  a swinging gate costs %.3f ms a frame\n", k.getElapsedTime().asMicroseconds() / 200000.);

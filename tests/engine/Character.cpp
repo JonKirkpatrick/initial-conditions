@@ -345,8 +345,8 @@ int main()
         still();
 
         // A gate, from in front of it
-        ck("there is a gate", !c->m_gates.empty());
-        auto& gate = c->m_gates[0];
+        ck("there is a gate", !c->m_gates->m_gates.empty());
+        auto& gate = c->m_gates->m_gates[0];
         const float turned = glm::radians(gate.closedYaw);
         const glm::vec2 along(std::cos(turned), -std::sin(turned)), across(-along.y, along.x);
         const glm::vec2 front = glm::vec2(gate.hinge.x, gate.hinge.z) + along * (gate.length * .5f) - across * 1.3f;
