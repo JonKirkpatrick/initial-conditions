@@ -40,5 +40,6 @@ To add a program, put a `.cpp` file in `play/`.
 
 ## Others
 
+- `cloud_setup.sh` installs what the build needs on an Ubuntu 24.04 machine, such as one in the cloud. It builds SFML 3 from source, and can be run again safely.
 - `make_sea_sounds.py` makes the sounds of the sea.
 - `height_to_sphere_normal.py` turns a height map into a normal map for an orb.

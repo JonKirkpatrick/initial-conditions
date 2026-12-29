@@ -22,6 +22,10 @@ make play NAME=views            # pictures and frame times at a few places, see 
 - Look at pictures of anything visible before calling it done. Logs and pictures of the tests are in `build/tests`.
 - For anything that may cost speed, measure before and after. The game should hold 60 frames per second at 2560×1440 on an RTX 2070 SUPER, and run smoothly on a MacBook Air.
 
+### On a cloud machine
+
+`tools/cloud_setup.sh` installs what the build needs on Ubuntu 24.04, if it isn't there yet. Rules, simulation, refactoring and reviews suit the cloud; shaders, speed and the whole set of engine tests don't. [ROADMAP.md](ROADMAP.md) has the details: how to run engine tests without a screen, and which ones fail there only because it is slow. Before merging work from the cloud, run all tests on a computer with a graphics card.
+
 ## Rules
 
 - **Commits:** commit and push only when asked, each time. Stage files by name, never `git add -A`. The subject is a short sentence in the imperative, such as "Let the land plant itself".
