@@ -29,11 +29,12 @@ namespace Topography {
         float localX = (worldPos.x - tileMinX) / kTexelSizeM;
         float localZ = (worldPos.y - tileMinZ) / kTexelSizeM;
 
-        localX = std::clamp(localX, 0.0f, static_cast<float>(kTileResolution - 1));
-        localZ = std::clamp(localZ, 0.0f, static_cast<float>(kTileResolution - 1));
+        // The last texel reaches to the first one of the next tile, which the apron repeats
+        localX = std::clamp(localX, 0.0f, static_cast<float>(kTileResolution));
+        localZ = std::clamp(localZ, 0.0f, static_cast<float>(kTileResolution));
 
-        int tx0 = static_cast<int>(localX);
-        int tz0 = static_cast<int>(localZ);
+        int tx0 = std::min(static_cast<int>(localX), kTileResolution - 1);
+        int tz0 = std::min(static_cast<int>(localZ), kTileResolution - 1);
 
         float fx = localX - static_cast<float>(tx0);
         float fz = localZ - static_cast<float>(tz0);
@@ -84,11 +85,12 @@ namespace Topography {
         float localX = (worldPos.x - tileMinX) / kTexelSizeM;
         float localZ = (worldPos.y - tileMinZ) / kTexelSizeM;
 
-        localX = std::clamp(localX, 0.0f, static_cast<float>(kTileResolution - 1));
-        localZ = std::clamp(localZ, 0.0f, static_cast<float>(kTileResolution - 1));
+        // The last texel reaches to the first one of the next tile, which the apron repeats
+        localX = std::clamp(localX, 0.0f, static_cast<float>(kTileResolution));
+        localZ = std::clamp(localZ, 0.0f, static_cast<float>(kTileResolution));
 
-        int tx0 = static_cast<int>(localX);
-        int tz0 = static_cast<int>(localZ);
+        int tx0 = std::min(static_cast<int>(localX), kTileResolution - 1);
+        int tz0 = std::min(static_cast<int>(localZ), kTileResolution - 1);
 
         float fx = localX - static_cast<float>(tx0);
         float fz = localZ - static_cast<float>(tz0);

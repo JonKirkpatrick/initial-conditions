@@ -53,6 +53,7 @@ ENGINE = {
     "Fences": [["0"], ["1"]],
     "Gates": [[]],
     "ShadowSun": [[]],
+    "TileEdges": [[]],
     "PlantsInWind": [[]],
     "Swimming": [["w3", "3"], ["w10", "10"]],
     "Splashes": [["w4", "4"]],
