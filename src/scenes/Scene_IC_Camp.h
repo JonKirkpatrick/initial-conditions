@@ -18,7 +18,7 @@
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
-#include "renderer/SeaPatches.h"
+#include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
 #include "renderer/SkyPass.h"
 #include "renderer/Splashes.h"
@@ -165,7 +165,6 @@ protected:
     GLuint              m_meshProgram           = Assets::Instance().getGLProgram("Mesh");          ///< Shader program for instanced models.
     GLuint              m_glassProgram          = Assets::Instance().getGLProgram("Glass");         ///< Shader program for the glass of vehicles.
     GLuint              m_meshShadowProgram     = Assets::Instance().getGLProgram("MeshShadow");    ///< Shader program for model shadow depth render.
-    GLuint              m_oceanProgram          = Assets::Instance().getGLProgram("Ocean");         ///< Shader program for dynamic ocean surface waves.
 
 
     // =========================================================================
@@ -174,12 +173,12 @@ protected:
 
 
     // ocean pipeline
-    std::unique_ptr<SeaPatches>   m_seaPatches;                         ///< Mesh of the sea around the camera.
     std::unique_ptr<SeaSounds>    m_seaSounds;                          ///< Surf, splashes and swimming.
     std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where orbs hit or stir the sea.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
     std::unique_ptr<TerrainPass>  m_terrainPass;
+    std::unique_ptr<OceanPass>    m_oceanPass;
 
     GLuint              m_fullscreenVAO                             = 0;    ///< Empty vertex array for full-screen passes that need no vertex data.
 
@@ -732,6 +731,9 @@ protected:
     /** @brief Resolves entity terrain collision and ground snapping. */
     void resolveEntityPosition(SoAEntityHandle e, float dt);
 
+    /** @brief The boats that the sea has to stay out of. */
+    OceanPass::Cabins nearestCabins() const;
+
     /** @brief Evaluates environmental conditions to determine if player headlights should activate automatically. */
     bool shouldHeadlightsBeOn() const;
 
@@ -754,8 +756,6 @@ protected:
     /** @brief Blits final scene render target texture to default screen framebuffer. */
     void blitToScreen(GLuint tex);
 
-    /** @brief Renders ocean mesh grid with procedural dynamic wave displacement. */
-    void renderOceanGrid();
 
     // =========================================================================
     // Shader Uniform Upload

@@ -383,7 +383,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
     m_gBuffer = std::make_unique<GBuffer>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     m_lightingPass = std::make_unique<LightingPass>();
     m_skyPass = std::make_unique<SkyPass>();
-    m_seaPatches = std::make_unique<SeaPatches>();
+    m_oceanPass = std::make_unique<OceanPass>();
     m_shadowMaps = std::make_unique<ShadowMaps>();
     m_ambientOcclusion = std::make_unique<AmbientOcclusion>(m_gBuffer->width(), m_gBuffer->height());
     initUBOs();
@@ -480,7 +480,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     }
 
     m_lightingPass.reset();
-    m_seaPatches.reset();
+    m_oceanPass.reset();
 }
 
 void Scene_IC_Camp::sRender() 
@@ -603,7 +603,15 @@ void Scene_IC_Camp::sRender()
                                underwaterEye(isCameraUnderwater()), m_nightAmbientFloor, headlamp());
 
         // --- Ocean Pass ---
-        renderOceanGrid(); // Relies on the depth that the lighting leaves behind
+        // Relies on the depth that the lighting leaves behind
+        const bool isUnderwater = isCameraUnderwater();
+        m_oceanPass->begin({ .camTransform = transform, .camData = camData, .seaLevel = m_seaLevel,
+                             .underwaterEye = underwaterEye(isUnderwater), .nightAmbientFloor = m_nightAmbientFloor,
+                             .cabins = nearestCabins(), .depth = m_gBuffer->depth(), .shadowMaps = *m_shadowMaps,
+                             .water = *m_waterSurface, .clouds = *m_clouds, .splashes = *m_splashes, .terrain = *m_terrainStreamer });
+        if (!isUnderwater) m_splashes->drawDrops(m_nightAmbientFloor);
+        renderGlass();
+        m_oceanPass->end();
     }
 
     // --- HUD / UI Pass ---
@@ -2662,7 +2670,7 @@ void Scene_IC_Camp::drawVehicles() const
 void Scene_IC_Camp::renderGlass()
 {
     // The sky map is still bound for the sea
-    constexpr int SKY_MAP_UNIT = 2; // As in renderOceanGrid
+    constexpr int SKY_MAP_UNIT = 2; // As in OceanPass
     Uniforms::useProgram(m_glassProgram);
     glUniform1i(Uniforms::Ocean::SkyMap, SKY_MAP_UNIT);
     lookUnderwater(isCameraUnderwater());
@@ -3160,6 +3168,23 @@ Lamp Scene_IC_Camp::headlamp() const
              .eyeShine  = m_select ? 0.0f : 1.0f };
 }
 
+OceanPass::Cabins Scene_IC_Camp::nearestCabins() const
+{
+    std::vector<const Vehicle*> boats;
+    for (const ParkedVehicle& parked : m_vehicles)
+        if (parked.vehicle->build().floats) boats.push_back(parked.vehicle.get());
+    const glm::vec3 eye = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
+    std::ranges::sort(boats, {}, [&](const Vehicle* boat) { return glm::distance(boat->position(), eye); });
+    OceanPass::Cabins cabins{};
+    for (std::size_t i = 0; i < std::min(boats.size(), OceanPass::CABINS); ++i)
+    {
+        const Vehicle::Joint body = boats[i]->body();
+        cabins[i * 2]     = glm::vec4(body.position, 1.0f);
+        cabins[i * 2 + 1] = { body.rotation.x, body.rotation.y, body.rotation.z, body.rotation.w };
+    }
+    return cabins;
+}
+
 bool Scene_IC_Camp::shouldHeadlightsBeOn() const
 {
     switch (m_headlightState)
@@ -3532,101 +3557,6 @@ void Scene_IC_Camp::blitToScreen(GLuint tex)
     glBindTexture(GL_TEXTURE_2D, 0);
     Uniforms::useProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void Scene_IC_Camp::renderOceanGrid()
-{
-    GLint previousPolygonMode[2];
-    glGetIntegerv(GL_POLYGON_MODE, previousPolygonMode);
-
-    // The window's own depth buffer holds the land by now, and waves hide what is behind them
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
-    glDepthMask(GL_TRUE);
-
-    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-
-    Uniforms::useProgram(m_oceanProgram);
-    
-    const bool isUnderwater = isCameraUnderwater();
-    glUniform1f(Uniforms::Ocean::SeaLevel, m_seaLevel);
-    lookUnderwater(isUnderwater);
-
-    // The sea stays out of the nearest boats
-    constexpr std::size_t CABINS = 4; // Must match ocean.frag
-    std::vector<const Vehicle*> boats;
-    for (const ParkedVehicle& parked : m_vehicles)
-        if (parked.vehicle->build().floats) boats.push_back(parked.vehicle.get());
-    const glm::vec3 eye = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
-    std::ranges::sort(boats, {}, [&](const Vehicle* boat) { return glm::distance(boat->position(), eye); });
-    std::array<glm::vec4, CABINS * 2> cabins{};
-    for (std::size_t i = 0; i < std::min(boats.size(), CABINS); ++i)
-    {
-        const Vehicle::Joint body = boats[i]->body();
-        cabins[i * 2]     = glm::vec4(body.position, 1.0f);
-        cabins[i * 2 + 1] = { body.rotation.x, body.rotation.y, body.rotation.z, body.rotation.w };
-    }
-    glUniform4fv(Uniforms::Ocean::Cabins, CABINS * 2, &cabins[0].x);
-
-    // =========================================================================
-    // Bind Textures for Ocean Pass
-    // =========================================================================
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, m_gBuffer->depth());
-    glUniform1i(Uniforms::GBuffer::GDepthTex, 0);
-
-    m_shadowMaps->bind(1);
-    m_waterSurface->bind(2, 3, 8);
-    m_clouds->bind(4, 5);
-    m_splashes->bind(7);
-
-    const sf::Vector2f gridOrigin = m_terrainStreamer->getVisibleGridWorldOrigin();
-    glActiveTexture(GL_TEXTURE6);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
-    glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 6);
-    glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
-    glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, static_cast<float>(WCS::kTileResolution) * WCS::kTexelSizeM);
-    glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81, m_terrainStreamer->getActiveSliceUniforms().data());
-
-    glUniform3fv(Uniforms::Ocean::NightAmbientFloor, 1, &m_nightAmbientFloor[0]);
-
-    GLboolean cullWasEnabled = glIsEnabled(GL_CULL_FACE);
-    glDisable(GL_CULL_FACE);
-
-    auto& cameraTransform = m_entityManager.getTransform(m_camera);
-    const glm::mat4 viewProj = glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data()) *
-        glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
-    m_seaPatches->select(viewProj, toGLMVec3(cameraTransform.pos), m_seaLevel);
-    m_seaPatches->draw();
-    if (!isUnderwater) m_splashes->drawDrops(m_nightAmbientFloor);
-    renderGlass();
-    
-    // ==================== CLEANUP ====================
-    glBindVertexArray(0);
-    Uniforms::useProgram(0);
-    if (cullWasEnabled) {
-        glEnable(GL_CULL_FACE);
-    }
-    
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glActiveTexture(GL_TEXTURE6);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    for (const int unit : { 2, 3, 4, 5, 7, 8 }) {
-        glActiveTexture(GL_TEXTURE0 + unit);
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-    
-    // Core profiles only accept GL_FRONT_AND_BACK here
-    glPolygonMode(GL_FRONT_AND_BACK, previousPolygonMode[0]);
-    glDisable(GL_BLEND);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
 }
 
 // =========================================================================
