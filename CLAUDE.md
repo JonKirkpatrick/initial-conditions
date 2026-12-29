@@ -40,7 +40,8 @@ make play NAME=views            # pictures and frame times at a few places, see 
 
 - Metres; Y is up, −Z is north and forward, +X is east. The sea is at 4.5 m.
 - The land is 21×21 tiles of 1024 m around St. John's, Newfoundland. The elevation data has no depth for the sea.
-- The camp scene, `src/scenes/Scene_IC_Camp.cpp`, holds much of the game and nearly every feature touches it. Don't let two branches change it at the same time. Put new things in classes of their own.
+- The camp scene, `src/scenes/Scene_IC_Camp.cpp`, loads a level, passes on the input, and says in which order everything moves and is drawn. The parts are classes of their own, listed in [README.md](README.md#the-parts-of-the-camp). Change those, and the scene only for a new line in a level or a frame. Put new things in classes of their own.
+- Two branches can work at the same time if they change different parts. Don't let them change the same one.
 - Rules of movement, flight, planting and so on are in `src/environment`, apart from drawing, so they can be tested without a window. Keep it that way.
 - Settings that need trying out live in JSON files in `bin/`, not in the code.
 

@@ -118,7 +118,7 @@ int main(int argc, char** argv)
             cover(.4);
             when(2026, 9, 15, 10);
             shore(63);
-            auto& P = c->m_orbPhysics;
+            auto& P = c->m_orbs->m_orbPhysics;
             float wind = argc > 2 ? atof(argv[2]) : 2;
             W(wind);
             look(dir(60, -8), 60);
@@ -325,7 +325,7 @@ int main(int argc, char** argv)
                 if (b.submerged > .05)
                     printf("   left: r %.2f %s mood %d at %+.0f %+.0f ground %.1f sub %.2f supported %d shore %d rest "
                            "%.1f goal %.0f %.0f\n",
-                           b.groundRadius, b.parts == &c->m_orbParts ? "creature" : "fancy", (int)o.trip.mood,
+                           b.groundRadius, b.parts == &c->m_orbs->m_orbParts ? "creature" : "fancy", (int)o.trip.mood,
                            b.position.x - t.pos.x, b.position.z - t.pos.z, c->heightAt(b.position.x, b.position.z),
                            b.submerged, b.supported, o.trip.knowsShore, o.trip.restTime, o.trip.goal.x - t.pos.x,
                            o.trip.goal.y - t.pos.z);

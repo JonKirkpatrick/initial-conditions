@@ -19,20 +19,20 @@ int main()
             g.wait(s);
         };
 
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         wait(1);
 
         wait(1);
         t.pos.y = c->heightAt(t.pos.x, t.pos.z);
         t.setRotation(0, 0, 0);
-        ck("settings per species", c->m_orbMovements.size() == 7 && c->m_orbFancyMovements.size() == 5 &&
-                                       c->m_orbMovements[4].strength == 6.5f && c->m_orbFancyMovements[1].angle == 60);
+        ck("settings per species", c->m_orbs->m_orbMovements.size() == 7 && c->m_orbs->m_orbFancyMovements.size() == 5 &&
+                                       c->m_orbs->m_orbMovements[4].strength == 6.5f && c->m_orbs->m_orbFancyMovements[1].angle == 60);
         auto count = [&](const char* n)
         {
             int r = 0, bo = 0, ro = 0, sea = 0, bad = 0, fallen = 0;
             for (auto& b : P.bodies())
             {
-                if (c->m_orbFancyMovements[E.getOrb(b.owner).speciesIdx % 5].flight != OrbFlight::None &&
+                if (c->m_orbs->m_orbFancyMovements[E.getOrb(b.owner).speciesIdx % 5].flight != OrbFlight::None &&
                     E.getTag(b.owner) == "orbFancy")
                     continue;
                 auto& o = E.getOrb(b.owner);
@@ -66,7 +66,7 @@ int main()
             std::vector<SoAEntityHandle> who;
             for (auto& b : P.bodies())
                 if (!(E.getTag(b.owner) == "orbFancy" &&
-                      c->m_orbFancyMovements[E.getOrb(b.owner).speciesIdx].flight != OrbFlight::None) &&
+                      c->m_orbs->m_orbFancyMovements[E.getOrb(b.owner).speciesIdx].flight != OrbFlight::None) &&
                     std::hypot(b.position.x - t.pos.x, b.position.z - t.pos.z) < 100)
                     who.push_back(b.owner);
             auto near = [&]
@@ -81,7 +81,7 @@ int main()
                 return std::pair(d[d.size() / 2], d[d.size() * 9 / 10]);
             };
             auto n0 = near();
-            c->callOrbs(100);
+            c->m_orbs->callOrbs(100);
             wait(4);
             g.snap("OrbsRoaming_call1");
             for (int i = 0; i < 60 * 35; i++) c->updateOrbPhysics(1 / 60.f);

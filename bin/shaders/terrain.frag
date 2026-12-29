@@ -271,7 +271,7 @@ MaterialSample resolveMaterial(inout GeometrySample geo)
     float gridFade = pow(clamp(1.0 - (geo.dist / u_farPlane), 0.0, 1.0), 2.0);
     float visibilityDist = 20.0 + u_cameraHeight * 2.0;
     float distanceFade = clamp(1.0 - (geo.dist / visibilityDist), 0.0, 1.0);
-    gridMask = hexGrid(geo.pos.xz);
+    if (u_drawHexGrid) gridMask = hexGrid(geo.pos.xz);
     float finalGridIntensity = gridMask * gridFade * distanceFade * 0.72;
     finalColor = mix(rawTerrainColour, u_gridColour, finalGridIntensity);
 

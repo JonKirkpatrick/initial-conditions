@@ -162,7 +162,7 @@ int main(int argc, char** argv)
                 c->m_waterSurface->update(dt, {c->m_windDirection.x, c->m_windDirection.y}, wind,
                                           {cam.pos.x, cam.pos.z});
                 c->sMovement(dt);
-                c->sGaitAndFootsteps(dt);
+                c->m_onFoot->sGaitAndFootsteps(dt);
                 c->updateCamera(dt);
             };
             auto aim = [&](float yaw, float pitch)
@@ -207,7 +207,7 @@ int main(int argc, char** argv)
                         float j = glm::length(V(cam.pos) - V(last)) - glm::length(V(t.velocity)) / 60;
                         if (j > .1f)
                             printf("  jump %.3f: eyes %.2f->%.2f dive %.2f isD %d depth %.2f\n", j, last.y - sl,
-                                   cam.pos.y - sl, c->m_diveFactor, c->m_isDiving, ph.waterDepth);
+                                   cam.pos.y - sl, c->m_onFoot->m_diveFactor, c->m_onFoot->m_isDiving, ph.waterDepth);
                         big = std::max(big, glm::length(V(cam.pos) - V(last)) - glm::length(V(t.velocity)) / 60);
                     }
                     follow = true;
@@ -221,7 +221,7 @@ int main(int argc, char** argv)
                 t.pos = {p.x, std::max(c->heightAt(p.x, p.y), sl - 1.3f), p.y};
                 t.velocity = {};
                 follow = false;
-                c->m_isDiving = false;
+                c->m_onFoot->m_isDiving = false;
             };
             // 1. down, along, up
             put(60);
@@ -232,8 +232,8 @@ int main(int argc, char** argv)
             big = 0;
             in2.crouch = true;
             go(1);
-            printf("  1 s of C: eyes %.2f, diving %d\n", rel(), c->m_isDiving);
-            bool d1 = c->m_isDiving && rel() < -.3;
+            printf("  1 s of C: eyes %.2f, diving %d\n", rel(), c->m_onFoot->m_isDiving);
+            bool d1 = c->m_onFoot->m_isDiving && rel() < -.3;
             go(4);
             float bed = cam.pos.y - c->heightAt(cam.pos.x, cam.pos.z);
             printf("  5 s of C: eyes %.2f, %.2f above the bed\n", rel(), bed);
@@ -261,14 +261,14 @@ int main(int argc, char** argv)
             ck("slowly rises", t.pos.y - P1.y > .3f && t.pos.y - P1.y < 1.5f);
             in2.jump = true;
             int k = 0;
-            while (c->m_isDiving && k++ < 600) go(1 / 60.f);
+            while (c->m_onFoot->m_isDiving && k++ < 600) go(1 / 60.f);
             in2.jump = false;
             printf("  Space: up after %.1f s\n", k / 60.);
             go(3);
             printf("  floating again: eyes %.2f above, depth %.2f, dive %.2f, near %.2f\n", rel(), ph.waterDepth,
-                   c->m_diveFactor, cd.nearPlane);
-            ck("comes up and floats", !c->m_isDiving && rel() >= .29f && rel() < .8f &&
-                                          std::abs(ph.waterDepth - 1.3f) < .35f && c->m_diveFactor == 0);
+                   c->m_onFoot->m_diveFactor, cd.nearPlane);
+            ck("comes up and floats", !c->m_onFoot->m_isDiving && rel() >= .29f && rel() < .8f &&
+                                          std::abs(ph.waterDepth - 1.3f) < .35f && c->m_onFoot->m_diveFactor == 0);
             // 2. towards the beach along the bed until they stand
             put(16);
             aim(seaYaw + 180, 0);
@@ -284,10 +284,10 @@ int main(int argc, char** argv)
             go(1);
             printf("  under water to the beach: dry after %.1f s, eyes %.2f above the ground, water %.2f, diving %d, "
                    "stretched %.2f\n",
-                   k / 60., cam.pos.y - c->heightAt(cam.pos.x, cam.pos.z), ph.waterDepth, c->m_isDiving,
-                   c->m_diveFactor);
+                   k / 60., cam.pos.y - c->heightAt(cam.pos.x, cam.pos.z), ph.waterDepth, c->m_onFoot->m_isDiving,
+                   c->m_onFoot->m_diveFactor);
             ck("stands up on the beach",
-               ph.waterDepth < .4f && cam.pos.y - c->heightAt(cam.pos.x, cam.pos.z) > 1.6f && !c->m_isDiving);
+               ph.waterDepth < .4f && cam.pos.y - c->heightAt(cam.pos.x, cam.pos.z) > 1.6f && !c->m_onFoot->m_isDiving);
             printf("  biggest jump of the camera %.3f m, eyes at least %.2f m above the bed\n", big, lowest);
             ck("camera moves smoothly", big < .12);
             ck("never below the bed", lowest > .3f);
@@ -315,8 +315,8 @@ int main(int argc, char** argv)
                 auto p = line + out * away;
                 aim(yaw, pitch);
                 t.pos = {p.x, sl - under - .52f, p.y};
-                c->m_isDiving = true;
-                c->m_diveFactor = 1;
+                c->m_onFoot->m_isDiving = true;
+                c->m_onFoot->m_diveFactor = 1;
                 t.velocity = {};
                 auto dd = dir(yaw, pitch);
                 cam.pos = {p.x, sl - under, p.y};

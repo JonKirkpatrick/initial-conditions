@@ -20,7 +20,7 @@ int main()
             g.wait(s);
         };
 
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         wait(1);
 
         wait(1);
@@ -65,7 +65,7 @@ int main()
         auto put = [&](SoAEntityHandle h, float x, float z, float yaw)
         {
             auto& o = E.getOrb(h);
-            if (o.body < 0) c->startOrbPhysics(h, E.getTag(h) == "orbFancy");
+            if (o.body < 0) c->m_orbs->startOrbPhysics(h, E.getTag(h) == "orbFancy");
             auto& b = P.bodies()[o.body];
             o.trip = OrbTrip{};
             o.trip.restTime = 1e6;
@@ -189,7 +189,7 @@ int main()
         }
         {
             clear();
-            auto& w = c->m_propGroups[0].placed[4].positionAndScale;
+            auto& w = c->m_placedProps->m_propGroups[0].placed[4].positionAndScale;
             auto h = orbs[0];
             for (auto e : orbs)
                 if (E.getOrb(e).body >= 0 && std::abs(E.getOrb(e).radius - 1) < .05) h = e;

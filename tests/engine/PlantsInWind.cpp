@@ -14,11 +14,11 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        if (c->m_playsCharacter) c->leaveCharacter();
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
 
-        const auto groupOf = [&](const char* name) -> Scene_IC_Camp::PropGroup*
+        const auto groupOf = [&](const char* name) -> PlacedProps::PropGroup*
         {
-            for (auto& group : c->m_propGroups) if (group.model == Assets::Instance().getModel(name)) return &group;
+            for (auto& group : c->m_placedProps->m_propGroups) if (group.model == Assets::Instance().getModel(name)) return &group;
             return nullptr;
         };
         auto* grass = groupOf("LongGrass");

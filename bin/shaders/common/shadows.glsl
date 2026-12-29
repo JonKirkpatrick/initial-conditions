@@ -1,4 +1,4 @@
-// Must match NUM_CASCADES in Scene_IC_Camp.h
+// Must match NUM_CASCADES in ShadowMaps.h
 const int CASCADES = 5;
 
 uniform mat4  u_lightViewProj[CASCADES];      // from positions relative to the camera

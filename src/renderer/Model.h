@@ -145,6 +145,7 @@ public:
 private:
     const Model& m_model;
     GLuint       m_vao = 0;
+    GLuint       m_placeBuffer = 0;
 };
 
 /**

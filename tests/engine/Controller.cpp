@@ -10,7 +10,7 @@
 #include <fstream>
 
 const sf::Vector2u testWindow{1280, 720};
-using Riding = Scene_IC_Camp::Riding;
+using Riding = Ride::Riding;
 
 int main(int, char** arguments)
 {
@@ -24,11 +24,11 @@ int main(int, char** arguments)
         g.m_readPad = [&] { return pad; };
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         const auto tap = [&](PadButton button) { pad.set(button, true), g.run(2), pad.set(button, false), g.run(2); };
-        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_character).body]; };
+        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
         const auto flat = [](auto v) { return glm::vec2(v.x, v.z); };
 
         if (part == "menus")
@@ -66,14 +66,14 @@ int main(int, char** arguments)
             pad.left = {};
             tap(PadButton::A);
             for (sf::Clock k; s->m_select && k.getElapsedTime().asSeconds() < 10;) g.run(1);
-            ck("A picks one, and the game starts", !s->m_select && s->m_playsCharacter && s->m_headlightState == light);
+            ck("A picks one, and the game starts", !s->m_select && s->m_played->m_playsCharacter && s->m_headlightState == light);
         }
 
         if (part == "moving")
         {
             c->becomeCharacter(1);
             g.wait(1.5f);
-            const auto heading = [&] { return c->m_characterControl.heading(); };
+            const auto heading = [&] { return c->m_played->m_characterControl.heading(); };
             bool rolls = false;
             const auto pace = [&](sf::Vector2f stick, float gas)
             {
@@ -82,7 +82,7 @@ int main(int, char** arguments)
                 const glm::vec2 from = flat(self().position);
                 g.wait(1);
                 const float way = glm::dot(flat(self().position) - from, heading());
-                rolls = c->m_characterControl.m_isRolling;
+                rolls = c->m_played->m_characterControl.m_isRolling;
                 pad = {};
                 g.wait(.8f);
                 return way;
@@ -125,14 +125,14 @@ int main(int, char** arguments)
             const auto other = sideways(push);
             ck("or the other way round, as chosen", swapped.y > 1.5f && other.x > 2 && std::abs(other.y) < .05f);
             g.m_bindings.feel.leftTurns = true;
-            const float tilt = c->m_followCamera.m_tiltGoal;
+            const float tilt = c->m_played->m_followCamera.m_tiltGoal;
             pad.right = {0, -1}, g.wait(.2f), pad.right = {};
-            ck("up sinks the camera", c->m_followCamera.m_tiltGoal > tilt);
-            const float scale = c->m_followCamera.scale;
+            ck("up sinks the camera", c->m_played->m_followCamera.m_tiltGoal > tilt);
+            const float scale = c->m_played->m_followCamera.scale;
             tap(PadButton::PadUp);
-            ck("the cross zooms in", c->m_followCamera.scale < scale);
+            ck("the cross zooms in", c->m_played->m_followCamera.scale < scale);
             tap(PadButton::PadDown);
-            ck("and out", std::abs(c->m_followCamera.scale - scale) < .001f);
+            ck("and out", std::abs(c->m_played->m_followCamera.scale - scale) < .001f);
             const auto light = c->m_headlightState;
             tap(PadButton::PadRight);
             ck("and works the headlamp", c->m_headlightState != light);
@@ -145,7 +145,7 @@ int main(int, char** arguments)
             ck("A jumps", highest > .8f);
 
             tap(PadButton::Y);
-            ck("Y switches to walking on foot", !c->m_playsCharacter);
+            ck("Y switches to walking on foot", !c->m_played->m_playsCharacter);
             g.wait(1);
             const auto ahead = [&] { const glm::vec3 a = player.orientation() * glm::vec3(0, 0, -1); return glm::normalize(glm::vec2(a.x, a.z)); };
             const auto walk = [&](sf::Vector2f stick, float gas)
@@ -215,34 +215,34 @@ int main(int, char** arguments)
                 if (name == "Watercraft")
                 {
                     at = start + glm::vec2(1440, -1410); // A shore
-                    if (c->m_playsCharacter) c->leaveCharacter();
+                    if (c->m_played->m_playsCharacter) c->leaveCharacter();
                     player.pos = {at.x, 20, at.y};
                     g.wait(2);
                 }
-                ck((name + " has room").c_str(), c->addVehicle(kind, at, {0, 1}));
-                auto& v = *c->m_vehicles.back().vehicle;
-                if (!c->m_playsCharacter) c->becomeCharacter(0);
+                ck((name + " has room").c_str(), c->m_vehicles->addVehicle(kind, at, {0, 1}));
+                auto& v = *c->m_vehicles->m_vehicles.back().vehicle;
+                if (!c->m_played->m_playsCharacter) c->becomeCharacter(0);
                 g.wait(.4f);
                 const glm::vec2 beside = at + glm::vec2(v.build().radius + .9f, 0);
                 self().position = {beside.x, c->heightAt(beside.x, beside.y) + self().radius + .05, beside.y};
                 self().velocity = {0, 0, 0};
-                c->m_characterControl.reset({-1, 0});
+                c->m_played->m_characterControl.reset({-1, 0});
                 g.wait(.4f);
                 if (name == "Watercraft")
                 {
                     // Sits down without wading there
-                    c->removeOrbBody(E.getOrb(c->m_character).body);
-                    c->m_ridden = (int)c->m_vehicles.size() - 1, c->m_riding = Riding::Seated;
-                    c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
+                    c->m_orbs->removeOrbBody(E.getOrb(c->m_played->m_character).body);
+                    c->m_ride->m_ridden = (int)c->m_vehicles->m_vehicles.size() - 1, c->m_ride->m_riding = Riding::Seated;
+                    c->m_ride->m_lookingTo = v.heading(), c->m_ride->m_lookingUp = 0;
                 }
                 else
                 {
                     tap(PadButton::X);
-                    ck("X climbs in", c->m_riding == Riding::Entering);
+                    ck("X climbs in", c->m_ride->m_riding == Riding::Entering);
                     g.wait(1.8f);
                 }
-                ck("and sits down", c->m_riding == Riding::Seated);
-                if (c->m_riding != Riding::Seated) continue;
+                ck("and sits down", c->m_ride->m_riding == Riding::Seated);
+                if (c->m_ride->m_riding != Riding::Seated) continue;
 
                 const glm::vec2 ahead = v.heading();
                 const glm::vec3 from = v.position();
@@ -299,7 +299,7 @@ int main(int, char** arguments)
                     ck("the throttle stays", b.m_throttle > .95f);
                     b.m_centre.y += 60; // Clear of the hills
                     g.wait(.3f);
-                    ck("the controller flies it", c->m_fliesByHand);
+                    ck("the controller flies it", c->m_ride->m_fliesByHand);
                     pad.left = {0, 1}, g.wait(.7f), pad = {};
                     const float raised = b.pitch(), height = b.position().y;
                     g.wait(1);
@@ -335,7 +335,7 @@ int main(int, char** arguments)
                     for (const bool inside : {true, false})
                     {
                         const std::string from = inside ? " from the cockpit" : " from behind";
-                        if (c->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
                         level(), g.wait(.5f);
                         was = b.heading();
                         const auto off = [&] { return Heading::angleTo(glm::normalize(flat(nose())), glm::normalize(flat(view()))); };
@@ -360,7 +360,7 @@ int main(int, char** arguments)
                     for (const bool inside : {false, true})
                     {
                         const std::string from = inside ? " from the cockpit" : " from behind";
-                        if (c->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
                         level(), g.wait(.3f);
                         was = b.heading();
                         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
@@ -390,11 +390,11 @@ int main(int, char** arguments)
                     // The mouse takes over as soon as it moves, and the stick takes it back
                     level(), g.wait(.3f);
                     in.mouseDelta = {30, 0}, g.run(1);
-                    ck("the mouse takes over", !c->m_fliesByHand);
+                    ck("the mouse takes over", !c->m_ride->m_fliesByHand);
                     g.wait(1);
-                    ck("and flies where one looks", std::abs(Heading::angleTo(b.heading(), c->m_lookingTo)) < .2f);
+                    ck("and flies where one looks", std::abs(Heading::angleTo(b.heading(), c->m_ride->m_lookingTo)) < .2f);
                     pad.left = {.5f, 0}, g.run(2);
-                    ck("until the stick moves", c->m_fliesByHand);
+                    ck("until the stick moves", c->m_ride->m_fliesByHand);
                     pad = {}, pad.brake = 1, g.wait(.5f);
                     ck("the other trigger closes the throttle", b.m_throttle < .7f);
                     break;
@@ -403,8 +403,8 @@ int main(int, char** arguments)
                 if (name == "Watercraft") break; // Out at sea now
                 g.wait(1);
                 tap(PadButton::X);
-                for (sf::Clock k; c->m_riding != Riding::No && k.getElapsedTime().asSeconds() < 8;) g.run(1);
-                ck("X climbs out", c->m_riding == Riding::No);
+                for (sf::Clock k; c->m_ride->m_riding != Riding::No && k.getElapsedTime().asSeconds() < 8;) g.run(1);
+                ck("X climbs out", c->m_ride->m_riding == Riding::No);
                 v.bump({200, 0, 0}, {0, 0, 0}); // Out of the way of the next
                 g.wait(.5f);
             }

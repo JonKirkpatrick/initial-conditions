@@ -26,14 +26,14 @@ shots.push_back({"03_bridge_deck", [&] {
     go(11530, 8700);
     when(2026, 8, 4, 8.6);
     air(3, .4f);
-    auto& b = c->m_bridges.at(0);
+    auto& b = c->m_land->m_bridges.at(0);
     vec2 q = b.m_from + b.m_way * 34.f;
     me.pos = {q.x, b.heightBeside(q), q.y};
     c->becomeCharacter(0);
     g.run(2);
     auto& o = self();
     o.position = o.previous = glm::dvec3(q.x, b.heightBeside(q) + .5, q.y);
-    c->m_characterControl.reset(-b.m_way);
+    c->m_played->m_characterControl.reset(-b.m_way);
     g.wait(.8f);
     vec2 e = b.m_from + b.m_way * 28.f + b.m_side * .9f;
     still({e.x, b.heightBeside(e) + 1.1f, e.y}, {q.x, b.heightBeside(q) + .9f, q.y}, 55);
@@ -142,7 +142,7 @@ shots.push_back({"11_biplane", [&] {
     vec2 w = turn(sunWay(), 60);
     auto& v = fly({11640, 8590}, 34, w, 0);
     g.wait(.5f);
-    c->m_lookingTo = turn(w, -90);
+    c->m_ride->m_lookingTo = turn(w, -90);
     chase(v, 5.5f, -5, 2.2f, 1, 50);
     take("11_biplane", .6f);
     chase(v, -4, -7, 3, .8f, 50);
@@ -154,7 +154,7 @@ shots.push_back({"12_under_bridge", [&] {
     go(11530, 8700);
     when(2026, 8, 4, 16.5);
     air(2, .12f);
-    auto& b = c->m_bridges.at(0);
+    auto& b = c->m_land->m_bridges.at(0);
     vec2 mid = b.m_from + b.m_way * (b.length() * .5f), w = b.m_side;
     if (glm::dot(w, sunWay()) < 0) w = -w;
     printf("mid height %.1f bed %.1f\n", b.heightBeside(mid), H(mid.x, mid.y));
@@ -503,7 +503,7 @@ shots.push_back({"29_garage", [&] {
     vec2 o(11874, 8309), w = turn(sunWay(), 30), x(-w.y, w.x);
     const char* K[] = {"Walker", "Biplane", "Buggy"};
     float X[] = {-4.6f, 0, 4.6f}, Z[] = {2.5f, -2.5f, 2.5f}, T[] = {15, 25, -25};
-    for (int i = 0; i < 3; i++) printf("%s %d\n", K[i], (int)c->addVehicle(K[i], o + x * X[i] + w * Z[i], turn(w, T[i])));
+    for (int i = 0; i < 3; i++) printf("%s %d\n", K[i], (int)c->m_vehicles->addVehicle(K[i], o + x * X[i] + w * Z[i], turn(w, T[i])));
     vec3 e = onGround(o + w * 11.5f, 1.7f);
     still(e, onGround(o, 1.2f), 55);
     take("29_garage");
@@ -516,7 +516,6 @@ shots.push_back({"30_choose", [&] {
     { std::ifstream f("open_world.txt"); std::ofstream t("choose_world.txt"); for (std::string l; std::getline(f, l);) t << l << "\n"; t << "Character choose\n"; } photoCamera = nullptr;
     g.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(g, "choose_world.txt"), false, true);
     auto k = std::dynamic_pointer_cast<Scene_IC_Camp>(g.currentScene());
-    k->m_drawGrid = false;
     k->m_gameTimeOfDay = 7.6;
     g.wait(4);
     g.snap("30_choose");

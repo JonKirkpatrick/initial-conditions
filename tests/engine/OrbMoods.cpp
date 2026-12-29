@@ -20,14 +20,14 @@ int main()
             g.wait(s);
         };
 
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         wait(1);
 
         wait(1);
         t.pos.y = c->heightAt(t.pos.x, t.pos.z);
         t.setRotation(0, 0, 0);
-        ck("settings per species", c->m_orbMovements.size() == 7 && c->m_orbFancyMovements.size() == 5 &&
-                                       c->m_orbMovements[4].strength == 6.5f && c->m_orbFancyMovements[1].angle == 60);
+        ck("settings per species", c->m_orbs->m_orbMovements.size() == 7 && c->m_orbs->m_orbFancyMovements.size() == 5 &&
+                                       c->m_orbs->m_orbMovements[4].strength == 6.5f && c->m_orbs->m_orbFancyMovements[1].angle == 60);
 
         auto step = [&](int n)
         {
@@ -65,7 +65,7 @@ int main()
                 Heading::angleTo(Heading::of(b.orientation), Heading::flat(f) - Heading::flat(b.position))));
         };
         std::map<EyeMood, const char*> N;
-        for (int i = 0; i < 8; i++) N[(EyeMood)i] = c->m_eyeBehaviour.expressions[i].name;
+        for (int i = 0; i < 8; i++) N[(EyeMood)i] = c->m_orbs->m_eyeBehaviour.expressions[i].name;
         auto home = t.pos;
         t.pos.x += 600;
         t.pos.y = c->heightAt(t.pos.x, t.pos.z);
@@ -94,7 +94,7 @@ int main()
         }
         // turning round
         {
-            c->m_orbsReact = false;
+            c->m_orbs->m_orbsReact = false;
 
             struct S
             {
@@ -106,7 +106,7 @@ int main()
             std::vector<S> v;
             for (auto& b : P.bodies())
                 if (rest(b) && dist(b) < 95 && dist(b) > 4) v.push_back({b.owner, b.position, b.groundRadius, bear(b)});
-            c->m_orbsWatchPlayer = true;
+            c->m_orbs->m_orbsWatchPlayer = true;
             for (auto& s : v) E.getOrb(s.h).trip.restTime = 100;
             double worst = 0;
             int ok = 0, slept = 0, n = 0;
@@ -134,8 +134,8 @@ int main()
             ck("bodies follow the eyes", far > 5 && ok >= n * .95);
             ck("without rolling off", dr[dr.size() * 9 / 10] < .25);
             ck("and settle again", slept >= n * .9);
-            c->m_orbsWatchPlayer = false;
-            c->m_orbsReact = true;
+            c->m_orbs->m_orbsWatchPlayer = false;
+            c->m_orbs->m_orbsReact = true;
             for (auto& b : P.bodies()) EyeBehaviour::lookAhead(E.getEyes(b.owner));
             step(60);
         }
@@ -379,7 +379,7 @@ int main()
                 g.run(1);
             }
             step(120);
-            c->callOrbs(60);
+            c->m_orbs->callOrbs(60);
             std::vector<SoAEntityHandle> v;
             for (auto& b : P.bodies())
                 if (dist(b) < 60) v.push_back(b.owner);

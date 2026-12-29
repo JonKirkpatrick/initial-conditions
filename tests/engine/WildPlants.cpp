@@ -14,7 +14,7 @@ int main(int, char** arguments)
         TestGame g;
         auto     c = g.camp;
         auto&    E = c->m_entityManager;
-        if (c->m_playsCharacter) c->leaveCharacter();
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
         ck("a level without a seed plants nothing", !c->m_wildPlants);
         const auto solidShapes = [&] { return c->m_collision.m_props.size() - c->m_collision.m_freeProps.size(); };
         const size_t before = solidShapes();
@@ -41,7 +41,7 @@ int main(int, char** arguments)
                         grounded &= std::abs(at.y - c->heightAt(at.x, at.z)) < .01f && at.y > c->m_seaLevel;
                     }
             ck("everything stands on dry ground", grounded);
-            for (auto& group : c->m_propGroups)
+            for (auto& group : c->m_placedProps->m_propGroups)
                 for (auto& prop : group.placed)
                     for (auto& [key, cell] : wild.m_trees)
                     {

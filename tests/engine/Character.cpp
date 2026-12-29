@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         auto& in = E.getInput(c->m_player);
         auto pos = [&]() -> sf::Vector3f
         {
@@ -25,7 +25,7 @@ int main()
         };
         auto body = [&]() -> OrbBody&
         {
-            return P.bodies()[E.getOrb(c->m_character).body];
+            return P.bodies()[E.getOrb(c->m_played->m_character).body];
         };
         auto still = [&]
         {
@@ -38,16 +38,16 @@ int main()
         g.wait(1);
 
         ck("plays with the camera far behind",
-           c->m_followCamera.style == 0 && c->m_followCamera.styles[0].distance == 20);
-        c->m_followCamera.style = 1; // Closer by, for the checks and the pictures
+           c->m_played->m_followCamera.style == 0 && c->m_played->m_followCamera.styles[0].distance == 20);
+        c->m_played->m_followCamera.style = 1; // Closer by, for the checks and the pictures
         const std::size_t fancies = E.getEntities("orbFancy").size();
-        ck("starts on foot without a character in the level", !c->m_playsCharacter);
+        ck("starts on foot without a character in the level", !c->m_played->m_playsCharacter);
         const auto start = pos();
         for (int kind = 0; kind < 3; kind++)
         {
             c->becomeCharacter(kind);
             g.wait(1.5f);
-            const auto& orb = E.getOrb(c->m_character);
+            const auto& orb = E.getOrb(c->m_played->m_character);
             printf("  %s: radius %.2f m\n", Assets::Instance().getOrbFancyName(kind).c_str(), orb.radius);
             ck("becomes a character of a sensible size",
                orb.speciesIdx == kind && orb.radius > .33f && orb.radius < .5f && orb.body >= 0);
@@ -56,13 +56,13 @@ int main()
             g.snap("character" + std::to_string(kind));
         }
         int played = 0;
-        for (auto& b : P.bodies()) played += b.owner == c->m_character;
+        for (auto& b : P.bodies()) played += b.owner == c->m_played->m_character;
         ck("there is only one of them", played == 1 && E.getEntities("orbFancy").size() == fancies + 1);
         for (int i = 0; i < 6; i++) g.act(InputAction::SwitchView), g.run(2);
         bool owned = true;
         for (int i = 0; i < int(P.bodies().size()); i++)
             owned &= E.hasOrb(P.bodies()[i].owner) && E.getOrb(P.bodies()[i].owner).body == i;
-        ck("every orb still knows its body after switching back and forth", owned && c->m_playsCharacter);
+        ck("every orb still knows its body after switching back and forth", owned && c->m_played->m_playsCharacter);
 
         // An open, level place without company
         float X = 0, Z = 0;
@@ -85,13 +85,13 @@ int main()
         {
             still();
             for (auto& b : P.bodies())
-                if (b.owner != c->m_character && std::hypot(b.position.x - x, b.position.z - z) < 45)
+                if (b.owner != c->m_played->m_character && std::hypot(b.position.x - x, b.position.z - z) < 45)
                     b.position.y = c->heightAt(b.position.x += 100, b.position.z) + b.radius + 1;
             body().position = {x, c->heightAt(x, z) + .5, z};
             body().velocity = body().spin = glm::vec3(0);
-            c->m_characterControl.reset({-std::sin(glm::radians(yaw)), -std::cos(glm::radians(yaw))});
+            c->m_played->m_characterControl.reset({-std::sin(glm::radians(yaw)), -std::cos(glm::radians(yaw))});
             g.run(1);
-            c->m_followCamera.place(c->characterSubject(), glm::angleAxis(glm::radians(yaw), glm::vec3(0, 1, 0)));
+            c->m_played->m_followCamera.place(c->m_ride->characterSubject(), glm::angleAxis(glm::radians(yaw), glm::vec3(0, 1, 0)));
             g.wait(.6f);
         };
 
@@ -119,7 +119,7 @@ int main()
         g.snap("rolling");
         printf("  rolls at %.1f m/s, camera %.1f m away\n", glm::length(body().velocity), away());
         ck("Shift rolls",
-           glm::length(body().velocity) > 8 && c->m_characterControl.isRolling() && glm::length(body().spin) > 10);
+           glm::length(body().velocity) > 8 && c->m_played->m_characterControl.isRolling() && glm::length(body().spin) > 10);
         ck("and the camera keeps up", away() < 7);
         still();
         g.wait(1.2f);
@@ -132,27 +132,27 @@ int main()
         printf("  D: %.1f m to the right\n", right);
         ck("D goes right", right > 3);
         ck("still facing ahead, with the camera behind",
-           c->m_characterControl.heading().y < -.99f && std::abs(c->m_followCamera.m_yaw) < .02f);
+           c->m_played->m_characterControl.heading().y < -.99f && std::abs(c->m_played->m_followCamera.m_yaw) < .02f);
         still();
 
         put(X, Z, 0);
         in.backward = true;
         g.wait(1);
         ck("S backs up, facing ahead",
-           pos().z - Z > 3 && c->m_characterControl.heading().y < -.99f && std::abs(c->m_followCamera.m_yaw) < .02f);
+           pos().z - Z > 3 && c->m_played->m_characterControl.heading().y < -.99f && std::abs(c->m_played->m_followCamera.m_yaw) < .02f);
         still();
 
         // The mouse turns the character by as much as it does on foot, and the camera goes along
         put(X, Z, 0);
         in.mouseDelta = {300, 0};
         g.run(4);
-        ck("the mouse turns the character", std::abs(c->m_characterControl.heading().x - std::sin(.6f)) < .02f);
-        ck("but not the camera", std::abs(c->m_followCamera.m_yaw) < .1f);
+        ck("the mouse turns the character", std::abs(c->m_played->m_characterControl.heading().x - std::sin(.6f)) < .02f);
+        ck("but not the camera", std::abs(c->m_played->m_followCamera.m_yaw) < .1f);
         in.forward = true;
         g.wait(1.5f);
         ck("W goes where the character faces", std::abs(std::atan2(pos().x - X, Z - pos().z) - .6f) < .1f);
         g.wait(3);
-        ck("the camera comes round behind it", std::abs(c->m_followCamera.m_yaw + .6f) < .1f);
+        ck("the camera comes round behind it", std::abs(c->m_played->m_followCamera.m_yaw + .6f) < .1f);
         still();
 
         // Pulling the mouse back raises the camera, and pushing it sinks it, both gradually
@@ -166,15 +166,15 @@ int main()
             float quickest = 0;
             for (int i = 0; i < count; i++)
             {
-                const float was = c->m_followCamera.m_pitch;
+                const float was = c->m_played->m_followCamera.m_pitch;
                 c->sMovement(1 / 60.f);
                 c->updateCamera(1 / 60.f);
-                quickest = std::max(quickest, std::abs(c->m_followCamera.m_pitch - was));
+                quickest = std::max(quickest, std::abs(c->m_played->m_followCamera.m_pitch - was));
             }
             return quickest;
         };
         steps(120);
-        const float usual = over(), level = c->m_followCamera.m_pitch;
+        const float usual = over(), level = c->m_played->m_followCamera.m_pitch;
         in.mouseDelta = {0, 400};
         const float start1 = steps(1);
         const float most = std::max(start1, steps(17));
@@ -183,7 +183,7 @@ int main()
         const float high = over();
         printf("  mouse back: %.1f m up, %.1f after 0.3 s, then %.1f; first frame %.1f degrees, quickest %.1f\n", usual,
                half, high, glm::degrees(start1), glm::degrees(most));
-        ck("pulling the mouse back raises the camera", high > usual + 1 && c->m_followCamera.m_pitch < level - .35f);
+        ck("pulling the mouse back raises the camera", high > usual + 1 && c->m_played->m_followCamera.m_pitch < level - .35f);
         ck("soon", half > usual + (high - usual) * .5f);
         ck("but smoothly", start1 < .01f && most < .025f);
         in.mouseDelta = {0, -5000};
@@ -192,11 +192,11 @@ int main()
         ck("pushing it sinks the camera, but not into the ground", over() < usual - .5f && over() > .3f);
         in.mouseDelta = {0, 100};
         steps(60);
-        ck("and it answers at once on the way back", c->m_followCamera.m_pitch < -.08f);
-        c->m_followCamera.m_tiltGoal = 0;
+        ck("and it answers at once on the way back", c->m_played->m_followCamera.m_pitch < -.08f);
+        c->m_played->m_followCamera.m_tiltGoal = 0;
         in.mouseDelta = {400, 120};
         steps(60);
-        ck("wandering a little while turning does not tilt it", c->m_followCamera.m_tiltGoal == 0);
+        ck("wandering a little while turning does not tilt it", c->m_played->m_followCamera.m_tiltGoal == 0);
 
         // Turning to face the camera: it goes round at its own pace, one way, and stops there
         put(X, Z, 0);
@@ -207,8 +207,8 @@ int main()
         {
             c->sMovement(1 / 60.f);
             c->updateCamera(1 / 60.f);
-            const float turn = std::remainder(c->m_followCamera.m_yaw - before, 6.2831853f);
-            before = c->m_followCamera.m_yaw;
+            const float turn = std::remainder(c->m_played->m_followCamera.m_yaw - before, 6.2831853f);
+            before = c->m_played->m_followCamera.m_yaw;
             back |= turn * round < -1e-6f && std::abs(round) > .05f;
             round += turn;
             quickest = std::max(quickest, std::abs(turn) * 60);
@@ -222,7 +222,7 @@ int main()
         put(X, Z, 0);
         const auto bodyYaw = [&]
         {
-            const glm::vec3 f = E.getTransform(c->m_character).orientation() * glm::vec3(0, 0, -1);
+            const glm::vec3 f = E.getTransform(c->m_played->m_character).orientation() * glm::vec3(0, 0, -1);
             return std::atan2(-f.x, -f.z);
         };
         float apart = 0, lag = 0;
@@ -231,9 +231,9 @@ int main()
         {
             c->sMovement(1 / 60.f);
             c->updateCamera(1 / 60.f);
-            const auto h = c->m_characterControl.heading();
-            apart = std::max(apart, std::abs(std::remainder(bodyYaw() - c->m_lampYaw, 6.2831853f)));
-            lag = std::max(lag, std::abs(std::remainder(std::atan2(-h.x, -h.y) - c->m_lampYaw, 6.2831853f)));
+            const auto h = c->m_played->m_characterControl.heading();
+            apart = std::max(apart, std::abs(std::remainder(bodyYaw() - c->m_played->m_lampYaw, 6.2831853f)));
+            lag = std::max(lag, std::abs(std::remainder(std::atan2(-h.x, -h.y) - c->m_played->m_lampYaw, 6.2831853f)));
         }
         printf("  turning: lamp up to %.0f degrees off the body, %.0f off the wish\n", glm::degrees(apart),
                glm::degrees(lag));
@@ -244,37 +244,37 @@ int main()
         g.snap("lamp_behind");
         in.sprint = in.left = true;
         g.wait(1);
-        const glm::vec2 faces = c->m_characterControl.heading();
-        const float off = std::remainder(std::atan2(-faces.x, -faces.y) - c->m_lampYaw, 6.2831853f);
+        const glm::vec2 faces = c->m_played->m_characterControl.heading();
+        const float off = std::remainder(std::atan2(-faces.x, -faces.y) - c->m_played->m_lampYaw, 6.2831853f);
         printf("  rolling to the side: facing %.2f %.2f, lamp %.3f rad off\n", faces.x, faces.y, off);
         ck("and keeps pointing where it faces in a roll to the side",
-           std::abs(off) < .05f && c->m_characterControl.isRolling());
+           std::abs(off) < .05f && c->m_played->m_characterControl.isRolling());
         c->m_gameTimeOfDay = hour;
         still();
 
-        for (int i = 0; i < int(c->m_followCamera.styles.size()); i++)
+        for (int i = 0; i < int(c->m_played->m_followCamera.styles.size()); i++)
         {
-            c->m_followCamera.style = i;
-            const auto& style = c->m_followCamera.styles[i];
+            c->m_played->m_followCamera.style = i;
+            const auto& style = c->m_played->m_followCamera.styles[i];
             put(X, Z, 0);
             in.forward = true;
             in.mouseDelta = {300, 0};
             g.wait(1.5f);
             g.snap(std::string("camera_") + style.name);
             printf("  %s: %.1f m away, turned %.0f degrees in 1.5 s\n", style.name, away(),
-                   glm::degrees(-c->m_followCamera.m_yaw));
+                   glm::degrees(-c->m_played->m_followCamera.m_yaw));
             ck("a camera keeps its distance", std::abs(away() - style.distance) < 1.6f);
             ck("and turns if it should",
-               style.swing > 0 ? c->m_followCamera.m_yaw < -.2f : std::abs(c->m_followCamera.m_yaw) < .02f);
+               style.swing > 0 ? c->m_played->m_followCamera.m_yaw < -.2f : std::abs(c->m_played->m_followCamera.m_yaw) < .02f);
             still();
         }
-        c->m_followCamera.style = 1;
+        c->m_played->m_followCamera.style = 1;
         put(X, Z, 0);
         for (int i = 0; i < 20; i++)
             c->sDoAction(Action(InputAction::MouseWheelScroll, "START", 1.f, sf::Vector2i(0, 0)));
         g.wait(1.5f);
         ck("the wheel brings it closer", away() < 3.2f);
-        c->m_followCamera.scale = 1;
+        c->m_played->m_followCamera.scale = 1;
 
         // Downhill, where the slope rises behind the camera
         float hx = X, hz = Z, steep = 0;
@@ -291,7 +291,7 @@ int main()
         printf("  on a slope of %.0f degrees: camera %.1f m away\n", glm::degrees(std::atan(steep)), away());
         ck("the camera keeps its distance downhill", away() > 3.8f);
         g.snap("downhill");
-        c->m_characterControl.reset({0, 1});
+        c->m_played->m_characterControl.reset({0, 1});
         g.wait(2);
         g.snap("uphill");
         ck("and uphill", away() > 3.8f);
@@ -299,7 +299,7 @@ int main()
         // A fence: a hop should not clear it, a jump should
         const Model* fence = nullptr;
         glm::vec3 at{};
-        for (auto& group : c->m_propGroups)
+        for (auto& group : c->m_placedProps->m_propGroups)
             for (auto& p : group.placed)
             {
                 const auto& box = group.model->colliders();
@@ -345,13 +345,13 @@ int main()
         still();
 
         // A gate, from in front of it
-        ck("there is a gate", !c->m_gates.empty());
-        auto& gate = c->m_gates[0];
+        ck("there is a gate", !c->m_gates->m_gates.empty());
+        auto& gate = c->m_gates->m_gates[0];
         const float turned = glm::radians(gate.closedYaw);
         const glm::vec2 along(std::cos(turned), -std::sin(turned)), across(-along.y, along.x);
         const glm::vec2 front = glm::vec2(gate.hinge.x, gate.hinge.z) + along * (gate.length * .5f) - across * 1.3f;
         put(front.x, front.y, 0);
-        c->m_characterControl.reset(across);
+        c->m_played->m_characterControl.reset(across);
         g.act(InputAction::Interact);
         g.wait(3.5f);
         ck("E closes the open gate it faces", std::abs(gate.angle) < 1);
@@ -363,7 +363,7 @@ int main()
 
         // Trees: the camera must not end up in one
         glm::vec3 tree{};
-        for (auto& group : c->m_propGroups)
+        for (auto& group : c->m_placedProps->m_propGroups)
             for (auto& p : group.placed)
                 if (group.model->colliders().size() && group.model->colliders()[0].top > 2.f &&
                     group.model->colliders()[0].outline.size() > 4)
@@ -392,7 +392,7 @@ int main()
         body().position.y = c->m_seaLevel + 1;
         g.wait(3);
         ck("it floats in the sea",
-           c->m_characterControl.isSwimming() && std::abs(body().position.y - c->seaAt(pos().x, pos().z).height) < .6f);
+           c->m_played->m_characterControl.isSwimming() && std::abs(body().position.y - c->seaAt(pos().x, pos().z).height) < .6f);
         const auto from = pos();
         in.forward = true;
         g.wait(3);
@@ -405,7 +405,7 @@ int main()
         put(X, Z, 0);
         g.act(InputAction::SwitchView);
         g.wait(1);
-        ck("V goes back to walking", !c->m_playsCharacter && E.getEntities("orbFancy").size() == fancies &&
+        ck("V goes back to walking", !c->m_played->m_playsCharacter && E.getEntities("orbFancy").size() == fancies &&
                                          std::abs(cam().y - c->heightAt(pos().x, pos().z) - 1.72f) < .3f);
         in.forward = true;
         const auto walk = pos();

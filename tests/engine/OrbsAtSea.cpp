@@ -59,9 +59,9 @@ int main(int argc, char** argv)
         };
         c->m_windSpeed = 2;
         std::vector<SoAEntityHandle> birds, wasps, walkers;
-        for (auto& b : c->m_orbPhysics.bodies())
+        for (auto& b : c->m_orbs->m_orbPhysics.bodies())
         {
-            auto f = b.parts != &c->m_orbParts ? c->m_orbFancyMovements[E.getOrb(b.owner).speciesIdx].flight
+            auto f = b.parts != &c->m_orbs->m_orbParts ? c->m_orbs->m_orbFancyMovements[E.getOrb(b.owner).speciesIdx].flight
                                                : OrbFlight::None;
             if (f == OrbFlight::None) continue;
             auto& v = f == OrbFlight::Glide ? birds : wasps;
@@ -116,7 +116,7 @@ int main(int argc, char** argv)
             cover(.4);
             when(2026, 9, 15, 10);
             shore(63);
-            auto& P = c->m_orbPhysics;
+            auto& P = c->m_orbs->m_orbPhysics;
             float wind = argc > 2 ? atof(argv[2]) : 2;
             W(wind);
             look(dir(60, -8), 60);
@@ -163,8 +163,8 @@ int main(int argc, char** argv)
             for (auto& b : P.bodies())
             {
                 auto& o = E.getOrb(b.owner);
-                bool fancy = b.parts != &c->m_orbParts;
-                auto f = fancy ? c->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
+                bool fancy = b.parts != &c->m_orbs->m_orbParts;
+                auto f = fancy ? c->m_orbs->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
                 auto& v = walkers;
                 if (v.size() < 8 && f == OrbFlight::None && b.groundRadius < 1.2) v.push_back(b.owner);
             }
@@ -289,7 +289,7 @@ int main(int argc, char** argv)
                 float bottom = 0, lo = 1e9, hi = -1e9;
                 for (int i = 0; i < 600; i++)
                 {
-                    c->updateOrbBobbing(h, 1 / 60.f);
+                    c->m_orbs->updateOrbBobbing(h, 1 / 60.f);
                     bottom = tr.pos.y - o.radius - sl;
                     lo = std::min(lo, bottom);
                     hi = std::max(hi, bottom);

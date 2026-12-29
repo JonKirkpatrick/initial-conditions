@@ -118,7 +118,7 @@ int main(int argc, char** argv)
             cover(.4);
             when(2026, 9, 15, 10);
             shore(63);
-            auto& P = c->m_orbPhysics;
+            auto& P = c->m_orbs->m_orbPhysics;
             float wind = argc > 2 ? atof(argv[2]) : 2;
             W(wind);
             look(dir(60, -8), 60);
@@ -143,8 +143,8 @@ int main(int argc, char** argv)
             for (auto& b : P.bodies())
             {
                 auto& o = E.getOrb(b.owner);
-                bool fancy = b.parts != &c->m_orbParts;
-                auto f = fancy ? c->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
+                bool fancy = b.parts != &c->m_orbs->m_orbParts;
+                auto f = fancy ? c->m_orbs->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
                 auto& v = f == OrbFlight::Glide ? birds : f == OrbFlight::Hover ? wasps : walkers;
                 if (v.size() < 8 && (f != OrbFlight::None || b.groundRadius < 1.2)) v.push_back(b.owner);
             }

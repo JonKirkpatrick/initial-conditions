@@ -29,7 +29,7 @@ uniform float     u_whitecaps;       // 0 in light wind, 1 in strong wind
 
 // ================== CABINS ==================
 
-const int CABINS = 4; // Must match Scene_IC_Camp::renderOceanGrid
+const int CABINS = 4; // Must match OceanPass.h
 uniform vec4 u_cabins[CABINS * 2]; // Of boats. First xyz = place, w = 1 if there is one, and then its rotation as a quaternion
 
 // Whether the sea has to stay out of here. Follows the shape of art/vehicles/watercraft.blend

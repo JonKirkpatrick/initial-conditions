@@ -415,33 +415,39 @@ ModelParts::ModelParts(const Model& model)
     : m_model(model)
 {
     glGenVertexArrays(1, &m_vao);
+    glGenBuffers(1, &m_placeBuffer);
     glBindVertexArray(m_vao);
     readVerticesOf(model);
+    enablePlaces();
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 ModelParts::~ModelParts()
 {
+    glDeleteBuffers(1, &m_placeBuffer);
     glDeleteVertexArrays(1, &m_vao);
 }
 
 void ModelParts::draw(const std::vector<ModelInstance>& places, bool glass) const
 {
+    if (places.empty()) return;
+
+    // From a buffer, as for all other models. With glVertexAttrib4fv instead, macOS draws nothing with mesh.vert
     glBindVertexArray(m_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, m_placeBuffer);
+    glBufferData(GL_ARRAY_BUFFER, places.size() * sizeof(ModelInstance), places.data(), GL_STREAM_DRAW);
     for (std::size_t i = 0; i < std::min(places.size(), m_model.nodes().size()); ++i)
     {
         const ModelNode& node = m_model.nodes()[i];
         if (node.indexCount == 0 || node.isGlass != glass) continue;
 
-        // The same for every vertex, as this vertex array has no buffer for them
-        glVertexAttrib4fv(3, glm::value_ptr(places[i].positionAndScale));
-        glVertexAttrib4fv(4, glm::value_ptr(places[i].rotation));
-        glVertexAttrib4fv(5, glm::value_ptr(places[i].stretchAndRise));
-        glDrawElements(GL_TRIANGLES, node.indexCount, GL_UNSIGNED_INT,
-                       reinterpret_cast<const void*>(static_cast<std::size_t>(node.firstIndex) * sizeof(std::uint32_t)));
+        readPlacesFrom(m_placeBuffer, i);
+        glDrawElementsInstanced(GL_TRIANGLES, node.indexCount, GL_UNSIGNED_INT,
+                                reinterpret_cast<const void*>(static_cast<std::size_t>(node.firstIndex) * sizeof(std::uint32_t)), 1);
     }
     glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 ModelBatch::ModelBatch(const Model& model)

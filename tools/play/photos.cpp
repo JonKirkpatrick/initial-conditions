@@ -26,11 +26,11 @@ int main(int n, char** a)
     TestGame g;
     auto c = g.camp;
     auto& E = c->m_entityManager;
-    auto& P = c->m_orbPhysics;
+    auto& P = c->m_orbs->m_orbPhysics;
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
     c->m_weather.changesByItself = false;
-    if (c->m_playsCharacter) c->leaveCharacter();
+    if (c->m_played->m_playsCharacter) c->leaveCharacter();
     const float sea = c->m_seaLevel;
     const float DAYLAT = c->m_latitude, DAYLON = c->m_longitude;
     auto H = [&](float x, float z) {
@@ -80,8 +80,8 @@ int main(int n, char** a)
         return vec3(p.x, std::max(H(p.x, p.y), sea) + up, p.y);
     };
     auto go = [&](float x, float z) {
-        if (c->m_playsCharacter) c->leaveCharacter();
-        c->m_riding = Scene_IC_Camp::Riding::No;
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
+        c->m_ride->m_riding = Ride::Riding::No;
         photoCamera = nullptr;
         in = CInput();
         photoHidesHud = true;
@@ -92,7 +92,7 @@ int main(int n, char** a)
         g.wait(getenv("SIZE") ? 1.6f : .8f);
     };
     auto self = [&]() -> OrbBody& {
-        return P.bodies()[E.getOrb(c->m_character).body];
+        return P.bodies()[E.getOrb(c->m_played->m_character).body];
     };
     auto become = [&](int kind, vec2 p, vec2 facing, float up = 0) {
         c->becomeCharacter(kind);
@@ -101,11 +101,11 @@ int main(int n, char** a)
         float y = std::max(c->floorAt(p.x, 1e4f, p.y), sea - .3f);
         b.position = b.previous = glm::dvec3(p.x, y + b.groundRadius + .02 + up, p.y);
         b.velocity = {};
-        c->m_characterControl.reset(glm::normalize(facing));
+        c->m_played->m_characterControl.reset(glm::normalize(facing));
         g.wait(.7f);
     };
     auto here = [&] {
-        auto p = E.getTransform(c->m_character).pos;
+        auto p = E.getTransform(c->m_played->m_character).pos;
         return vec3(p.x, p.y, p.z);
     };
     auto fancy = [&](int kind, vec2 p, float r, vec2 facing, EyeMood mood = EyeMood::Happy) {
@@ -148,24 +148,24 @@ int main(int n, char** a)
     auto clearOrbs = [&](vec2 at, float r) {
         for (const char* tag : {"orb", "orbFancy"}) for (auto e : E.getEntities(tag)) {
             auto p = E.getTransform(e).pos;
-            if (glm::distance(vec2(p.x, p.z), at) < r && !(c->m_playsCharacter && e == c->m_character)) c->m_entityManager.destroyEntity(e);
+            if (glm::distance(vec2(p.x, p.z), at) < r && !(c->m_played->m_playsCharacter && e == c->m_played->m_character)) c->m_entityManager.destroyEntity(e);
         }
         g.run(3);
     };
     auto ride = [&](const char* kind, vec2 p, vec2 heading, int who) -> Vehicle& {
-        if (!c->addVehicle(kind, p, heading)) {
-            bool ok = c->addVehicle(kind, {11896, 8325}, heading);
+        if (!c->m_vehicles->addVehicle(kind, p, heading)) {
+            bool ok = c->m_vehicles->addVehicle(kind, {11896, 8325}, heading);
             printf("no room for %s, elsewhere %d\n", kind, ok);
         }
         c->becomeCharacter(who);
-        int b = E.getOrb(c->m_character).body;
-        if (b >= 0) c->removeOrbBody(b);
-        c->m_ridden = int(c->m_vehicles.size()) - 1;
-        c->m_riding = Scene_IC_Camp::Riding::Seated;
-        c->m_lookingTo = heading;
-        c->m_lookingUp = 0;
-        c->m_vehicles.back().isSolid = false;
-        return *c->m_vehicles.back().vehicle;
+        int b = E.getOrb(c->m_played->m_character).body;
+        if (b >= 0) c->m_orbs->removeOrbBody(b);
+        c->m_ride->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
+        c->m_ride->m_riding = Ride::Riding::Seated;
+        c->m_ride->m_lookingTo = heading;
+        c->m_ride->m_lookingUp = 0;
+        c->m_vehicles->m_vehicles.back().isSolid = false;
+        return *c->m_vehicles->m_vehicles.back().vehicle;
     };
     auto chase = [&](Vehicle& v, float ahead, float aside, float up, float aim = .8f, float fov = 45, float roll = 0) {
         Vehicle* p = &v;
@@ -222,8 +222,8 @@ int main(int n, char** a)
         v = Biplane(v.m_frame, {p.x, 0, p.y}, way, Vehicle::World{.height = [&](float x, float z) { return H(x, z); }, .normal = [](float, float) { return vec3(0, 1, 0); }});
         v.m_centre.y = std::max(H(p.x, p.y), sea) + h;
         v.m_velocity = vec3(way.x, 0, way.y) * 20.f;
-        c->m_vehicles.back().isSolid = false;
-        c->m_lookingTo = way;
+        c->m_vehicles->m_vehicles.back().isSolid = false;
+        c->m_ride->m_lookingTo = way;
         in.forward = true;
         return v;
     };
