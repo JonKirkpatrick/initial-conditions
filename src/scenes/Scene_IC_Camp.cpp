@@ -390,7 +390,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
     glGenVertexArrays(1, &m_fullscreenVAO);
     m_gBuffer = std::make_unique<GBuffer>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     m_lightingPass = std::make_unique<LightingPass>();
-    initializeSkyCubemap();
+    m_skyPass = std::make_unique<SkyPass>();
     m_seaPatches = std::make_unique<SeaPatches>();
     m_shadowMaps = std::make_unique<ShadowMaps>();
     m_ambientOcclusion = std::make_unique<AmbientOcclusion>(m_gBuffer->width(), m_gBuffer->height());
@@ -403,7 +403,6 @@ void Scene_IC_Camp::initGraphicsPipelines()
 
 void Scene_IC_Camp::initLevelState() 
 {
-    initMoonTexture();
     initMinimapTarget();
 
     loadLevel(m_levelPath);
@@ -435,10 +434,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     m_shadowMaps.reset();
     m_ambientOcclusion.reset();
 
-    if (m_moonTexture != 0) {
-        glDeleteTextures(1, &m_moonTexture);
-        m_moonTexture = 0;
-    }
+    m_skyPass.reset();
     if (m_minimapFBO != 0) {
         glDeleteFramebuffers(1, &m_minimapFBO);
         m_minimapFBO = 0;
@@ -447,9 +443,6 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         glDeleteTextures(1, &m_minimapTexture);
         m_minimapTexture = 0;
     }
-
-    // Assets owns the sky cubemap and shares it with later scenes, so it isn't deleted here
-    m_skyCubemapHandle = 0;
 
     if (m_cameraUBO != 0) {
         glDeleteBuffers(1, &m_cameraUBO);
@@ -602,12 +595,12 @@ void Scene_IC_Camp::sRender()
     m_clouds->render(m_gBuffer->depth(), m_fullscreenVAO);
 
     // --- Sky for the Sea to Reflect ---
-    renderSkyMap();
+    m_skyPass->renderMap(*m_waterSurface, m_astroState, *m_clouds, m_fullscreenVAO);
     const auto& eye = m_entityManager.getTransform(m_camera).pos;
     m_splashes->renderMap({ eye.x, eye.z });
 
     // --- Sky Pass ---
-    renderSky();
+    m_skyPass->render(window.getSize(), m_astroState, *m_clouds, m_fullscreenVAO);
 
     // --- Deferred Lighting Pass ---
     if (m_debugShowSSAOBlur)
@@ -3245,16 +3238,6 @@ void Scene_IC_Camp::buildVertexCube()
     glBindVertexArray(0);
 }
 
-void Scene_IC_Camp::initializeSkyCubemap()
-{
-
-    m_skyCubemapHandle = Assets::Instance().getCubemap("NightSky");
-    m_skyCubemapReady  = (m_skyCubemapHandle != 0);
-
-    if (!m_skyCubemapReady)
-        std::cerr << "Sky cubemap 'NightSky' not found in Assets; falling back to procedural sky." << std::endl;
-}
-
 void Scene_IC_Camp::drawShadowCasters(int cascade)
 {
     const glm::mat4& lightViewProj = m_shadowMaps->lightViewProj(cascade);
@@ -3531,24 +3514,6 @@ void Scene_IC_Camp::runTerrainPass()
     Uniforms::useProgram(0);
 }
 
-void Scene_IC_Camp::initMoonTexture()
-{
-    // SFML can pad its textures to power-of-two sizes, which would put empty space
-    // inside the 0..1 range that the sky shader samples.
-    const sf::Image image = Assets::Instance().getTexture("Moon").copyToImage();
-
-    glGenTextures(1, &m_moonTexture);
-    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image.getSize().x, image.getSize().y, 0,
-                 GL_RGBA, GL_UNSIGNED_BYTE, image.getPixelsPtr());
-    glGenerateMipmap(GL_TEXTURE_2D); // The moon is much smaller on screen than its image
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glBindTexture(GL_TEXTURE_2D, 0);
-}
-
 void Scene_IC_Camp::initMinimapTarget()
 {
     glGenTextures(1, &m_minimapTexture);
@@ -3784,88 +3749,6 @@ void Scene_IC_Camp::blitToScreen(GLuint tex)
     glBindTexture(GL_TEXTURE_2D, 0);
     Uniforms::useProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void Scene_IC_Camp::renderSky() 
-{
-    const sf::Vector2u windowSize = m_game.window().getSize();
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, windowSize.x, windowSize.y);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_BLEND);
-    glClearColor(0.f, 0.f, 0.f, 0.f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    Uniforms::useProgram(m_skyProgram);
-
-    // 1. Send Remaining Celestial Structural Data
-    glUniform1i(Uniforms::SkyShared::UseSkyCubemap, m_skyCubemapReady);
-    glUniformMatrix3fv(Uniforms::SkyShared::StarRotationMatrix, 1, GL_FALSE, &m_astroState.starRotationMatrix[0]);
-    
-    // 2. Bind Texture Units Deterministically
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, m_skyCubemapReady ? m_skyCubemapHandle : 0);
-    glUniform1i(Uniforms::SkyShared::Cubemap, 0);
-
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
-    glUniform1i(Uniforms::SkyShared::MoonTexture, 1);
-
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, m_clouds->image());
-    glUniform1i(Uniforms::SkyShared::CloudImage, 2);
-
-    // 3. Procedural Draw Call
-    glBindVertexArray(m_fullscreenVAO);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glBindVertexArray(0);
-
-    // Cleanup active bindings
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-    Uniforms::useProgram(0);
-}
-
-void Scene_IC_Camp::renderSkyMap()
-{
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_BLEND);
-
-    m_waterSurface->beginSkyMap();
-    glUniform1i(Uniforms::SkyShared::UseSkyCubemap, m_skyCubemapReady);
-    glUniformMatrix3fv(Uniforms::SkyShared::StarRotationMatrix, 1, GL_FALSE, &m_astroState.starRotationMatrix[0]);
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, m_skyCubemapReady ? m_skyCubemapHandle : 0);
-    glUniform1i(Uniforms::SkyShared::Cubemap, 0);
-
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, m_moonTexture);
-    glUniform1i(Uniforms::SkyShared::MoonTexture, 1);
-
-    m_clouds->bindShapes(2, 3);
-
-    glBindVertexArray(m_fullscreenVAO);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glBindVertexArray(0);
-
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_3D, 0);
-    for (int unit = 2; unit >= 1; --unit) {
-        glActiveTexture(GL_TEXTURE0 + unit);
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-
-    m_waterSurface->endSkyMap();
-    Uniforms::useProgram(0);
 }
 
 void Scene_IC_Camp::renderOceanGrid()

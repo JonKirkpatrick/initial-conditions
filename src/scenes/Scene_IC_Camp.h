@@ -19,6 +19,7 @@
 #include "scenes/CharacterSelect.h"
 #include "renderer/SeaPatches.h"
 #include "renderer/ShadowMaps.h"
+#include "renderer/SkyPass.h"
 #include "renderer/Splashes.h"
 #include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
@@ -156,7 +157,6 @@ protected:
     // =========================================================================
 
     GLuint              m_minimapProgram        = Assets::Instance().getGLProgram("MiniMap");       ///< Shader program for radar minimap.
-    GLuint              m_skyProgram            = Assets::Instance().getGLProgram("Sky");           ///< Shader program for skybox/celestial dome.
     GLuint              m_terrainProgram        = Assets::Instance().getGLProgram("Terrain");       ///< Shader program for terrain surface.
     GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
@@ -217,6 +217,7 @@ protected:
     // =========================================================================
 
     std::unique_ptr<LightingPass> m_lightingPass;
+    std::unique_ptr<SkyPass>      m_skyPass;
 
     // =========================================================================
     // Rendering — Shadow Map
@@ -226,13 +227,6 @@ protected:
 
     bool                    m_debugShowShadowMap                    = false;///< Debug flag to display shadow map texture array on HUD.
     bool                    m_debugShowCascadeColors                = false;///< Debug flag tinting terrain fragments by cascade index.
-
-    // =========================================================================
-    // Rendering — Sky Cubemap
-    // =========================================================================
-
-    unsigned int        m_skyCubemapHandle      = 0;     ///< Handle to uploaded OpenGL sky cubemap texture.
-    bool                m_skyCubemapReady       = false; ///< Availability flag for sky cubemap.
 
     // =========================================================================
     // Rendering — Sun and Atmosphere
@@ -245,7 +239,6 @@ protected:
     // Rendering — Moon
     // =========================================================================
 
-    GLuint              m_moonTexture = 0;              ///< Moon surface diffuse texture.
 
     // =========================================================================
     // Rendering — Orbs
@@ -596,9 +589,6 @@ protected:
     /** @brief Builds unit vertex cube geometry for sphere impostors. */
     void buildVertexCube();
 
-    /** @brief Loads and uploads sky cubemap textures to OpenGL context. */
-    void initializeSkyCubemap();
-
     /** @brief Initializes orb instance staging storage. */
     void initializeOrbShaderStorage();
 
@@ -626,9 +616,6 @@ protected:
 
     /** @brief Refreshes HUD UI data bindings from active game state. */
     void updateHUDData();
-
-    /** @brief Uploads the moon image to a texture of exactly its own size. */
-    void initMoonTexture();
 
     /** @brief Creates the framebuffer and texture the minimap is rendered into. */
     void initMinimapTarget();
@@ -777,14 +764,8 @@ protected:
     /** @brief Renders all static props into the G-Buffer. */
     void renderProps();
 
-    /** @brief Renders celestial skybox, star field, sun, and moon dome into the window. */
-    void renderSky();
-
     /** @brief Blits final scene render target texture to default screen framebuffer. */
     void blitToScreen(GLuint tex);
-
-    /** @brief Draws the sky and clouds into the picture that the sea reflects. */
-    void renderSkyMap();
 
     /** @brief Renders ocean mesh grid with procedural dynamic wave displacement. */
     void renderOceanGrid();
