@@ -6,11 +6,9 @@ What comes next, roughly in order. Nothing here is a promise, and nothing on hol
 
 The world is there: real land, weather, sky, sea, and plants and boulders that place themselves. One can choose from three characters, walk, swim, and use a walker, a buggy, a watercraft that dives, and a biplane, with keyboard and mouse or a controller, on Linux and macOS.
 
-## Next: make room to work
+## Working on several things at once
 
-1. **Split up `src/scenes/Scene_IC_Camp.cpp`.** More than 5,000 lines hold vehicles, characters, drawing, the sky and more. Move them to classes of their own without changing what the game does. Nothing else should be in progress meanwhile.
-
-After that, several things can be worked on at once, each on its own branch.
+The camp scene used to hold nearly everything. Now props, light, sky, orbs, vehicles and more are classes of their own, listed in [README.md](README.md#the-parts-of-the-camp), so several things can be worked on at once, each on its own branch.
 
 ### What suits a cloud machine
 

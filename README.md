@@ -21,7 +21,7 @@ src/
   ecs/          entity manager and component types
   environment/  terrain streaming, topography, astro/sky
   renderer/     camera, UBOs, instance buffers, shader locations, GL backend
-  scenes/       menu and the main camp scene
+  scenes/       menu, the main camp scene and its parts
   ui/           HUD and theme
   audio/        audio manager
   thirdparty/   Dear ImGui
@@ -32,6 +32,22 @@ tools/          scripts that make models and sounds, and take pictures of the ga
 terrain_generation/  DEM to tile conversion (Python)
 website/        Docusaurus documentation site
 ```
+
+### The parts of the camp
+
+`src/scenes/Scene_IC_Camp.cpp` loads a level, passes on the input, and says in which order everything moves and is drawn. The rest is up to these classes:
+
+| Where | Class | What it does |
+|---|---|---|
+| `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
+| | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
+| | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
+| | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
+| | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
+| `src/environment` | `Land` | How high the ground, the bridges and the sea are at a place |
+| `src/renderer` | `TerrainPass`, `OceanPass`, `SkyPass`, `OrbPass`, `WildPlants` | Drawing one thing each |
+| | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
+| | `Minimap` | The round map in the corner |
 
 ## Building
 
