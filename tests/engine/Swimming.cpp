@@ -136,7 +136,7 @@ int main(int argc, char** argv)
                 c->m_waterSurface->update(dt, {c->m_windDirection.x, c->m_windDirection.y}, wind,
                                           {cam.pos.x, cam.pos.z});
                 c->sMovement(dt);
-                c->sGaitAndFootsteps(dt);
+                c->m_onFoot->sGaitAndFootsteps(dt);
                 c->updateCamera(dt);
             };
             auto hs = [&]

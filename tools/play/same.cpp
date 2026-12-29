@@ -98,7 +98,7 @@ int main(int count, char** arguments)
             fprintf(numbers, "\n");
         }
         fprintf(numbers, "%d %zu orbs %016llx, wind %.9g %.9g %.9g clouds %.9g hour %.12g diving %.9g riding %d\n", frame, P.bodies().size(), sum,
-                c->m_windDirection.x, c->m_windDirection.y, c->m_windSpeed, c->m_cloudCover, double(c->m_gameTimeOfDay), c->m_diveFactor, int(c->m_ride->m_riding));
+                c->m_windDirection.x, c->m_windDirection.y, c->m_windSpeed, c->m_cloudCover, double(c->m_gameTimeOfDay), c->m_onFoot->m_diveFactor, int(c->m_ride->m_riding));
         for (auto& gate : c->m_gates->m_gates) fprintf(numbers, "%d gate %.9g\n", frame, gate.angle);
     };
     const auto play = [&](float seconds)

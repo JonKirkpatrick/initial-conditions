@@ -20,6 +20,7 @@
 #include "scenes/CharacterSelect.h"
 #include "scenes/Gates.h"
 #include "scenes/Orbs.h"
+#include "scenes/OnFoot.h"
 #include "scenes/PlacedProps.h"
 #include "scenes/PlayedCharacter.h"
 #include "scenes/Ride.h"
@@ -77,19 +78,6 @@ class Scene_IC_Camp : public Scene {
     };
 
     /**
-     * @brief Player motion and initial spawn properties.
-     */
-    struct PlayerConfig
-    {
-        float MOVE_SPEED;     ///< Movement speed in units per second.
-        float ROTATION_SPEED; ///< Turn/yaw rotation rate scalar.
-        float HEIGHT_OFFSET;  ///< Vertical offset above ground surface.
-        float EYE_OFFSET;     ///< Camera eye elevation relative to player root.
-        int POSITION_X;       ///< Initial X grid coordinate for spawn.
-        int POSITION_Z;       ///< Initial Z grid coordinate for spawn.
-    };
-
-    /**
      * @brief Control mode for player headlamp illumination.
      */
     enum class HeadlightState { Off, On, Auto };
@@ -104,7 +92,7 @@ protected:
     SoAEntityHandle     m_camera;                                   ///< ECS entity handle for active camera.
     SoAEntityHandle     m_player;                                   ///< ECS entity handle for player character.
     CameraConfig        m_cameraConfig;                             ///< Projection settings for primary view camera.
-    PlayerConfig        m_playerConfig;                             ///< Kinematic and collision settings for player.
+    OnFoot::PlayerConfig m_playerConfig;                            ///< Kinematic and collision settings for player.
     std::unique_ptr<TerrainStreamer> m_terrainStreamer;             ///< Asynchronous terrain streaming subsystem manager.
     sf::Vector2i        m_cachedMousePos{0,0};                     ///< Last recorded screen mouse position in pixels.
     bool                m_leftMousePressed                          = false; ///< Mouse button state flag.
@@ -285,14 +273,8 @@ protected:
     // Player and Camera Feel
     // =========================================================================
 
-    sf::Vector3f m_cameraBobOffset{0.f, 0.f, 0.f}; ///< Offset vector applied for camera view bobbing.
-    float m_bobLag                  = 0.16f;  ///< Smoothing interpolation factor for camera bobbing $[0, 1]$.
-    float m_crouchFactor            = 0.0f;   ///< Crouch interpolation state scalar $[0 = \text{standing}, 1 = \text{crouched}]$.
+    std::unique_ptr<OnFoot> m_onFoot;
     float                  m_playerStirred = 0.0f; ///< Metres the player moved through the water since their last ring on it.
-    bool                          m_isDiving      = false;              ///< The player swims below the surface.
-    float                         m_diveFactor    = 0.0f;               ///< 0 upright, 1 stretched out in the water.
-    bool                          m_eyesUnder     = false;              ///< Until they have come up all the way after a dive.
-    float                         m_eyeLift       = 0.0f;               ///< Metres that waves hold them up by.
 
     HeadlightState m_headlightState = HeadlightState::Auto; ///< Selected headlight activation behavior state.
 
@@ -435,12 +417,6 @@ protected:
     /** @brief Lets the player hear the sea from where the camera is. */
     void updateSeaSounds(float dt);
 
-    /** @brief Works out how deep the player stands in the water, and whether they swim. */
-    void checkPlayerDepth();
-
-    /** @brief Lets the player float on the waves and swim. */
-    void swim(const sf::Vector3f& forward, float dt);
-
     /** @brief Where to look to meet the player's eyes. */
     glm::vec3 playerFace();
 
@@ -455,9 +431,6 @@ protected:
     /** @brief Evaluates entity physics, movement vectors, and velocity updates. */
     void sMovement(float dt);
 
-    /** @brief Processes player input vectors to handle movement and rotation. */
-    void handlePlayerMovement(SoAEntityHandle player, float dt);
-
     /** @brief Turns the player's input into movement of their character. */
     void steerCharacter(float dt);
 
@@ -466,9 +439,6 @@ protected:
 
     /** @brief The player as the orbs feel them. Out of reach while there is a character to bump into instead. */
     OrbPhysics::Player playerAmongOrbs();
-
-    /** @brief Evaluates player gait state and triggers footstep audio events. */
-    void sGaitAndFootsteps(float dt);
 
     /** @brief Resolves entity terrain collision and ground snapping. */
     void resolveEntityPosition(SoAEntityHandle e, float dt);
