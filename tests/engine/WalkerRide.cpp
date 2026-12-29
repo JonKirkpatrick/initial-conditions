@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         auto& in = E.getInput(c->m_player);
         g.wait(1);
         const auto start = E.getTransform(c->m_player).pos;
@@ -160,7 +160,7 @@ int main()
             c->useVehicle();
             c->m_ridden = 0, c->m_riding = Scene_IC_Camp::Riding::Seated;
             const int body = E.getOrb(c->m_character).body;
-            if (body >= 0) c->removeOrbBody(body);
+            if (body >= 0) c->m_orbs->removeOrbBody(body);
             w.m_position = {tree.x, c->heightAt(tree.x, tree.z + 5), tree.z + 5};
             c->m_lookingTo = {0, -1};
             in.forward = true;

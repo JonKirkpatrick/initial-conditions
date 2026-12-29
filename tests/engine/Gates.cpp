@@ -83,7 +83,7 @@ int main()
                 return mid + d * along + back * b;
             };
             // clear orbs out of the way
-            auto& B = c->m_orbPhysics.bodies();
+            auto& B = c->m_orbs->m_orbPhysics.bodies();
             auto clear = [&]
             {
                 for (auto& b : B)
@@ -182,7 +182,7 @@ int main()
                         best = std::abs(B[i].radius - want), id = i;
                 auto o = h + directionOf(G.closedYaw - 40) * G.length * .75f;
                 double rad = B[id].radius;
-                c->m_orbPhysics.releaseAttitude(id);
+                c->m_orbs->m_orbPhysics.releaseAttitude(id);
                 B[id].position = B[id].previous = {o.x, c->heightAt(o.x, o.y) + rad, o.y};
                 B[id].velocity = {};
                 B[id].spin = {};

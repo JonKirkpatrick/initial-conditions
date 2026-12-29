@@ -118,7 +118,7 @@ int main(int argc, char** argv)
             cover(.4);
             when(2026, 9, 15, 10);
             shore(63);
-            auto& P = c->m_orbPhysics;
+            auto& P = c->m_orbs->m_orbPhysics;
             float wind = argc > 2 ? atof(argv[2]) : 2;
             W(wind);
             look(dir(60, -8), 60);

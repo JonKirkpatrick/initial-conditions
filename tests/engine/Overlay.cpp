@@ -61,15 +61,15 @@ int main()
         click("Show SSAO Blur");
 
         open("Orb Physics");
-        const size_t before = c->m_orbPhysics.bodies().size();
+        const size_t before = c->m_orbs->m_orbPhysics.bodies().size();
         click("Drop 200 orbs ahead");
         g.wait(.5f);
-        ck("drops orbs", c->m_orbPhysics.bodies().size() >= before + 190);
+        ck("drops orbs", c->m_orbs->m_orbPhysics.bodies().size() >= before + 190);
 
         open("Eyes");
-        const bool reacted = c->m_orbsReact;
+        const bool reacted = c->m_orbs->m_orbsReact;
         click("React by themselves");
-        ck("the orbs stop reacting", reacted && !c->m_orbsReact);
+        ck("the orbs stop reacting", reacted && !c->m_orbs->m_orbsReact);
 
         open("Weather");
         click("Gale");

@@ -26,7 +26,7 @@ int main(int n, char** a)
     TestGame g;
     auto c = g.camp;
     auto& E = c->m_entityManager;
-    auto& P = c->m_orbPhysics;
+    auto& P = c->m_orbs->m_orbPhysics;
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
     c->m_weather.changesByItself = false;
@@ -159,7 +159,7 @@ int main(int n, char** a)
         }
         c->becomeCharacter(who);
         int b = E.getOrb(c->m_character).body;
-        if (b >= 0) c->removeOrbBody(b);
+        if (b >= 0) c->m_orbs->removeOrbBody(b);
         c->m_ridden = int(c->m_vehicles.size()) - 1;
         c->m_riding = Scene_IC_Camp::Riding::Seated;
         c->m_lookingTo = heading;

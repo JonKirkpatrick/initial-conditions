@@ -61,7 +61,7 @@ int main(int count, char** arguments)
     glDisable(GL_MULTISAMPLE); // With it, the graphics card draws the sea a little differently each time, even the same frame
     auto  c  = g.camp;
     auto& E  = c->m_entityManager;
-    auto& P  = c->m_orbPhysics;
+    auto& P  = c->m_orbs->m_orbPhysics;
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
     using Riding = Scene_IC_Camp::Riding;
@@ -237,7 +237,7 @@ int main(int count, char** arguments)
     {
         // ---- Orbs ----
         go(field, {0, -1}), c->m_orbs->dropOrbs(150), play(2), snap("19_dropped");
-        c->callOrbs(100), play(4), snap("20_called");
+        c->m_orbs->callOrbs(100), play(4), snap("20_called");
         P.toss({me.pos.x, me.pos.y, me.pos.z}, 60, 10), play(1), snap("21_tossed"), play(6), snap("22_settled");
         go({11874 + 150, 8309 - 40}, {-1, .2f}), play(3), snap("23_fancies");
 

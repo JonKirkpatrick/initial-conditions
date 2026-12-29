@@ -133,17 +133,17 @@ int main(int argc, char** argv)
         {
             int thru = 0;
             std::vector<int> ids;
-            for (int i = 0; i < (int)c->m_orbPhysics.bodies().size() && ids.size() < 6; i++)
+            for (int i = 0; i < (int)c->m_orbs->m_orbPhysics.bodies().size() && ids.size() < 6; i++)
             {
-                auto& b = c->m_orbPhysics.bodies()[i];
+                auto& b = c->m_orbs->m_orbPhysics.bodies()[i];
                 if (E.getTag(b.owner) == "orb" && b.radius < .7 && b.radius > .3) ids.push_back(i);
             }
             int k = 0;
             for (int i : ids)
             {
-                auto& b = c->m_orbPhysics.bodies()[i];
+                auto& b = c->m_orbs->m_orbPhysics.bodies()[i];
                 double z = 9708 - k++ * 4;
-                c->m_orbPhysics.pushOff(i, {0, 0, 0});
+                c->m_orbs->m_orbPhysics.pushOff(i, {0, 0, 0});
                 b.position = b.previous = {10348, c->heightAt(10348, z) + b.radius, z};
                 b.holdsAttitude = false;
                 b.velocity = {-4, 0, 0};
@@ -152,7 +152,7 @@ int main(int argc, char** argv)
             {
                 c->updateOrbPhysics(1 / 60.f);
                 for (int i : ids)
-                    if (c->m_orbPhysics.bodies()[i].position.x < 10346) thru++;
+                    if (c->m_orbs->m_orbPhysics.bodies()[i].position.x < 10346) thru++;
             }
             ck("orbs bounce off a sloping fence", ids.size() == 6 && thru == 0);
         }

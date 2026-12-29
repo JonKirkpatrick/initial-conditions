@@ -40,7 +40,7 @@ int main()
                 {
                     const glm::vec2 p = hills[k * hills.size() / PLACES];
                     const float turned = k * 2.4f, dt = k % 3 ? 1 / 60.f : 1 / 30.f;
-                    auto& body = c->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+                    auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
                     body.position = {p.x, c->heightAt(p.x, p.y) + .5, p.y};
                     body.velocity = {};
                     c->m_characterControl.reset({std::sin(turned), -std::cos(turned)});
@@ -99,7 +99,7 @@ int main()
         float tilt[2]{};
         for (int rolls = 0; rolls < 2; rolls++)
         {
-            auto& body = c->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+            auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
             body.position = {foot.x, c->heightAt(foot.x, foot.y) + .45, foot.y};
             body.velocity = body.spin = {};
             c->m_characterControl.reset({0, -1});

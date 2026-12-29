@@ -17,7 +17,7 @@ int main(int, char** arguments)
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         c->m_windSpeed = 4;
@@ -97,7 +97,7 @@ int main(int, char** arguments)
                         lowest = std::min(lowest, above), highest = std::max(highest, above), aside = std::max(aside, std::abs(at.y));
                         const auto eye = camera();
                         if (auto d = A.deckAt({eye.x, eye.z})) cameraLow = std::min(cameraLow, eye.y - d->height);
-                        jolt = std::max(jolt, std::abs(eye.y - last.y) / std::max(c->m_orbPhysics.STEP, 1 / 60.f));
+                        jolt = std::max(jolt, std::abs(eye.y - last.y) / std::max(c->m_orbs->m_orbPhysics.STEP, 1 / 60.f));
                         if (at.x > 20 && !shot_ && kind == 0) g.snap("bridge_walking"), shot_ = true;
                     }
                     last = camera();
@@ -233,7 +233,7 @@ int main(int, char** arguments)
 
                 {
                     const int body = E.getOrb(c->m_character).body;
-                    if (body >= 0) c->removeOrbBody(body);
+                    if (body >= 0) c->m_orbs->removeOrbBody(body);
                     c->m_ridden = which, c->m_riding = Riding::Seated, c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
                 }
                 if (!isUnder)

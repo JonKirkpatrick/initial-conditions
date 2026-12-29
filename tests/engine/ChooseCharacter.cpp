@@ -121,9 +121,9 @@ int main()
         ck("alone, in full sight, with the mouse to turn it",
            c->m_entityManager.getEntities("orbFancy").size() == 1 && c->m_curtain == 0 && g.isMouseCaptured());
         bool owned = true;
-        for (int i = 0; i < int(c->m_orbPhysics.bodies().size()); i++)
+        for (int i = 0; i < int(c->m_orbs->m_orbPhysics.bodies().size()); i++)
         {
-            const auto owner = c->m_orbPhysics.bodies()[i].owner;
+            const auto owner = c->m_orbs->m_orbPhysics.bodies()[i].owner;
             owned &= c->m_entityManager.hasOrb(owner) && c->m_entityManager.getOrb(owner).body == i;
         }
         ck("every orb knows its body", owned);

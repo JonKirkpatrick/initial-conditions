@@ -20,7 +20,7 @@ int main()
             g.wait(s);
         };
 
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         wait(1);
 
         wait(1);

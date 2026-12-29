@@ -24,7 +24,7 @@ int main(int, char** arguments)
         g.m_readPad = [&] { return pad; };
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         const auto tap = [&](PadButton button) { pad.set(button, true), g.run(2), pad.set(button, false), g.run(2); };
@@ -231,7 +231,7 @@ int main(int, char** arguments)
                 if (name == "Watercraft")
                 {
                     // Sits down without wading there
-                    c->removeOrbBody(E.getOrb(c->m_character).body);
+                    c->m_orbs->removeOrbBody(E.getOrb(c->m_character).body);
                     c->m_ridden = (int)c->m_vehicles.size() - 1, c->m_riding = Riding::Seated;
                     c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
                 }

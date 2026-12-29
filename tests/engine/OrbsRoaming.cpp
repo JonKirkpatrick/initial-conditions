@@ -19,7 +19,7 @@ int main()
             g.wait(s);
         };
 
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         wait(1);
 
         wait(1);
@@ -81,7 +81,7 @@ int main()
                 return std::pair(d[d.size() / 2], d[d.size() * 9 / 10]);
             };
             auto n0 = near();
-            c->callOrbs(100);
+            c->m_orbs->callOrbs(100);
             wait(4);
             g.snap("OrbsRoaming_call1");
             for (int i = 0; i < 60 * 35; i++) c->updateOrbPhysics(1 / 60.f);

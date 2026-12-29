@@ -14,7 +14,7 @@ int main()
         auto c = g.camp;
         using Riding = Scene_IC_Camp::Riding;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbPhysics;
+        auto& P = c->m_orbs->m_orbPhysics;
         auto& in = E.getInput(c->m_player);
         auto& engine = Assets::Instance().getSound("Engine");
         g.wait(1);

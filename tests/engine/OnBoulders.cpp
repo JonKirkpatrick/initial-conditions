@@ -122,7 +122,7 @@ int main(int, char** arguments)
                     const float angle = (way % 4) * 1.5708f + .4f;
                     const glm::vec2 out(std::cos(angle), std::sin(angle));
                     const float reach = wild.m_kinds[kind].model->model().radius() * rock->instance.positionAndScale.w + 1;
-                    auto& orbs = c->m_orbPhysics;
+                    auto& orbs = c->m_orbs->m_orbPhysics;
                     const int index = E.getOrb(c->m_character).body;
                     auto& body = orbs.bodies()[index];
                     glm::vec2 from = glm::vec2(at.x, at.z) + out * reach;
@@ -176,14 +176,14 @@ int main(int, char** arguments)
                 for (float x = -2; x <= 2; x += .1f) for (float z = -2; z <= 2; z += .1f)
                     if (const auto top = c->m_collision.topAt({at.x + x, at.z + z}, 1e6f); top && top->height > at.y + .5f && top->normal.y - .02f * std::hypot(x, z) > flattest)
                         flattest = top->normal.y - .02f * std::hypot(x, z), X = at.x + x, Z = at.z + z;
-                auto& body = c->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+                auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
                 const float top = c->m_collision.topAt({X, Z}, 1e6f)->height;
                 body.position = body.previous = glm::dvec3(X, top + 3, Z);
                 body.velocity = {};
                 g.wait(2);
-                const glm::dvec3 before = c->m_orbPhysics.bodies()[E.getOrb(c->m_character).body].position;
+                const glm::dvec3 before = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body].position;
                 g.wait(4);
-                const glm::dvec3 after = c->m_orbPhysics.bodies()[E.getOrb(c->m_character).body].position;
+                const glm::dvec3 after = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body].position;
                 printf("  in four seconds it moves %.4f m, %.2f m above the ground\n", glm::distance(before, after), after.y - at.y);
                 ck("it stands there without sliding", glm::distance(before, after) < .05 && after.y > at.y + .5);
                 g.snap("standing_on_boulder");
@@ -206,7 +206,7 @@ int main(int, char** arguments)
             for (int i = 0; i < COUNT; i++)
             {
                 const glm::vec4 rock = near[near.size() * (i + .5f) / COUNT];
-                auto& body = c->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+                auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
                 const glm::vec2 from(rock.x, rock.z + 9);
                 body.position = body.previous = glm::dvec3(from.x + 3, c->heightAt(from.x + 3, from.y) + 1, from.y);
                 body.velocity = {};
@@ -214,7 +214,7 @@ int main(int, char** arguments)
                 if (!c->addVehicle(part, from, {0, -1})) { printf("  no room\n"); continue; }
                 auto& vehicle = *c->m_vehicles.back().vehicle;
                 const int body2 = E.getOrb(c->m_character).body;
-                if (body2 >= 0) c->removeOrbBody(body2);
+                if (body2 >= 0) c->m_orbs->removeOrbBody(body2);
                 c->m_ridden = int(c->m_vehicles.size()) - 1;
                 c->m_riding = Scene_IC_Camp::Riding::Seated;
                 const glm::vec2 way = glm::normalize(glm::vec2(rock.x, rock.z) - glm::vec2(vehicle.position().x, vehicle.position().z));

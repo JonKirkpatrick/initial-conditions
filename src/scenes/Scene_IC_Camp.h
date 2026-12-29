@@ -254,14 +254,6 @@ protected:
     std::unique_ptr<Orbs>        m_orbs;
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
-    OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
-    OrbBehaviour           m_orbBehaviour; ///< What those orbs decide to do.
-    EyeBehaviour           m_eyeBehaviour; ///< Blinking, looking and expressions.
-    EyeReactions           m_eyeReactions; ///< What they look at, and in what mood.
-    bool                   m_orbsReact = true;        ///< Lets m_eyeReactions decide. The overlay turns it off to try things out.
-    bool                   m_orbsWatchPlayer = false; ///< Orbs near the player keep looking at them. Set in the overlay.
-    float                  m_orbPhysicsMs = 0.0f; ///< Smoothed time it takes per frame.
-    static constexpr float ORB_PHYSICS_RANGE = 1000.0f; ///< Metres from the player. Orbs further off only bob.
 
 
     // =========================================================================
@@ -393,9 +385,6 @@ protected:
     /** @brief Hands a character over to the player, with the camera behind it. */
     void playAs(SoAEntityHandle character, int kind);
 
-    /** @brief Takes a character out of the world. */
-    void removeCharacter(SoAEntityHandle character);
-
     /** @brief Whether an orb is moved by a player or by the character selection, rather than by itself. */
     bool isDirected(SoAEntityHandle e) const;
 
@@ -514,15 +503,6 @@ protected:
     /** @brief Updates movement head-bobbing animation offsets for entity. */
     void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
 
-    /** @brief Sends every orb within a distance to where the player is now. */
-    void callOrbs(float distance);
-
-    /** @brief Takes an orb out of the simulation. Another may take over its index. */
-    void removeOrbBody(int index);
-
-    /** @brief Hands an orb over to the physics, from where it is now. */
-    void startOrbPhysics(SoAEntityHandle e, bool fancy);
-
     /** @brief Runs the orb physics and moves the orbs to match. */
     void updateOrbPhysics(float dt);
 
@@ -561,15 +541,6 @@ protected:
 
     /** @brief Moves the eyes of the orbs near enough for it to show. */
     void updateOrbEyes(float dt);
-
-    /** @brief Calls something with the eyes of every orb within a distance of the player. */
-    template<typename F> void forEachEyesWithin(float distance, F&& touch);
-
-    /** @brief Adds an orb creature or orb fancy to this frame's collisions. */
-    void addOrbCollider(SoAEntityHandle e, bool fancy);
-
-    /** @brief Updates vertical bobbing oscillation for orb fauna entity. */
-    void updateOrbBobbing(SoAEntityHandle e, float dt);
 
 
     // =========================================================================
