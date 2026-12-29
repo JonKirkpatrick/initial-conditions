@@ -3,6 +3,7 @@
 
     make play NAME=views                          pictures and speed at a few places
     make play NAME=photos ARGS="01 13" SIZE=4K    staged pictures; without ARGS, all of them
+    make play NAME=same ARGS=before                 the same frames every time, for tools/compare.py
 
 They use the real level, bin/open_world.txt, and the helpers of tests/engine/Harness.h. Pictures go
 to build/tests/tools/pictures. The folder is inside build/tests because the tests link every object
@@ -11,6 +12,7 @@ file they find in build, except those in there.
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -44,13 +46,33 @@ def photo_scene():
     return path
 
 
+def same_scene():
+    """The camp scene, where every frame takes as long and nothing depends on the clock, the mouse or other threads."""
+    source = (ROOT / f"src/scenes/{SCENE}.cpp").read_text()
+    source = replace(source, "    float currentTime = m_game.getElapsedClock().getElapsedTime().asSeconds();\n",
+                     "    float currentTime = m_lastFrameTime + 1.0f / 60.0f;\n")
+    source = replace(source, "sf::Mouse::getPosition(m_game.window())", "sameMouse")
+    source = replace(source, "sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)", "false")
+    source = replace(source, "    m_entityManager.update();\n}\n\nstd::string_view",
+                     "    m_entityManager.update();\n    sameSettle(*this);\n}\n\nstd::string_view")
+    source = replace(source, "\n    drawFpsCounter();\n", "\n")
+    path = OUT / f"{SCENE}.cpp"
+    path.write_text("#include <SFML/System/Vector2.hpp>\nclass Scene_IC_Camp;\nextern sf::Vector2i sameMouse;\n"
+                    "void sameSettle(Scene_IC_Camp&);\n" + source)
+    return path
+
+
+SCENES = {"photos": photo_scene, "same": same_scene}
+
+
 def level(name):
     """The real level without the choice of a character, at a time with good light."""
     text = (ROOT / "bin" / "open_world.txt").read_text()
     leave_out = "Character|Walker|Buggy|Watercraft|Biplane" if name == "photos" else "Character"
     text = re.sub(rf"^(?:{leave_out}) .*\n?", "", text, flags=re.M)
     text = re.sub(r"^DateTimePlace .*", "DateTimePlace 2026 8 4 15", text, flags=re.M)
-    return text.rstrip("\n") + "\nWeather fixed\n"
+    more = "Fancies 1000\n" if name == "same" else ""
+    return text.rstrip("\n") + "\nWeather fixed\n" + more
 
 
 def main():
@@ -67,9 +89,9 @@ def main():
              *tests.INCLUDES, "-Isrc/scenes", "-Itests/engine"]
     own = {"main.o", "GameEngine.o"}
     sources = [tests.hidden_engine(), ROOT / f"tools/play/{name}.cpp"]
-    if name == "photos":
+    if name in SCENES:
         own.add(f"{SCENE}.o")
-        sources.append(photo_scene())
+        sources.append(SCENES[name]())
     objects = [str(p) for p in (ROOT / "build").rglob("*.o")
                if ROOT / "build/tests" not in p.parents and p.name not in own]
 
@@ -80,10 +102,23 @@ def main():
             sys.exit("It did not build")
     if not tests.build([*tests.CXX, *made, *objects, *tests.LDFLAGS, "-o", OUT / name]):
         sys.exit("It did not link")
-    try:
-        code = subprocess.run([OUT / name, *arguments], cwd=RUN, timeout=TIMEOUT).returncode
-    except subprocess.TimeoutExpired:
-        sys.exit(f"Stopped after {TIMEOUT} seconds")
+    if name == "same":  # Every folder it is given is another run
+        folders, parts = arguments or ["same"], ["foot", "orbs", "land", "sea", "sky"]
+        for folder in folders:
+            shutil.rmtree(OUT / "pictures" / folder, ignore_errors=True)
+            (OUT / "pictures" / folder).mkdir(parents=True)
+        env = dict(os.environ, OMP_NUM_THREADS="4", OMP_WAIT_POLICY="passive")
+        def play(run):
+            with open(OUT / f"same_{'_'.join(run)}.log", "w") as log:
+                return subprocess.run([OUT / name, *run], cwd=RUN, env=env, stdout=log, stderr=log, timeout=TIMEOUT).returncode
+        with tests.ThreadPoolExecutor(4) as pool:
+            code = max(map(abs, pool.map(play, [(folder, part) for part in parts for folder in folders])))
+        print("It failed, see build/tests/tools/same_*.log" if code else "It ran to the end")
+    else:
+        try:
+            code = subprocess.run([OUT / name, *arguments], cwd=RUN, timeout=TIMEOUT).returncode
+        except subprocess.TimeoutExpired:
+            sys.exit(f"Stopped after {TIMEOUT} seconds")
     print(f"Pictures are in {(OUT / 'pictures').relative_to(ROOT)}")
     sys.exit(code)
 

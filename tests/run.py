@@ -76,6 +76,8 @@ ENGINE = {
     "BiplaneRide": [[]],
     "Controller": [["menus"], ["moving"], ["driving"], ["flying"]],
     "Options": [["rules"], ["menu"], ["feel"]],
+    "Overlay": [[]],
+    "NewGame": [[]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use

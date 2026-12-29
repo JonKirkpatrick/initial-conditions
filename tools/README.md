@@ -30,9 +30,19 @@ These programs play the real game in a hidden window, like the engine tests.
 ```sh
 make play NAME=views                          # pictures at a few places, and how long a frame takes there
 make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
+make play NAME=same ARGS=before               # the same frames every time, in a folder called before
 ```
 
 `photos` takes the scenes in `play/shots.inc` whose names start with one of the `ARGS`, or all of them. `SIZE` is `4K` or `QHD`, or 1280×720 if left out. Vehicles stay where an earlier scene left them, so take scenes with vehicles one at a time.
+
+`same` shows whether moving code around changed the game. It walks, swims, rides and flies through a script in which every frame takes 1/60 s, and writes down where everything is. Run it before and after, and compare. Not a pixel or digit may differ:
+
+```sh
+make play NAME=same ARGS=after
+python3 tools/compare.py build/tests/tools/pictures/before build/tests/tools/pictures/after
+```
+
+It turns off multisampling, with which the graphics card draws even the same frame a little differently each time. Compare only runs from the same computer.
 
 The pictures go to `build/tests/tools/pictures`. `contact_sheet.py` puts a folder of them on one sheet.
 
