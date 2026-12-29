@@ -125,10 +125,10 @@ int main(int, char** arguments)
             g.run(1);
             ck("P pauses the game", o.isOpen() && !g.isMouseCaptured());
             ck("and lets go of the keys", !in.forward);
-            const auto still = E.getTransform(c->m_character).pos;
+            const auto still = E.getTransform(c->m_played->m_character).pos;
             const double hour = c->m_gameTimeOfDay;
             pad.left = {0, -1}, g.wait(.4f), pad = {};
-            ck("nothing moves meanwhile", E.getTransform(c->m_character).pos == still && c->m_gameTimeOfDay == hour);
+            ck("nothing moves meanwhile", E.getTransform(c->m_played->m_character).pos == still && c->m_gameTimeOfDay == hour);
             g.run(2);
             g.snap("options_game");
 

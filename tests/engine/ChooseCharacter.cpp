@@ -35,7 +35,7 @@ int main()
         };
         newGame(7.25f);
         auto c = g.camp.get();
-        ck("starts in the dark, choosing", c->m_select && c->m_curtain == 1 && !c->m_playsCharacter);
+        ck("starts in the dark, choosing", c->m_select && c->m_curtain == 1 && !c->m_played->m_playsCharacter);
         ck("with the mouse free to point", !g.isMouseCaptured());
         g.wait(3);
         ck("the curtain opens", c->m_select->hasBegun() && c->m_curtain == 0);
@@ -114,8 +114,8 @@ int main()
         const auto picked = all[2].entity;
         const auto place = pos(2);
         g.wait(3);
-        ck("the game starts as that one", !c->m_select && c->m_playsCharacter && c->m_character == picked &&
-                                              Assets::Instance().getOrbFancyName(c->m_characterKind) == "Ojo");
+        ck("the game starts as that one", !c->m_select && c->m_played->m_playsCharacter && c->m_played->m_character == picked &&
+                                              Assets::Instance().getOrbFancyName(c->m_played->m_characterKind) == "Ojo");
         const auto now = c->m_entityManager.getTransform(c->m_player).pos;
         ck("from where it stood", std::hypot(now.x - place.x, now.z - place.z) < 1);
         ck("alone, in full sight, with the mouse to turn it",
@@ -135,7 +135,7 @@ int main()
         c->m_entityManager.getInput(c->m_player).forward = false;
         pressed(InputAction::SwitchView);
         g.wait(.5f);
-        ck("V still switches to walking", !c->m_playsCharacter && c->m_entityManager.getEntities("orbFancy").empty());
+        ck("V still switches to walking", !c->m_played->m_playsCharacter && c->m_entityManager.getEntities("orbFancy").empty());
 
         // At night, and with Enter
         newGame(23.5f);
@@ -145,7 +145,7 @@ int main()
         pressed(InputAction::Play);
         g.wait(2);
         ck("Enter starts with Yaro",
-           c->m_playsCharacter && Assets::Instance().getOrbFancyName(c->m_characterKind) == "Yaro");
+           c->m_played->m_playsCharacter && Assets::Instance().getOrbFancyName(c->m_played->m_characterKind) == "Yaro");
         ck("no OpenGL errors", glErrs == 0);
     }
     return failures ? 1 : 0;

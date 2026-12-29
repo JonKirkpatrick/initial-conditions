@@ -61,7 +61,7 @@ int main()
             for (auto& o : P.bodies())
                 if (std::hypot(o.position.x - X, o.position.z - Z) < 70) o.position.y = c->heightAt(o.position.x += 170, o.position.z) + o.radius + 1;
         };
-        const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_character).pos; };
+        const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_played->m_character).pos; };
 
         for (int kind = 0; kind < 3; kind++)
         {
@@ -72,11 +72,11 @@ int main()
             g.wait(.6f);
             const auto place = [&](glm::vec2 way, float away) // Next to it, looking at it
             {
-                auto& o = P.bodies()[E.getOrb(c->m_character).body];
+                auto& o = P.bodies()[E.getOrb(c->m_played->m_character).body];
                 const glm::vec2 at = glm::vec2(b.position().x, b.position().z) - way * away;
                 o.position = {at.x, c->heightAt(at.x, at.y) + o.radius + .05, at.y};
                 o.velocity = {0, 0, 0};
-                c->m_characterControl.reset(way);
+                c->m_played->m_characterControl.reset(way);
             };
             place({1, 0}, 5);
             g.run(3);
@@ -84,13 +84,13 @@ int main()
             ck("too far away to get in", c->m_riding == Scene_IC_Camp::Riding::No);
             place({1, 0}, 2);
             g.wait(.4f);
-            if (kind == 0) c->m_followCamera.style = 1, g.wait(1.2f), g.snap("buggy_beside"), c->m_followCamera.style = 0;
+            if (kind == 0) c->m_played->m_followCamera.style = 1, g.wait(1.2f), g.snap("buggy_beside"), c->m_played->m_followCamera.style = 0;
             g.act(InputAction::Interact), in.interact = false;
             ck("gets in when it is close", c->m_riding == Scene_IC_Camp::Riding::Entering);
             g.wait(1.8f);
             const auto seat = b.onBody(b.build().seat);
-            const float radius = E.getOrb(c->m_character).radius;
-            ck("sits in the seat", c->m_riding == Scene_IC_Camp::Riding::Seated && E.getOrb(c->m_character).body < 0 &&
+            const float radius = E.getOrb(c->m_played->m_character).radius;
+            ck("sits in the seat", c->m_riding == Scene_IC_Camp::Riding::Seated && E.getOrb(c->m_played->m_character).body < 0 &&
                                        std::abs(rider().y - seat.y - radius) < .06f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .12f);
             ck("the camera is in the cockpit", c->m_inCockpit == 1 && glm::distance(c->m_cockpitEye, b.onBody(b.build().eyes)) < .1f);
             ck("the buggy has not turned to the driver, but the view to the buggy", glm::dot(b.heading(), {0, 1}) > .98f && glm::dot(c->m_lookingTo, b.heading()) > .97f);
@@ -130,12 +130,12 @@ int main()
                 g.snap("buggy_driving");
                 in.right = false;
                 g.act(InputAction::SwitchView);
-                c->m_followCamera.style = 1;
+                c->m_played->m_followCamera.style = 1;
                 in.forward = false;
                 g.wait(1.3f);
                 ck("V looks at it from behind", c->m_inCockpit == 0 && (E.getTransform(c->m_camera).pos - rider()).length() > 2);
                 g.snap("buggy_behind");
-                c->m_followCamera.style = 0;
+                c->m_played->m_followCamera.style = 0;
                 g.act(InputAction::SwitchView);
                 g.wait(1);
                 ck("and V goes back in", c->m_inCockpit == 1);
@@ -149,7 +149,7 @@ int main()
             printf("  got out %.2f m from it\n", away);
             ck("stops and gets out beside it", c->m_riding == Scene_IC_Camp::Riding::No && away > 1.1f && away < 3.2f &&
                                                    std::abs(out.y - c->heightAt(out.x, out.z) - radius) < .25f);
-            ck("is an orb again", E.getOrb(c->m_character).body >= 0);
+            ck("is an orb again", E.getOrb(c->m_played->m_character).body >= 0);
             ck("the buggy stays, and is solid again", b.isResting() && parked.isSolid && solid(b.position() + glm::vec3(0, .6f, 0)));
             ck("its engine stops", engine.getStatus() != sf::Sound::Status::Playing);
         }
@@ -157,7 +157,7 @@ int main()
         // Back in, and into some orbs
         const auto sitDown = [&]
         {
-            const int body = E.getOrb(c->m_character).body;
+            const int body = E.getOrb(c->m_played->m_character).body;
             if (body >= 0) c->m_orbs->removeOrbBody(body);
             c->m_ridden = 0, c->m_riding = Scene_IC_Camp::Riding::Seated;
         };

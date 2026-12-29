@@ -78,7 +78,7 @@ int main(int count, char** arguments)
         write("player", me.pos, me.velocity, me.orientation());
         const auto& camera = E.getTransform(c->m_camera);
         write("camera", camera.pos, camera.velocity, camera.orientation());
-        if (c->m_playsCharacter) write("character", E.getTransform(c->m_character).pos, E.getTransform(c->m_character).velocity, E.getTransform(c->m_character).orientation());
+        if (c->m_played->m_playsCharacter) write("character", E.getTransform(c->m_played->m_character).pos, E.getTransform(c->m_played->m_character).velocity, E.getTransform(c->m_played->m_character).orientation());
         for (auto& v : c->m_vehicles->m_vehicles)
         {
             const vec3 p = v.vehicle->position(), s = v.vehicle->velocity();
@@ -135,7 +135,7 @@ int main(int count, char** arguments)
     const auto go = [&](vec2 place, vec2 way, float up = 0)
     {
         in = CInput();
-        if (c->m_playsCharacter) c->leaveCharacter();
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
         c->m_riding = Riding::No;
         me.velocity = {};
         me.pos = {place.x, std::max(c->heightAt(place.x, place.y), sea) + 2, place.y};
@@ -250,7 +250,7 @@ int main(int count, char** arguments)
             in.forward = true, play(2), mouse(8, 0, 1), snap(name + "_hopping");
             in.sprint = true, play(3), snap(name + "_rolling");
             in.jump = true, play(.3f), in.jump = false, snap(name + "_jumping"), play(1);
-            press(InputAction::CameraFurther), c->m_followCamera.style = 1, play(1), snap(name + "_camera"), c->m_followCamera.style = 0;
+            press(InputAction::CameraFurther), c->m_played->m_followCamera.style = 1, play(1), snap(name + "_camera"), c->m_played->m_followCamera.style = 0;
     }
     go(shore, out), c->becomeCharacter(0), play(.5f), in.forward = true, play(8), snap("27_character_swimming");
 
@@ -275,10 +275,10 @@ int main(int count, char** arguments)
         {
             if (c->m_riding != Riding::No) break;
             const vec2 ahead = vehicle().heading(), beside = at() + vec2(-ahead.y, ahead.x) * side * (vehicle().build().reach.x + .7f);
-            auto& body = P.bodies()[E.getOrb(c->m_character).body];
+            auto& body = P.bodies()[E.getOrb(c->m_played->m_character).body];
             body.position = body.previous = {beside.x, std::max(c->heightAt(beside.x, beside.y), sea - .4f) + body.groundRadius + .02, beside.y};
             body.velocity = {};
-            c->m_characterControl.reset(glm::normalize(at() - beside));
+            c->m_played->m_characterControl.reset(glm::normalize(at() - beside));
             play(.3f), press(InputAction::Interact);
         }
         if (c->m_riding != Riding::Entering)

@@ -15,7 +15,7 @@ int main(int, char** arguments)
         auto  c  = g.camp;
         auto& E  = c->m_entityManager;
         auto& in = E.getInput(c->m_player);
-        if (c->m_playsCharacter) c->leaveCharacter();
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
         c->m_plantSeed = 1497;
         g.run(3);
         ck("the land has boulders", c->m_wildPlants && !c->m_wildPlants->m_rocks.empty());
@@ -123,7 +123,7 @@ int main(int, char** arguments)
                     const glm::vec2 out(std::cos(angle), std::sin(angle));
                     const float reach = wild.m_kinds[kind].model->model().radius() * rock->instance.positionAndScale.w + 1;
                     auto& orbs = c->m_orbs->m_orbPhysics;
-                    const int index = E.getOrb(c->m_character).body;
+                    const int index = E.getOrb(c->m_played->m_character).body;
                     auto& body = orbs.bodies()[index];
                     glm::vec2 from = glm::vec2(at.x, at.z) + out * reach;
                     const auto touches = [&](glm::vec2 spot)
@@ -136,7 +136,7 @@ int main(int, char** arguments)
                     if (way >= 4) from += out * .05f;
                     body.position = body.previous = glm::dvec3(from.x, c->heightAt(from.x, from.y) + body.groundRadius + .02, from.y);
                     body.velocity = {};
-                    c->m_characterControl.reset(-out);
+                    c->m_played->m_characterControl.reset(-out);
                     in = CInput();
                     g.wait(.4f);
                     in.forward = in.jump = true;
@@ -144,12 +144,12 @@ int main(int, char** arguments)
                     for (sf::Clock clock; clock.getElapsedTime().asSeconds() < 1.6f && !up;)
                     {
                         g.run(1);
-                        const auto& b = orbs.bodies()[E.getOrb(c->m_character).body];
+                        const auto& b = orbs.bodies()[E.getOrb(c->m_played->m_character).body];
                         const auto  top = c->m_collision.topAt({float(b.position.x), float(b.position.z)}, float(b.position.y));
                         // Slows down in time to come down on its middle, as anyone would
                         const glm::vec2 left(at.x - b.position.x, at.z - b.position.z);
                         const float     pace = -glm::dot(glm::vec2(b.velocity.x, b.velocity.z), out), ahead = -glm::dot(left, out);
-                        in.forward  = ahead > pace * pace / (2 * c->m_characterControl.settings.airGrip);
+                        in.forward  = ahead > pace * pace / (2 * c->m_played->m_characterControl.settings.airGrip);
                         in.backward = !in.forward && pace > .5f;
                         up = b.supported && top && top->height > c->heightAt(float(b.position.x), float(b.position.z)) + .3f;
                     }
@@ -157,7 +157,7 @@ int main(int, char** arguments)
                     if (up)
                     {
                         g.wait(1);
-                        const auto& b = orbs.bodies()[E.getOrb(c->m_character).body];
+                        const auto& b = orbs.bodies()[E.getOrb(c->m_played->m_character).body];
                         const float gap = float(b.position.y) - b.groundRadius - c->floorAt(float(b.position.x), float(b.position.y), float(b.position.z));
                         printf("  kind %u way %d: %.2f m up after a second, %.3f m above what is below it\n", kind, way, float(b.position.y) - b.groundRadius - at.y, gap);
                         if (landed == 0) g.snap("on_boulder");
@@ -176,14 +176,14 @@ int main(int, char** arguments)
                 for (float x = -2; x <= 2; x += .1f) for (float z = -2; z <= 2; z += .1f)
                     if (const auto top = c->m_collision.topAt({at.x + x, at.z + z}, 1e6f); top && top->height > at.y + .5f && top->normal.y - .02f * std::hypot(x, z) > flattest)
                         flattest = top->normal.y - .02f * std::hypot(x, z), X = at.x + x, Z = at.z + z;
-                auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+                auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_played->m_character).body];
                 const float top = c->m_collision.topAt({X, Z}, 1e6f)->height;
                 body.position = body.previous = glm::dvec3(X, top + 3, Z);
                 body.velocity = {};
                 g.wait(2);
-                const glm::dvec3 before = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body].position;
+                const glm::dvec3 before = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_played->m_character).body].position;
                 g.wait(4);
-                const glm::dvec3 after = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body].position;
+                const glm::dvec3 after = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_played->m_character).body].position;
                 printf("  in four seconds it moves %.4f m, %.2f m above the ground\n", glm::distance(before, after), after.y - at.y);
                 ck("it stands there without sliding", glm::distance(before, after) < .05 && after.y > at.y + .5);
                 g.snap("standing_on_boulder");
@@ -206,14 +206,14 @@ int main(int, char** arguments)
             for (int i = 0; i < COUNT; i++)
             {
                 const glm::vec4 rock = near[near.size() * (i + .5f) / COUNT];
-                auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+                auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_played->m_character).body];
                 const glm::vec2 from(rock.x, rock.z + 9);
                 body.position = body.previous = glm::dvec3(from.x + 3, c->heightAt(from.x + 3, from.y) + 1, from.y);
                 body.velocity = {};
                 g.run(3);
                 if (!c->m_vehicles->addVehicle(part, from, {0, -1})) { printf("  no room\n"); continue; }
                 auto& vehicle = *c->m_vehicles->m_vehicles.back().vehicle;
-                const int body2 = E.getOrb(c->m_character).body;
+                const int body2 = E.getOrb(c->m_played->m_character).body;
                 if (body2 >= 0) c->m_orbs->removeOrbBody(body2);
                 c->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
                 c->m_riding = Scene_IC_Camp::Riding::Seated;

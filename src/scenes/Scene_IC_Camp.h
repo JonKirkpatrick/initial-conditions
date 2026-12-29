@@ -21,6 +21,7 @@
 #include "scenes/Gates.h"
 #include "scenes/Orbs.h"
 #include "scenes/PlacedProps.h"
+#include "scenes/PlayedCharacter.h"
 #include "scenes/Vehicles.h"
 #include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
@@ -267,18 +268,10 @@ protected:
     int              m_wanderingFancies = 0;     ///< Number of orb fancies that roam the land, from the level.
 
 
-    // While they play as a character, the player entity goes wherever the character does
-    bool             m_playsCharacter = false; ///< Third person, as one of the orb fancies. Otherwise first person, on foot.
-    int              m_characterKind  = 0;     ///< Which one, as its index in orb_fancy.json.
-    SoAEntityHandle  m_character;              ///< Only while m_playsCharacter.
-    CharacterControl m_characterControl;
+    std::unique_ptr<PlayedCharacter> m_played;
     bool             m_startsAsCharacter = false; ///< Named by the level.
     std::unique_ptr<CharacterSelect> m_select;    ///< Only while the player picks a character.
     float            m_curtain = 0.0f;            ///< 1 = the picture is black, 0 = in full sight.
-    bool             m_hopsLeft = false;          ///< Which of the two footstep sounds the last hop made.
-    FollowCamera     m_followCamera;
-    float            m_lampYaw   = 0.0f;          ///< Radians, counter-clockwise from north. Where the headlamp of the character points.
-    float            m_lampSlope = 0.0f;          ///< Metres it rises per metre, to follow the ground.
 
     // =========================================================================
     // Vehicles
@@ -412,7 +405,7 @@ protected:
     void updateCockpitCamera(float dt);
 
     /// Whether an orb sits in a vehicle, or is on its way in or out.
-    bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_character; }
+    bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_played->character(); }
 
     /// Draws the glass of the vehicles over the finished picture and its depth.
     void renderGlass();

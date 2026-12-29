@@ -52,7 +52,7 @@ int main()
         ck("one can walk under its top wing, but not through the lower one",
            !solid(b.position() + glm::vec3(1.2f, 1.5f, .9f)) && solid(b.position() + glm::vec3(2, .7f, .4f)));
 
-        const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_character).pos; };
+        const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_played->m_character).pos; };
         const auto above = [&] { return b.position().y - c->heightAt(b.position().x, b.position().z); };
         const auto clearOrbs = [&]
         {
@@ -68,18 +68,18 @@ int main()
             clearOrbs();
             c->becomeCharacter(kind);
             g.wait(.5f);
-            auto& o = P.bodies()[E.getOrb(c->m_character).body];
+            auto& o = P.bodies()[E.getOrb(c->m_played->m_character).body];
             const glm::vec2 beside(b.position().x + 1.9f, b.position().z - 1.2f);
             o.position = {beside.x, c->heightAt(beside.x, beside.y) + o.radius + .05, beside.y};
             o.velocity = {0, 0, 0};
-            c->m_characterControl.reset(glm::normalize(glm::vec2(b.position().x, b.position().z) - beside));
+            c->m_played->m_characterControl.reset(glm::normalize(glm::vec2(b.position().x, b.position().z) - beside));
             g.wait(.4f);
-            if (kind == 0) c->m_followCamera.style = 1, g.wait(1.2f), g.snap("biplane_beside"), c->m_followCamera.style = 0;
+            if (kind == 0) c->m_played->m_followCamera.style = 1, g.wait(1.2f), g.snap("biplane_beside"), c->m_played->m_followCamera.style = 0;
             g.act(InputAction::Interact), in.interact = false;
             ck("gets in when it is close", c->m_riding == Riding::Entering);
             g.wait(1.6f);
             const auto seat = b.onBody(b.build().seat);
-            const float radius = E.getOrb(c->m_character).radius;
+            const float radius = E.getOrb(c->m_played->m_character).radius;
             ck("sits in the seat", c->m_riding == Riding::Seated && glm::distance(glm::vec3(rider().x, rider().y, rider().z), seat + b.body().rotation * glm::vec3(0, radius, 0)) < .1f);
             ck("the view has turned to its nose", c->m_inCockpit == 1 && glm::dot(c->m_lookingTo, b.heading()) > .95f);
             ck("its engine runs", engine.getStatus() == sf::Sound::Status::Playing);
@@ -167,7 +167,7 @@ int main()
             g.wait(.7f);
             const float away = std::hypot(rider().x - b.position().x, rider().z - b.position().z);
             printf("  got out %.2f m from it, %.2f m above the ground\n", away, rider().y - c->heightAt(rider().x, rider().z));
-            ck("gets out beside it", c->m_riding == Riding::No && E.getOrb(c->m_character).body >= 0 && away > 1 && away < 4.5f &&
+            ck("gets out beside it", c->m_riding == Riding::No && E.getOrb(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
                                          std::abs(rider().y - c->heightAt(rider().x, rider().z) - radius) < .5f);
             ck("its engine stops, and it is solid again", engine.getStatus() != sf::Sound::Status::Playing && parked.isSolid && b.isResting());
         }

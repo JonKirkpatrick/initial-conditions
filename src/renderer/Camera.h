@@ -21,6 +21,15 @@ struct CCamera;
 namespace Camera
 {
     /**
+     * @brief How a camera sees while nothing special happens.
+     */
+    struct Lens
+    {
+        float nearPlane; ///< Metres.
+        float fovY;      ///< Radians.
+    };
+
+    /**
      * @brief Transforms a point from 3D world space into camera local space.
      * @param world 3D world space position.
      * @param transform 3D transform of the camera entity.

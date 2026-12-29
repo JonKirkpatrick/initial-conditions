@@ -57,7 +57,7 @@ int main()
             if (depth > deepest) deepest = depth, out = way;
         }
         ck("there is open sea ahead", deepest > 40);
-        const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_character).pos; };
+        const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_played->m_character).pos; };
         const auto isUnder = [&] { return c->isCameraUnderwater(); };
 
         const auto clearOrbs = [&]
@@ -71,19 +71,19 @@ int main()
             c->becomeCharacter(kind);
             g.wait(.5f);
             const glm::vec2 beside = at() + Heading::rotated(b.heading(), -1.5708f) * 1.9f;
-            auto& o = P.bodies()[E.getOrb(c->m_character).body];
+            auto& o = P.bodies()[E.getOrb(c->m_played->m_character).body];
             o.position = {beside.x, std::max(c->heightAt(beside.x, beside.y), c->m_seaLevel - .4f) + o.radius, beside.y};
             o.velocity = {0, 0, 0};
-            c->m_characterControl.reset(glm::normalize(at() - beside));
+            c->m_played->m_characterControl.reset(glm::normalize(at() - beside));
             g.wait(.4f);
-            if (kind == 0) c->m_followCamera.style = 1, g.wait(1.2f), g.snap("watercraft_beside"), c->m_followCamera.style = 0;
+            if (kind == 0) c->m_played->m_followCamera.style = 1, g.wait(1.2f), g.snap("watercraft_beside"), c->m_played->m_followCamera.style = 0;
             g.act(InputAction::Interact), in.interact = false;
             ck("gets in when it is close", c->m_riding == Scene_IC_Camp::Riding::Entering);
             g.wait(.35f);
             ck("the canopy opens first", b.opening() > .5f);
             g.wait(2);
             const auto seat = b.onBody(b.build().seat);
-            const float radius = E.getOrb(c->m_character).radius;
+            const float radius = E.getOrb(c->m_played->m_character).radius;
             ck("sits in the seat with the canopy closed", c->m_riding == Scene_IC_Camp::Riding::Seated && b.opening() == 0 &&
                                                               std::abs(rider().y - seat.y - radius) < .1f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .2f);
             ck("its engine runs", engine.getStatus() == sf::Sound::Status::Playing);
@@ -106,7 +106,7 @@ int main()
             {
                 g.snap("watercraft_sea");
                 g.act(InputAction::SwitchView);
-                c->m_followCamera.style = 1;
+                c->m_played->m_followCamera.style = 1;
                 in.right = true;
                 g.wait(1.6f);
                 g.snap("watercraft_behind");
@@ -123,7 +123,7 @@ int main()
             {
                 g.snap("watercraft_diving");
                 g.act(InputAction::SwitchView);
-                c->m_followCamera.style = 0;
+                c->m_played->m_followCamera.style = 0;
                 g.wait(1.6f);
                 const auto eye = E.getTransform(c->m_camera).pos;
                 printf("  camera %.1f m from the boat, %.1f m below the sea\n", glm::distance(glm::vec3(eye.x, eye.y, eye.z), b.position()), c->m_seaLevel - eye.y);
@@ -142,13 +142,13 @@ int main()
                 g.run(1);
                 highest = std::max(highest, b.position().y - c->m_seaLevel);
                 if (highest > 1 && k.getElapsedTime().asSeconds() > 1.3f) stays &= c->m_cameraUnder == 0;
-                if (!shown && b.position().y - c->m_seaLevel > 1) g.act(InputAction::SwitchView), c->m_inCockpit = 0, c->m_followCamera.style = 1, g.run(3), g.snap("watercraft_leap"), g.act(InputAction::SwitchView), shown = true;
+                if (!shown && b.position().y - c->m_seaLevel > 1) g.act(InputAction::SwitchView), c->m_inCockpit = 0, c->m_played->m_followCamera.style = 1, g.run(3), g.snap("watercraft_leap"), g.act(InputAction::SwitchView), shown = true;
             }
             in.jump = in.forward = false;
             printf("  leapt %.2f m\n", highest);
             ck("Space leaps out of the water", highest > .7f && highest < 5);
             ck("the camera behind stays up when it plunges back in", stays);
-            c->m_followCamera.style = 0;
+            c->m_played->m_followCamera.style = 0;
             g.wait(1.5f); // Until it floats again
             ck("the camera comes up with it", !isUnder() && c->m_cameraUnder == 0);
 
@@ -158,7 +158,7 @@ int main()
             const auto place = rider();
             const float away = std::hypot(place.x - at().x, place.z - at().y);
             printf("  got out %.2f m from it, %.2f m above the sea\n", away, place.y - c->m_seaLevel);
-            ck("gets out into the water beside it", c->m_riding == Scene_IC_Camp::Riding::No && E.getOrb(c->m_character).body >= 0 && away > 1 && away < 4.5f &&
+            ck("gets out into the water beside it", c->m_riding == Scene_IC_Camp::Riding::No && E.getOrb(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
                                                         std::abs(place.y - c->m_seaLevel) < 1.6f);
             ck("its engine stops", engine.getStatus() != sf::Sound::Status::Playing);
             ck("the boat floats on, and is solid again", parked.isSolid && std::abs(b.depth()) < .4f);

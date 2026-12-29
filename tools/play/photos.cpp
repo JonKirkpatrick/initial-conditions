@@ -30,7 +30,7 @@ int main(int n, char** a)
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
     c->m_weather.changesByItself = false;
-    if (c->m_playsCharacter) c->leaveCharacter();
+    if (c->m_played->m_playsCharacter) c->leaveCharacter();
     const float sea = c->m_seaLevel;
     const float DAYLAT = c->m_latitude, DAYLON = c->m_longitude;
     auto H = [&](float x, float z) {
@@ -80,7 +80,7 @@ int main(int n, char** a)
         return vec3(p.x, std::max(H(p.x, p.y), sea) + up, p.y);
     };
     auto go = [&](float x, float z) {
-        if (c->m_playsCharacter) c->leaveCharacter();
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
         c->m_riding = Scene_IC_Camp::Riding::No;
         photoCamera = nullptr;
         in = CInput();
@@ -92,7 +92,7 @@ int main(int n, char** a)
         g.wait(getenv("SIZE") ? 1.6f : .8f);
     };
     auto self = [&]() -> OrbBody& {
-        return P.bodies()[E.getOrb(c->m_character).body];
+        return P.bodies()[E.getOrb(c->m_played->m_character).body];
     };
     auto become = [&](int kind, vec2 p, vec2 facing, float up = 0) {
         c->becomeCharacter(kind);
@@ -101,11 +101,11 @@ int main(int n, char** a)
         float y = std::max(c->floorAt(p.x, 1e4f, p.y), sea - .3f);
         b.position = b.previous = glm::dvec3(p.x, y + b.groundRadius + .02 + up, p.y);
         b.velocity = {};
-        c->m_characterControl.reset(glm::normalize(facing));
+        c->m_played->m_characterControl.reset(glm::normalize(facing));
         g.wait(.7f);
     };
     auto here = [&] {
-        auto p = E.getTransform(c->m_character).pos;
+        auto p = E.getTransform(c->m_played->m_character).pos;
         return vec3(p.x, p.y, p.z);
     };
     auto fancy = [&](int kind, vec2 p, float r, vec2 facing, EyeMood mood = EyeMood::Happy) {
@@ -148,7 +148,7 @@ int main(int n, char** a)
     auto clearOrbs = [&](vec2 at, float r) {
         for (const char* tag : {"orb", "orbFancy"}) for (auto e : E.getEntities(tag)) {
             auto p = E.getTransform(e).pos;
-            if (glm::distance(vec2(p.x, p.z), at) < r && !(c->m_playsCharacter && e == c->m_character)) c->m_entityManager.destroyEntity(e);
+            if (glm::distance(vec2(p.x, p.z), at) < r && !(c->m_played->m_playsCharacter && e == c->m_played->m_character)) c->m_entityManager.destroyEntity(e);
         }
         g.run(3);
     };
@@ -158,7 +158,7 @@ int main(int n, char** a)
             printf("no room for %s, elsewhere %d\n", kind, ok);
         }
         c->becomeCharacter(who);
-        int b = E.getOrb(c->m_character).body;
+        int b = E.getOrb(c->m_played->m_character).body;
         if (b >= 0) c->m_orbs->removeOrbBody(b);
         c->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
         c->m_riding = Scene_IC_Camp::Riding::Seated;

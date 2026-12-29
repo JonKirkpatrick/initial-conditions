@@ -78,7 +78,7 @@ int main()
         open("Character");
         click("Ojo");
         g.wait(.5f);
-        ck("becomes a character", c->m_playsCharacter && Assets::Instance().getOrbFancyName(c->m_characterKind) == "Ojo");
+        ck("becomes a character", c->m_played->m_playsCharacter && Assets::Instance().getOrbFancyName(c->m_played->m_characterKind) == "Ojo");
         g.act(InputAction::SwitchView);
         g.act(InputAction::ShowGui);
         g.run(3);

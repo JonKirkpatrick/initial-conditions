@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& camera = c->m_followCamera;
+        auto& camera = c->m_played->m_followCamera;
         g.wait(1);
         c->becomeCharacter(0);
         g.wait(1);
@@ -40,10 +40,10 @@ int main()
                 {
                     const glm::vec2 p = hills[k * hills.size() / PLACES];
                     const float turned = k * 2.4f, dt = k % 3 ? 1 / 60.f : 1 / 30.f;
-                    auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+                    auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_played->m_character).body];
                     body.position = {p.x, c->heightAt(p.x, p.y) + .5, p.y};
                     body.velocity = {};
-                    c->m_characterControl.reset({std::sin(turned), -std::cos(turned)});
+                    c->m_played->m_characterControl.reset({std::sin(turned), -std::cos(turned)});
                     c->sMovement(dt);
                     camera.m_tiltGoal = 0;
                     if (k % 2) camera.tilt(5); // Sunk as low as it will go
@@ -99,10 +99,10 @@ int main()
         float tilt[2]{};
         for (int rolls = 0; rolls < 2; rolls++)
         {
-            auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_character).body];
+            auto& body = c->m_orbs->m_orbPhysics.bodies()[E.getOrb(c->m_played->m_character).body];
             body.position = {foot.x, c->heightAt(foot.x, foot.y) + .45, foot.y};
             body.velocity = body.spin = {};
-            c->m_characterControl.reset({0, -1});
+            c->m_played->m_characterControl.reset({0, -1});
             c->sMovement(1 / 60.f);
             camera.place(c->characterSubject(), glm::quat(1, 0, 0, 0));
             auto& in = E.getInput(c->m_player);

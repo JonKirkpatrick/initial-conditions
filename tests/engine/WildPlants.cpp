@@ -14,7 +14,7 @@ int main(int, char** arguments)
         TestGame g;
         auto     c = g.camp;
         auto&    E = c->m_entityManager;
-        if (c->m_playsCharacter) c->leaveCharacter();
+        if (c->m_played->m_playsCharacter) c->leaveCharacter();
         ck("a level without a seed plants nothing", !c->m_wildPlants);
         const auto solidShapes = [&] { return c->m_collision.m_props.size() - c->m_collision.m_freeProps.size(); };
         const size_t before = solidShapes();

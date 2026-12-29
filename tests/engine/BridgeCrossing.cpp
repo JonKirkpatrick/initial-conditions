@@ -39,7 +39,7 @@ int main(int, char** arguments)
                 if (!c->isDirected(o.owner) && glm::distance(glm::vec2(o.position.x, o.position.z), spot(c->m_land->m_bridges[0], 80)) < 200) o.position.x += 400, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
         };
         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
-        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_character).body]; };
+        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
         const auto putSelf = [&](const Bridge& b, float along, float across, glm::vec2 heading)
         {
             const glm::vec2 at = spot(b, along, across);
@@ -48,8 +48,8 @@ int main(int, char** arguments)
             auto& o = self();
             o.position = {at.x, c->floorAt(at.x, deck(b, along) + 1, at.y) + o.radius + .05, at.y};
             o.velocity = {0, 0, 0};
-            c->m_characterControl.reset(heading);
-            c->m_followCamera.place(c->characterSubject(), Heading::facing(heading));
+            c->m_played->m_characterControl.reset(heading);
+            c->m_played->m_followCamera.place(c->characterSubject(), Heading::facing(heading));
         };
 
         // What it looks like, and how it fits the land
@@ -232,7 +232,7 @@ int main(int, char** arguments)
                 // Sits down in it without the walk there
 
                 {
-                    const int body = E.getOrb(c->m_character).body;
+                    const int body = E.getOrb(c->m_played->m_character).body;
                     if (body >= 0) c->m_orbs->removeOrbBody(body);
                     c->m_ridden = which, c->m_riding = Riding::Seated, c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
                 }
@@ -240,7 +240,7 @@ int main(int, char** arguments)
                 {
                     put(spot(b, -7), b.m_way);
                     c->m_lookingTo = b.m_way;
-                    c->m_followCamera.style = 0;
+                    c->m_played->m_followCamera.style = 0;
                     if (c->m_inCockpit > 0) g.act(InputAction::SwitchView);
                     g.wait(1.5f);
                     in.forward = true, in.sprint = true;
@@ -284,8 +284,8 @@ int main(int, char** arguments)
                     c->m_riding = Riding::Seated;
                     g.act(InputAction::Interact), in.interact = false;
                     g.wait(3);
-                    ck("one can get out on the bridge", c->m_riding == Riding::No && E.getOrb(c->m_character).body >= 0);
-                    if (E.getOrb(c->m_character).body >= 0)
+                    ck("one can get out on the bridge", c->m_riding == Riding::No && E.getOrb(c->m_played->m_character).body >= 0);
+                    if (E.getOrb(c->m_played->m_character).body >= 0)
                     {
                         const auto& o = self();
                         const float above = float(o.position.y) - o.radius - deck(b, b.locate({(float)o.position.x, (float)o.position.z}).x);
@@ -308,8 +308,8 @@ int main(int, char** arguments)
                         it->m_velocity = glm::vec3(A.m_side.x, 0, A.m_side.y) * 24.f, it->m_throttle = 1, it->m_sinceGround = 10;
                     }
                     c->m_lookingTo = A.m_side, c->m_lookingUp = 0;
-                    c->m_followCamera.style = 0;
-                    c->m_followCamera.place(c->characterSubject(), Heading::facing(A.m_side));
+                    c->m_played->m_followCamera.style = 0;
+                    c->m_played->m_followCamera.place(c->characterSubject(), Heading::facing(A.m_side));
                     in.forward = true;
                     bool hits = false, shown = false;
                     float cameraIn = 0, past = -28;

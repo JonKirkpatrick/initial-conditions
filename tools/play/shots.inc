@@ -33,7 +33,7 @@ shots.push_back({"03_bridge_deck", [&] {
     g.run(2);
     auto& o = self();
     o.position = o.previous = glm::dvec3(q.x, b.heightBeside(q) + .5, q.y);
-    c->m_characterControl.reset(-b.m_way);
+    c->m_played->m_characterControl.reset(-b.m_way);
     g.wait(.8f);
     vec2 e = b.m_from + b.m_way * 28.f + b.m_side * .9f;
     still({e.x, b.heightBeside(e) + 1.1f, e.y}, {q.x, b.heightBeside(q) + .9f, q.y}, 55);

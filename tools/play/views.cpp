@@ -14,7 +14,7 @@ int main()
     TestGame g;
     auto c = g.camp;
     auto& E = c->m_entityManager;
-    if (c->m_playsCharacter) c->leaveCharacter();
+    if (c->m_played->m_playsCharacter) c->leaveCharacter();
     printf("started in %.1f s\n", start.getElapsedTime().asSeconds());
     auto& p = E.getTransform(c->m_player);
     c->m_weather.changesByItself = false;

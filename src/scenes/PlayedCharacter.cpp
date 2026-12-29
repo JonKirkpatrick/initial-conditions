@@ -1,0 +1,157 @@
+#include "scenes/PlayedCharacter.h"
+#include "audio/AudioManager.h"
+#include "core/Assets.h"
+#include "core/ToGlm.h"
+#include "ecs/EntityManager.hpp"
+#include "environment/CollisionWorld.h"
+#include "environment/Heading.h"
+#include "environment/Land.h"
+#include "scenes/Orbs.h"
+
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+PlayedCharacter::PlayedCharacter(EntityManager& entities, const Land& land, const CollisionWorld& collision, Orbs& orbs,
+                                 const SoAEntityHandle& player, const SoAEntityHandle& camera, int kind)
+    : m_entityManager(entities), m_land(land), m_collision(collision), m_orbs(orbs), m_player(player), m_camera(camera)
+    , m_characterKind(kind)
+{
+}
+
+void PlayedCharacter::playAs(SoAEntityHandle character, int kind)
+{
+    m_character      = character;
+    m_characterKind  = kind;
+    m_playsCharacter = true;
+
+    const glm::quat orientation = m_entityManager.getTransform(character).orientation();
+    const glm::vec2 ahead       = Heading::of(orientation);
+    m_characterControl.reset(ahead);
+    m_lampYaw   = std::atan2(-ahead.x, -ahead.y);
+    m_lampSlope = 0.0f;
+}
+
+void PlayedCharacter::leaveCharacter()
+{
+    auto& player = m_entityManager.getTransform(m_player);
+    player.pos.y = std::max(player.pos.y, m_land.floorAt(player.pos.x, player.pos.y, player.pos.z));
+    m_playsCharacter = false;
+
+    m_orbs.removeCharacter(m_character);
+}
+
+void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
+{
+    const int index = m_entityManager.getOrb(m_character).body;
+    if (index < 0) return; // Its terrain has not loaded yet
+
+    // The same as on foot: the mouse turns the character, and the keys move it ahead, back or to either side
+    const glm::vec2 faced = m_characterControl.heading();
+    const glm::vec2 ahead = glm::normalize(faced * std::cos(turn) + glm::vec2(-faced.y, faced.x) * std::sin(turn));
+    const glm::vec2 right(-ahead.y, ahead.x);
+    const sf::Vector2f course = input.course();
+    glm::vec2 way = ahead * course.y + right * course.x;
+    if (glm::length(way) > 1.0f) way = glm::normalize(way);
+
+    const glm::dvec3 place = m_orbs.physics().bodies()[index].position;
+    const float x = static_cast<float>(place.x), z = static_cast<float>(place.z);
+    m_characterControl.update(m_orbs.physics(), index, { way, input.jump, input.sprint || input.hurry, ahead }, m_land.floorNormalAt(x, static_cast<float>(place.y), z), m_land.seaAt(x, z), dt);
+
+    if (m_characterControl.hasHopped())
+    {
+        constexpr float VOLUME = 22.0f;
+        m_hopsLeft = !m_hopsLeft;
+        AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(m_hopsLeft ? "FootLeft" : "FootRight"), VOLUME);
+    }
+}
+
+void PlayedCharacter::followCharacter()
+{
+    const auto& orb  = m_entityManager.getOrb(m_character);
+    const auto& body = m_entityManager.getTransform(m_character);
+    auto&       t    = m_entityManager.getTransform(m_player);
+    t.pos = body.pos - sf::Vector3f(0.0f, orb.radius, 0.0f);
+    if (orb.body >= 0)
+    {
+        const glm::vec3& velocity = m_orbs.physics().bodies()[orb.body].velocity;
+        t.velocity = { velocity.x, velocity.y, velocity.z };
+    }
+    t.setOrientation(Heading::facing(m_characterControl.heading()));
+}
+
+FollowCamera::Subject PlayedCharacter::characterSubject() const
+{
+    const sf::Vector3f& place = m_entityManager.getTransform(m_character).pos;
+    const int           index = m_entityManager.getOrb(m_character).body;
+
+    FollowCamera::Subject subject{ .position = { place.x, place.y, place.z }, .velocity = glm::vec3(0.0f) };
+    subject.heading = m_characterControl.heading();
+    if (index >= 0)
+    {
+        const OrbBody& body = m_orbs.physics().bodies()[index];
+        subject.velocity  = body.velocity;
+        subject.supported = body.supported || m_characterControl.isSwimming();
+    }
+    return subject;
+}
+
+void PlayedCharacter::updateFollowCamera(float dt, const FollowCamera::Subject& subject, const FollowCamera::Subject& filmed, const Camera::Lens& lens)
+{
+    const float highest = m_land.highestSea();
+    m_followCamera.update(filmed, {
+        .floor = [&](float x, float z)
+        {
+            const float land = m_land.cameraFloorAt(x, z, glm::vec3(subject.position));
+            return land > highest ? land : glm::mix(std::max(land, m_land.seaAt(x, z).height), land, subject.under);
+        },
+        .isSolid = [&](const glm::vec3& centre, float radius)
+        {
+            bool touches = false;
+            m_collision.forEachPropContact(centre, radius, [&](const glm::vec3&, float, float) { touches = true; });
+            return touches;
+        },
+        .surface = [&](float x, float z) { return m_land.seaAt(x, z).height; } }, dt);
+
+    auto& camera = m_entityManager.getTransform(m_camera);
+    const glm::vec3 position = m_followCamera.position();
+    camera.pos = { position.x, position.y, position.z };
+    camera.setOrientation(m_followCamera.orientation());
+
+    auto& view = m_entityManager.getCamera(m_camera);
+    constexpr float CLOSEST = 0.08f; // Metres
+    view.nearPlane = std::clamp(m_followCamera.nearestSight(), CLOSEST, std::max(lens.nearPlane, CLOSEST));
+
+    // The headlamp points where the character really faces, which lags behind where it is told to look.
+    // In a roll its face tumbles, so there the lamp points where it would look
+    constexpr float LAMP_TURN = 20.0f, LAMP_TILT = 5.0f; // Per second
+    constexpr float UPRIGHT = 0.7f;                      // Height of its up direction
+    const glm::quat attitude = m_entityManager.getTransform(m_character).orientation();
+    const bool      upright  = !m_characterControl.isRolling() && (attitude * glm::vec3(0.0f, 1.0f, 0.0f)).y > UPRIGHT;
+    const glm::vec2 heading  = upright ? Heading::of(attitude) : subject.heading;
+    const sf::Vector3f& place   = m_entityManager.getTransform(m_player).pos;
+    const glm::vec3     normal  = m_land.floorNormalAt(place.x, place.y, place.z);
+    const float land  = place.y > m_land.seaLevel() ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
+    const float slope = glm::mix(land, std::tan(subject.climb), subject.flying);
+    const float left  = std::remainder(std::atan2(-heading.x, -heading.y) - m_lampYaw, 2.0f * glm::pi<float>());
+    m_lampYaw   += left * (1.0f - std::exp(-LAMP_TURN * dt));
+    m_lampSlope += (slope - m_lampSlope) * (1.0f - std::exp(-LAMP_TILT * dt));
+
+    // Opens up a little with speed
+    constexpr float WIDER = 0.14f, FAST = 18.0f; // Radians, metres per second
+    const float wide = lens.fovY + WIDER * std::min(std::hypot(subject.velocity.x, subject.velocity.z) / FAST, 1.0f);
+    view.fovY += (wide - view.fovY) * (1.0f - std::exp(-4.0f * dt));
+}
+
+glm::vec3 PlayedCharacter::lampPlace() const
+{
+    constexpr float ABOVE = 0.1f; // Metres
+    return toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, Orbs::CHARACTER_HEIGHT + ABOVE, 0.0f);
+}
+
+glm::vec3 PlayedCharacter::lampBeam() const
+{
+    constexpr float DOWN = 0.1f; // Metres per metre
+    return glm::normalize(glm::vec3(-std::sin(m_lampYaw), m_lampSlope - DOWN, -std::cos(m_lampYaw)));
+}
