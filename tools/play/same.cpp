@@ -30,6 +30,7 @@ void sameSettle(Scene_IC_Camp& camp)
 
     auto& land = *camp.m_terrainStreamer;
     if (known != &camp) camp.m_weather = Weather(5), camp.m_weather.changesByItself = false; // It had a random seed
+    if (known != &camp) camp.m_overlay->m_drawHexGrid = true; // Older builds always drew it, and pictures are compared with theirs
     if (known == &camp && land.m_centerTileCoord != centre)
     {
         const size_t expected = std::count(land.m_slotValid.begin(), land.m_slotValid.end(), false);
