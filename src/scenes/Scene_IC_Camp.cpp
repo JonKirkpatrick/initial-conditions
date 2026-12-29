@@ -137,7 +137,7 @@ void Scene_IC_Camp::update()
     
     m_hud->update(m_game.window(), m_hudData);
     if (m_showGUI) {
-        sGUI();
+        m_overlay->draw();
     }
 
     // 5. Diagnostics Meter Trackers
@@ -393,6 +393,16 @@ void Scene_IC_Camp::initLevelState()
     m_minimap = std::make_unique<Minimap>();
 
     loadLevel(m_levelPath);
+    m_overlay = std::make_unique<Overlay>(Overlay::Parts{
+        .entities = m_entityManager, .player = m_player, .camera = m_camera, .orbs = *m_orbs, .played = *m_played,
+        .ambientOcclusion = *m_ambientOcclusion, .seaSounds = *m_seaSounds, .weather = m_weather, .windSpeed = m_windSpeed,
+        .windDirection = m_windDirection, .cloudCover = m_cloudCover,
+        .date = { .timeOfDay = m_gameTimeOfDay, .year = m_gameYear, .month = m_gameMonth, .day = m_gameDayOfMonth, .latitude = m_latitude, .longitude = m_longitude },
+        .sky = m_astroState, .fps = m_fps, .mouse = m_cachedMousePos, .home = m_homeLocation3D,
+        .becomeCharacter = [this](int kind) { becomeCharacter(kind); },
+        .changeDate      = [this] { updateAstronomySystem(); updateShadowSun(); },
+        .playerFace      = [this] { return playerFace(); },
+        .screenToWorld   = [this](sf::Vector2i pixel) { return screenToWorld(pixel); } });
     spawnPlayer();
     spawnCamera();
     const sf::Vector2i start(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
@@ -545,7 +555,7 @@ void Scene_IC_Camp::sRender()
         hex = WCH::worldToHex(worldPos.x, worldPos.z);
     }
     m_terrainPass->render(transform, camData, *m_terrainStreamer, m_seaLevel,
-                          { .isCursor = m_cursorMode, .isDrawn = m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
+                          { .isCursor = m_cursorMode, .isDrawn = m_overlay->m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
 
     // --- Orb Creature ---
     m_orbPass->renderCreatures();
@@ -575,7 +585,7 @@ void Scene_IC_Camp::sRender()
     m_skyPass->render(window.getSize(), m_astroState, *m_clouds, m_fullscreenVAO);
 
     // --- Deferred Lighting Pass ---
-    if (m_debugShowSSAOBlur)
+    if (m_overlay->m_debugShowSSAOBlur)
     {
         blitToScreen(m_ambientOcclusion->texture());
     } else
@@ -1391,7 +1401,7 @@ void Scene_IC_Camp::renderProps()
     }
     m_vehicles->draw();
 
-    if (m_drawCollision)
+    if (m_overlay->m_drawCollision)
     {
         // Wireframes over everything drawn so far
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
@@ -1682,320 +1692,4 @@ void Scene_IC_Camp::drawFpsCounter()
     text.move({-2.f, -2.f});
     text.setFillColor(sf::Color::White);
     m_game.renderer2D().draw(text);
-}
-
-void Scene_IC_Camp::sGUI()
-{
-    ImGui::Begin("Scene Properties##IC_Camp");
-
-    ImGui::Text("FPS: %.1f", m_fps);
-
-    if (ImGui::BeginTabBar("MyTabBar"))
-    {
-        if (ImGui::BeginTabItem("Debug"))
-        {
-            ImGui::Checkbox("Draw Grid", &m_drawGrid);
-            ImGui::Checkbox("Draw Hex Grid", &m_drawHexGrid);
-            ImGui::Checkbox("Draw Textures", &m_drawTextures);
-            ImGui::Checkbox("Draw Debug", &m_drawCollision);
-            ImGui::Checkbox("Draw Shadows", &m_debugShowShadowMap);
-            ImGui::Checkbox("Show Cascade Colors", &m_debugShowCascadeColors);
-            sf::Vector2i mousePos = m_cachedMousePos;
-            sf::Vector2f mouseScreen(float(mousePos.x), float(mousePos.y));
-
-            sf::Vector3f worldPos = screenToWorld(mousePos);
-            sf::Vector2i hexCoords = WCH::worldToHex(worldPos.x, worldPos.z);
-
-            auto& playerTransform = m_entityManager.getTransform(m_player);
-            sf::Vector3f rel = m_homeLocation3D - playerTransform.pos;
-            float dist = std::sqrt(rel.x*rel.x + rel.y*rel.y + rel.z*rel.z);
-
-            ImGui::Text("Mouse screen: (%.1f, %.1f)", mouseScreen.x, mouseScreen.y);
-            ImGui::Text("World pos: (%.1f, %.1f, %.1f)", worldPos.x, worldPos.y, worldPos.z);
-            ImGui::Text("Hex coords: (%d, %d)", hexCoords.x, hexCoords.y);
-            ImGui::Text("Distance: %.1f", dist);
-            ImGui::Text("Camera Forward: (%.2f, %.2f, %.2f)", 
-                m_entityManager.getTransform(m_camera).forward().x,
-                m_entityManager.getTransform(m_camera).forward().y,
-                m_entityManager.getTransform(m_camera).forward().z
-            );
-            ImGui::Text("Camera Right: (%.2f, %.2f, %.2f)", 
-                m_entityManager.getTransform(m_camera).right().x,
-                m_entityManager.getTransform(m_camera).right().y,
-                m_entityManager.getTransform(m_camera).right().z
-            );
-            ImGui::Text("Camera Up: (%.2f, %.2f, %.2f)", 
-                m_entityManager.getTransform(m_camera).up().x,
-                m_entityManager.getTransform(m_camera).up().y,
-                m_entityManager.getTransform(m_camera).up().z
-            );
-            if (ImGui::Button("Reset Orientation", ImVec2(-1.0f, 0.0f))) // -1.0f spans full width of panel
-            {
-                m_entityManager.getTransform(m_player).setRotation(0.0f, 0.0f, 0.0f);
-            }
-            ImGui::Separator();
-
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("Character"))
-        {
-            ImGui::TextUnformatted("V switches between the character and walking on foot");
-            const int kinds = Assets::Instance().getOrbFancyUBO().count();
-            for (int kind = 0; kind < kinds; ++kind)
-            {
-                if (m_orbs->fancyMovements()[kind].flight != OrbFlight::None) continue; // Not to be played
-                if (kind > 0) ImGui::SameLine();
-                if (ImGui::Button(Assets::Instance().getOrbFancyName(kind).c_str())) becomeCharacter(kind);
-            }
-
-            // Changes last until the game is closed; the defaults are in CharacterControl.h
-            CharacterControl::Settings& feel = m_played->m_characterControl.settings;
-            ImGui::SliderFloat("Hop Speed", &feel.hopSpeed, 1.0f, 12.0f, "%.1f m/s");
-            ImGui::SliderFloat("Hop Kick", &feel.hopKick, 0.5f, 6.0f, "%.1f m/s");
-            ImGui::SliderFloat("Jump Kick", &feel.jumpKick, 2.0f, 12.0f, "%.1f m/s");
-            ImGui::SliderFloat("Steering in the Air", &feel.airGrip, 0.0f, 40.0f, "%.0f m/s2");
-            ImGui::SliderFloat("Roll Speed", &feel.rollSpeed, 2.0f, 25.0f, "%.1f m/s");
-            ImGui::SliderFloat("Roll Push", &feel.rollPush, 1.0f, 25.0f, "%.0f m/s2");
-            ImGui::SliderFloat("Swim Speed", &feel.swimSpeed, 0.5f, 8.0f, "%.1f m/s");
-
-            ImGui::SeparatorText("Camera");
-            for (int i = 0; i < static_cast<int>(m_played->m_followCamera.styles.size()); ++i)
-            {
-                if (i > 0) ImGui::SameLine();
-                ImGui::RadioButton(m_played->m_followCamera.styles[i].name, &m_played->m_followCamera.style, i);
-            }
-            // Likewise, with the defaults in FollowCamera.h
-            FollowCamera::Style& style = m_played->m_followCamera.styles[m_played->m_followCamera.style];
-            ImGui::SliderFloat("Distance", &style.distance, 2.0f, 30.0f, "%.1f m");
-            ImGui::SliderAngle("Tilt", &style.pitch, -75.0f, 0.0f);
-            ImGui::SliderFloat("Turning", &style.swing, 0.0f, 4.0f, "%.1f rad/s");
-            ImGui::SliderFloat("Zoom", &m_played->m_followCamera.scale, 0.125f, 2.5f, "x %.2f");
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("SSAO Debug"))
-        {
-            ImGui::Checkbox("Show SSAO Blur", &m_debugShowSSAOBlur);
-            ImGui::SliderFloat("SSAO Kernel Radius", &m_ambientOcclusion->m_debugSSAOKernelRadius, 0.1f, 100.0f);
-            ImGui::SliderFloat("SSAO Bias", &m_ambientOcclusion->m_debugSSAOBias, 0.0001f, 1.0f);
-            ImGui::SliderInt("SSAO Sample Count", &m_ambientOcclusion->m_sampleCount, 1, m_ambientOcclusion->m_ssaoKernelSize);
-            ImGui::Separator();
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("Orb Physics"))
-        {
-            ImGui::Text("Orbs taking part: %d", static_cast<int>(m_orbs->physics().bodies().size()));
-            ImGui::Text("Awake: %d, contacts: %d", m_orbs->physics().awakeCount(), m_orbs->physics().contactCount());
-            ImGui::Text("Time per frame: %.2f ms", m_orbs->physicsMs());
-            ImGui::SliderFloat("Bounciness", &m_orbs->physics().settings.bounciness, 0.0f, 0.95f);
-            ImGui::SliderFloat("Grip", &m_orbs->physics().settings.grip, 0.0f, 1.5f);
-            ImGui::SliderFloat("Rolling drag", &m_orbs->physics().settings.rollDrag, 0.0f, 0.5f);
-            if (ImGui::Button("Toss orbs within 60 m"))
-            {
-                const sf::Vector3f& pos = m_entityManager.getTransform(m_player).pos;
-                m_orbs->physics().toss({ pos.x, pos.y, pos.z }, 60.0f, 10.0f);
-            }
-            if (ImGui::Button("Drop 200 orbs ahead")) m_orbs->dropOrbs(200);
-
-            ImGui::Separator();
-            int bouncing = 0, rolling = 0, flying = 0, swimming = 0;
-            for (const OrbBody& body : m_orbs->physics().bodies())
-            {
-                const OrbMood mood = m_entityManager.getOrb(body.owner).trip.mood;
-                bouncing += mood == OrbMood::Bouncing;
-                rolling  += mood == OrbMood::Rolling;
-                flying   += mood == OrbMood::Flying || mood == OrbMood::Landing;
-                swimming += mood == OrbMood::Swimming;
-            }
-            ImGui::Text("On their way: %d bouncing, %d rolling, %d flying, %d swimming", bouncing, rolling, flying, swimming);
-            if (ImGui::Button("Call orbs within 100 m")) m_orbs->callOrbs(100.0f);
-            if (ImGui::Button("Reload movement settings")) m_orbs->loadOrbMovement();
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("Eyes"))
-        {
-            constexpr float DISTANCE = 100.0f;
-            if (ImGui::Checkbox("React by themselves", &m_orbs->m_orbsReact)) m_orbs->m_orbsWatchPlayer = false;
-            ImGui::TextDisabled("Anything below turns that off");
-
-            if (ImGui::Checkbox("Orbs within 100 m watch me", &m_orbs->m_orbsWatchPlayer))
-            {
-                m_orbs->m_orbsReact = false;
-                m_orbs->forEachEyesWithin(2.0f * Orbs::ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
-            }
-            if (ImGui::Button("Look at where I am standing"))
-            {
-                m_orbs->m_orbsReact = m_orbs->m_orbsWatchPlayer = false;
-                m_orbs->forEachEyesWithin(DISTANCE, [face = playerFace()](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAt(eyes, face); });
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Look ahead"))
-            {
-                m_orbs->m_orbsReact = m_orbs->m_orbsWatchPlayer = false;
-                m_orbs->forEachEyesWithin(2.0f * Orbs::ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
-            }
-
-            ImGui::Separator();
-            static int mood = 0;
-            for (int i = 0; i < static_cast<int>(m_orbs->m_eyeBehaviour.expressions.size()); ++i)
-            {
-                if (i % 4 != 0) ImGui::SameLine();
-                if (ImGui::RadioButton(m_orbs->m_eyeBehaviour.expressions[i].name, &mood, i))
-                {
-                    m_orbs->m_orbsReact = false;
-                    m_orbs->forEachEyesWithin(DISTANCE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::setMood(eyes, static_cast<EyeMood>(mood)); });
-                }
-            }
-
-            // Changes last until the game is closed; the defaults are in EyeBehaviour.cpp
-            EyeExpression& expression = m_orbs->m_eyeBehaviour.expressions[mood];
-            ImGui::SliderFloat("Upper lid", &expression.upperLid, -0.25f, 1.0f);
-            ImGui::SliderFloat("Lower lid", &expression.lowerLid, 0.0f, 1.0f);
-            ImGui::SliderFloat("Slant (degrees)", &expression.slant, -45.0f, 45.0f);
-            ImGui::SliderFloat("Pupils", &expression.pupils, -1.0f, 1.0f);
-            ImGui::SliderFloat("Blinking", &expression.blinking, 0.0f, 5.0f);
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("Weather"))
-        {
-            ImGui::Checkbox("Changes by Itself", &m_weather.changesByItself);
-            const std::string_view name = Weather::KINDS[m_weather.kind()].name;
-            if (m_weather.isTurning())
-                ImGui::Text("Turning into %s, done in %.0f s", name.data(), m_weather.remaining());
-            else if (m_weather.changesByItself)
-                ImGui::Text("%s, next change in %.0f s", name.data(), m_weather.remaining());
-            else
-                ImGui::Text("%s", name.data());
-            ImGui::SliderFloat("Pace of Changes", &m_weather.pace, 0.2f, 20.0f, "%.1f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
-
-            constexpr float QUICKLY = 20.0f; // Seconds
-            for (int i = 0; i < static_cast<int>(Weather::KINDS.size()); ++i)
-            {
-                if (i % 3 != 0) ImGui::SameLine();
-                if (ImGui::Button(Weather::KINDS[i].name)) m_weather.headFor(i, QUICKLY * m_weather.pace);
-            }
-            ImGui::Separator();
-            ImGui::SliderFloat("Wind Speed", &m_windSpeed, 0.0f, 10.0f);
-            float blowsTowards = glm::degrees(std::atan2(m_windDirection.x, -m_windDirection.y));
-            if (blowsTowards < 0.0f) blowsTowards += 360.0f;
-            if (ImGui::SliderFloat("Blows Towards (degrees)", &blowsTowards, 0.0f, 359.0f, "%.0f"))
-            {
-                const float angle = glm::radians(blowsTowards);
-                m_windDirection = { std::sin(angle), -std::cos(angle) };
-            }
-            ImGui::SliderFloat("Cloud Cover", &m_cloudCover, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SliderFloat("Sea Sounds", &m_seaSounds->volume, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::Separator();
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("Entity Manager"))
-        {
-            auto& m_entities = m_entityManager;
-            static std::vector<std::string> tags;
-            if (tags.size() != m_entities.getEntityMap().size() + 1)
-            {
-                tags.clear();
-                tags.push_back("ALL");
-                for (auto& [tag, entities] : m_entities.getEntityMap())
-                {
-                    tags.push_back(tag);
-                }
-            }
-            static int currentTagIndex = 0;
-            static int currentEntityIndex = 0;
-
-            const char* currentTag = tags[currentTagIndex].c_str();
-            if (ImGui::BeginCombo("Tags", currentTag))
-            {
-                for (int n = 0; n < tags.size(); n++)
-                {
-                    bool isSelected = (currentTagIndex == n);
-                    if (ImGui::Selectable(tags[n].c_str(), isSelected))
-                    {
-                        currentTagIndex = n;
-                        currentEntityIndex = 0;
-                    }
-                    if (isSelected)
-                        ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-            std::vector<SoAEntityHandle> entities;
-            if (tags[currentTagIndex] == "ALL") entities = m_entityManager.getEntities();
-            else entities = m_entityManager.getEntities(tags[currentTagIndex]);
-            if (!entities.empty())
-            {
-                std::vector<std::string> entityLabels;
-                for (auto e : entities)
-                {
-                    entityLabels.push_back(m_entityManager.getTag(e) + " " + std::to_string(int(e.index)) + " " + std::to_string(int(1)) + "," + std::to_string(int(0)));
-                }
-                const char* currentEntity = entityLabels[currentEntityIndex].c_str();
-                if (ImGui::BeginCombo("Entities", currentEntity))
-                {
-                    for (int n = 0; n < entityLabels.size(); n++)
-                    {
-                        bool isSelected = (currentEntityIndex == n);
-                        if (ImGui::Selectable(entityLabels[n].c_str(), isSelected))
-                            currentEntityIndex = n;
-                        if (isSelected)
-                            ImGui::SetItemDefaultFocus();
-                    }
-                    ImGui::EndCombo();
-                }
-                if (!entities.empty())
-                {
-                    auto entity = entities[currentEntityIndex];
-                    ImGui::Text("ID: %d", int(entity.index));
-                    ImGui::Text("Tag: %s", m_entityManager.getTag(entity).c_str());
-                    ImGui::Button("Destroy Entity");
-                    if (ImGui::IsItemClicked())
-                    {
-                        if (m_entityManager.getTag(entity) != "player")
-                        {
-                            m_entityManager.destroyEntity(entity);
-                            currentEntityIndex = 0;
-                        }
-                    }
-                }
-            }
-            ImGui::Separator();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Time and Date"))
-        {
-            bool changed = false;
-            float timeOfDayF = static_cast<float>(m_gameTimeOfDay);
-            if (ImGui::SliderFloat("Time of Day (hours)", &timeOfDayF, 0.0f, 24.0f))
-            {
-                m_gameTimeOfDay = static_cast<double>(timeOfDayF);
-                changed = true;
-            }
-            changed |= ImGui::SliderFloat("Latitude", &m_latitude, -90.0f, 90.0f);
-            changed |= ImGui::SliderFloat("Longitude", &m_longitude, -180.0f, 180.0f);
-            changed |= ImGui::InputInt("Year", &m_gameYear);
-            changed |= ImGui::SliderInt("Month", &m_gameMonth, 1, 12, "%d", ImGuiSliderFlags_AlwaysClamp);
-            const int daysInMonth = Astro::daysInMonth(m_gameMonth, m_gameYear);
-            changed |= ImGui::SliderInt("Day", &m_gameDayOfMonth, 1, daysInMonth, "%d", ImGuiSliderFlags_AlwaysClamp);
-            m_gameDayOfMonth = std::min(m_gameDayOfMonth, daysInMonth);
-
-            // Eclipse tables give universal time
-            const double universalTime = std::fmod(m_gameTimeOfDay - m_longitude / 15.0 + 48.0, 24.0);
-            const int    minutes       = static_cast<int>(universalTime * 60.0);
-            ImGui::Text("Universal time: %02d:%02d", minutes / 60, minutes % 60);
-            ImGui::Text("Sun uncovered: %.1f%%", m_astroState.eclipse.sunVisible * 100.0f);
-            if (changed) {
-                updateAstronomySystem();
-                updateShadowSun();
-            }
-            ImGui::EndTabItem();
-        }
-        ImGui::EndTabBar();
-    }
-    ImGui::End();
 }

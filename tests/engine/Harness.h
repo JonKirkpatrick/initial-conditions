@@ -90,7 +90,7 @@ struct TestGame : GameEngine
         act(InputAction::Play);
         run(10);
         camp = std::dynamic_pointer_cast<Scene_IC_Camp>(currentScene());
-        camp->m_drawGrid      = false;
+        camp->m_overlay->m_drawGrid      = false;
         camp->m_gameTimeOfDay = 12;
     }
 

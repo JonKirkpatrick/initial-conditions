@@ -516,7 +516,7 @@ shots.push_back({"30_choose", [&] {
     { std::ifstream f("open_world.txt"); std::ofstream t("choose_world.txt"); for (std::string l; std::getline(f, l);) t << l << "\n"; t << "Character choose\n"; } photoCamera = nullptr;
     g.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(g, "choose_world.txt"), false, true);
     auto k = std::dynamic_pointer_cast<Scene_IC_Camp>(g.currentScene());
-    k->m_drawGrid = false;
+    k->m_overlay->m_drawGrid = false;
     k->m_gameTimeOfDay = 7.6;
     g.wait(4);
     g.snap("30_choose");

@@ -25,7 +25,7 @@ int main()
         {
             g.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(g, "choose_world.txt"), false, true);
             g.camp = std::dynamic_pointer_cast<Scene_IC_Camp>(g.currentScene());
-            g.camp->m_drawGrid = false;
+            g.camp->m_overlay->m_drawGrid = false;
             g.camp->m_gameTimeOfDay = hour;
         };
         const auto pressed = [&](std::string_view action)

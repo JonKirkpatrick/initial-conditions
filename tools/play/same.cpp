@@ -202,9 +202,9 @@ int main(int count, char** arguments)
         printf("The slope there is %.2f\n", c->normalAt(slope.x, slope.y).y);
         go(slope, {0, -1}), in.forward = true, play(2), in.forward = false, in.backward = true, play(2), snap("05_slope");
         go(woods, {.87f, -.5f}, .1f), snap("06_woods");
-        c->m_debugShowSSAOBlur = true, snap("07_ambient_occlusion"), c->m_debugShowSSAOBlur = false;
+        c->m_overlay->m_debugShowSSAOBlur = true, snap("07_ambient_occlusion"), c->m_overlay->m_debugShowSSAOBlur = false;
         go({11576, 8692}, {-.86f, -.5f}), in.forward = true, play(6), snap("08_bridge");
-        c->m_drawCollision = true, snap("09_debug"), c->m_drawCollision = false;
+        c->m_overlay->m_drawCollision = true, snap("09_debug"), c->m_overlay->m_drawCollision = false;
 
         // ---- Gate, fences ----
         go({10435.2f, 9711}, {1, 0}), press(InputAction::Interact), play(.5f), snap("10_gate_closing"), play(2);
@@ -220,10 +220,10 @@ int main(int count, char** arguments)
 
         // ---- Cursor ----
         in = CInput(), look({1, .3f}, -.2f);
-        press(InputAction::ToggleCursor), c->m_drawHexGrid = true, play(.2f), snap("12_cursor");
+        press(InputAction::ToggleCursor), c->m_overlay->m_drawHexGrid = true, play(.2f), snap("12_cursor");
         const auto pointed = c->screenToWorld(sameMouse);
         fprintf(numbers, "pointing at %.9g %.9g %.9g\n", pointed.x, pointed.y, pointed.z);
-        c->m_drawHexGrid = false, press(InputAction::ToggleCursor);
+        c->m_overlay->m_drawHexGrid = false, press(InputAction::ToggleCursor);
 
         // ---- Water ----
         go(shore, out), snap("13_wading");

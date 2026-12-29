@@ -21,6 +21,7 @@
 #include "scenes/Gates.h"
 #include "scenes/Orbs.h"
 #include "scenes/OnFoot.h"
+#include "scenes/Overlay.h"
 #include "scenes/PlacedProps.h"
 #include "scenes/PlayedCharacter.h"
 #include "scenes/Ride.h"
@@ -203,8 +204,6 @@ protected:
 
     std::unique_ptr<ShadowMaps> m_shadowMaps;
 
-    bool                    m_debugShowShadowMap                    = false;///< Debug flag to display shadow map texture array on HUD.
-    bool                    m_debugShowCascadeColors                = false;///< Debug flag tinting terrain fragments by cascade index.
 
     // =========================================================================
     // Rendering — Sun and Atmosphere
@@ -282,15 +281,11 @@ protected:
     // Debug and Editor Flags
     // =========================================================================
 
-    bool m_drawGrid                 = true;     ///< Toggle visibility of coordinate reference grid.
-    bool m_drawHexGrid              = false;    ///< Toggle visibility of tactical hex cell grid lines.
-    bool m_drawTextures             = true;     ///< Toggle surface texture sampling vs untextured debug shading.
-    bool m_drawCollision            = false;    ///< Toggle rendering of entity collision boundaries.
+    std::unique_ptr<Overlay> m_overlay;
     bool m_showGUI                  = false;    ///< Toggle rendering of ImGui diagnostic overlay windows.
     bool m_cursorMode               = false;    ///< Toggle active mouse picking cursor vs locked camera look.
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.
     bool m_debugShowSSAO            = false;    ///< Debug flag to display unblurred SSAO texture on screen.
-    bool m_debugShowSSAOBlur        = false;    ///< Debug flag to display blurred SSAO texture on screen.
 
     // =========================================================================
     // Performance Tracking
@@ -518,9 +513,6 @@ public:
 
     /** @brief Draws the frame rate in the top-left corner, between Renderer2D begin() and end(). */
     void drawFpsCounter();
-
-    /** @brief Renders ImGui diagnostic overlays, performance counters, and tweak menus. */
-    void sGUI();
 
     /** @brief Main scene update tick handler called once per frame. */
     void update() override;

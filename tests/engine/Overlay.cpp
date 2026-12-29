@@ -47,16 +47,16 @@ int main()
 
         open("Debug");
         click("Draw Hex Grid");
-        ck("the hex grid goes on", c->m_drawHexGrid);
+        ck("the hex grid goes on", c->m_overlay->m_drawHexGrid);
         click("Draw Hex Grid");
-        ck("and off", !c->m_drawHexGrid);
+        ck("and off", !c->m_overlay->m_drawHexGrid);
         E.getTransform(c->m_player).setRotation(10, 50, 0);
         click("Reset Orientation");
         ck("the player looks north again", E.getTransform(c->m_player).forward().z < -.99f);
 
         open("SSAO Debug");
         click("Show SSAO Blur");
-        ck("shows the ambient occlusion", c->m_debugShowSSAOBlur);
+        ck("shows the ambient occlusion", c->m_overlay->m_debugShowSSAOBlur);
         g.snap("overlay_ambient_occlusion");
         click("Show SSAO Blur");
 
@@ -101,7 +101,7 @@ int main()
         }
         ck("the cursor finds the land", found == 4);
         ck("in the right place", right == 4);
-        c->m_drawHexGrid = true;
+        c->m_overlay->m_drawHexGrid = true;
         g.snap("overlay_cursor");
         g.act(InputAction::ToggleCursor);
         ck("without the cursor there is no place", c->screenToWorld({640, 600}) == sf::Vector3f(0, 0, 0));
