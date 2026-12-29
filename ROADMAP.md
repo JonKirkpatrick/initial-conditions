@@ -8,10 +8,23 @@ The world is there: real land, weather, sky, sea, and plants and boulders that p
 
 ## Next: make room to work
 
-1. **Try a cloud machine.** Build the game there, run the tests in `tests/rules`, then see whether those in `tests/engine` run with software rendering. SFML 3 has to be built first.
-2. **Split up `src/scenes/Scene_IC_Camp.cpp`.** More than 5,000 lines hold vehicles, characters, drawing, the sky and more. Move them to classes of their own without changing what the game does. Nothing else should be in progress meanwhile.
+1. **Split up `src/scenes/Scene_IC_Camp.cpp`.** More than 5,000 lines hold vehicles, characters, drawing, the sky and more. Move them to classes of their own without changing what the game does. Nothing else should be in progress meanwhile.
 
 After that, several things can be worked on at once, each on its own branch.
+
+### What suits a cloud machine
+
+Tried in December 2026, on 4 cores without a graphics card. The game builds there in about a minute, and all the tests in `tests/rules` pass. Those in `tests/engine` run with software rendering, and the pictures look right, but at only 1 or 2 frames per second.
+
+- **In the cloud:** rules and simulation, refactoring, reviews and tools. Run all the tests on a computer with a graphics card before merging.
+- **Not in the cloud:** shaders, speed, anything that must look smooth, and the whole set of engine tests. Making models with Blender there has not been tried.
+- **Tests that fail there only because it is slow:** `ShadowSun`, `WildPlants flying`, and `Diving`, which runs out of time. `Gates`, `TileEdges`, `WildPlants growing` and `SeaSounds` pass. The others have not been tried.
+
+Engine tests need a virtual screen there:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" make test ONLY="Gates TileEdges"
+```
 
 ## The game
 
