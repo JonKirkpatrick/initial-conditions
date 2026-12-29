@@ -11,6 +11,7 @@
 #include <GL/glew.h>
 #include "scenes/Scene.h"
 #include "audio/SeaSounds.h"
+#include "renderer/AmbientOcclusion.h"
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
@@ -84,29 +85,6 @@ class Scene_IC_Camp : public Scene {
      */
     enum class HeadlightState { Off, On, Auto };
 
-    /**
-     * @brief Screen-Space Ambient Occlusion (SSAO) framebuffer and texture handle container.
-     */
-    struct SSAOPipeline {
-        GLuint fbo = 0;      ///< Framebuffer object handle for raw SSAO pass.
-        GLuint blurFBO = 0;  ///< Framebuffer object handle for SSAO blur pass.
-        GLuint colorTex = 0; ///< Half-size texture storing unblurred ambient occlusion and distance.
-        GLuint blurTex = 0;  ///< 2D texture storing spatially blurred ambient occlusion values.
-        GLuint noiseTex = 0; ///< 4x4 tiled noise texture storing random rotation vectors.
-
-        /**
-         * @brief Destroys and cleans up OpenGL resources allocated for the SSAO pipeline.
-         */
-        void destroy() {
-            if (fbo)     glDeleteFramebuffers(1, &fbo);
-            if (blurFBO) glDeleteFramebuffers(1, &blurFBO);
-            if (colorTex) glDeleteTextures(1, &colorTex);
-            if (blurTex)  glDeleteTextures(1, &blurTex);
-            if (noiseTex) glDeleteTextures(1, &noiseTex);
-            fbo = blurFBO = colorTex = blurTex = noiseTex = 0;
-        }
-    };
-
 protected:
 
     // =========================================================================
@@ -176,8 +154,6 @@ protected:
 
     GLuint              m_minimapProgram        = Assets::Instance().getGLProgram("MiniMap");       ///< Shader program for radar minimap.
     GLuint              m_skyProgram            = Assets::Instance().getGLProgram("Sky");           ///< Shader program for skybox/celestial dome.
-    GLuint              m_ssao                  = Assets::Instance().getGLProgram("SSAO");          ///< Shader program for SSAO screen-space evaluation.
-    GLuint              m_ssao_blur             = Assets::Instance().getGLProgram("SSAOBlur");      ///< Shader program for SSAO spatial bilateral blur.
     GLuint              m_terrainProgram        = Assets::Instance().getGLProgram("Terrain");       ///< Shader program for terrain surface.
     GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
@@ -228,9 +204,7 @@ protected:
     unsigned int        m_gBufferWidth                              = 0;    ///< Active width dimension of G-Buffer attachments.
     unsigned int        m_gBufferHeight                             = 0;    ///< Active height dimension of G-Buffer attachments.
 
-    // SSAO Textures and Framebuffers
-    SSAOPipeline        m_ssaoPipeline;                             ///< Container holding SSAO textures and framebuffers.
-    std::vector<sf::Glsl::Vec3> m_ssaoKernel;                       ///< Sample kernel hemisphere vectors for SSAO.
+    std::unique_ptr<AmbientOcclusion> m_ambientOcclusion;           ///< Darkens corners and creases.
 
     // Uniform Buffer Objects (UBOs) for camera and lighting data
     GLuint              m_cameraUBO                                 = 0;    ///< UBO handle for `CameraBlock` memory.
@@ -489,10 +463,6 @@ protected:
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.
     bool m_debugShowSSAO            = false;    ///< Debug flag to display unblurred SSAO texture on screen.
     bool m_debugShowSSAOBlur        = false;    ///< Debug flag to display blurred SSAO texture on screen.
-    float m_debugSSAOKernelRadius   = 0.25f;    ///< World-space radius for SSAO sampling hemisphere.
-    float m_debugSSAOBias           = 0.005f;   ///< Depth bias threshold offset preventing SSAO self-occlusion.
-    int m_sampleCount               = 64;       ///< Number of kernel samples used in SSAO calculation.
-    int m_ssaoKernelSize            = 64;       ///< Size of SSAO sample pattern array.
 
     // =========================================================================
     // Performance Tracking
@@ -666,15 +636,6 @@ protected:
 
     /** @brief Allocates G-Buffer render textures and framebuffer attachments. */
     void initializeGBuffer(unsigned int width, unsigned int height);
-
-    /** @brief Creates 4x4 noise texture containing random rotation vectors for SSAO. */
-    void initSSAONoiseTexture();
-
-    /** @brief Generates hemispherical sample kernel array for SSAO pass. */
-    void initSSAOKernel();
-
-    /** @brief Allocates SSAO framebuffer objects and depth-stencil texture attachments. */
-    void initSSAOFramebuffers();
 
     /** @brief Destroys and cleans up allocated G-Buffer textures and framebuffer. */
     void destroyGBuffer();
@@ -858,12 +819,6 @@ protected:
 
     /** @brief Renders celestial skybox, star field, sun, and moon dome into the window. */
     void renderSky();
-
-    /** @brief Executes Screen-Space Ambient Occlusion (SSAO) evaluation pass. */
-    void runSSAOPass();
-
-    /** @brief Executes spatial bilateral blur on computed SSAO buffer. */
-    void runSSAOBlurPass();
 
     /** @brief Performs deferred lighting accumulation pass combining G-Buffer textures, shadows, and SSAO. */
     void deferredLighting();
