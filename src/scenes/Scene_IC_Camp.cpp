@@ -6,7 +6,6 @@
 #include "core/GameEngine.h"
 #include "core/Assets.h"
 #include "core/ToGlm.h"
-#include "renderer/OrbInstanceBuffer.h"
 #include <SFML/Graphics.hpp>
 #include <SFML/OpenGL.hpp>
 #include <SFML/Graphics/CoordinateType.hpp>
@@ -144,7 +143,7 @@ void Scene_IC_Camp::update()
     updateSeaSounds(dt);
     updateHUDData();
     updateAstronomySystem();
-    updateOrbShaderStorage();
+    m_orbPass->update(m_entityManager, m_entityManager.getTransform(m_player), m_shadowSunDirection);
     
     m_hud->update(m_game.window(), m_hudData);
     if (m_showGUI) {
@@ -408,7 +407,8 @@ void Scene_IC_Camp::initLevelState()
     if (m_startsAsCharacter) becomeCharacter(m_characterKind);
     if (m_select) m_curtain = 1.0f; // Until the land has loaded
     m_entityManager.update();
-    initializeOrbShaderStorage();
+    m_orbPass = std::make_unique<OrbPass>();
+    m_orbPass->update(m_entityManager, m_entityManager.getTransform(m_player), m_shadowSunDirection);
 
     m_terrainPass = std::make_unique<TerrainPass>();
     buildHud();
@@ -453,22 +453,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_fullscreenVAO = 0;
     }
 
-    if (m_cubeVAO != 0) {
-        glDeleteVertexArrays(1, &m_cubeVAO);
-        m_cubeVAO = 0;
-    }
-    if (m_fancyVAO != 0) {
-        glDeleteVertexArrays(1, &m_fancyVAO);
-        m_fancyVAO = 0;
-    }
-    if (m_cubeVBO != 0) {
-        glDeleteBuffers(1, &m_cubeVBO);
-        m_cubeVBO = 0;
-    }
-    if (m_cubeEBO != 0) {
-        glDeleteBuffers(1, &m_cubeEBO);
-        m_cubeEBO = 0;
-    }
+    m_orbPass.reset();
 
     if (m_blitVAO != 0) {
         glDeleteVertexArrays(1, &m_blitVAO);
@@ -567,10 +552,10 @@ void Scene_IC_Camp::sRender()
                           { .isCursor = m_cursorMode, .isDrawn = m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
 
     // --- Orb Creature ---
-    renderOrbCreature();
+    m_orbPass->renderCreatures();
 
     // --- Orb Fancy ---
-    renderOrbFancy();
+    m_orbPass->renderFancies(hiddenDriver());
 
     // --- Props ---
     renderProps();
@@ -3168,6 +3153,17 @@ Lamp Scene_IC_Camp::headlamp() const
              .eyeShine  = m_select ? 0.0f : 1.0f };
 }
 
+std::optional<glm::vec3> Scene_IC_Camp::hiddenDriver() const
+{
+    // Whoever drives must not block the view from the cockpit, but still casts a shadow
+    if (m_riding == Riding::No) return std::nullopt;
+    const sf::Vector3f& driver = m_entityManager.getTransform(m_character).pos;
+    const sf::Vector3f& eye    = m_entityManager.getTransform(m_camera).pos;
+    const float room = m_entityManager.getOrb(m_character).radius * 1.8f;
+    if ((eye - driver).length() >= room) return std::nullopt;
+    return toGLMVec3(driver);
+}
+
 OceanPass::Cabins Scene_IC_Camp::nearestCabins() const
 {
     std::vector<const Vehicle*> boats;
@@ -3199,84 +3195,12 @@ bool Scene_IC_Camp::shouldHeadlightsBeOn() const
     }
 }
 
-void Scene_IC_Camp::buildVertexCube()
-{
-    static const float cubeVerts[] = {
-        -1,-1,-1,  1,-1,-1,  1, 1,-1, -1, 1,-1, // back face
-        -1,-1, 1,  1,-1, 1,  1, 1, 1, -1, 1, 1, // front face
-    };
-
-    // Every face is counterclockwise from outside, so that back faces can be culled
-    static const unsigned int cubeIndices[] = {
-        0,2,1,  2,0,3, // back
-        4,5,6,  6,7,4, // front
-        0,4,7,  7,3,0, // left
-        1,6,5,  6,1,2, // right
-        3,7,6,  6,2,3, // top
-        0,5,4,  5,0,1  // bottom
-    };
-
-    glGenVertexArrays(1, &m_cubeVAO);
-    glGenBuffers(1, &m_cubeVBO);
-    glGenBuffers(1, &m_cubeEBO);
-
-    glBindVertexArray(m_cubeVAO);
-
-    // Vertex positions
-    glBindBuffer(GL_ARRAY_BUFFER, m_cubeVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(cubeVerts), cubeVerts, GL_STATIC_DRAW);
-
-    glVertexAttribPointer(
-        0,          // location = 0 in your vert shader
-        3,          // vec3
-        GL_FLOAT,
-        GL_FALSE,
-        3 * sizeof(float),  // tightly packed
-        (void*)0
-    );
-    glEnableVertexAttribArray(0);
-
-    // Per-instance orb data (locations 1-5)
-    m_orbInstances.attachToBoundVertexArray();
-
-    // Index buffer
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_cubeEBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(cubeIndices), cubeIndices, GL_STATIC_DRAW);
-
-    // The same cube again, with the orb fancy instances
-    glGenVertexArrays(1, &m_fancyVAO);
-    glBindVertexArray(m_fancyVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, m_cubeVBO);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-    m_fancyInstances.attachToBoundVertexArray();
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_cubeEBO);
-
-    glBindVertexArray(0);
-}
-
 void Scene_IC_Camp::drawShadowCasters(int cascade)
 {
     const glm::mat4& lightViewProj = m_shadowMaps->lightViewProj(cascade);
     const glm::vec3 cameraPos = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
 
-    Uniforms::useProgram(m_orbShadowProgram);
-    glEnable(GL_CULL_FACE); // Its shader starts from where light enters the box
-
-    glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
-                    1, GL_FALSE, &lightViewProj[0][0]);
-    glBindVertexArray(m_cubeVAO);
-    glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_orbCasters[cascade]);
-
-    // --- ORB FANCY SHADOWS ---
-    Uniforms::useProgram(m_orbFancyShadowProgram);
-    glDisable(GL_CULL_FACE); // Its shader works from any face of the box
-    Assets::Instance().getOrbFancyUBO().bind();
-    glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
-                    1, GL_FALSE, &lightViewProj[0][0]);
-    glBindVertexArray(m_fancyVAO);
-    glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyCasters[cascade]);
-    glBindVertexArray(0);
+    m_orbPass->drawShadows(cascade, lightViewProj);
 
     // --- PROP SHADOWS ---
     Uniforms::useProgram(m_meshShadowProgram);
@@ -3324,170 +3248,6 @@ void Scene_IC_Camp::initUBOs()
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
     glBindBufferBase(GL_UNIFORM_BUFFER, AtmosphereBlock::kBindingPoint, m_atmoUBO);
-}
-
-void Scene_IC_Camp::initializeOrbShaderStorage()
-{
-    m_orbStagingBuffer.reserve(MAX_ORB_CAPACITY);
-    updateOrbShaderStorage();
-}
-
-void Scene_IC_Camp::updateOrbShaderStorage()
-{
-    streamOrbInstances("orb",      m_orbStagingBuffer,   m_orbInstances,   MAX_ORB_CAPACITY,   m_orbCasters);
-    streamOrbInstances("orbFancy", m_fancyStagingBuffer, m_fancyInstances, MAX_FANCY_CAPACITY, m_fancyCasters);
-}
-
-void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbData>& staging,
-                                       OrbInstanceBuffer& instances, std::size_t capacity, CasterCounts& casters)
-{
-    static constexpr float  RADIUS           = 3072.0f;
-    static constexpr float  OFFSET_DIST      = 2048.0f;
-    static constexpr float  MAX_DIST_SQUARED = RADIUS * RADIUS;
-
-    const auto& playerTransform = m_entityManager.getTransform(m_player);
-    const sf::Vector3f playerPos = playerTransform.pos;
-    const sf::Vector3f playerFwd = playerTransform.forward();
-    const sf::Vector3f sphereCenter = playerPos + (playerFwd * OFFSET_DIST);
-
-    staging.clear();
-
-    const auto& orbEntities = m_entityManager.getEntities(tag);
-    const int numOrbs = static_cast<int>(orbEntities.size());
-
-    // How far away an orb can be and still shade each cascade. A low sun makes long shadows
-    constexpr float HIGHEST = 15.0f;  // Metres above the ground its shadow falls on
-    constexpr float LONGEST = 150.0f; // Metres. Shadows longer than this may be cut short
-    constexpr float MARGIN  = 10.0f;  // Metres, for the size of the orb
-    const float sunHeight = std::max(m_shadowSunDirection.y, 0.01f);
-    const float shadowLength = std::min(HIGHEST * std::sqrt(1.0f - sunHeight * sunHeight) / sunHeight, LONGEST);
-    std::array<float, ShadowMaps::FAR_CASCADE> reachSquared;
-    for (int i = 0; i < ShadowMaps::FAR_CASCADE; ++i)
-    {
-        const float reach = ShadowMaps::CASCADE_ENDS[i] + shadowLength + MARGIN;
-        reachSquared[i] = reach * reach;
-    }
-
-    // Per-thread local buffers to avoid contention on the shared vector, one for each cascade
-    std::vector<std::array<std::vector<OrbData>, ShadowMaps::NUM_CASCADES>> threadLocalBuffers;
-
-    #pragma omp parallel
-    {
-        #pragma omp single
-        {
-            threadLocalBuffers.resize(omp_get_num_threads());
-        }
-
-        auto& localBuf = threadLocalBuffers[omp_get_thread_num()];
-
-        #pragma omp for schedule(static)
-        for (int i = 0; i < numOrbs; ++i)
-        {
-            const auto& orb = orbEntities[i];
-            const auto& t = m_entityManager.getTransform(orb);
-
-            const float distSquared = (t.pos - sphereCenter).lengthSquared();
-            if (distSquared > MAX_DIST_SQUARED) continue;
-
-            const auto& c    = m_entityManager.getOrb(orb);
-            const auto& eyes = m_entityManager.getEyes(orb);
-            const auto& f = t.forward();
-            const auto& r = t.right();
-            const auto& u = t.up();
-
-            const float dx = t.pos.x - playerPos.x, dz = t.pos.z - playerPos.z;
-            const auto  nearest = std::upper_bound(reachSquared.begin(), reachSquared.end(), dx * dx + dz * dz);
-
-            localBuf[nearest - reachSquared.begin()].push_back(OrbData{
-                .centreAndSpeciesIdx = { t.pos.x, t.pos.y, t.pos.z, static_cast<float>(c.speciesIdx) },
-                .forwardAndRadius    = { f.x, f.y, f.z, c.radius },
-                .rightPadded         = { r.x, r.y, r.z, eyes.lowerLid },
-                .upPadded            = { u.x, u.y, u.z, eyes.lidSlant },
-                .gazeDirDilationAndEyelidClosure = { eyes.gazeDirection.x, eyes.gazeDirection.y, eyes.pupilDilation, eyes.eyelidClosure }
-            });
-        }
-    }
-
-    // Merge thread-local results into the shared staging buffer, respecting the cap
-    for (int cascade = 0; cascade < ShadowMaps::NUM_CASCADES; ++cascade)
-    {
-        for (const auto& buffers : threadLocalBuffers)
-        {
-            const auto& buf = buffers[cascade];
-            const std::size_t toCopy = std::min(capacity - staging.size(), buf.size());
-            staging.insert(staging.end(), buf.begin(), buf.begin() + toCopy);
-        }
-        casters[cascade] = static_cast<int>(staging.size());
-    }
-
-    instances.update(staging.data(), staging.size());
-}
-
-void Scene_IC_Camp::renderOrbCreature()
-{
-    // ==================== LAZY INIT ====================
-    if (m_cubeVAO == 0)
-        buildVertexCube();
-
-    // ==================== PROGRAM ====================
-    Uniforms::useProgram(m_OrbCreatureProgram);
-
-    // ==================== TEXTURES ====================
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getSpeciesDiffuseArray());
-    glUniform1i(Uniforms::OrbCreature::DiffuseTex, 0);
-
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getSpeciesNormalArray());
-    glUniform1i(Uniforms::OrbCreature::NormalTex, 1);
-
-    // ==================== DRAW ====================
-    Assets::Instance().getSpeciesUBO().bind();
-    glBindVertexArray(m_cubeVAO);
-    glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_orbInstances.count());
-
-    // ==================== CLEANUP ====================
-    glBindVertexArray(0);
-    Uniforms::useProgram(0);
-    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-}
-
-void Scene_IC_Camp::renderOrbFancy()
-{
-    if (m_cubeVAO == 0)
-        buildVertexCube();
-
-    Uniforms::useProgram(m_orbFancyProgram);
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getOrbFancyTextures());
-    glUniform1i(Uniforms::OrbFancy::Textures, 0);
-
-    // Whoever drives must not block the view from the cockpit, but still casts a shadow
-    int hidden = -1;
-    if (m_riding != Riding::No)
-    {
-        const sf::Vector3f& driver = m_entityManager.getTransform(m_character).pos;
-        const sf::Vector3f& eye    = m_entityManager.getTransform(m_camera).pos;
-        const auto at = std::ranges::find_if(m_fancyStagingBuffer, [&](const OrbData& orb)
-        {
-            return glm::vec3(orb.centreAndSpeciesIdx) == toGLMVec3(driver);
-        });
-        const float room = m_entityManager.getOrb(m_character).radius * 1.8f;
-        if (at != m_fancyStagingBuffer.end() && (eye - driver).length() < room)
-            hidden = static_cast<int>(at - m_fancyStagingBuffer.begin());
-    }
-    glUniform1i(Uniforms::OrbFancy::Hidden, hidden);
-
-    Assets::Instance().getSpeciesUBO().bind();
-    Assets::Instance().getOrbFancyUBO().bind();
-    glBindVertexArray(m_fancyVAO);
-    glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0, m_fancyInstances.count());
-
-    glBindVertexArray(0);
-    Uniforms::useProgram(0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }
 
 void Scene_IC_Camp::renderProps()

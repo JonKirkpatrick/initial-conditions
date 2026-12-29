@@ -24,7 +24,7 @@
 #include "renderer/Splashes.h"
 #include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
-#include "renderer/OrbInstanceBuffer.h"
+#include "renderer/OrbPass.h"
 #include "renderer/TerrainPass.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
@@ -48,6 +48,7 @@
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
 #include <SFML/System.hpp>
+#include <optional>
 
 class TerrainStreamer;
 
@@ -157,11 +158,7 @@ protected:
     // Rendering — OpenGL Programs
     // =========================================================================
 
-    GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
-    GLuint              m_orbShadowProgram      = Assets::Instance().getGLProgram("OrbShadow");     ///< Shader program for orb creature shadow depth render.
-    GLuint              m_orbFancyProgram       = Assets::Instance().getGLProgram("OrbFancy");      ///< Shader program for instanced orb fancy characters.
-    GLuint              m_orbFancyShadowProgram = Assets::Instance().getGLProgram("OrbFancyShadow");///< Shader program for orb fancy shadow depth render.
     GLuint              m_meshProgram           = Assets::Instance().getGLProgram("Mesh");          ///< Shader program for instanced models.
     GLuint              m_glassProgram          = Assets::Instance().getGLProgram("Glass");         ///< Shader program for the glass of vehicles.
     GLuint              m_meshShadowProgram     = Assets::Instance().getGLProgram("MeshShadow");    ///< Shader program for model shadow depth render.
@@ -182,11 +179,6 @@ protected:
 
     GLuint              m_fullscreenVAO                             = 0;    ///< Empty vertex array for full-screen passes that need no vertex data.
 
-    // sphere impostor pipeline
-    GLuint              m_cubeVAO                                   = 0;    ///< Impostor cube vertex array object.
-    GLuint              m_fancyVAO                                  = 0;    ///< Impostor cube vertex array object with orb fancy instances.
-    GLuint              m_cubeVBO                                   = 0;    ///< Impostor cube vertex buffer object.
-    GLuint              m_cubeEBO                                   = 0;    ///< Impostor cube index buffer object.
 
     // G-Buffer for deferred lighting
     std::unique_ptr<GBuffer> m_gBuffer;
@@ -239,22 +231,7 @@ protected:
     // Rendering — Orbs
     // =========================================================================
 
-    /**
-     * @brief Builds contiguous array of `OrbData` structures from ECS entity components.
-     * @return Vector of formatted `OrbData` structs ready for GPU streaming.
-     */
-    static constexpr std::size_t    MAX_ORB_CAPACITY = 256000;          ///< Maximum GPU capacity for orb creature instance buffer.
-    OrbInstanceBuffer               m_orbInstances{MAX_ORB_CAPACITY};   ///< Per-instance vertex buffer for orbs.
-    /// How many orbs from the start of an instance buffer can cast a shadow into each cascade.
-    using CasterCounts = std::array<int, ShadowMaps::NUM_CASCADES>;
-    CasterCounts                    m_orbCasters{};                     ///< For orb creatures.
-    CasterCounts                    m_fancyCasters{};                   ///< For orb fancies.
-
-    std::vector<OrbData>            m_orbStagingBuffer;                 ///< CPU staging vector for packing active orb instances.
-
-    static constexpr std::size_t    MAX_FANCY_CAPACITY = 16384;             ///< Maximum GPU capacity for orb fancy instance buffer.
-    OrbInstanceBuffer               m_fancyInstances{MAX_FANCY_CAPACITY};   ///< Per-instance vertex buffer for orb fancies.
-    std::vector<OrbData>            m_fancyStagingBuffer;                   ///< CPU staging vector for packing active orb fancy instances.
+    std::unique_ptr<OrbPass> m_orbPass;
 
     // =========================================================================
     // Rendering — Props
@@ -581,12 +558,6 @@ protected:
     /** @brief Constructs HUD layout components. */
     void buildHud();
 
-    /** @brief Builds unit vertex cube geometry for sphere impostors. */
-    void buildVertexCube();
-
-    /** @brief Initializes orb instance staging storage. */
-    void initializeOrbShaderStorage();
-
     /** @brief Constructs Uniform Buffer Objects (UBOs) for camera and environment data blocks. */
     void initUBOs();
 
@@ -731,6 +702,9 @@ protected:
     /** @brief Resolves entity terrain collision and ground snapping. */
     void resolveEntityPosition(SoAEntityHandle e, float dt);
 
+    /** @brief Where the character sits if they are in the way of the camera. */
+    std::optional<glm::vec3> hiddenDriver() const;
+
     /** @brief The boats that the sea has to stay out of. */
     OceanPass::Cabins nearestCabins() const;
 
@@ -744,38 +718,12 @@ protected:
     /** @brief Draws everything but the land into one of the shadow maps. */
     void drawShadowCasters(int cascade);
 
-    /** @brief Renders instanced orb creatures using sphere impostor shader into G-Buffer. */
-    void renderOrbCreature();
-
-    /** @brief Renders instanced orb fancy characters into the G-Buffer. */
-    void renderOrbFancy();
-
     /** @brief Renders all static props into the G-Buffer. */
     void renderProps();
 
     /** @brief Blits final scene render target texture to default screen framebuffer. */
     void blitToScreen(GLuint tex);
 
-
-    // =========================================================================
-    // Shader Uniform Upload
-    // =========================================================================
-
-    /** @brief Streams current frame active orb instance data into the GPU instance buffer. */
-    void updateOrbShaderStorage();
-
-    /**
-     * @brief Packs the entities with a given tag that are near the player's view and uploads them.
-     *
-     * Those that can shade the nearest cascade come first, then the next, and so on.
-     * @param tag Entity tag to collect.
-     * @param staging CPU buffer to pack into; its previous contents are discarded.
-     * @param instances GPU buffer to fill.
-     * @param capacity Maximum number of instances to upload.
-     * @param[out] casters How many of them each cascade needs.
-     */
-    void streamOrbInstances(const std::string& tag, std::vector<OrbData>& staging,
-                            OrbInstanceBuffer& instances, std::size_t capacity, CasterCounts& casters);
 
     // =========================================================================
     // Terrain Query Helpers
