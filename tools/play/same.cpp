@@ -79,7 +79,7 @@ int main(int count, char** arguments)
         const auto& camera = E.getTransform(c->m_camera);
         write("camera", camera.pos, camera.velocity, camera.orientation());
         if (c->m_playsCharacter) write("character", E.getTransform(c->m_character).pos, E.getTransform(c->m_character).velocity, E.getTransform(c->m_character).orientation());
-        for (auto& v : c->m_vehicles)
+        for (auto& v : c->m_vehicles->m_vehicles)
         {
             const vec3 p = v.vehicle->position(), s = v.vehicle->velocity();
             write("vehicle", {p.x, p.y, p.z}, {s.x, s.y, s.z}, v.vehicle->body().rotation);
@@ -261,14 +261,14 @@ int main(int count, char** arguments)
         if (part != "land" && part != "sea") break;
         if ((part == "land") != (std::string(kind) == "Walker" || std::string(kind) == "Buggy")) continue;
         go(start, {0, 1});
-        const auto parked = std::find_if(c->m_vehicles.begin(), c->m_vehicles.end(), [&](auto& v) { return v.model == Assets::Instance().getModel(kind); });
-        if (parked == c->m_vehicles.end())
+        const auto parked = std::find_if(c->m_vehicles->m_vehicles.begin(), c->m_vehicles->m_vehicles.end(), [&](auto& v) { return v.model == Assets::Instance().getModel(kind); });
+        if (parked == c->m_vehicles->m_vehicles.end())
         {
             printf("There is no %s\n", kind);
             return 1;
         }
-        const int  index = parked - c->m_vehicles.begin();
-        const auto vehicle = [&]() -> Vehicle& { return *c->m_vehicles[index].vehicle; };
+        const int  index = parked - c->m_vehicles->m_vehicles.begin();
+        const auto vehicle = [&]() -> Vehicle& { return *c->m_vehicles->m_vehicles[index].vehicle; };
         const auto at = [&] { return vec2(vehicle().position().x, vehicle().position().z); };
         c->becomeCharacter(index % 3), play(.5f);
         for (float side : {1.f, -1.f}) // Whichever side it can get in from

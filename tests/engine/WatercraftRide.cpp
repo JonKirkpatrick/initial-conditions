@@ -21,8 +21,8 @@ int main()
 
         // As in bin/open_world.txt
         const glm::vec2 shore(player.pos.x + 1440, player.pos.z - 1410);
-        ck("finds water for one", c->addVehicle("Watercraft", shore, {.7f, -.7f}) && c->m_vehicles.size() == 1);
-        auto& parked = c->m_vehicles[0];
+        ck("finds water for one", c->m_vehicles->addVehicle("Watercraft", shore, {.7f, -.7f}) && c->m_vehicles->m_vehicles.size() == 1);
+        auto& parked = c->m_vehicles->m_vehicles[0];
         auto& b = static_cast<Watercraft&>(*parked.vehicle);
         auto& engine = Assets::Instance().getSound("Engine");
         const auto at = [&] { return glm::vec2(b.position().x, b.position().z); };

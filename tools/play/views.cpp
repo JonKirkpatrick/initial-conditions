@@ -29,7 +29,7 @@ int main()
         c->updateWildPlants();
         printf("w_ planting everything takes %.0f ms\n", k.getElapsedTime().asSeconds() * 1000);
     }
-    printf("w_ %zu vehicles parked, %zu waiting\n", c->m_vehicles.size(), c->m_waitingVehicles.size());
+    printf("w_ %zu vehicles parked, %zu waiting\n", c->m_vehicles->m_vehicles.size(), c->m_vehicles->m_waitingVehicles.size());
     auto look = [&](float x, float z, float yaw, float up, float high, const char* n) {
         p.pos = {x, std::max(c->heightAt(x, z), 4.5f) + high, z};
         p.pos.y = std::max(p.pos.y, 6.f);

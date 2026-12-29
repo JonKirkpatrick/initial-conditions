@@ -210,9 +210,9 @@ int main(int, char** arguments)
                 const glm::vec2 near = spot(A, -14);
                 player.pos = {near.x, c->heightAt(near.x, near.y), near.y};
                 g.wait(1);
-                ck("there is room for one", c->addVehicle(kind, near, b.m_way));
-                const int which = (int)c->m_vehicles.size() - 1;
-                auto& parked = c->m_vehicles[which];
+                ck("there is room for one", c->m_vehicles->addVehicle(kind, near, b.m_way));
+                const int which = (int)c->m_vehicles->m_vehicles.size() - 1;
+                auto& parked = c->m_vehicles->m_vehicles[which];
                 auto& v = *parked.vehicle;
                 const Vehicle::World world{.height = [&](float x, float z) { return c->floorAt(x, 100, z); },
                                            .normal = [&](float x, float z) { return c->m_land->floorNormalAt(x, 100, z); },

@@ -43,9 +43,9 @@ int main()
             for (int i = 0; i < 16 && !open(X, Z); i++)
                 X = start.x + ring * 12 * std::cos(i * .3927f), Z = start.z + ring * 12 * std::sin(i * .3927f);
         ck("there is an open place to take off", open(X, Z));
-        ck("finds room for one", c->addVehicle("Biplane", {X, Z}, {0, 1}) && c->m_vehicles.size() == 1);
+        ck("finds room for one", c->m_vehicles->addVehicle("Biplane", {X, Z}, {0, 1}) && c->m_vehicles->m_vehicles.size() == 1);
         g.run(5);
-        auto& parked = c->m_vehicles[0];
+        auto& parked = c->m_vehicles->m_vehicles[0];
         auto& b = static_cast<Biplane&>(*parked.vehicle);
         const Biplane fresh = b;
         ck("it stands on the ground, and is solid", b.isResting() && parked.isSolid && solid(b.position() + glm::vec3(0, .9f, .5f)));

@@ -17,10 +17,10 @@ int main()
         auto& in = E.getInput(c->m_player);
         g.wait(1);
         const auto start = E.getTransform(c->m_player).pos;
-        ck("no walker without a line in the level", c->m_vehicles.empty());
-        ck("finds room for one", c->addVehicle("Walker", {start.x + 4, start.z - 3}, {-0.6f, 0.8f}) && c->m_vehicles.size() == 1);
+        ck("no walker without a line in the level", c->m_vehicles->m_vehicles.empty());
+        ck("finds room for one", c->m_vehicles->addVehicle("Walker", {start.x + 4, start.z - 3}, {-0.6f, 0.8f}) && c->m_vehicles->m_vehicles.size() == 1);
         g.run(5);
-        auto& parked = c->m_vehicles[0];
+        auto& parked = c->m_vehicles->m_vehicles[0];
         auto& w = static_cast<Walker&>(*parked.vehicle);
         const glm::vec3 stood = w.position();
         const auto solid = [&](glm::vec3 at)

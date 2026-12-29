@@ -153,19 +153,19 @@ int main(int n, char** a)
         g.run(3);
     };
     auto ride = [&](const char* kind, vec2 p, vec2 heading, int who) -> Vehicle& {
-        if (!c->addVehicle(kind, p, heading)) {
-            bool ok = c->addVehicle(kind, {11896, 8325}, heading);
+        if (!c->m_vehicles->addVehicle(kind, p, heading)) {
+            bool ok = c->m_vehicles->addVehicle(kind, {11896, 8325}, heading);
             printf("no room for %s, elsewhere %d\n", kind, ok);
         }
         c->becomeCharacter(who);
         int b = E.getOrb(c->m_character).body;
         if (b >= 0) c->m_orbs->removeOrbBody(b);
-        c->m_ridden = int(c->m_vehicles.size()) - 1;
+        c->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
         c->m_riding = Scene_IC_Camp::Riding::Seated;
         c->m_lookingTo = heading;
         c->m_lookingUp = 0;
-        c->m_vehicles.back().isSolid = false;
-        return *c->m_vehicles.back().vehicle;
+        c->m_vehicles->m_vehicles.back().isSolid = false;
+        return *c->m_vehicles->m_vehicles.back().vehicle;
     };
     auto chase = [&](Vehicle& v, float ahead, float aside, float up, float aim = .8f, float fov = 45, float roll = 0) {
         Vehicle* p = &v;
@@ -222,7 +222,7 @@ int main(int n, char** a)
         v = Biplane(v.m_frame, {p.x, 0, p.y}, way, Vehicle::World{.height = [&](float x, float z) { return H(x, z); }, .normal = [](float, float) { return vec3(0, 1, 0); }});
         v.m_centre.y = std::max(H(p.x, p.y), sea) + h;
         v.m_velocity = vec3(way.x, 0, way.y) * 20.f;
-        c->m_vehicles.back().isSolid = false;
+        c->m_vehicles->m_vehicles.back().isSolid = false;
         c->m_lookingTo = way;
         in.forward = true;
         return v;

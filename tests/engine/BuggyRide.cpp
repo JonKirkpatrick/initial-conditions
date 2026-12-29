@@ -17,9 +17,9 @@ int main()
         auto& in = E.getInput(c->m_player);
         g.wait(1);
         const auto start = E.getTransform(c->m_player).pos;
-        ck("finds room for one", c->addVehicle("Buggy", {start.x + 5, start.z - 4}, {-0.6f, 0.8f}) && c->m_vehicles.size() == 1);
+        ck("finds room for one", c->m_vehicles->addVehicle("Buggy", {start.x + 5, start.z - 4}, {-0.6f, 0.8f}) && c->m_vehicles->m_vehicles.size() == 1);
         g.run(5);
-        auto& parked = c->m_vehicles[0];
+        auto& parked = c->m_vehicles->m_vehicles[0];
         auto& b = static_cast<Buggy&>(*parked.vehicle);
         auto& engine = Assets::Instance().getSound("Engine");
         const auto solid = [&](glm::vec3 at)

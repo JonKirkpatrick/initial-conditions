@@ -503,7 +503,7 @@ shots.push_back({"29_garage", [&] {
     vec2 o(11874, 8309), w = turn(sunWay(), 30), x(-w.y, w.x);
     const char* K[] = {"Walker", "Biplane", "Buggy"};
     float X[] = {-4.6f, 0, 4.6f}, Z[] = {2.5f, -2.5f, 2.5f}, T[] = {15, 25, -25};
-    for (int i = 0; i < 3; i++) printf("%s %d\n", K[i], (int)c->addVehicle(K[i], o + x * X[i] + w * Z[i], turn(w, T[i])));
+    for (int i = 0; i < 3; i++) printf("%s %d\n", K[i], (int)c->m_vehicles->addVehicle(K[i], o + x * X[i] + w * Z[i], turn(w, T[i])));
     vec3 e = onGround(o + w * 11.5f, 1.7f);
     still(e, onGround(o, 1.2f), 55);
     take("29_garage");

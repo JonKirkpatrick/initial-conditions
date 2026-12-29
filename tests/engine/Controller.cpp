@@ -219,8 +219,8 @@ int main(int, char** arguments)
                     player.pos = {at.x, 20, at.y};
                     g.wait(2);
                 }
-                ck((name + " has room").c_str(), c->addVehicle(kind, at, {0, 1}));
-                auto& v = *c->m_vehicles.back().vehicle;
+                ck((name + " has room").c_str(), c->m_vehicles->addVehicle(kind, at, {0, 1}));
+                auto& v = *c->m_vehicles->m_vehicles.back().vehicle;
                 if (!c->m_playsCharacter) c->becomeCharacter(0);
                 g.wait(.4f);
                 const glm::vec2 beside = at + glm::vec2(v.build().radius + .9f, 0);
@@ -232,7 +232,7 @@ int main(int, char** arguments)
                 {
                     // Sits down without wading there
                     c->m_orbs->removeOrbBody(E.getOrb(c->m_character).body);
-                    c->m_ridden = (int)c->m_vehicles.size() - 1, c->m_riding = Riding::Seated;
+                    c->m_ridden = (int)c->m_vehicles->m_vehicles.size() - 1, c->m_riding = Riding::Seated;
                     c->m_lookingTo = v.heading(), c->m_lookingUp = 0;
                 }
                 else

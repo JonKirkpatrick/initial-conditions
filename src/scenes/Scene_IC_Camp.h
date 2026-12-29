@@ -21,6 +21,7 @@
 #include "scenes/Gates.h"
 #include "scenes/Orbs.h"
 #include "scenes/PlacedProps.h"
+#include "scenes/Vehicles.h"
 #include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
 #include "renderer/SkyPass.h"
@@ -44,10 +45,6 @@
 #include "environment/Topography.h"
 #include "environment/Bridge.h"
 #include "environment/Land.h"
-#include "environment/Buggy.h"
-#include "environment/Walker.h"
-#include "environment/Watercraft.h"
-#include "environment/Biplane.h"
 #include "environment/Weather.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
@@ -287,30 +284,10 @@ protected:
     // Vehicles
     // =========================================================================
 
-    /** @brief One vehicle in the world. */
-    struct ParkedVehicle
-    {
-        std::unique_ptr<Vehicle>    vehicle;
-        const Model*                model = nullptr;
-        std::unique_ptr<ModelParts> parts; ///< Draws it.
-        std::vector<std::uint32_t> shapes; ///< In m_collision, one per collider of its model.
-        bool                       isSolid = false; ///< Those are where it stands. While it moves they are out of the way.
-        std::vector<ModelInstance> places; ///< Of every object of the model, for drawing.
-    };
-
-    /** @brief Where a level wants a vehicle, until the land there has loaded. */
-    struct VehiclePlacement
-    {
-        std::string kind; ///< "Walker", "Buggy", "Watercraft" or "Biplane", which are also the names of their models.
-        glm::vec2 offset; ///< Metres east and south of the start.
-        float     yaw;    ///< Degrees, counter-clockwise from north.
-    };
-
     /** @brief How far the character is with getting in or out. */
     enum class Riding { No, Entering, Seated, Stopping, Leaving };
 
-    std::vector<VehiclePlacement> m_waitingVehicles;
-    std::vector<ParkedVehicle>    m_vehicles;
+    std::unique_ptr<Vehicles> m_vehicles;
     int       m_ridden        = -1;                   ///< In m_vehicles, unless m_riding is No.
     Riding    m_riding        = Riding::No;
     float     m_hopped        = 0.0f;                 ///< Share of the hop into or out of the seat.
@@ -325,10 +302,8 @@ protected:
     float     m_sinceGlance   = 10.0f;                ///< Seconds.
     glm::vec2 m_flightHeading{ 0.0f, -1.0f };         ///< Where it flies, as the camera sees it: a loop does not turn it round.
     float     m_upsideDown    = 0.0f;                 ///< Seconds that it has been.
-    float     m_vehicleStirred = 0.0f;                ///< Metres it drove through the water since its last splash.
     float     m_cameraFlying  = 0.0f;                 ///< 0 to 1: how far the camera behind it looks along the flight.
     float     m_cameraUnder   = 0.0f;                 ///< 0 to 1: how far the camera behind it dives along.
-    bool      m_splashesLeft  = false;                ///< Which side that was on.
     bool      m_fromCockpit   = true;                 ///< See through the driver's eyes, rather than from behind.
     glm::vec3 m_cockpitEye{ 0.0f };                   ///< Where the camera is in there.
     glm::quat m_cockpitView{ 1.0f, 0.0f, 0.0f, 0.0f };
@@ -421,29 +396,11 @@ protected:
     /// Gets in or out of a vehicle. Returns `false` if there is nothing to get into.
     bool useVehicle();
 
-    /// Puts a vehicle on clear, dry ground, or a boat on deep enough water, as near as possible to a place. Returns `false` if there is none.
-    bool addVehicle(const std::string& kind, glm::vec2 place, glm::vec2 heading);
-
-    /// Adds the vehicles of the level once the land has loaded.
-    void placeWaitingVehicles();
-
-    /// Moves the vehicles, and carries whoever rides one.
-    void updateVehicles(float dt);
-
-    /// Whether it flies too high to get out of.
-    bool isHighUp(const Vehicle& vehicle);
+    /// What the character does with the vehicle it is in, or on its way in or out of.
+    std::optional<Vehicles::Driver> driver();
 
     /// Turns the view of the driver along with a vehicle that is steered, by radians clockwise.
     void lookFromVehicle(const Vehicle& vehicle, float turned, float dt);
-
-    /// Knocks away the orbs that a vehicle runs into. The heavy ones also stop the vehicle.
-    void shoveOrbs(Vehicle& vehicle);
-
-    /// Plays the engine of the ridden vehicle, if it has one.
-    void hearEngine(const Vehicle& vehicle);
-
-    /// Splashes and footsteps of a vehicle.
-    void wetVehicle(const Vehicle& vehicle, float dt);
 
     /// Moves the character along with its vehicle, or through the air on its way in or out.
     void carryRider(float dt);
@@ -456,9 +413,6 @@ protected:
 
     /// Whether an orb sits in a vehicle, or is on its way in or out.
     bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_character; }
-
-    /// Draws every vehicle with the current program.
-    void drawVehicles() const;
 
     /// Draws the glass of the vehicles over the finished picture and its depth.
     void renderGlass();

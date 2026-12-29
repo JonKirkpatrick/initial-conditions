@@ -211,11 +211,11 @@ int main(int, char** arguments)
                 body.position = body.previous = glm::dvec3(from.x + 3, c->heightAt(from.x + 3, from.y) + 1, from.y);
                 body.velocity = {};
                 g.run(3);
-                if (!c->addVehicle(part, from, {0, -1})) { printf("  no room\n"); continue; }
-                auto& vehicle = *c->m_vehicles.back().vehicle;
+                if (!c->m_vehicles->addVehicle(part, from, {0, -1})) { printf("  no room\n"); continue; }
+                auto& vehicle = *c->m_vehicles->m_vehicles.back().vehicle;
                 const int body2 = E.getOrb(c->m_character).body;
                 if (body2 >= 0) c->m_orbs->removeOrbBody(body2);
-                c->m_ridden = int(c->m_vehicles.size()) - 1;
+                c->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
                 c->m_riding = Scene_IC_Camp::Riding::Seated;
                 const glm::vec2 way = glm::normalize(glm::vec2(rock.x, rock.z) - glm::vec2(vehicle.position().x, vehicle.position().z));
                 in = CInput();
