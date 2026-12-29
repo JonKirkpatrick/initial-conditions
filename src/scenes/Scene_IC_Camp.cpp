@@ -342,8 +342,7 @@ void Scene_IC_Camp::onEnter()
     m_cameraConfig.VIEWPORT_WIDTH  = size.x;
     m_cameraConfig.VIEWPORT_HEIGHT = size.y;
     
-    m_gBufferWidth  = size.x;
-    m_gBufferHeight = size.y;
+    m_gBuffer->useSize(size.x, size.y);
     
     auto& cameraData = m_entityManager.getCamera(m_camera);
     cameraData.aspectRatio = float(size.x) / float(size.y);
@@ -389,11 +388,12 @@ void Scene_IC_Camp::initSceneConfiguration()
 void Scene_IC_Camp::initGraphicsPipelines() 
 {
     glGenVertexArrays(1, &m_fullscreenVAO);
-    initializeGBuffer(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
+    m_gBuffer = std::make_unique<GBuffer>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
+    m_lightingPass = std::make_unique<LightingPass>();
     initializeSkyCubemap();
     m_seaPatches = std::make_unique<SeaPatches>();
     m_shadowMaps = std::make_unique<ShadowMaps>();
-    m_ambientOcclusion = std::make_unique<AmbientOcclusion>(m_gBufferWidth, m_gBufferHeight);
+    m_ambientOcclusion = std::make_unique<AmbientOcclusion>(m_gBuffer->width(), m_gBuffer->height());
     initUBOs();
     m_clouds = std::make_unique<Clouds>(m_cameraConfig.VIEWPORT_WIDTH, m_cameraConfig.VIEWPORT_HEIGHT);
     m_waterSurface = std::make_unique<WaterSurface>();
@@ -431,7 +431,7 @@ void Scene_IC_Camp::initLevelState()
 
 void Scene_IC_Camp::cleanUpGraphicsResources() 
 {
-    destroyGBuffer();
+    m_gBuffer.reset();
     m_shadowMaps.reset();
     m_ambientOcclusion.reset();
 
@@ -501,15 +501,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_blitVBO = 0;
     }
 
-    if (m_lightingVAO != 0) {
-        glDeleteVertexArrays(1, &m_lightingVAO);
-        m_lightingVAO = 0;
-    }
-    if (m_lightingVBO != 0) {
-        glDeleteBuffers(1, &m_lightingVBO);
-        m_lightingVBO = 0;
-    }
-
+    m_lightingPass.reset();
     m_seaPatches.reset();
 }
 
@@ -585,15 +577,7 @@ void Scene_IC_Camp::sRender()
     // 3. EXECUTE RENDERING PASSES
     // ==========================================
 
-    glBindFramebuffer(GL_FRAMEBUFFER, m_gBufferFBO);
-    glViewport(0, 0, m_gBufferWidth, m_gBufferHeight);
-    glClearColor(0.f, 0.f, 0.f, 0.f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_LEQUAL);
-    glDisable(GL_BLEND);
+    m_gBuffer->begin();
 
     // --- Terrain ---
     runTerrainPass();
@@ -612,10 +596,10 @@ void Scene_IC_Camp::sRender()
                          [this](int cascade) { drawShadowCasters(cascade); });
 
     // --- Ambient Occlusion ---
-    m_ambientOcclusion->render(m_gNormalTex, m_gDepthTex, m_gBufferWidth, m_gBufferHeight, m_fullscreenVAO);
+    m_ambientOcclusion->render(m_gBuffer->normals(), m_gBuffer->depth(), m_gBuffer->width(), m_gBuffer->height(), m_fullscreenVAO);
 
     // --- Clouds ---
-    m_clouds->render(m_gDepthTex, m_fullscreenVAO);
+    m_clouds->render(m_gBuffer->depth(), m_fullscreenVAO);
 
     // --- Sky for the Sea to Reflect ---
     renderSkyMap();
@@ -631,7 +615,8 @@ void Scene_IC_Camp::sRender()
         blitToScreen(m_ambientOcclusion->texture());
     } else
     {
-        deferredLighting();
+        m_lightingPass->render(window.getSize(), *m_gBuffer, *m_shadowMaps, m_ambientOcclusion->texture(), *m_clouds,
+                               underwaterEye(isCameraUnderwater()), m_nightAmbientFloor, headlamp());
 
         // --- Ocean Pass ---
         renderOceanGrid(); // Relies on the depth that the lighting leaves behind
@@ -1278,12 +1263,6 @@ bool Scene_IC_Camp::isCameraUnderwater()
 {
     const sf::Vector3f& eye = m_entityManager.getTransform(m_camera).pos;
     return eye.y < m_seaLevel + m_waterSurface->highestWave() && eye.y < seaAt(eye.x, eye.z).height;
-}
-
-void Scene_IC_Camp::lookUnderwater(bool isUnderwater)
-{
-    glUniform4f(Uniforms::Underwater::Eye, isUnderwater ? 1.0f : 0.0f, m_seaLevel, m_lastFrameTime,
-                shouldHeadlightsBeOn() ? HEADLAMP_INTENSITY : 0.0f);
 }
 
 void Scene_IC_Camp::checkPlayerDepth()
@@ -3146,6 +3125,56 @@ void Scene_IC_Camp::buildHud()
     m_hud = std::make_unique<HUD>(m_game.window().getSize());
 }
 
+glm::vec4 Scene_IC_Camp::underwaterEye(bool isUnderwater) const
+{
+    return { isUnderwater ? 1.0f : 0.0f, m_seaLevel, m_lastFrameTime,
+             shouldHeadlightsBeOn() ? HEADLAMP_INTENSITY : 0.0f };
+}
+
+void Scene_IC_Camp::lookUnderwater(bool isUnderwater) const
+{
+    const glm::vec4 eye = underwaterEye(isUnderwater);
+    glUniform4fv(Uniforms::Underwater::Eye, 1, &eye[0]);
+}
+
+Lamp Scene_IC_Camp::headlamp() const
+{
+    // Characters to choose from are lit softly, also under a cloud
+    constexpr float FILL_LIGHT = 1.2f;
+
+    const auto& eye = m_entityManager.getTransform(m_camera);
+    glm::vec3 lamp = toGLMVec3(eye.pos);
+    glm::vec3 beam = eye.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
+    if (m_playsCharacter)
+    {
+        // On top of its head, pointing where it faces and slightly down at the ground
+        constexpr float ABOVE = 0.1f, DOWN = 0.1f; // Metres, metres per metre
+        lamp = toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, CHARACTER_HEIGHT + ABOVE, 0.0f);
+        beam = glm::normalize(glm::vec3(-std::sin(m_lampYaw), m_lampSlope - DOWN, -std::cos(m_lampYaw)));
+        if (m_riding == Riding::Seated || m_riding == Riding::Stopping)
+        {
+            // In front of the lamps on the nose of the vehicle
+            const Vehicle& vehicle = *m_vehicles[m_ridden].vehicle;
+            lamp = vehicle.onBody(vehicle.build().lamp);
+        }
+    }
+    if (m_select)
+    {
+        // Beside the camera, so their faces do not look flat
+        const glm::vec3 aside = eye.orientation() * glm::vec3(-1.8f, 1.3f, 0.0f);
+        lamp += aside;
+        beam  = glm::normalize(beam * CharacterSelect::DISTANCE - aside);
+    }
+    constexpr float GLOW = 0.5f;
+    return { .intensity = m_select ? FILL_LIGHT : HEADLAMP_INTENSITY,
+             .range     = 200.0f,
+             .isOn      = m_select || shouldHeadlightsBeOn(),
+             .position  = lamp,
+             .glow      = m_playsCharacter ? GLOW : 0.0f,
+             .beam      = beam,
+             .eyeShine  = m_select ? 0.0f : 1.0f };
+}
+
 bool Scene_IC_Camp::shouldHeadlightsBeOn() const
 {
     switch (m_headlightState)
@@ -3295,81 +3324,6 @@ void Scene_IC_Camp::initUBOs()
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
     glBindBufferBase(GL_UNIFORM_BUFFER, AtmosphereBlock::kBindingPoint, m_atmoUBO);
-}
-
-void Scene_IC_Camp::initializeGBuffer(unsigned int width, unsigned int height) 
-{
-    m_gBufferWidth = width;
-    m_gBufferHeight = height;
-
-    // 1. Create FBO
-    glGenFramebuffers(1, &m_gBufferFBO);
-    glBindFramebuffer(GL_FRAMEBUFFER, m_gBufferFBO);
-
-    // Helper lambda to create generic color textures
-    auto createColorTex = [&](GLuint& tex, GLenum internalFormat, GLenum attachment) {
-        glGenTextures(1, &tex);
-        glBindTexture(GL_TEXTURE_2D, tex);
-        glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL_RGBA, 
-                    (internalFormat == GL_RGBA16F ? GL_FLOAT : GL_UNSIGNED_BYTE), nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_2D, tex, 0);
-    };
-
-    // 2. Provision layout attachments
-    createColorTex(m_gAlbedoTex,  GL_RGBA8,   GL_COLOR_ATTACHMENT0); // GB0
-    createColorTex(m_gNormalTex,  GL_RGBA16F, GL_COLOR_ATTACHMENT1); // GB1
-    createColorTex(m_gIndicesTex, GL_RGBA8,   GL_COLOR_ATTACHMENT2); // GB2
-    createColorTex(m_gRetroTex,   GL_RGBA8,   GL_COLOR_ATTACHMENT3); // GB3
-
-    // 3. Depth Texture (D32F)
-    glGenTextures(1, &m_gDepthTex);
-    glBindTexture(GL_TEXTURE_2D, m_gDepthTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, width, height, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, m_gDepthTex, 0);
-
-    // 4. Declare array of color buffers to draw to
-    GLenum drawBuffers[] = { 
-        GL_COLOR_ATTACHMENT0, 
-        GL_COLOR_ATTACHMENT1, 
-        GL_COLOR_ATTACHMENT2, 
-        GL_COLOR_ATTACHMENT3 
-    };
-    glDrawBuffers(4, drawBuffers);
-
-    // 5. Verify status
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        std::cerr << "G-Buffer FBO incomplete! Status: 0x" << std::hex 
-                << glCheckFramebufferStatus(GL_FRAMEBUFFER) << std::endl;
-    }
-
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void Scene_IC_Camp::destroyGBuffer() 
-{
-    if (m_gBufferFBO) {
-        glDeleteFramebuffers(1, &m_gBufferFBO);
-        glDeleteTextures(1, &m_gAlbedoTex);
-        glDeleteTextures(1, &m_gNormalTex);
-        glDeleteTextures(1, &m_gIndicesTex);
-        glDeleteTextures(1, &m_gRetroTex);
-        glDeleteTextures(1, &m_gDepthTex);
-
-        m_gBufferFBO   = 0;
-        m_gAlbedoTex   = 0;
-        m_gNormalTex   = 0;
-        m_gIndicesTex  = 0;
-        m_gRetroTex    = 0;
-        m_gDepthTex    = 0;
-    }
 }
 
 void Scene_IC_Camp::initializeOrbShaderStorage()
@@ -3789,130 +3743,6 @@ void Scene_IC_Camp::renderProps()
     Uniforms::useProgram(0);
 }
 
-void Scene_IC_Camp::deferredLighting()
-{
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    sf::Vector2u windowSize = m_game.window().getSize();
-    glViewport(0, 0, windowSize.x, windowSize.y);
-    glEnable(GL_DEPTH_TEST); // Only to write it, for the sea
-    glDepthFunc(GL_ALWAYS);
-    glDepthMask(GL_TRUE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    Uniforms::useProgram(m_lightingProgram);
-
-    if (m_lightingVAO == 0) {
-        static const float quadVerts[] = {
-            -1.f, -1.f,  1.f, -1.f,  1.f,  1.f,
-            -1.f, -1.f,  1.f,  1.f, -1.f,  1.f,
-        };
-        glGenVertexArrays(1, &m_lightingVAO);
-        glGenBuffers(1, &m_lightingVBO);
-        glBindVertexArray(m_lightingVAO);
-        glBindBuffer(GL_ARRAY_BUFFER, m_lightingVBO);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(quadVerts), quadVerts, GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-        glEnableVertexAttribArray(0);
-        glBindVertexArray(0);
-    }
-
-    // =========================================================================
-    // Bind G-Buffer Textures to Texture Units
-    // =========================================================================
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, m_gAlbedoTex);
-    glUniform1i(Uniforms::GBuffer::GAlbedoTex, 0);
-
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, m_gNormalTex);
-    glUniform1i(Uniforms::GBuffer::GNormalTex, 1);
-
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, m_gIndicesTex);
-    glUniform1i(Uniforms::GBuffer::GIndicesTex, 2);
-
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_2D, m_gRetroTex);
-    glUniform1i(Uniforms::GBuffer::GRetroTex, 3);
-
-    glActiveTexture(GL_TEXTURE4);
-    glBindTexture(GL_TEXTURE_2D, m_gDepthTex);
-    glUniform1i(Uniforms::GBuffer::GDepthTex, 4);
-
-    m_shadowMaps->bind(5);
-
-    glActiveTexture(GL_TEXTURE6);
-    glBindTexture(GL_TEXTURE_2D, m_ambientOcclusion->texture());
-    glUniform1i(Uniforms::Lighting::SSAOTex, 6);
-
-    m_clouds->bind(7, 8);
-    lookUnderwater(isCameraUnderwater());
-
-    // =========================================================================
-    // Bind Species & Material Tables
-    // =========================================================================
-    Assets::Instance().getSpeciesUBO().bind();
-    Assets::Instance().getMaterialUBO().bind();
-
-    // =========================================================================
-    // Forward Player Specific Context State
-    // =========================================================================
-    glUniform3fv(Uniforms::Lighting::NightAmbientFloor, 1, &m_nightAmbientFloor[0]);
-    // Characters to choose from are lit softly, also under a cloud
-    constexpr float FILL_LIGHT = 1.2f;
-    glUniform1f(Uniforms::Lighting::HeadlampIntensity, m_select ? FILL_LIGHT : HEADLAMP_INTENSITY);
-    glUniform1f(Uniforms::Lighting::HeadlampRange,     200.0f);
-    glUniform1f(Uniforms::Lighting::HeadlampEnabled,   m_select || shouldHeadlightsBeOn() ? 1.0f : 0.0f);
-
-    const auto& eye = m_entityManager.getTransform(m_camera);
-    glm::vec3 lamp = toGLMVec3(eye.pos);
-    glm::vec3 beam = eye.orientation() * glm::vec3(0.0f, 0.0f, -1.0f);
-    if (m_playsCharacter)
-    {
-        // On top of its head, pointing where it faces and slightly down at the ground
-        constexpr float ABOVE = 0.1f, DOWN = 0.1f; // Metres, metres per metre
-        lamp = toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, CHARACTER_HEIGHT + ABOVE, 0.0f);
-        beam = glm::normalize(glm::vec3(-std::sin(m_lampYaw), m_lampSlope - DOWN, -std::cos(m_lampYaw)));
-        if (m_riding == Riding::Seated || m_riding == Riding::Stopping)
-        {
-            // In front of the lamps on the nose of the vehicle
-            const Vehicle& vehicle = *m_vehicles[m_ridden].vehicle;
-            lamp = vehicle.onBody(vehicle.build().lamp);
-        }
-    }
-    if (m_select)
-    {
-        // Beside the camera, so their faces do not look flat
-        const glm::vec3 aside = eye.orientation() * glm::vec3(-1.8f, 1.3f, 0.0f);
-        lamp += aside;
-        beam  = glm::normalize(beam * CharacterSelect::DISTANCE - aside);
-    }
-    constexpr float GLOW = 0.5f;
-    glUniform4f(Uniforms::Lighting::HeadlampPos, lamp.x, lamp.y, lamp.z, m_playsCharacter ? GLOW : 0.0f);
-    glUniform4f(Uniforms::Lighting::HeadlampDirection, beam.x, beam.y, beam.z, m_select ? 0.0f : 1.0f);
-
-    // =========================================================================
-    // Draw Fullscreen Composition Quad
-    // =========================================================================
-    glBindVertexArray(m_lightingVAO);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-    glDepthFunc(GL_LEQUAL);
-    glDisable(GL_DEPTH_TEST);
-
-    // ==================== CLEANUP ====================
-    glBindVertexArray(0);
-    Uniforms::useProgram(0);
-    
-    for (int i = 0; i < 9; ++i) {
-        glActiveTexture(GL_TEXTURE0 + i);
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-    
-    glActiveTexture(GL_TEXTURE0); 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
 void Scene_IC_Camp::blitToScreen(GLuint tex)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -4079,7 +3909,7 @@ void Scene_IC_Camp::renderOceanGrid()
     // =========================================================================
 
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, m_gDepthTex);
+    glBindTexture(GL_TEXTURE_2D, m_gBuffer->depth());
     glUniform1i(Uniforms::GBuffer::GDepthTex, 0);
 
     m_shadowMaps->bind(1);

@@ -12,6 +12,8 @@
 #include "scenes/Scene.h"
 #include "audio/SeaSounds.h"
 #include "renderer/AmbientOcclusion.h"
+#include "renderer/GBuffer.h"
+#include "renderer/LightingPass.h"
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
@@ -158,7 +160,6 @@ protected:
     GLuint              m_terrainProgram        = Assets::Instance().getGLProgram("Terrain");       ///< Shader program for terrain surface.
     GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
-    GLuint              m_lightingProgram       = Assets::Instance().getGLProgram("Lighting");      ///< Shader program for deferred lighting accumulation.
     GLuint              m_orbShadowProgram      = Assets::Instance().getGLProgram("OrbShadow");     ///< Shader program for orb creature shadow depth render.
     GLuint              m_orbFancyProgram       = Assets::Instance().getGLProgram("OrbFancy");      ///< Shader program for instanced orb fancy characters.
     GLuint              m_orbFancyShadowProgram = Assets::Instance().getGLProgram("OrbFancyShadow");///< Shader program for orb fancy shadow depth render.
@@ -194,15 +195,7 @@ protected:
     GLuint              m_cubeEBO                                   = 0;    ///< Impostor cube index buffer object.
 
     // G-Buffer for deferred lighting
-    GLuint              m_gBufferFBO                                = 0;    ///< Framebuffer handle for G-Buffer pass.
-    GLuint              m_gAlbedoTex                                = 0;    ///< G-Buffer albedo & specular 2D render texture.
-    GLuint              m_gNormalTex                                = 0;    ///< G-Buffer world normal 2D render texture.
-    GLuint              m_gIndicesTex                               = 0;    ///< G-Buffer material ID / index 2D render texture.
-    GLuint              m_gRetroTex                                 = 0;    ///< G-Buffer retro-reflective / custom payload texture.
-    GLuint              m_gDepthTex                                 = 0;    ///< G-Buffer hardware depth attachment texture.
-
-    unsigned int        m_gBufferWidth                              = 0;    ///< Active width dimension of G-Buffer attachments.
-    unsigned int        m_gBufferHeight                             = 0;    ///< Active height dimension of G-Buffer attachments.
+    std::unique_ptr<GBuffer> m_gBuffer;
 
     std::unique_ptr<AmbientOcclusion> m_ambientOcclusion;           ///< Darkens corners and creases.
 
@@ -223,8 +216,7 @@ protected:
     // Rendering — Deferred Lighting
     // =========================================================================
 
-    GLuint              m_lightingVAO                               = 0;    ///< Screen quad VAO for deferred lighting pass.
-    GLuint              m_lightingVBO                               = 0;    ///< Screen quad VBO for deferred lighting pass.
+    std::unique_ptr<LightingPass> m_lightingPass;
 
     // =========================================================================
     // Rendering — Shadow Map
@@ -610,12 +602,6 @@ protected:
     /** @brief Initializes orb instance staging storage. */
     void initializeOrbShaderStorage();
 
-    /** @brief Allocates G-Buffer render textures and framebuffer attachments. */
-    void initializeGBuffer(unsigned int width, unsigned int height);
-
-    /** @brief Destroys and cleans up allocated G-Buffer textures and framebuffer. */
-    void destroyGBuffer();
-
     /** @brief Constructs Uniform Buffer Objects (UBOs) for camera and environment data blocks. */
     void initUBOs();
 
@@ -690,7 +676,13 @@ protected:
     void updateWeather(float dt);
 
     /** @brief Tells the current program what common/underwater.glsl needs. */
-    void lookUnderwater(bool isUnderwater);
+    void lookUnderwater(bool isUnderwater) const;
+
+    /** @brief What `lookUnderwater()` gives the shaders. */
+    glm::vec4 underwaterEye(bool isUnderwater) const;
+
+    /** @brief The lamp of the player or character, or the soft light while choosing one. */
+    Lamp headlamp() const;
 
     /** @brief Lets the player hear the sea from where the camera is. */
     void updateSeaSounds(float dt);
@@ -787,9 +779,6 @@ protected:
 
     /** @brief Renders celestial skybox, star field, sun, and moon dome into the window. */
     void renderSky();
-
-    /** @brief Performs deferred lighting accumulation pass combining G-Buffer textures, shadows, and SSAO. */
-    void deferredLighting();
 
     /** @brief Blits final scene render target texture to default screen framebuffer. */
     void blitToScreen(GLuint tex);
