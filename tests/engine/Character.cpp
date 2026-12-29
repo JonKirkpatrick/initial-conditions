@@ -299,7 +299,7 @@ int main()
         // A fence: a hop should not clear it, a jump should
         const Model* fence = nullptr;
         glm::vec3 at{};
-        for (auto& group : c->m_propGroups)
+        for (auto& group : c->m_placedProps->m_propGroups)
             for (auto& p : group.placed)
             {
                 const auto& box = group.model->colliders();
@@ -363,7 +363,7 @@ int main()
 
         // Trees: the camera must not end up in one
         glm::vec3 tree{};
-        for (auto& group : c->m_propGroups)
+        for (auto& group : c->m_placedProps->m_propGroups)
             for (auto& p : group.placed)
                 if (group.model->colliders().size() && group.model->colliders()[0].top > 2.f &&
                     group.model->colliders()[0].outline.size() > 4)

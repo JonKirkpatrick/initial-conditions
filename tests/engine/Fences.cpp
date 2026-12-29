@@ -47,13 +47,13 @@ int main(int argc, char** argv)
         look(10398, 9726, 10384, 9706, 1, .8, "r3");
         look(10396, 9701, 10391, 9697, .2, .6, "r4");
         size_t waiting = 0;
-        for (auto& gr : c->m_propGroups) waiting += gr.waiting.size();
+        for (auto& gr : c->m_placedProps->m_propGroups) waiting += gr.waiting.size();
         ck("every piece stands", waiting == 0);
         // posts against ground: both ends of each slanted piece
         float worst = 0;
         int slanted = 0;
         float steep = 0;
-        for (auto& gr : c->m_propGroups)
+        for (auto& gr : c->m_placedProps->m_propGroups)
             for (auto& i : gr.placed)
             {
                 if (i.stretchAndRise.x == 1 && i.stretchAndRise.y == 0) continue;

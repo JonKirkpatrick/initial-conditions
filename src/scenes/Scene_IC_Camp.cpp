@@ -134,7 +134,7 @@ void Scene_IC_Camp::update()
     sf::Vector3f playerPos = m_entityManager.getTransform(m_player).pos;
     m_terrainStreamer->update({playerPos.x, playerPos.z});
     placeWaitingProps();
-    placeWaitingBridges();
+    m_placedProps->placeWaitingBridges();
     updateWildPlants();
     placeWaitingVehicles();
     
@@ -403,7 +403,8 @@ void Scene_IC_Camp::initLevelState()
     spawnCamera();
     spawnDebugOrbs(12000);
     spawnDebugFancy(m_wanderingFancies);
-    loadProps();
+    m_placedProps->loadProps(m_propsPath, m_fencesPath, m_plantKinds);
+    placeWaitingProps();
     if (m_startsAsCharacter) becomeCharacter(m_characterKind);
     if (m_select) m_curtain = 1.0f; // Until the land has loaded
     m_entityManager.update();
@@ -442,7 +443,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_atmoUBO = 0;
     }
 
-    m_propGroups.clear();
+    m_placedProps.reset();
     m_wildPlants.reset();
     m_terrainPass.reset();
     m_clouds.reset();
@@ -1663,6 +1664,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
 
     std::ifstream file(filename);
     std::string str;
+    std::vector<BridgeLine> bridges;
     
     while (file >> str)
     {
@@ -1702,7 +1704,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             std::string path;
             file >> path;
-            m_waitingBridges = loadBridges(path);
+            bridges = loadBridges(path);
         }
         else if (str == "Walker" || str == "Buggy" || str == "Watercraft" || str == "Biplane")
         {
@@ -1772,6 +1774,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     }
     
     m_land = std::make_unique<Land>(getTerrainContext(), *m_terrainStreamer, m_collision, *m_waterSurface, m_seaLevel);
+    m_placedProps = std::make_unique<PlacedProps>(*m_land, m_collision, std::move(bridges));
 
     std::srand(std::time(0));
     m_homeLocationXZ = WCH::hexToWorld(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
@@ -2020,90 +2023,6 @@ void Scene_IC_Camp::spawnDebugFancy(int count)
     std::cout << "Spawned " << spawned << " orb fancies" << std::endl;
 }
 
-void Scene_IC_Camp::loadProps()
-{
-    PropPlacements props;
-    if (!m_propsPath.empty()) props = loadPropPlacements(m_propsPath);
-    if (!m_fencesPath.empty())
-    {
-        for (auto& [name, pieces] : loadFences(m_fencesPath))
-            props[name].insert(props[name].end(), pieces.begin(), pieces.end());
-    }
-    if (props.empty()) return;
-
-    const TerrainManifest& manifest = m_terrainStreamer->getManifest();
-    constexpr float TILE_SIZE = WCS::kTexelSizeM * WCS::kTileResolution;
-    const sf::Vector2f worldSize(
-        (manifest.tileBoundsLowerRight.col - manifest.tileBoundsUpperLeft.col + 1) * TILE_SIZE,
-        (manifest.tileBoundsLowerRight.row - manifest.tileBoundsUpperLeft.row + 1) * TILE_SIZE);
-
-    std::size_t total = 0;
-    for (auto& [name, placements] : props)
-    {
-        const Model* model = Assets::Instance().getModel(name);
-        if (model == nullptr)
-        {
-            std::cerr << "Props: no model named " << name << " in assets.txt" << std::endl;
-            continue;
-        }
-
-        const std::size_t outside = std::erase_if(placements, [&](const PropPlacement& p)
-        {
-            const auto isOutside = [&](sf::Vector2f point)
-            {
-                return point.x < 0.0f || point.x >= worldSize.x || point.y < 0.0f || point.y >= worldSize.y;
-            };
-            return isOutside(p.position)
-                || (p.footing != PropPlacement::Footing::Point && (isOutside(p.ends[0]) || isOutside(p.ends[1])));
-        });
-        if (outside > 0)
-        {
-            std::cerr << "Props: skipped " << outside << " " << name
-                      << " outside the map" << std::endl;
-        }
-
-        total += placements.size();
-        const auto kind = m_plantKinds.find(name);
-        m_propGroups.push_back({ model, std::make_unique<ModelBatch>(*model), {}, std::move(placements),
-                                 kind != m_plantKinds.end() ? kind->second.bends : 0.0f });
-    }
-    std::cout << "Loaded " << total << " props" << std::endl;
-
-    placeWaitingProps();
-}
-
-/// How far a model's collision shapes reach along its X axis, in metres.
-static float lengthOf(const Model& model)
-{
-    float length = 0.0f;
-    for (const ModelCollider& shape : model.colliders())
-        for (const glm::vec2& corner : shape.outline) length = std::max(length, corner.x);
-    return length;
-}
-
-/// World X and Z direction in which something with this yaw in degrees points along its X axis.
-static glm::vec2 directionOf(float yaw)
-{
-    return { std::cos(glm::radians(yaw)), -std::sin(glm::radians(yaw)) };
-}
-
-float Scene_IC_Camp::gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const
-{
-    const float length = lengthOf(gate);
-
-    // The gap below the gate is enough for bumps close to the hinge
-    constexpr int SAMPLES = 8, FIRST = 2;
-    const glm::vec2 direction = directionOf(yaw);
-    float tilt = 0.0f;
-    for (int i = FIRST; i <= SAMPLES; ++i)
-    {
-        const float along  = length * static_cast<float>(i) / SAMPLES;
-        const float ground = heightAt(hinge.x + direction.x * along, hinge.z + direction.y * along);
-        if (along > 0.0f) tilt = std::max(tilt, (ground - hinge.y) / along);
-    }
-    return tilt;
-}
-
 bool Scene_IC_Camp::useGate()
 {
     const bool  isLong  = m_riding != Riding::No && !m_vehicles[m_ridden].vehicle->build().turnsToLook;
@@ -2122,7 +2041,7 @@ bool Scene_IC_Camp::useGate()
     {
         if (std::abs(player.pos.y - gate.hinge.y) > reach) continue;
 
-        const glm::vec2 direction = directionOf(gate.closedYaw - gate.angle);
+        const glm::vec2 direction = PlacedProps::directionOf(gate.closedYaw - gate.angle);
         constexpr int SAMPLES = 16;
         for (int i = 0; i <= SAMPLES; ++i)
         {
@@ -2145,7 +2064,7 @@ bool Scene_IC_Camp::useGate()
     else
     {
         // Away from the player
-        const glm::vec2 back = directionOf(nearest->closedYaw - 90.0f);
+        const glm::vec2 back = PlacedProps::directionOf(nearest->closedYaw - 90.0f);
         const bool behind = glm::dot(position - glm::vec2(nearest->hinge.x, nearest->hinge.z), back) > 0.0f;
         nearest->target = behind ? -OPEN : OPEN;
     }
@@ -2154,13 +2073,13 @@ bool Scene_IC_Camp::useGate()
 
 void Scene_IC_Camp::turnGate(Gate& gate, float angle, float turning)
 {
-    PropGroup& group = m_propGroups[gate.group];
+    PlacedProps::PropGroup& group = m_placedProps->groups()[gate.group];
     const float yaw  = gate.closedYaw - angle;
 
     ModelInstance& instance = group.placed[gate.index];
     instance = ModelInstance::make(gate.hinge, glm::angleAxis(glm::radians(yaw), glm::vec3(0.0f, 1.0f, 0.0f)),
                                    instance.positionAndScale.w, instance.stretchAndRise.x,
-                                   gateTilt(*group.model, gate.hinge, yaw));
+                                   m_placedProps->gateTilt(*group.model, gate.hinge, yaw));
     for (std::size_t i = 0; i < gate.shapes.size(); ++i)
         m_collision.moveProp(gate.shapes[i], group.model->colliders()[i], instance, -glm::radians(turning));
     gate.angle = angle;
@@ -2742,115 +2661,23 @@ void Scene_IC_Camp::updateGates(float dt)
         }
         else if (arrives) gate.speed = 0.0f;
 
-        const PropGroup& group = m_propGroups[gate.group];
+        const PlacedProps::PropGroup& group = m_placedProps->groups()[gate.group];
         group.batch->setInstances(group.placed);
     }
 }
 
-void Scene_IC_Camp::placeWaitingBridges()
-{
-    if (m_waitingBridges.empty()) return;
-    const auto hasTerrain = [&](glm::vec2 place)
-    {
-        return m_land->isLoaded(place.x, place.y);
-    };
-    std::erase_if(m_waitingBridges, [&](const BridgeLine& line)
-    {
-        // Also past its ends, where one gets on
-        const glm::vec2 past = glm::normalize(line.to - line.from) * (Bridge::LANDING + 3.0f);
-        if (!hasTerrain(line.from) || !hasTerrain(line.to) || !hasTerrain(line.from - past) || !hasTerrain(line.to + past)) return false;
-        addBridge(line);
-        return true;
-    });
-}
-
-void Scene_IC_Camp::addBridge(const BridgeLine& line)
-{
-    const Bridge bridge(line, [this](float x, float z) { return heightAt(x, z); });
-    const std::vector<Bridge::Piece> pieces = bridge.pieces();
-    for (const Bridge::Piece& piece : pieces)
-    {
-        if (Assets::Instance().getModel(piece.model) != nullptr) continue;
-        std::cerr << "Bridges: no model named " << piece.model << " in assets.txt" << std::endl;
-        return;
-    }
-
-    std::vector<PropGroup*> changed;
-    m_propGroups.reserve(m_propGroups.size() + pieces.size()); // So that the pointers stay good
-    for (const Bridge::Piece& piece : pieces)
-    {
-        const Model* model = Assets::Instance().getModel(piece.model);
-        auto group = std::ranges::find(m_propGroups, model, &PropGroup::model);
-        if (group == m_propGroups.end())
-            group = m_propGroups.insert(group, PropGroup{ model, std::make_unique<ModelBatch>(*model), {}, {}, 0.0f });
-        group->placed.push_back(piece.place);
-        for (const ModelCollider& shape : model->colliders()) m_collision.addProp(shape, piece.place);
-        if (std::ranges::find(changed, &*group) == changed.end()) changed.push_back(&*group);
-    }
-    for (const PropGroup* group : changed) group->batch->setInstances(group->placed);
-    m_land->addBridge(bridge);
-}
-
 void Scene_IC_Camp::placeWaitingProps()
 {
-    for (PropGroup& group : m_propGroups)
-    {
-        const std::size_t placed = std::erase_if(group.waiting, [&](const PropPlacement& p)
-        {
-            const auto [x, z] = p.position;
-            const auto hasTerrain = [&](sf::Vector2f point)
-            {
-                return m_land->isLoaded(point.x, point.y);
-            };
-            if (!hasTerrain(p.position)) return false;
-
-            float height = heightAt(x, z), rise = 0.0f;
-            if (p.footing != PropPlacement::Footing::Point)
-            {
-                const auto& [from, to] = p.ends;
-                if (!hasTerrain(from) || !hasTerrain(to)) return false;
-
-                const sf::Vector2f middle = (from + to) * 0.5f;
-                const float start = heightAt(from.x, from.y), end = heightAt(to.x, to.y);
-                if (p.footing == PropPlacement::Footing::Slanted) rise = (end - start) / p.length;
-                else
-                {
-                    height = std::max({ start, end, heightAt(middle.x, middle.y) });
-                    float depth = 0.0f; // How far it reaches into the ground
-                    for (const ModelCollider& shape : group.model->colliders()) depth = std::max(depth, -shape.bottom);
-                    if (depth > 0.0f && height - std::min(start, end) > depth)
-                    {
-                        std::cerr << "Props: the ground at " << middle.x << ", " << middle.y
-                                  << " is too steep for a gate, so a post hangs in the air" << std::endl;
-                    }
-                    if (p.footing == PropPlacement::Footing::Hinged) rise = gateTilt(*group.model, { x, height, z }, p.yaw - p.swing);
-                }
-            }
-
-            group.placed.push_back(ModelInstance::make(
-                { x, height, z },
-                glm::angleAxis(glm::radians(p.yaw - p.swing), glm::vec3(0.0f, 1.0f, 0.0f)),
-                p.scale, p.stretch, rise, group.bends));
-            std::vector<std::uint32_t> shapes;
-            for (const ModelCollider& shape : group.model->colliders())
-                shapes.push_back(m_collision.addProp(shape, group.placed.back()));
-
-            if (p.footing == PropPlacement::Footing::Hinged)
-            {
-                m_gates.push_back({
-                    .group     = static_cast<std::size_t>(&group - m_propGroups.data()),
-                    .index     = group.placed.size() - 1,
-                    .shapes    = std::move(shapes),
-                    .hinge     = { x, height, z },
-                    .length    = lengthOf(*group.model),
-                    .closedYaw = p.yaw,
-                    .angle     = p.swing,
-                    .target    = p.swing });
-            }
-            return true;
-        });
-        if (placed > 0) group.batch->setInstances(group.placed);
-    }
+    for (PlacedProps::Hung& gate : m_placedProps->placeWaitingProps())
+        m_gates.push_back({
+            .group     = gate.group,
+            .index     = gate.index,
+            .shapes    = std::move(gate.shapes),
+            .hinge     = gate.hinge,
+            .length    = gate.length,
+            .closedYaw = gate.closedYaw,
+            .angle     = gate.swing,
+            .target    = gate.swing });
 }
 
 void Scene_IC_Camp::updateWildPlants()
@@ -2865,13 +2692,13 @@ void Scene_IC_Camp::updateWildPlants()
 
     // Leave room for everything that was put somewhere on purpose
     std::size_t placed = 0;
-    for (const PropGroup& group : m_propGroups) placed += group.placed.size();
+    for (const PlacedProps::PropGroup& group : m_placedProps->groups()) placed += group.placed.size();
     if (placed != m_propsKeptClear)
     {
         m_propsKeptClear = placed;
         constexpr float HOME_CLEARING = 40.0f, TREE_ROOM = 2.5f, UNDER_TREES = 0.8f; // Metres
         std::vector<KeepClear> places{ { { m_homeLocationXZ.x, m_homeLocationXZ.y }, HOME_CLEARING, 0.0f } };
-        for (const PropGroup& group : m_propGroups)
+        for (const PlacedProps::PropGroup& group : m_placedProps->groups())
         {
             const bool isPlant = std::ranges::any_of(m_plantKinds, [&](const auto& kind) { return Assets::Instance().getModel(kind.first) == group.model; });
             for (const ModelInstance& prop : group.placed)
@@ -3154,7 +2981,7 @@ void Scene_IC_Camp::drawShadowCasters(int cascade)
     Uniforms::useProgram(m_meshShadowProgram);
     glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
                     1, GL_FALSE, &lightViewProj[0][0]);
-    for (const PropGroup& group : m_propGroups) group.batch->draw();
+    m_placedProps->draw();
     if (m_wildPlants)
     {
         // A low sun throws the shadows of trees far. Those of grass are lost beyond the finest cascades
@@ -3202,7 +3029,7 @@ void Scene_IC_Camp::renderProps()
 {
     Uniforms::useProgram(m_meshProgram);
     glDisable(GL_CULL_FACE); // mesh.frag lights both sides
-    for (const PropGroup& group : m_propGroups) group.batch->draw();
+    m_placedProps->draw();
     if (m_wildPlants)
     {
         const CTransform3D& camera = m_entityManager.getTransform(m_camera);
@@ -3217,7 +3044,7 @@ void Scene_IC_Camp::renderProps()
         // Wireframes over everything drawn so far
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
         glDepthFunc(GL_ALWAYS);
-        for (const PropGroup& group : m_propGroups) group.batch->drawColliders();
+        m_placedProps->drawColliders();
         glDepthFunc(GL_LEQUAL);
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }

@@ -25,8 +25,8 @@ int main(int, char** arguments)
         const auto lines = loadBridges("bridges.json");
         ck("the level has two bridges", lines.size() == 2);
         player.pos = {lines[0].from.x, 20, lines[0].from.y};
-        c->m_waitingBridges = lines;
-        for (sf::Clock k; !c->m_waitingBridges.empty() && k.getElapsedTime().asSeconds() < 20;) g.run(1), player.pos.y = 20;
+        c->m_placedProps->m_waitingBridges = lines;
+        for (sf::Clock k; !c->m_placedProps->m_waitingBridges.empty() && k.getElapsedTime().asSeconds() < 20;) g.run(1), player.pos.y = 20;
         ck("both stand once their terrain has loaded", c->m_land->m_bridges.size() == 2);
         if (c->m_land->m_bridges.size() != 2) return 1;
 

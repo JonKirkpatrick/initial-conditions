@@ -18,6 +18,7 @@
 #include "renderer/Clouds.h"
 #include "renderer/FollowCamera.h"
 #include "scenes/CharacterSelect.h"
+#include "scenes/PlacedProps.h"
 #include "renderer/OceanPass.h"
 #include "renderer/ShadowMaps.h"
 #include "renderer/SkyPass.h"
@@ -238,16 +239,6 @@ protected:
     // Rendering — Props
     // =========================================================================
 
-    /** @brief Every copy of one kind of prop. */
-    struct PropGroup
-    {
-        const Model*                model = nullptr;
-        std::unique_ptr<ModelBatch> batch;
-        std::vector<ModelInstance>  placed;  ///< Copies standing on the terrain.
-        std::vector<PropPlacement>  waiting; ///< Copies whose terrain has not loaded yet, so their height is unknown.
-        float                       bends = 0.0f; ///< See PlantKind.
-    };
-
     PlantKinds             m_plantKinds; ///< By the names of their models.
     Gusts                  m_gusts;
     std::optional<std::uint32_t> m_plantSeed;  ///< Named by the level if its land plants itself.
@@ -255,13 +246,11 @@ protected:
     std::size_t                  m_propsKeptClear = 0; ///< How many placed props the wild plants leave room for.
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
-    std::vector<BridgeLine> m_waitingBridges; ///< Their terrain has not loaded yet.
-    std::vector<PropGroup> m_propGroups; ///< One entry per kind of prop.
 
     /** @brief A gate that the player can open and close. */
     struct Gate
     {
-        std::size_t group;     ///< In m_propGroups.
+        std::size_t group;     ///< In m_placedProps.
         std::size_t index;     ///< In that group's placed copies.
         std::vector<std::uint32_t> shapes; ///< In m_collision, one per collider of its model.
         glm::vec3   hinge;     ///< World position.
@@ -272,6 +261,7 @@ protected:
         float       speed = 0.0f; ///< Degrees per second, always positive.
     };
     std::vector<Gate>      m_gates;
+    std::unique_ptr<PlacedProps> m_placedProps;
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
     OrbPhysics             m_orbPhysics; ///< Bouncing of the orbs within ORB_PHYSICS_RANGE.
@@ -485,22 +475,11 @@ protected:
     /** @brief Spawns every orb fancy character in a row facing the player, then scatters the rest nearby. */
     void spawnDebugFancy(int count);
 
-    /** @brief Creates the props listed in the level's placement file. */
-    void loadProps();
-
-    /** @brief Stands waiting props on the ground once the terrain under them has loaded. */
+    /** @brief Stands waiting props on the ground once the terrain under them has loaded, and makes their gates work. */
     void placeWaitingProps();
 
     /// Lets plants grow by themselves around the camera, if the level has a seed for them.
     void updateWildPlants();
-
-    /**
-     * @brief How steeply a gate must tilt up to pass over the ground it points across.
-     * @param hinge World position of its origin.
-     * @param yaw Degrees, as in PropPlacement.
-     * @return Metres up per metre along it. Zero where the ground is level or falls away.
-     */
-    float gateTilt(const Model& gate, const glm::vec3& hinge, float yaw) const;
 
     /// Opens or closes the gate the player is looking at. Returns `false` if none is within reach.
     bool useGate();
@@ -739,9 +718,6 @@ protected:
     sf::Vector3f normalAt(float x, float z) const { return m_land->normalAt(x, z); }
     float floorAt(float x, float from, float z) const { return m_land->floorAt(x, from, z); }
     OrbPhysics::Water::Surface seaAt(float x, float z) const { return m_land->seaAt(x, z); }
-
-    void placeWaitingBridges();
-    void addBridge(const BridgeLine& line);
 
     // =========================================================================
     // Coordinate and Color Utilities

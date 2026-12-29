@@ -150,7 +150,7 @@ int main()
 
         // Into the nearest tree or fence post, and it must not get through
         std::vector<glm::vec3> trees;
-        for (auto& group : c->m_propGroups)
+        for (auto& group : c->m_placedProps->m_propGroups)
             if (group.model == Assets::Instance().getModel("BalsamFir"))
                 for (auto& tree : group.placed) trees.push_back(glm::vec3(tree.positionAndScale));
         if (!trees.empty())

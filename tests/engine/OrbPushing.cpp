@@ -189,7 +189,7 @@ int main()
         }
         {
             clear();
-            auto& w = c->m_propGroups[0].placed[4].positionAndScale;
+            auto& w = c->m_placedProps->m_propGroups[0].placed[4].positionAndScale;
             auto h = orbs[0];
             for (auto e : orbs)
                 if (E.getOrb(e).body >= 0 && std::abs(E.getOrb(e).radius - 1) < .05) h = e;

@@ -37,6 +37,9 @@ public:
     /** @brief Whether the terrain there is known yet. Until then its height is 0. */
     bool isLoaded(float x, float z) const;
 
+    /** @brief Which part of the world there is terrain for. */
+    const TerrainManifest& manifest() const { return m_terrain.getManifest(); }
+
     /** @brief Adds a bridge to stand on. */
     void addBridge(const Bridge& bridge) { m_bridges.push_back(bridge); }
 

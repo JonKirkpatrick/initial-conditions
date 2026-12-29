@@ -41,7 +41,7 @@ int main(int, char** arguments)
                         grounded &= std::abs(at.y - c->heightAt(at.x, at.z)) < .01f && at.y > c->m_seaLevel;
                     }
             ck("everything stands on dry ground", grounded);
-            for (auto& group : c->m_propGroups)
+            for (auto& group : c->m_placedProps->m_propGroups)
                 for (auto& prop : group.placed)
                     for (auto& [key, cell] : wild.m_trees)
                     {
