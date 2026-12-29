@@ -76,6 +76,7 @@ Model       BridgeEnd           models/bridge_end.glb
 Model       BridgeTower         models/bridge_tower.glb
 Model       BridgeAnchor        models/bridge_anchor.glb
 Model       BridgeCable         models/bridge_cable.glb
+Model       Basilica            models/basilica.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag

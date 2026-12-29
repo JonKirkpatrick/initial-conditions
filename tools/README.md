@@ -4,13 +4,14 @@ Nothing here is part of the game. The tools make its assets and take pictures of
 
 ## Models: `blender/`
 
-These scripts model everything in three of the Blender files from scratch:
+These scripts model everything in four of the Blender files from scratch:
 
 | Script | Blender file | Models |
 |---|---|---|
 | `trees.py` | `art/props/trees.blend` | the trees, young and old |
 | `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
+| `basilica.py` | `art/props/basilica.blend` | the Basilica of St. John the Baptist |
 
 ```sh
 blender -b --factory-startup --python tools/blender/trees.py              # only pictures, in build/blender
@@ -20,6 +21,8 @@ blender -b --factory-startup --python tools/blender/trees.py -- export    # also
 `export` overwrites the Blender file, so anything changed in it by hand is lost. Either keep to the script, or give it up for that file. `plants.py` and `rocks.py` read the helpers at the top of `trees.py`.
 
 `trees.py -- seasons` also draws the trees in autumn and winter colours, as a first idea for the seasons.
+
+`basilica.py` stands by itself. The front doors are at the origin's height, and the walls go 7 m deeper, so it can stand on a slope.
 
 The fences, the bridge and the vehicles have no script: their Blender files are the source.
 

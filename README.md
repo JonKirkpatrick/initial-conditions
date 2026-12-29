@@ -210,7 +210,7 @@ python generate_tileset.py
 
 ## Adding a prop
 
-Props are modelled in Blender, with sources in `art/props/`, and exported as `.glb` files to `bin/models/`. The trees, plants and boulders are made by scripts, described in [tools/README.md](tools/README.md): change those instead of the Blender files.
+Props are modelled in Blender, with sources in `art/props/`, and exported as `.glb` files to `bin/models/`. The trees, plants, boulders and the basilica are made by scripts, described in [tools/README.md](tools/README.md): change those instead of the Blender files.
 
 1. Model in metres, with the origin at ground level and the front facing +Y.
 2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same.
