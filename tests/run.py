@@ -30,6 +30,7 @@ MOVEMENT = str(ROOT / "bin" / "orb_movement.json")
 RULES = {
     "OrbCollisions": [[]],
     "Boulders": [[]],
+    "PinnedAtFence": [[]],
     "OrbRighting": [[]],
     "OrbBouncing": [[MOVEMENT]],
     "OrbFlight": [[MOVEMENT]],

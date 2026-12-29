@@ -444,6 +444,7 @@ sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt,
 
     std::vector<Shape> movers;
     for (const Ellipsoid& mover : m_movers) slice(mover, body, movers);
+    const auto orbs = static_cast<std::ptrdiff_t>(movers.size()); // Boulders come after them
 
     std::vector<std::uint32_t> seen; // Large ones are listed in several cells
     const glm::vec2 start(from.x, from.y), goal(to.x, to.y);
@@ -466,10 +467,25 @@ sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt,
     const float maxStep = body.radius * 0.5f;
 
     // Something may have moved into the body, or the body may have dropped onto something
-    glm::vec2 clear = position, ignored(0.0f);
-    if (!pushOut(clear, body, movers, ignored)) return to; // Wedged: walk out freely, or it could never leave
-
     constexpr float EASE_SPEED = 4.0f; // Metres per second
+    glm::vec2 clear = position, ignored(0.0f);
+    bool fits = pushOut(clear, body, movers, ignored);
+    if (orbs > 0 && (!fits || glm::distance(clear, position) > EASE_SPEED * dt))
+    {
+        // An orb presses on it, perhaps against a fence. Orbs give way, but what stays put must still hold
+        if (fits)
+        {
+            const glm::vec2 outward = glm::normalize(clear - position);
+            move         -= outward * std::min(glm::dot(move, outward), 0.0f);
+            flatVelocity -= outward * std::min(glm::dot(flatVelocity, outward), 0.0f);
+            move         += outward * (EASE_SPEED * dt);
+        }
+        movers.erase(movers.begin(), movers.begin() + orbs);
+        clear = position;
+        fits  = pushOut(clear, body, movers, ignored);
+    }
+    if (!fits) return to; // Wedged: walk out freely, or it could never leave
+
     const glm::vec2 out      = clear - position;
     const float     distance = glm::length(out);
     if (distance > EASE_SPEED * dt)
