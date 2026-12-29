@@ -201,7 +201,6 @@ protected:
     // =========================================================================
 
     float               m_sunIntensity          = 1.0f;  ///< Sun lighting intensity multiplier.
-    float               m_atmosphereTint        = 0.0f;  ///< Atmospheric scattering tint scalar.
 
     // =========================================================================
     // Rendering — Orbs
@@ -269,7 +268,6 @@ protected:
     bool m_showGUI                  = false;    ///< Toggle rendering of ImGui diagnostic overlay windows.
     bool m_cursorMode               = false;    ///< Toggle active mouse picking cursor vs locked camera look.
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.
-    bool m_debugShowSSAO            = false;    ///< Debug flag to display unblurred SSAO texture on screen.
 
     // =========================================================================
     // Performance Tracking
@@ -366,9 +364,6 @@ protected:
     /** @brief Points the shadows away from where the sun is now. Otherwise they follow once a minute. */
     void updateShadowSun();
 
-    /** @brief Updates movement head-bobbing animation offsets for entity. */
-    void updateBob(SoAEntityHandle e, float dt, float horizSpeed);
-
     /** @brief Runs the orb physics and moves the orbs to match. */
     void updateOrbPhysics(float dt);
 
@@ -418,9 +413,6 @@ protected:
     /** @brief The player as the orbs feel them. Out of reach while there is a character to bump into instead. */
     OrbPhysics::Player playerAmongOrbs();
 
-    /** @brief Resolves entity terrain collision and ground snapping. */
-    void resolveEntityPosition(SoAEntityHandle e, float dt);
-
     /** @brief The boats that the sea has to stay out of. */
     OceanPass::Cabins nearestCabins() const;
 
@@ -460,13 +452,6 @@ protected:
     // =========================================================================
     // Coordinate and Color Utilities
     // =========================================================================
-
-    /**
-     * @brief Converts SFML color object to GLSL vector 3 normalized format.
-     * @param color Input SFML color.
-     * @return Normalized RGB vector in range $[0.0, 1.0]$.
-     */
-    sf::Glsl::Vec3 colorToShader(const sf::Color& color);
 
     /**
      * @brief Unprojects screen mouse pixel location into 3D world space position.

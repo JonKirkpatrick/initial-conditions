@@ -34,15 +34,6 @@ static sf::Vector3f forwardFromTransform(const CTransform3D& transform)
     return Camera::cameraToWorld(sf::Vector3f(0.f, 0.f, -1.f), transform);
 }
 
-static sf::Vector3f cross(const sf::Vector3f& a, const sf::Vector3f& b)
-{
-    return sf::Vector3f(
-        a.y * b.z - a.z * b.y,
-        a.z * b.x - a.x * b.z,
-        a.x * b.y - a.y * b.x
-    );
-}
-
 // =========================================================================
 // Namespace Aliases
 // =========================================================================
@@ -860,30 +851,6 @@ bool Scene_IC_Camp::isCameraUnderwater()
     return eye.y < m_land->highestSea() && eye.y < seaAt(eye.x, eye.z).height;
 }
 
-void Scene_IC_Camp::updateBob(SoAEntityHandle e, float dt, float horizSpeed=0.0f)
-{
-    if (!m_entityManager.hasBob(e) || !m_entityManager.hasTransform(e))
-        return;
-
-    auto& bob = m_entityManager.getBob(e);
-    auto& t   = m_entityManager.getTransform(e);
-
-    bool isPlayer = m_entityManager.getTag(e) == "player";
-
-    if (isPlayer)
-    {
-        // Complex player bobbing
-        float speedFraction = std::clamp(horizSpeed / m_playerConfig.MOVE_SPEED, 0.0f, 3.0f);
-        float baseRate = 0.020f * std::sqrt(speedFraction);
-
-        auto& phys = m_entityManager.getPhysics(e);
-        if (phys.isCrouching)
-            baseRate *= 0.625f;
-
-        bob.accumulator = std::fmod(bob.accumulator + baseRate * 60.0f * dt, 1.0f);
-    }
-}
-
 // =========================================================================
 // Astronomy & Time Systems
 // =========================================================================
@@ -1583,15 +1550,6 @@ glm::vec3 Scene_IC_Camp::playerFace()
 // =========================================================================
 // Coordinate and Color Utilities
 // =========================================================================
-
-sf::Glsl::Vec3 Scene_IC_Camp::colorToShader(const sf::Color& color) 
-{
-    return sf::Glsl::Vec3(
-        color.r / 255.0f,
-        color.g / 255.0f,
-        color.b / 255.0f
-    );
-}
 
 sf::Vector3f Scene_IC_Camp::screenToWorld(sf::Vector2i position) const 
 {

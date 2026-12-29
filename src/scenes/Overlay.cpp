@@ -34,12 +34,8 @@ void Overlay::draw()
     {
         if (ImGui::BeginTabItem("Debug"))
         {
-            ImGui::Checkbox("Draw Grid", &m_drawGrid);
             ImGui::Checkbox("Draw Hex Grid", &m_drawHexGrid);
-            ImGui::Checkbox("Draw Textures", &m_drawTextures);
             ImGui::Checkbox("Draw Debug", &m_drawCollision);
-            ImGui::Checkbox("Draw Shadows", &m_debugShowShadowMap);
-            ImGui::Checkbox("Show Cascade Colors", &m_debugShowCascadeColors);
             sf::Vector2i mousePos = m_parts.mouse;
             sf::Vector2f mouseScreen(float(mousePos.x), float(mousePos.y));
 

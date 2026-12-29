@@ -72,12 +72,8 @@ public:
     void draw();
 
     // Whoever draws the picture asks for these
-    bool m_drawGrid               = true;  ///< Toggle visibility of coordinate reference grid.
     bool m_drawHexGrid            = false; ///< Toggle visibility of tactical hex cell grid lines.
-    bool m_drawTextures           = true;  ///< Toggle surface texture sampling vs untextured debug shading.
     bool m_drawCollision          = false; ///< Toggle rendering of entity collision boundaries.
-    bool m_debugShowShadowMap     = false; ///< Debug flag to display shadow map texture array on HUD.
-    bool m_debugShowCascadeColors = false; ///< Debug flag tinting terrain fragments by cascade index.
     bool m_debugShowSSAOBlur      = false; ///< Debug flag to display blurred SSAO texture on screen.
 
 private:
