@@ -21,8 +21,8 @@ class Frustum;
 /**
  * @brief Plants the land cell by cell as the camera moves, and forgets what is left behind.
  *
- * Trees reach to the horizon and get simpler with distance. Smaller plants only grow near the camera.
- * Trunks near the player are solid. All methods belong to the thread that draws.
+ * Trees and rocks reach to the horizon and get simpler with distance. Smaller plants only grow near the camera.
+ * Trunks and rocks near the player are solid. All methods belong to the thread that draws.
  */
 class WildPlants {
 public:
@@ -61,7 +61,7 @@ public:
 
     /// What the last call of draw() drew.
     struct Drawn {
-        std::size_t trees = 0, plants = 0, triangles = 0;
+        std::size_t trees = 0, plants = 0, rocks = 0, triangles = 0;
     };
     const Drawn& drawn() const { return m_drawn; }
 
@@ -93,11 +93,11 @@ private:
     struct Extent {
         float radius = 0.0f, height = 0.0f;
     };
-    Extent                       m_largestTree, m_largestPlant;
+    std::array<Extent, 3>        m_largest; ///< For each PlantSize.
     std::vector<Kind>            m_kinds;
     std::unique_ptr<PlantGrowth> m_growth;
     std::vector<KeepClear>       m_keepClear;
-    Cells                        m_trees, m_plants;
+    Cells                        m_trees, m_plants, m_rocks;
     GLuint                       m_instances = 0;
     Drawn                        m_drawn;
 };

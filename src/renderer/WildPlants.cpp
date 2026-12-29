@@ -39,9 +39,10 @@ WildPlants::WildPlants(const PlantKinds& kinds, std::uint32_t seed, const std::f
         const Model* model = modelOf(name);
         if (model == nullptr) continue;
         growing.push_back(kind);
+        growing.back().radius = model->radius();
         names.push_back(name);
         const float most = kind.growth->scale.most;
-        Extent& extent = kind.growth->size == PlantSize::Tree ? m_largestTree : m_largestPlant;
+        Extent& extent = m_largest[static_cast<std::size_t>(kind.growth->size)];
         extent.radius = std::max(extent.radius, model->radius() * most);
         extent.height = std::max(extent.height, model->height() * most);
         m_kinds.push_back({ std::make_unique<ModelLevels>(*model), kind.bends, {} });
@@ -79,7 +80,7 @@ void WildPlants::setSolid(Cell& cell, bool solid, CollisionWorld& collision)
 void WildPlants::keepClear(std::vector<KeepClear> places, CollisionWorld& collision)
 {
     m_keepClear = std::move(places);
-    for (Cells* cells : { &m_trees, &m_plants })
+    for (Cells* cells : { &m_trees, &m_plants, &m_rocks })
     {
         for (auto& [key, cell] : *cells) setSolid(cell, false, collision);
         cells->clear();
@@ -150,26 +151,31 @@ void WildPlants::update(glm::vec2 camera, glm::vec2 player, const PlantGround& g
 {
     if (m_kinds.empty()) return;
     plantAround(PlantSize::Tree, m_trees, camera, TREE_SIGHT, ground, isLoaded, collision);
+    plantAround(PlantSize::Rock, m_rocks, camera, TREE_SIGHT, ground, isLoaded, collision);
     plantAround(PlantSize::Plant, m_plants, camera, PLANT_SIGHT, ground, isLoaded, collision);
 
     // The gap keeps cells at the edge from changing again and again
     constexpr float GAP = 100.0f;
-    for (auto& [key, cell] : m_trees)
+    for (Cells* cells : { &m_trees, &m_rocks })
     {
-        const float distance = distanceTo(cell.at, PlantGrowth::TREE_CELL, player);
-        if (distance < SOLID_RANGE) setSolid(cell, true, collision);
-        else if (distance > SOLID_RANGE + GAP) setSolid(cell, false, collision);
+        for (auto& [key, cell] : *cells)
+        {
+            const float distance = distanceTo(cell.at, PlantGrowth::TREE_CELL, player);
+            if (distance < SOLID_RANGE) setSolid(cell, true, collision);
+            else if (distance > SOLID_RANGE + GAP) setSolid(cell, false, collision);
+        }
     }
 }
 
 void WildPlants::gather(const Cells& cells, PlantSize size, const Frustum& frustum, const View& view)
 {
-    const bool  trees  = size == PlantSize::Tree;
+    const bool  trees  = size != PlantSize::Plant; // Rocks are seen as far
+    std::size_t& count = size == PlantSize::Tree ? m_drawn.trees : size == PlantSize::Rock ? m_drawn.rocks : m_drawn.plants;
     const float side   = PlantGrowth::cellSize(size);
     const float sight  = trees ? TREE_SIGHT : PLANT_SIGHT;
     const float range  = std::min(sight, trees ? view.treeRange : view.plantRange);
     const float shrink = trees ? 0.88f * sight : 0.70f * sight; // From here on they get smaller, so that none appears at once
-    const auto [reach, tall] = trees ? m_largestTree : m_largestPlant;
+    const auto [reach, tall] = m_largest[static_cast<std::size_t>(size)];
     const auto& levels = trees ? TREE_LEVELS : PLANT_LEVELS;
 
     for (const auto& [key, cell] : cells)
@@ -201,7 +207,7 @@ void WildPlants::gather(const Cells& cells, PlantSize size, const Frustum& frust
             auto& list = m_kinds[plant.kind].visible[level];
             list.push_back(plant.instance);
             if (distance > shrink) list.back().positionAndScale.w *= (sight - distance) / (sight - shrink);
-            ++(trees ? m_drawn.trees : m_drawn.plants);
+            ++count;
         }
     }
 }
@@ -214,8 +220,9 @@ void WildPlants::draw(const View& view)
 
     const Frustum frustum(view.viewProj);
     if (view.treeRange > 0.0f) gather(m_trees, PlantSize::Tree, frustum, view);
+    if (view.treeRange > 0.0f) gather(m_rocks, PlantSize::Rock, frustum, view);
     if (view.plantRange > 0.0f) gather(m_plants, PlantSize::Plant, frustum, view);
-    const std::size_t total = m_drawn.trees + m_drawn.plants;
+    const std::size_t total = m_drawn.trees + m_drawn.plants + m_drawn.rocks;
     if (total == 0) return;
 
     glBindBuffer(GL_ARRAY_BUFFER, m_instances);

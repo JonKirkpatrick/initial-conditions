@@ -29,6 +29,7 @@ TIMEOUT = 240  # Seconds for each run
 MOVEMENT = str(ROOT / "bin" / "orb_movement.json")
 RULES = {
     "OrbCollisions": [[]],
+    "Boulders": [[]],
     "OrbRighting": [[]],
     "OrbBouncing": [[MOVEMENT]],
     "OrbFlight": [[MOVEMENT]],
@@ -57,6 +58,7 @@ ENGINE = {
     "TileEdges": [[]],
     "PlantsInWind": [[]],
     "WildPlants": [["growing"], ["flying"]],
+    "OnBoulders": [["scattered"], ["jumping"], ["Buggy"], ["Walker"]],
     "Swimming": [["w3", "3"], ["w10", "10"]],
     "Splashes": [["w4", "4"]],
     "OrbsFloating": [["w2", "2"], ["w9", "9"]],

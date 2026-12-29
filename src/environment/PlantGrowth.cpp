@@ -66,40 +66,76 @@ float PlantGrowth::woodsAt(glm::vec2 xz) const
     return glm::smoothstep(0.22f, 0.78f, sum);
 }
 
+namespace {
+
+constexpr float LARGEST_ROCK = 9.0f; ///< Metres from the middle of a rock within which nothing else looks for it.
+
+/// One plant at most grows at each spot.
+struct Spots {
+    int   perCell; ///< Along its side.
+    float spacing; ///< Metres.
+    float apart;   ///< Metres between two of them, or 0 if it does not matter.
+};
+
+Spots spotsOf(PlantSize size)
+{
+    const int count = size == PlantSize::Tree ? 20 : size == PlantSize::Rock ? 8 : 16;
+    return { count, PlantGrowth::cellSize(size) / count, size == PlantSize::Tree ? 2.4f : size == PlantSize::Rock ? 7.0f : 0.0f };
+}
+
+} // namespace
+
 std::vector<WildPlant> PlantGrowth::grow(PlantSize size, glm::ivec2 cell, const PlantGround& ground,
                                          const std::vector<KeepClear>& keepClear) const
 {
-    // One plant at most grows at each spot. Spots lie anywhere in their square, so that no rows show from afar
-    const float cellSide = cellSize(size);
-    const int   spots    = size == PlantSize::Tree ? 20 : 16; // Along the side of a cell
-    const float spacing  = cellSide / spots;
-    const float hectare  = 10000.0f / (spacing * spacing);    // Spots in one
-    const float apart    = size == PlantSize::Tree ? 2.4f : 0.0f; // Metres between two trunks
+    const int        count = spotsOf(size).perCell;
+    const glm::ivec2 first = cell * count, last = first + count - 1;
+    const float      side  = cellSize(size);
+    const glm::vec2  low   = glm::vec2(cell) * side, high = low + side;
+
+    std::vector<KeepClear> near;
+    for (const KeepClear& c : keepClear)
+    {
+        // Also those that only keep away a rock beyond the edge, or this cell would know of rocks that are not there
+        const float radius = std::max(c.ofTrees, c.ofPlants) + 2.0f * LARGEST_ROCK;
+        if (glm::distance(c.centre, glm::clamp(c.centre, low, high)) < radius) near.push_back(c);
+    }
+    if (size == PlantSize::Rock) return growAt(size, first, last, ground, near);
+
+    // The rocks were there first
+    const float spacing = spotsOf(PlantSize::Rock).spacing;
+    const auto  rocks   = growAt(PlantSize::Rock, glm::ivec2(glm::floor((low - LARGEST_ROCK) / spacing)),
+                                 glm::ivec2(glm::floor((high + LARGEST_ROCK) / spacing)), ground, near);
+    for (const WildPlant& rock : rocks)
+    {
+        constexpr float TRUNK = 1.0f, CLOSE = 0.8f; // Metres of room for a trunk, share of the radius that small plants keep out of
+        const float radius = m_kinds[rock.kind].radius * rock.scale;
+        near.push_back({ { rock.position.x, rock.position.z }, radius + TRUNK, radius * CLOSE });
+    }
+    return growAt(size, first, last, ground, near);
+}
+
+std::vector<WildPlant> PlantGrowth::growAt(PlantSize size, glm::ivec2 from, glm::ivec2 to, const PlantGround& ground,
+                                           const std::vector<KeepClear>& keepClear) const
+{
+    // Spots lie anywhere in their square, so that no rows show from afar
+    const auto [perCell, spacing, apart] = spotsOf(size);
+    const float hectare = 10000.0f / (spacing * spacing); // Spots in one
 
     const auto startOf = [&](int x, int z) { return hashOf(m_seed + static_cast<std::uint32_t>(size), x, z); };
-    const auto spotAt  = [&](int x, int z, Dice& dice)
+    const auto spotAt  = [spacing](int x, int z, Dice& dice)
     {
         const float aside = dice.roll(), along = dice.roll();
         return spacing * glm::vec2(x + aside, z + along);
     };
 
-    const glm::vec2 corner = glm::vec2(cell) * cellSide;
-    const glm::vec2 middle = corner + 0.5f * cellSide;
-    std::vector<KeepClear> near;
-    for (const KeepClear& c : keepClear)
-    {
-        const float radius = size == PlantSize::Tree ? c.ofTrees : c.ofPlants;
-        const glm::vec2 beyond = glm::abs(c.centre - middle) - 0.5f * cellSide;
-        if (radius > 0.0f && std::max(beyond.x, beyond.y) < radius) near.push_back(c);
-    }
-
     std::vector<WildPlant> plants;
     std::vector<float>     chances(m_kinds.size());
-    for (int row = 0; row < spots; ++row)
+    if (std::ranges::none_of(m_kinds, [&](const PlantKind& kind) { return kind.growth && kind.growth->size == size; })) return plants;
+    for (int spotZ = from.y; spotZ <= to.y; ++spotZ)
     {
-        for (int col = 0; col < spots; ++col)
+        for (int spotX = from.x; spotX <= to.x; ++spotX)
         {
-            const int spotX = cell.x * spots + col, spotZ = cell.y * spots + row;
             const std::uint32_t start = startOf(spotX, spotZ);
             Dice dice(start);
             const glm::vec2 xz = spotAt(spotX, spotZ, dice);
@@ -185,15 +221,18 @@ std::vector<WildPlant> PlantGrowth::grow(PlantSize size, glm::ivec2 cell, const 
                 pick -= chances[k];
             }
 
-            if (std::ranges::any_of(near, [&](const KeepClear& c)
-                { return glm::distance(c.centre, xz) < (size == PlantSize::Tree ? c.ofTrees : c.ofPlants); })) continue;
-
             if (apart > 0.0f && toNextAhead() < apart) continue;
 
             const PlantRange& scale = m_kinds[kind].growth->scale;
-            // More are small than large
             const float yaw = dice.roll() * glm::two_pi<float>(), big = dice.roll(), variety = dice.roll();
-            plants.push_back({ kind, { xz.x, height, xz.y }, yaw, glm::mix(scale.least, scale.most, std::pow(big, 1.4f)), variety });
+            const float grown = glm::mix(scale.least, scale.most, std::pow(big, 1.4f)); // More are small than large
+            const float reach = size == PlantSize::Rock ? m_kinds[kind].radius * grown : 0.0f;
+            if (std::ranges::any_of(keepClear, [&](const KeepClear& c)
+            {
+                const float free = size == PlantSize::Plant ? c.ofPlants : c.ofTrees;
+                return free > 0.0f && glm::distance(c.centre, xz) < free + reach;
+            })) continue;
+            plants.push_back({ kind, { xz.x, height, xz.y }, yaw, grown, variety });
         }
     }
     return plants;

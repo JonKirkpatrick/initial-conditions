@@ -42,6 +42,11 @@ Model       OldPine         models/old_pine.glb
 Model       OldHorseChestnut models/old_horse_chestnut.glb
 Model       OldOak          models/old_oak.glb
 Model       OldMaple        models/old_maple.glb
+Model       ErraticRound    models/erratic_round.glb
+Model       ErraticSlab     models/erratic_slab.glb
+Model       ErraticBlock    models/erratic_block.glb
+Model       ErraticTall     models/erratic_tall.glb
+Model       ErraticSplit    models/erratic_split.glb
 Model       BlueberryBush   models/blueberry_bush.glb
 Model       PartridgeberryPatch models/partridgeberry_patch.glb
 Model       HollyBush       models/holly_bush.glb

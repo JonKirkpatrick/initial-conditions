@@ -384,7 +384,21 @@ void OrbPhysics::findContacts(int index, const GroundQuery& ground, const Collis
         Contact contact{ index, -1, normal, depth, body.radius };
         contact.approach = speed;
         contacts.push_back(contact);
-    });
+    }, CollisionWorld::Props::Upright);
+
+    // On a boulder its true shape counts, as on the ground, and that may reach further than the sphere
+    constexpr float FURTHEST = 1.5f; // Radii
+    const float around = std::max(body.radius, FURTHEST * body.groundRadius);
+    props.forEachPropContact(world, around, [&](const glm::vec3& normal, float depth, float)
+    {
+        const float reach = std::min(reachAgainst(body, normal), around);
+        depth -= around - reach;
+        if (depth <= 0.0f) return;
+        Contact contact{ index, -1, normal, depth, reach };
+        constexpr float SIDE = 0.5f; // Height of the normal. Rubbing along a side would take the height out of a jump
+        contact.slippery = body.holdsAttitude && normal.y < SIDE;
+        contacts.push_back(contact);
+    }, CollisionWorld::Props::Boulders);
 
     const glm::ivec2 cell = cellOf(local);
     for (int z = cell.y - 1; z <= cell.y + 1; ++z)
@@ -506,7 +520,7 @@ void OrbPhysics::solveVelocities()
             c.impulse = total;
             a.velocity += push * massA;
             if (b) b->velocity -= push * massB;
-            if (c.pushing) continue; // Hands slip, so that the orb can roll
+            if (c.pushing || c.slippery) continue; // Hands slip, so that the orb can roll
 
             // Friction works on the surfaces where they touch, so it turns sliding into rolling
             glm::vec3 slip = relativeVelocity(c) - glm::cross(a.spin, c.normal) * c.armA;

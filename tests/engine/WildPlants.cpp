@@ -33,7 +33,7 @@ int main(int, char** arguments)
             ck("there are woods, and plants between them", count(wild.m_trees) > 20000 && count(wild.m_plants) > 500);
 
             bool grounded = true, clear = true;
-            for (auto* cells : {&wild.m_trees, &wild.m_plants})
+            for (auto* cells : {&wild.m_trees, &wild.m_plants, &wild.m_rocks})
                 for (auto& [key, cell] : *cells)
                     for (auto& plant : cell.plants)
                     {
@@ -56,9 +56,9 @@ int main(int, char** arguments)
             {
                 const Model& model = kind.model->model();
                 const bool   tree  = !model.colliders().empty();
-                levels &= model.level(2).count * 2 < model.level(0).count && (!tree || (model.level(1).count * 2 < model.level(0).count && model.level(3).count <= 40 * 3));
+                levels &= model.level(2).count * 2 < model.level(0).count && (!tree || (model.level(1).count * 2 < model.level(0).count && model.level(3).count <= 50 * 3));
             }
-            ck("every model has its simpler versions", levels && wild.m_kinds.size() == 17);
+            ck("every model has its simpler versions", levels && wild.m_kinds.size() == 22);
 
             // Walk into the nearest trunk
             const WildPlants::Placed* nearest = nullptr;

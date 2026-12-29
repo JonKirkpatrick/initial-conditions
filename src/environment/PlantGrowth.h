@@ -23,7 +23,7 @@ struct KeepClear {
     float     ofPlants = 0.0f; ///< Metres around it without anything smaller.
 };
 
-/// One plant that grew by itself.
+/// One plant that grew by itself, or a rock that the ice left behind.
 struct WildPlant {
     std::size_t kind; ///< In the list given to PlantGrowth.
     glm::vec3   position;
@@ -48,7 +48,7 @@ public:
 
     static constexpr float TREE_CELL  = 128.0f; ///< Metres along the side of a cell of trees.
     static constexpr float PLANT_CELL = 32.0f;  ///< And of a cell of smaller plants.
-    static constexpr float cellSize(PlantSize size) { return size == PlantSize::Tree ? TREE_CELL : PLANT_CELL; }
+    static constexpr float cellSize(PlantSize size) { return size == PlantSize::Plant ? PLANT_CELL : TREE_CELL; } ///< Rocks share the cells of trees.
 
     /// How far beyond its edges a cell looks at the land.
     static constexpr float LOOKS_AROUND = 32.0f;
@@ -61,6 +61,10 @@ public:
     float woodsAt(glm::vec2 xz) const;
 
 private:
+    /// Everything that grows at a range of spots. The last ones are included.
+    std::vector<WildPlant> growAt(PlantSize size, glm::ivec2 from, glm::ivec2 to, const PlantGround& ground,
+                                  const std::vector<KeepClear>& keepClear) const;
+
     /// Smooth hills and hollows between 0 and 1, about `metres` across.
     float patches(glm::vec2 xz, float metres, std::uint32_t which) const;
 

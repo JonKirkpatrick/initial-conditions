@@ -2860,6 +2860,14 @@ std::optional<Bridge::Deck> Scene_IC_Camp::deckBelow(const glm::vec3& place) con
     return std::nullopt;
 }
 
+std::optional<Bridge::Deck> Scene_IC_Camp::standBelow(const glm::vec3& place) const
+{
+    std::optional<Bridge::Deck> stand = deckBelow(place);
+    const auto top = m_collision.topAt({ place.x, place.z }, place.y);
+    if (top && top->height > (stand ? stand->height : heightAt(place.x, place.z))) stand = Bridge::Deck{ top->height, top->normal };
+    return stand;
+}
+
 float Scene_IC_Camp::ceilingAt(const glm::vec3& place) const
 {
     float lowest = std::numeric_limits<float>::max();

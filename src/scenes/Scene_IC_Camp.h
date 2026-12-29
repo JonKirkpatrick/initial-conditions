@@ -931,16 +931,19 @@ protected:
     /// The deck of a bridge that carries whatever is at a place. Something below the deck only has the terrain.
     std::optional<Bridge::Deck> deckBelow(const glm::vec3& place) const;
 
-    /// Height of what there is to stand on for something at a height of `from`: a bridge or the terrain.
+    /// The same for a bridge or a boulder, whichever is higher.
+    std::optional<Bridge::Deck> standBelow(const glm::vec3& place) const;
+
+    /// Height of what there is to stand on for something at a height of `from`: a bridge, a boulder or the terrain.
     float floorAt(float x, float from, float z) const {
-        const auto deck = deckBelow({ x, from, z });
-        return deck ? deck->height : heightAt(x, z);
+        const auto stand = standBelow({ x, from, z });
+        return stand ? stand->height : heightAt(x, z);
     }
 
     /// Normal of the same.
     glm::vec3 floorNormalAt(float x, float from, float z) const {
-        const auto deck = deckBelow({ x, from, z });
-        if (deck) return deck->normal;
+        const auto stand = standBelow({ x, from, z });
+        if (stand) return stand->normal;
         const sf::Vector3f normal = normalAt(x, z);
         return { normal.x, normal.y, normal.z };
     }

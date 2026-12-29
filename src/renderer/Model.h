@@ -30,6 +30,7 @@ struct ModelCollider {
     std::vector<glm::vec2> outline; ///< Convex X and Z outline, wound so that (edge.y, -edge.x) points outwards.
     float bottom = 0.0f;            ///< Lowest Y.
     float top    = 0.0f;            ///< Highest Y.
+    std::vector<glm::vec3> hull;    ///< For something to stand on, like a boulder: three corners for each side of its convex shape. Empty for an upright one.
 };
 
 /**

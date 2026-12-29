@@ -118,6 +118,35 @@ int main()
         ck("they stand among their own kind", together < .15f && together < apart / 2);
     }
 
+    // Everything grows around the rocks, also across the edges of cells
+    {
+        PlantKind rock = kind({.size = PlantSize::Rock, .perHectare = 12, .scale = {.5f, 2}});
+        rock.radius = 2;
+        const PlantGrowth ice({rock, kind({.size = PlantSize::Tree, .perHectare = 200}), kind({.size = PlantSize::Plant, .perHectare = 1500})}, 11);
+        const auto rocks = all(ice, PlantSize::Rock, 4), trees = all(ice, PlantSize::Tree, 3), plants = all(ice, PlantSize::Plant, 10);
+        float treeRoom = 99, plantRoom = 99, rockRoom = 99;
+        for (const auto& r : rocks)
+        {
+            const auto gap = [&](const WildPlant& p) { return glm::distance(glm::vec2(p.position.x, p.position.z), glm::vec2(r.position.x, r.position.z)); };
+            for (const auto& p : trees) treeRoom = min(treeRoom, gap(p) - 2 * r.scale);
+            for (const auto& p : plants) plantRoom = min(plantRoom, gap(p) - 1.6f * r.scale);
+            for (const auto& p : rocks) if (&p != &r) rockRoom = min(rockRoom, gap(p));
+        }
+        printf("  %zu rocks at least %.1f m apart; trees keep %.2f m from their sides, plants %.2f m\n", rocks.size(), rockRoom, treeRoom, plantRoom);
+        ck("nothing grows through a rock", rocks.size() >= 50 && treeRoom >= .999f && plantRoom >= -.001f && rockRoom >= 7);
+
+        // A clearing beyond the edge takes a rock away for all cells alike
+        bool alike = true;
+        for (const auto& r : rocks)
+        {
+            const vector<KeepClear> clear{{{r.position.x + 5, r.position.z}, 5, 0}};
+            const glm::ivec2 home(glm::floor(glm::vec2(r.position.x, r.position.z) / 128.f));
+            const auto left = ice.grow(PlantSize::Rock, home, ground, clear);
+            alike &= none_of(left.begin(), left.end(), [&](const auto& p) { return p.position == r.position; });
+        }
+        ck("rocks leave clearings free", alike);
+    }
+
     const auto same = [](const vector<WildPlant>& a, const vector<WildPlant>& b)
     { return equal(a.begin(), a.end(), b.begin(), b.end(), [](auto& p, auto& q) { return p.position == q.position && p.kind == q.kind && p.scale == q.scale && p.yaw == q.yaw; }); };
     const auto once = growth.grow(PlantSize::Tree, {3, -2}, ground, {}), again = growth.grow(PlantSize::Tree, {3, -2}, ground, {});

@@ -197,7 +197,8 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 1. Model in metres, with the origin at ground level and the front facing +Y.
 2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same.
 3. To make it solid, add a simple mesh such as a cylinder or box and name it `col_` something, like `col_trunk`. The game keeps the player outside its outline seen from above, over the height it covers, and never draws it. Use several for an L-shaped prop. A prop without one can be walked through.
-4. Put the prop, with its `col_` shapes, in its own collection and add a glTF exporter to it (Collection properties > Exporters), with +Y Up and Apply Modifiers on and Compression off.
+   To make something that can be stood on, like the boulders in `art/props/rocks.blend`, name the simple mesh `hull_` something instead. It then keeps its true shape, slopes included, but must have no hollows: use several, or Mesh > Convex Hull.
+4. Put the prop, with its `col_` or `hull_` shapes, in its own collection and add a glTF exporter to it (Collection properties > Exporters), with +Y Up and Apply Modifiers on and Compression off.
 5. Add a line to `bin/assets.txt`: `Model <Name> models/<file>.glb`.
 6. Place copies of it in `bin/props.json`, under the name used in `assets.txt`:
 
@@ -238,7 +239,7 @@ A level with a `PlantSeed` line grows plants by itself, over the whole map. The 
 
 | Setting | Meaning |
 | --- | --- |
-| `size` | `tree` is seen up to 3 km away, and its trunk is solid. `plant` only grows within 140 m of the camera. |
+| `size` | `tree` is seen up to 3 km away, and its trunk is solid. `rock` is too, and everything else grows around it. `plant` only grows within 140 m of the camera. |
 | `perHectare` | How many grow on 100 by 100 metres where everything suits them. At most about 240 trees and 2,500 plants of all kinds fit. |
 | `height` | Lowest and highest place, in metres above the sea. |
 | `slope` | Flattest and steepest ground, in degrees. |
@@ -249,6 +250,8 @@ A level with a `PlantSeed` line grows plants by itself, over the whole map. The 
 | `nearWater` | Metres it grows at most from the sea. |
 | `inHollows` | `true` if it only grows where the land around is higher. |
 | `scale` | Smallest and largest size. More are small than large. |
+
+The boulders that the ice left behind, `ErraticRound`, `ErraticSlab`, `ErraticBlock`, `ErraticTall` and `ErraticSplit`, are scattered in the same way. A character can jump onto those up to about 1.5 m high, and stand on any of them.
 
 Nothing grows by itself on top of props, fences and bridges, and trees leave the starting place free.
 

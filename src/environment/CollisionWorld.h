@@ -1,13 +1,15 @@
 /**
  * @file CollisionWorld.h
- * @brief Keeps the player out of props and orbs.
+ * @brief Keeps the player out of props and orbs, and on top of boulders.
  */
 
 #pragma once
 #include <SFML/System/Vector2.hpp>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <glm/glm.hpp>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -32,6 +34,9 @@ public:
         glm::vec3 centre;   ///< World position.
         glm::mat3 semiAxes; ///< Columns point from the centre to the surface, at right angles to each other.
     };
+
+    /// How much higher something may be for a body to step onto it, in metres.
+    static constexpr float STEP_UP = 0.5f;
 
     /// Adds one collision shape of a placed prop. Returns a number to move it by.
     std::uint32_t addProp(const ModelCollider& shape, const ModelInstance& instance);
@@ -66,13 +71,30 @@ public:
      */
     sf::Vector2f slide(sf::Vector2f from, sf::Vector2f to, float dt, const Body& body, glm::vec3& velocity) const;
 
+    /// Something to stand on.
+    struct Top {
+        float     height;
+        glm::vec3 normal;
+    };
+
+    /**
+     * @brief The top of the highest boulder at a world X and Z, for a body whose feet are at a height of `from`.
+     *
+     * One that is higher than a step does not count, as the body is beside or below it.
+     */
+    std::optional<Top> topAt(glm::vec2 place, float from) const;
+
+    /// Which props to look at. Boulders have a true shape, and everything else is upright.
+    enum class Props { All, Upright, Boulders };
+
     /**
      * @brief Reports every prop that a sphere touches.
      * @param touch Receives the direction out of the prop, the overlap in metres, and the speed at
      *              which the prop's surface moves in that direction.
      */
     void forEachPropContact(const glm::vec3& centre, float radius,
-                            const std::function<void(const glm::vec3& normal, float depth, float speed)>& touch) const;
+                            const std::function<void(const glm::vec3& normal, float depth, float speed)>& touch,
+                            Props which = Props::All) const;
 
 private:
     struct Shape {
@@ -87,6 +109,15 @@ private:
         glm::vec2 riseLimits{ 0.0f }; ///< Least and most rise at the corners of the outline.
 
         float spin = 0.0f; ///< Radians per second about the anchor, counter-clockwise from above.
+
+        /// One side of a boulder. Its corners are given from `origin`, which keeps them exact.
+        struct Side {
+            std::array<glm::vec3, 3> corners;
+            glm::vec3 normal;
+            float     offset; ///< Of its plane along the normal.
+        };
+        std::vector<Side> sides; ///< Empty for an upright shape. The outline then goes around all of it.
+        glm::vec3 origin{ 0.0f };
 
         /// How much higher it is near a point.
         float riseAt(glm::vec2 point) const
@@ -120,13 +151,18 @@ private:
     };
     static Touch touchOf(const Shape& shape, const glm::vec3& centre, float radius);
 
+    static Touch touchOfBoulder(const Shape& shape, const glm::vec3& centre, float radius);
+
+    /// Adds the outline of the part of a boulder that a body cannot step over, if any.
+    static void slice(const Shape& boulder, const Body& body, std::vector<Shape>& shapes);
+
     /// How far a circle must move to stop touching a shape, or zero if it is clear.
     static glm::vec2 separation(const Shape& shape, glm::vec2 centre, float radius);
 
     /// Adds the outline of the part of an ellipsoid between the body's feet and head, if any.
     static void slice(const Ellipsoid& ellipsoid, const Body& body, std::vector<Shape>& shapes);
 
-    /// Pushes a body out of every shape it touches. Returns `false` if it does not fit here.
+    /// Pushes a body out of every upright shape it touches, and every mover. Returns `false` if it does not fit here.
     bool pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& movers, glm::vec2& velocity) const;
 
     std::vector<Shape> m_props;

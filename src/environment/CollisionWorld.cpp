@@ -1,4 +1,5 @@
 #include "environment/CollisionWorld.h"
+#include "environment/ConvexOutline.h"
 #include "renderer/Model.h"
 
 #include <algorithm>
@@ -50,6 +51,7 @@ glm::vec2 CollisionWorld::separation(const Shape& shape, glm::vec2 centre, float
 
 CollisionWorld::Touch CollisionWorld::touchOf(const Shape& shape, const glm::vec3& centre, float radius)
 {
+    if (!shape.sides.empty()) return touchOfBoulder(shape, centre, radius);
     const glm::vec2 flat(centre.x, centre.z);
     const float height = centre.y - shape.riseAt(flat);
     if (height - radius >= shape.top || height + radius <= shape.bottom) return { glm::vec3(0.0f), -1.0f };
@@ -70,8 +72,126 @@ CollisionWorld::Touch CollisionWorld::touchOf(const Shape& shape, const glm::vec
     return { endways, radius - end };
 }
 
+namespace {
+
+/// The point of a triangle that is nearest to another point. After Ericson, Real-Time Collision Detection.
+glm::vec3 nearestOn(const std::array<glm::vec3, 3>& corners, const glm::vec3& p)
+{
+    const auto& [a, b, c] = corners;
+    const glm::vec3 ab = b - a, ac = c - a, ap = p - a, bp = p - b, cp = p - c;
+    const float d1 = glm::dot(ab, ap), d2 = glm::dot(ac, ap);
+    if (d1 <= 0.0f && d2 <= 0.0f) return a;
+    const float d3 = glm::dot(ab, bp), d4 = glm::dot(ac, bp);
+    if (d3 >= 0.0f && d4 <= d3) return b;
+    const float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) return a + ab * (d1 / (d1 - d3));
+    const float d5 = glm::dot(ab, cp), d6 = glm::dot(ac, cp);
+    if (d6 >= 0.0f && d5 <= d6) return c;
+    const float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) return a + ac * (d2 / (d2 - d6));
+    const float va = d3 * d6 - d5 * d4;
+    if (va <= 0.0f && d4 >= d3 && d5 >= d6) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    const float whole = va + vb + vc;
+    return a + ab * (vb / whole) + ac * (vc / whole);
+}
+
+} // namespace
+
+CollisionWorld::Touch CollisionWorld::touchOfBoulder(const Shape& shape, const glm::vec3& centre, float radius)
+{
+    constexpr float UNDERSIDE = -0.3f; // Height of the normal. Nothing inside is pushed out into the ground
+    const glm::vec3 p = centre - shape.origin;
+
+    float     innermost = -std::numeric_limits<float>::max(), exit = innermost;
+    glm::vec3 way(0.0f, 1.0f, 0.0f);
+    for (const Shape::Side& side : shape.sides)
+    {
+        const float distance = glm::dot(p, side.normal) - side.offset;
+        if (distance >= radius) return { glm::vec3(0.0f), -1.0f };
+        innermost = std::max(innermost, distance);
+        if (side.normal.y > UNDERSIDE && distance > exit) { exit = distance; way = side.normal; }
+    }
+    if (innermost <= 0.0f) return { way, radius - exit };
+
+    glm::vec3 offset(0.0f);
+    float     nearest = std::numeric_limits<float>::max();
+    way = glm::vec3(0.0f, 1.0f, 0.0f);
+    for (const Shape::Side& side : shape.sides)
+    {
+        if (glm::dot(p, side.normal) <= side.offset) continue; // Faces away
+        const glm::vec3 from    = p - nearestOn(side.corners, p);
+        const float     squared = glm::dot(from, from);
+        if (squared < nearest) { nearest = squared; offset = from; way = side.normal; }
+    }
+    constexpr float ON_IT = 0.0001f; // Too close to take a direction from it
+    const float distance = std::sqrt(nearest);
+    return { distance > ON_IT ? offset / distance : way, radius - distance };
+}
+
+std::optional<CollisionWorld::Top> CollisionWorld::topAt(glm::vec2 place, float from) const
+{
+    std::optional<Top> highest;
+    forEachCell(place, place, [&](std::uint64_t cell)
+    {
+        const auto it = m_cells.find(cell);
+        if (it == m_cells.end()) return;
+        for (const std::uint32_t index : it->second)
+        {
+            const Shape& shape = m_props[index];
+            if (shape.sides.empty()) continue;
+
+            // The upright line through the place enters through one side and leaves through another
+            constexpr float UPRIGHT = 0.0001f;
+            const glm::vec2 at = place - glm::vec2(shape.origin.x, shape.origin.z);
+            float     low = -std::numeric_limits<float>::max(), high = std::numeric_limits<float>::max();
+            glm::vec3 normal(0.0f, 1.0f, 0.0f);
+            for (const Shape::Side& side : shape.sides)
+            {
+                const float left = side.offset - side.normal.x * at.x - side.normal.z * at.y;
+                if (std::abs(side.normal.y) < UPRIGHT) { if (left < 0.0f) { high = low; break; } }
+                else if (side.normal.y < 0.0f) low = std::max(low, left / side.normal.y);
+                else if (left / side.normal.y < high) { high = left / side.normal.y; normal = side.normal; }
+            }
+            const float top = shape.origin.y + high;
+            if (high <= low || from <= top - STEP_UP) continue;
+            if (!highest || top > highest->height) highest = Top{ top, normal };
+        }
+    });
+    return highest;
+}
+
+void CollisionWorld::slice(const Shape& boulder, const Body& body, std::vector<Shape>& shapes)
+{
+    const float low = body.feet + STEP_UP - boulder.origin.y, high = body.head - boulder.origin.y;
+    if (high <= low || boulder.top <= body.feet + STEP_UP || boulder.bottom >= body.head) return;
+
+    std::vector<glm::vec2> points;
+    for (const Shape::Side& side : boulder.sides)
+    {
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            const glm::vec3 &a = side.corners[i], &b = side.corners[(i + 1) % 3];
+            if (a.y >= low && a.y <= high) points.emplace_back(a.x, a.z);
+            for (const float cut : { low, high })
+            {
+                if ((a.y < cut) == (b.y < cut)) continue;
+                const glm::vec3 p = glm::mix(a, b, (cut - a.y) / (b.y - a.y));
+                points.emplace_back(p.x, p.z);
+            }
+        }
+    }
+    Shape shape;
+    shape.outline = convexOutline(std::move(points));
+    if (shape.outline.size() < 3) return; // Only its very tip
+    for (glm::vec2& corner : shape.outline) corner += glm::vec2(boulder.origin.x, boulder.origin.z);
+    shape.bottom = body.feet;
+    shape.top    = body.head;
+    shapes.push_back(std::move(shape));
+}
+
 void CollisionWorld::forEachPropContact(const glm::vec3& centre, float radius,
-                                        const std::function<void(const glm::vec3&, float, float)>& touch) const
+                                        const std::function<void(const glm::vec3&, float, float)>& touch,
+                                        Props which) const
 {
     if (m_props.empty()) return;
 
@@ -88,6 +208,7 @@ void CollisionWorld::forEachPropContact(const glm::vec3& centre, float radius,
             seen.push_back(index);
 
             const Shape& shape = m_props[index];
+            if (which != Props::All && shape.sides.empty() != (which == Props::Upright)) continue;
             const auto [normal, depth] = touchOf(shape, centre, radius);
             if (depth <= 0.0f) continue;
 
@@ -108,6 +229,12 @@ float CollisionWorld::overlap(std::uint32_t prop, sf::Vector2f position, const B
 {
     const Shape&    shape = m_props[prop];
     const glm::vec2 point(position.x, position.y);
+    if (!shape.sides.empty())
+    {
+        std::vector<Shape> part;
+        slice(shape, body, part);
+        return part.empty() ? 0.0f : glm::length(separation(part.front(), point, body.radius));
+    }
     const float     rise = shape.riseAt(point);
     if (body.feet >= shape.top + rise || body.head <= shape.bottom + rise) return 0.0f;
     return glm::length(separation(shape, point, body.radius));
@@ -205,6 +332,23 @@ CollisionWorld::Shape CollisionWorld::makeShape(const ModelCollider& shape, cons
         world.riseLimits = { std::min(world.riseLimits.x, rise), std::max(world.riseLimits.y, rise) };
     }
 
+    world.origin = origin;
+    for (std::size_t i = 0; i + 2 < shape.hull.size(); i += 3)
+    {
+        Shape::Side side;
+        for (std::size_t c = 0; c < 3; ++c)
+        {
+            const glm::vec3& p = shape.hull[i + c];
+            side.corners[c] = rotation * glm::vec3(p.x * stretch, p.y + p.x * instance.stretchAndRise.y, p.z) * scale;
+        }
+        const glm::vec3 across = glm::cross(side.corners[1] - side.corners[0], side.corners[2] - side.corners[0]);
+        const float     area   = glm::length(across);
+        if (area < 1e-8f) continue; // A sliver
+        side.normal = across / area;
+        side.offset = glm::dot(side.normal, side.corners[0]);
+        world.sides.push_back(side);
+    }
+
     return world;
 }
 
@@ -266,6 +410,7 @@ bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::v
         bool moved = false;
         const auto leave = [&](const Shape& shape)
         {
+            if (!shape.sides.empty()) return; // Its slice is among the movers
             const float rise = shape.riseAt(position);
             if (body.feet >= shape.top + rise || body.head <= shape.bottom + rise) return;
 
@@ -299,6 +444,21 @@ sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt,
 
     std::vector<Shape> movers;
     for (const Ellipsoid& mover : m_movers) slice(mover, body, movers);
+
+    std::vector<std::uint32_t> seen; // Large ones are listed in several cells
+    const glm::vec2 start(from.x, from.y), goal(to.x, to.y);
+    constexpr float ASIDE = 1.0f; // Metres that sliding may lead away from the straight way
+    forEachCell(glm::min(start, goal) - body.radius - ASIDE, glm::max(start, goal) + body.radius + ASIDE, [&](std::uint64_t cell)
+    {
+        const auto it = m_cells.find(cell);
+        if (it == m_cells.end()) return;
+        for (const std::uint32_t index : it->second)
+        {
+            if (m_props[index].sides.empty() || std::ranges::find(seen, index) != seen.end()) continue;
+            seen.push_back(index);
+            slice(m_props[index], body, movers);
+        }
+    });
 
     glm::vec2 position(from.x, from.y);
     glm::vec2 flatVelocity(velocity.x, velocity.z);

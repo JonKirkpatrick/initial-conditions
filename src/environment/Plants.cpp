@@ -28,8 +28,8 @@ PlantGrowthRules readGrowth(const nlohmann::json& entry)
 
     PlantGrowthRules rules;
     const std::string size = entry.at("size").get<std::string>();
-    if (size != "tree" && size != "plant") throw std::runtime_error("size must be \"tree\" or \"plant\"");
-    rules.size       = size == "tree" ? PlantSize::Tree : PlantSize::Plant;
+    if (size != "tree" && size != "plant" && size != "rock") throw std::runtime_error("size must be \"tree\", \"plant\" or \"rock\"");
+    rules.size       = size == "tree" ? PlantSize::Tree : size == "rock" ? PlantSize::Rock : PlantSize::Plant;
     rules.perHectare = entry.at("perHectare").get<float>();
     rules.patches    = entry.value("patches", rules.patches);
     rules.nearWater  = entry.value("nearWater", rules.nearWater);

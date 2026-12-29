@@ -30,10 +30,10 @@ int main(int, char** arguments)
     ck("a broken file gives nothing", loadPlantKinds(path).empty() && loadPlantKinds("no such file").empty());
     remove(path);
 
-    int trees = 0, plants = 0;
+    int trees = 0, plants = 0, rocks = 0;
     for (const auto& [name, kind] : kinds)
-        if (kind.growth) ++(kind.growth->size == PlantSize::Tree ? trees : plants);
-    ck("eleven trees and six plants grow by themselves", trees == 11 && plants == 6);
+        if (kind.growth) ++(kind.growth->size == PlantSize::Tree ? trees : kind.growth->size == PlantSize::Rock ? rocks : plants);
+    ck("eleven trees, six plants and five rocks grow by themselves", trees == 11 && plants == 6 && rocks == 5);
     ofstream(path) << R"({ "Good": { "grows": { "size": "tree", "perHectare": 5, "height": [1, 9], "woods": [0.5, 1] } },
         "Size": { "grows": { "size": "huge", "perHectare": 5 } }, "Missing": { "grows": { "size": "tree" } }, "Order": { "grows": { "size": "tree", "perHectare": 5, "slope": [9, 1] } },
         "Short": { "grows": { "size": "tree", "perHectare": 5, "height": [1] } }, "Unknown": { "grows": { "size": "tree", "perHectare": 5, "soil": 1 } } })";

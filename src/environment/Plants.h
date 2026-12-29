@@ -15,8 +15,8 @@ struct PlantRange {
     float most  = 0.0f;
 };
 
-/// Trees are seen from far away. Everything else only grows near the camera.
-enum class PlantSize { Tree, Plant };
+/// Trees and rocks are seen from far away, and everything else only near the camera. Plants grow around the rocks.
+enum class PlantSize { Tree, Plant, Rock };
 
 /// Where a kind of plant grows by itself.
 struct PlantGrowthRules {
@@ -36,6 +36,7 @@ struct PlantGrowthRules {
 /// What one kind of plant is like.
 struct PlantKind {
     float bends = 0.0f; ///< Radians per metre of its height, for every metre per second of wind. 0 stands still.
+    float radius = 0.0f; ///< Metres from the middle to the side of its model, for rocks. Whoever knows the models sets it.
     std::optional<PlantGrowthRules> growth; ///< Empty for those that never grow by themselves.
 };
 

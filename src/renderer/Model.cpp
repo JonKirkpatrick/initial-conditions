@@ -1,4 +1,5 @@
 #include "renderer/Model.h"
+#include "environment/ConvexOutline.h"
 
 #define CGLTF_IMPLEMENTATION
 #include "thirdparty/cgltf/cgltf.h"
@@ -60,44 +61,46 @@ int levelOf(const cgltf_node& node)
     return name.starts_with("mid_") ? 1 : name.starts_with("far_") ? 2 : name.starts_with("tiny_") ? 3 : 0;
 }
 
-bool isCollider(const cgltf_node& node)
+bool startsWith(const cgltf_node& node, std::string_view prefix)
 {
-    constexpr std::string_view PREFIX = "col_";
     if (node.name == nullptr) return false;
     const std::string_view name(node.name);
-    return name.size() >= PREFIX.size()
-        && std::equal(PREFIX.begin(), PREFIX.end(), name.begin(),
+    return name.size() >= prefix.size()
+        && std::equal(prefix.begin(), prefix.end(), name.begin(),
                       [](char a, char b) { return a == std::tolower(static_cast<unsigned char>(b)); });
 }
 
-/// Outline seen from above around a set of points. Has fewer than 3 corners if they are in line.
-std::vector<glm::vec2> convexOutline(std::vector<glm::vec2> points)
+/// Something to stand on, in its true shape.
+bool isHull(const cgltf_node& node) { return startsWith(node, "hull_"); }
+
+bool isCollider(const cgltf_node& node) { return startsWith(node, "col_") || isHull(node); }
+
+/// Leaves out sides so thin that nobody could tell which way they face. Their neighbours fill the gap.
+void dropSlivers(std::vector<glm::vec3>& hull)
 {
-    const auto before = [](glm::vec2 a, glm::vec2 b) { return a.x != b.x ? a.x < b.x : a.y < b.y; };
-    std::sort(points.begin(), points.end(), before);
-
-    const auto turnsLeft = [](glm::vec2 a, glm::vec2 b, glm::vec2 c)
+    constexpr float THIN = 0.01f; // Metres
+    std::vector<glm::vec3> kept;
+    for (std::size_t i = 0; i + 2 < hull.size(); i += 3)
     {
-        constexpr float MIN_AREA = 1e-6f; // Drops repeated corners and ones along a straight side
-        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > MIN_AREA;
-    };
+        const glm::vec3 &a = hull[i], &b = hull[i + 1], &c = hull[i + 2];
+        const float longest = std::max({ glm::distance(a, b), glm::distance(b, c), glm::distance(c, a) });
+        if (glm::length(glm::cross(b - a, c - a)) > THIN * longest) kept.insert(kept.end(), { a, b, c });
+    }
+    hull = std::move(kept);
+}
 
-    // Andrew's monotone chain: along one side in sorted order, then back along the other
-    std::vector<glm::vec2> outline;
-    const auto walk = [&](auto begin, auto end)
+/// Whether no corner sticks out in front of any side.
+bool isConvex(const std::vector<glm::vec3>& hull)
+{
+    constexpr float SLACK = 0.01f; // Metres
+    for (std::size_t i = 0; i + 2 < hull.size(); i += 3)
     {
-        const std::size_t start = outline.size();
-        for (auto it = begin; it != end; ++it)
-        {
-            while (outline.size() >= start + 2
-                   && !turnsLeft(outline[outline.size() - 2], outline.back(), *it)) outline.pop_back();
-            outline.push_back(*it);
-        }
-        if (!outline.empty()) outline.pop_back(); // The other side starts with this corner
-    };
-    walk(points.begin(), points.end());
-    walk(points.rbegin(), points.rend());
-    return outline;
+        const glm::vec3 across = glm::cross(hull[i + 1] - hull[i], hull[i + 2] - hull[i]);
+        const glm::vec3 normal = glm::normalize(across);
+        for (const glm::vec3& p : hull)
+            if (glm::dot(p - hull[i], normal) > SLACK) return false;
+    }
+    return true;
 }
 
 struct MeshBuilder
@@ -246,6 +249,16 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
                     result.top    = std::max(result.top, v.position.y);
                 }
                 result.outline = convexOutline(std::move(points));
+                if (isHull(node))
+                {
+                    for (const std::uint32_t i : shape.indices) result.hull.push_back(shape.vertices[i].position);
+                    dropSlivers(result.hull);
+                    if (!isConvex(result.hull))
+                    {
+                        result.hull.clear();
+                        std::cerr << path << ": " << node.name << " has hollows, so nothing can stand on it" << std::endl;
+                    }
+                }
                 if (result.outline.size() >= 3) colliders.push_back(std::move(result));
                 else std::cerr << path << ": ignored collision shape " << node.name
                                << ", which has no width seen from above" << std::endl;

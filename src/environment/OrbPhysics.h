@@ -167,6 +167,7 @@ private:
         float     armA;    ///< Distance from the centre of a to the contact.
         float     armB    = 0.0f;
         float     bounce  = 0.0f; ///< Separation speed to reach.
+        bool      slippery = false; ///< No friction.
         bool      pushing = false; ///< The player leaning on a, at a limited strength.
         float     approach = 0.0f; ///< Speed at which something fixed itself moves towards a, like a gate.
         float     impulse = 0.0f;
