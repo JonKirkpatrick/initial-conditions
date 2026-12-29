@@ -1,0 +1,44 @@
+# Tools
+
+Nothing here is part of the game. The tools make its assets and take pictures of it. What they put in `build/` can be made again.
+
+## Models: `blender/`
+
+These scripts model everything in three of the Blender files from scratch:
+
+| Script | Blender file | Models |
+|---|---|---|
+| `trees.py` | `art/props/trees.blend` | the trees, young and old |
+| `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
+| `rocks.py` | `art/props/rocks.blend` | the boulders |
+
+```sh
+blender -b --factory-startup --python tools/blender/trees.py              # only pictures, in build/blender
+blender -b --factory-startup --python tools/blender/trees.py -- export    # also writes the .blend and the .glb files
+```
+
+`export` overwrites the Blender file, so anything changed in it by hand is lost. Either keep to the script, or give it up for that file. `plants.py` and `rocks.py` read the helpers at the top of `trees.py`.
+
+`trees.py -- seasons` also draws the trees in autumn and winter colours, as a first idea for the seasons.
+
+The fences, the bridge and the vehicles have no script: their Blender files are the source.
+
+## Pictures and speed: `play/`
+
+These programs play the real game in a hidden window, like the engine tests.
+
+```sh
+make play NAME=views                          # pictures at a few places, and how long a frame takes there
+make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
+```
+
+`photos` takes the scenes in `play/shots.inc` whose names start with one of the `ARGS`, or all of them. `SIZE` is `4K` or `QHD`, or 1280×720 if left out. Vehicles stay where an earlier scene left them, so take scenes with vehicles one at a time.
+
+The pictures go to `build/tests/tools/pictures`. `contact_sheet.py` puts a folder of them on one sheet.
+
+To add a program, put a `.cpp` file in `play/`.
+
+## Others
+
+- `make_sea_sounds.py` makes the sounds of the sea.
+- `height_to_sphere_normal.py` turns a height map into a normal map for an orb.

@@ -85,4 +85,8 @@ run: $(OUTPUT)
 test: $(OUTPUT)
 	CXX='$(CXX)' CXX_FLAGS='$(CXX_FLAGS)' INCLUDES='$(INCLUDES)' LDFLAGS='$(LDFLAGS)' python3 tests/run.py $(ONLY)
 
-.PHONY: test
+# Run a program from tools/play: make play NAME=photos ARGS="01 13" SIZE=4K
+play: $(OUTPUT)
+	CXX='$(CXX)' CXX_FLAGS='$(CXX_FLAGS)' INCLUDES='$(INCLUDES)' LDFLAGS='$(LDFLAGS)' python3 tools/play.py $(NAME) $(ARGS)
+
+.PHONY: test play
