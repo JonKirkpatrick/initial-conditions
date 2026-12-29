@@ -22,4 +22,6 @@ layout (std140) uniform EnvironmentData {
     vec2  u_cloudOffset;    // How far the wind has carried them, in metres
     vec2  u_cloudShadowCentre; // Middle of their shadow map, at sea level
     float u_cloudRise;      // How far their billows have risen, in metres
+    float u_windFlutter;    // Phase of the small trembling of plants
+    vec2  u_gustOffset;     // How far the wind has carried its gusts over the ground, in metres
 };

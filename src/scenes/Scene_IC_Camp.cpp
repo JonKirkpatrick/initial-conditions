@@ -134,6 +134,7 @@ void Scene_IC_Camp::update()
 
     updateWeather(dt);
     m_clouds->drift(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed);
+    m_gusts.update(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed);
     const sf::Vector3f cameraPos = m_entityManager.getTransform(m_camera).pos;
     m_waterSurface->update(dt, glm::vec2(m_windDirection.x, m_windDirection.y), m_windSpeed, { cameraPos.x, cameraPos.z });
     // Only land as near as the shore map reaches counts, not what loads along the horizon
@@ -566,6 +567,8 @@ void Scene_IC_Camp::sRender()
     eb.cloudOffset      = m_clouds->offset();
     eb.cloudShadowCentre = Clouds::shadowCentre(cb.cameraPos, glm::normalize(eb.sunDirection));
     eb.cloudRise        = m_clouds->rise();
+    eb.windFlutter      = m_gusts.flutter();
+    eb.gustOffset       = m_gusts.offset();
 
     AtmosphereBlock ab;
     ab.fogColorDay      = glm::vec4(0.7f, 0.8f, 1.0f, 1.0f);
@@ -1735,6 +1738,12 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_propsPath;
         }
+        else if (str == "Plants")
+        {
+            std::string path;
+            file >> path;
+            m_plantKinds = loadPlantKinds(path);
+        }
         else if (str == "Fences")
         {
             file >> m_fencesPath;
@@ -2102,7 +2111,9 @@ void Scene_IC_Camp::loadProps()
         }
 
         total += placements.size();
-        m_propGroups.push_back({ model, std::make_unique<ModelBatch>(*model), {}, std::move(placements) });
+        const auto kind = m_plantKinds.find(name);
+        m_propGroups.push_back({ model, std::make_unique<ModelBatch>(*model), {}, std::move(placements),
+                                 kind != m_plantKinds.end() ? kind->second.bends : 0.0f });
     }
     std::cout << "Loaded " << total << " props" << std::endl;
 
@@ -2821,7 +2832,7 @@ void Scene_IC_Camp::addBridge(const BridgeLine& line)
         const Model* model = Assets::Instance().getModel(piece.model);
         auto group = std::ranges::find(m_propGroups, model, &PropGroup::model);
         if (group == m_propGroups.end())
-            group = m_propGroups.insert(group, PropGroup{ model, std::make_unique<ModelBatch>(*model), {}, {} });
+            group = m_propGroups.insert(group, PropGroup{ model, std::make_unique<ModelBatch>(*model), {}, {}, 0.0f });
         group->placed.push_back(piece.place);
         for (const ModelCollider& shape : model->colliders()) m_collision.addProp(shape, piece.place);
         if (std::ranges::find(changed, &*group) == changed.end()) changed.push_back(&*group);
@@ -2912,7 +2923,7 @@ void Scene_IC_Camp::placeWaitingProps()
             group.placed.push_back(ModelInstance::make(
                 { x, height, z },
                 glm::angleAxis(glm::radians(p.yaw - p.swing), glm::vec3(0.0f, 1.0f, 0.0f)),
-                p.scale, p.stretch, rise));
+                p.scale, p.stretch, rise, group.bends));
             std::vector<std::uint32_t> shapes;
             for (const ModelCollider& shape : group.model->colliders())
                 shapes.push_back(m_collision.addProp(shape, group.placed.back()));

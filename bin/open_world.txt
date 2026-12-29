@@ -1,5 +1,6 @@
 Terrain ./stjohns_manifest.json
 Props ./props.json
+Plants ./plants.json
 Fences ./fences.json
 Bridges ./bridges.json
 OrbMovement ./orb_movement.json

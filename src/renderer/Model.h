@@ -94,13 +94,13 @@ private:
 struct ModelInstance {
     glm::vec4 positionAndScale; ///< XYZ world position of the model's origin + W uniform scale.
     glm::vec4 rotation;         ///< Unit quaternion as XYZW.
-    glm::vec4 stretchAndRise;   ///< X scale along the model's X axis + Y metres it rises per metre of that axis, before stretching. ZW spare.
+    glm::vec4 stretchAndRise;   ///< X scale along the model's X axis + Y metres it rises per metre of that axis, before stretching + how far the wind bends it. W spare.
 
     static ModelInstance make(const glm::vec3& position, const glm::quat& rotation, float scale,
-                              float stretch = 1.0f, float rise = 0.0f)
+                              float stretch = 1.0f, float rise = 0.0f, float bends = 0.0f)
     {
         return { glm::vec4(position, scale), glm::vec4(rotation.x, rotation.y, rotation.z, rotation.w),
-                 glm::vec4(stretch, rise, 0.0f, 0.0f) };
+                 glm::vec4(stretch, rise, bends, 0.0f) };
     }
 };
 static_assert(sizeof(ModelInstance) == 48, "ModelInstance must be tightly packed");

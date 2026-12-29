@@ -1,6 +1,7 @@
 #version 410 core
 
 #include "ubos/camera.glsl"
+#include "ubos/environment.glsl"
 #include "common/meshInstance.glsl"
 
 layout(location = X) in vec3 a_position;

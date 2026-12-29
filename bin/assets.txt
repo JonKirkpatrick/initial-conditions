@@ -31,7 +31,7 @@ Font        Good            fonts/good-timing-bd.otf
 
 Cubemap     NightSky        images/skymap
 
-Model       EvergreenTree   models/evergreen_tree.glb
+Model       BalsamFir       models/balsam_fir.glb
 Model       PineTree        models/pine_tree.glb
 Model       HorseChestnut   models/horse_chestnut.glb
 Model       OakTree         models/oak_tree.glb

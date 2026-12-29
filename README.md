@@ -203,7 +203,7 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ```json
 {
-    "EvergreenTree": [
+    "BalsamFir": [
         { "x": 10415.0, "z": 9692.6, "yaw": 90, "scale": 1.2 }
     ]
 }
@@ -213,9 +213,17 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 
 ## Placing vehicles
 
-The trees are `EvergreenTree`, `PineTree`, `HorseChestnut`, `OakTree`, `MapleTree`, `MountainAsh` and `BirchTree`. All but the first are in `art/props/trees.blend`, each in a collection of its own. They are made of three objects, such as `OakTreeWood`, `OakTreeLeaves` and `OakTreeFruit`, and each kind has leaf colours of its own, such as `OakDark`, `OakMid` and `OakLight`, so that seasons can change them later. Only the trunks are solid.
+The trees are `BalsamFir`, `PineTree`, `HorseChestnut`, `OakTree`, `MapleTree`, `MountainAsh` and `BirchTree`. They are in `art/props/trees.blend`, each in a collection of its own. They are made of three objects, such as `OakTreeWood`, `OakTreeLeaves` and `OakTreeFruit`, and each kind has leaf colours of its own, such as `OakDark`, `OakMid` and `OakLight`, so that seasons can change them later. Only the trunks are solid.
 
 The smaller plants are `BlueberryBush`, `PartridgeberryPatch`, `HollyBush`, `LongGrass`, `Bulrushes` and `PitcherPlant`, in `art/props/plants.blend`. Everything goes straight through them. Their objects are split likewise, into stems, leaves and fruit, except for those that do not have all three.
+
+`bin/plants.json`, named by the `Plants` line of a level, says which of them bend in the wind, by the name of their model:
+
+```json
+"Bulrushes": { "bends": 0.028 }
+```
+
+`bends` is how far a plant leans, in radians for every metre of its height and every metre per second of wind. Gusts travel over the land with the wind of the weather, and plants that are not in the file stand still.
 
 A `Walker` line in a level file, such as `Walker 7 -4 150` in `bin/open_world.txt`, stands a walker 7 m east and 4 m north of the start (the second number counts south), turned 150 degrees counter-clockwise from north. If there is no clear, level and dry ground, it goes to the nearest place that has it. A level can have several. A `Buggy` line does the same for a dune buggy, a `Biplane` line for an aeroplane, which needs some 40 m of open ground ahead of it to take off, and a `Watercraft` line for a boat, which goes to the nearest place where the water is 0.6 to 1.1 m deep. The sea has to be about 4 m deep further out to dive properly.
 

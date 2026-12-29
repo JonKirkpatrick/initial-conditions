@@ -1,0 +1,59 @@
+/**
+ * @file PlantRules.cpp
+ * @brief Reading the file about plants, and gusts that never jump.
+ */
+
+#include "environment/Plants.h"
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+using namespace std;
+
+int bad = 0;
+
+void ck(const char* name, bool ok)
+{
+    printf("%s  %s\n", ok ? "PASS" : "FAIL", name);
+    bad += !ok;
+}
+
+int main(int, char** arguments)
+{
+    const PlantKinds kinds = loadPlantKinds(arguments[1]);
+    ck("grass and rushes bend", kinds.contains("LongGrass") && kinds.contains("Bulrushes") && kinds.at("LongGrass").bends > 0 && kinds.at("Bulrushes").bends > 0);
+
+    const char* path = "plants_test.json";
+    ofstream(path) << R"({ "Good": { "bends": 0.1 }, "Still": {}, "Backwards": { "bends": -1 }, "Odd": { "sways": 1 }, "Wrong": 5, "Text": { "bends": "far" } })";
+    const PlantKinds mixed = loadPlantKinds(path);
+    ck("what is wrong is left out, and the rest stays", mixed.size() == 2 && mixed.at("Good").bends == .1f && mixed.at("Still").bends == 0);
+    ofstream(path) << "{ nonsense";
+    ck("a broken file gives nothing", loadPlantKinds(path).empty() && loadPlantKinds("no such file").empty());
+    remove(path);
+
+    // An hour of wind that keeps changing
+    for (float fps : {30.f, 144.f})
+    {
+        Gusts gusts;
+        const auto apart = [](double a, double b, double round) { return abs(remainder(a - b, round)); };
+        double furthest = 0, trembled = 0;
+        bool stays = true;
+        for (int i = 0; i < int(3600 * fps); ++i)
+        {
+            const float turn = i / fps * .01f, speed = 5 + 5 * sin(i / fps * .05f);
+            const glm::vec2 last = gusts.offset();
+            const float before = gusts.flutter();
+            gusts.update(1 / fps, {cos(turn), sin(turn)}, speed);
+            const glm::vec2 now = gusts.offset();
+            furthest = max({furthest, apart(now.x, last.x, Gusts::REPEAT), apart(now.y, last.y, Gusts::REPEAT)});
+            trembled = max(trembled, apart(gusts.flutter(), before, 6.2831853));
+            stays &= now.x >= 0 && now.y >= 0 && now.x <= Gusts::REPEAT && now.y <= Gusts::REPEAT && gusts.flutter() >= 0 && gusts.flutter() < 6.2832f;
+        }
+        printf("  at %.0f fps: at most %.3f m and %.3f radians in a frame\n", fps, furthest, trembled);
+        ck("gusts and trembling stay in their range", stays);
+        ck("and never jump", furthest < 10.5 / fps && trembled < 1.6 / fps);
+    }
+    Gusts east;
+    for (int i = 0; i < 600; ++i) east.update(1 / 60.f, {1, 0}, 4);
+    ck("they go where the wind blows", abs(east.offset().x - 40) < .1f && east.offset().y == 0);
+    return bad != 0;
+}

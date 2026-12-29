@@ -76,7 +76,8 @@ struct alignas(16) EnvironmentBlock {
     glm::vec2 cloudShadowCentre;    ///< Middle of their shadow map, at sea level (8 bytes).
 
     float     cloudRise;            ///< How far their billows have risen, in metres (4 bytes).
-    float     _padding[3];          ///< Explicit 12-byte padding field for 16-byte alignment.
+    float     windFlutter;          ///< Phase of the small trembling of plants, in radians (4 bytes).
+    glm::vec2 gustOffset;           ///< How far the wind has carried its gusts over the ground, in metres (8 bytes).
 };
 
 /**

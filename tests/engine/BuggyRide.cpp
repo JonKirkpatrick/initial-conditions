@@ -198,7 +198,7 @@ int main()
         // Into the nearest tree, and it must not get through
         std::vector<glm::vec3> trees;
         for (auto& group : c->m_propGroups)
-            if (group.model == Assets::Instance().getModel("EvergreenTree"))
+            if (group.model == Assets::Instance().getModel("BalsamFir"))
                 for (auto& tree : group.placed) trees.push_back(glm::vec3(tree.positionAndScale));
         ck("there are trees", !trees.empty());
         if (!trees.empty())

@@ -29,6 +29,7 @@
 #include "environment/EyeReactions.h"
 #include "environment/OrbBehaviour.h"
 #include "environment/OrbMovement.h"
+#include "environment/Plants.h"
 #include "environment/PropPlacements.h"
 #include "environment/Topography.h"
 #include "environment/Bridge.h"
@@ -335,8 +336,11 @@ protected:
         std::unique_ptr<ModelBatch> batch;
         std::vector<ModelInstance>  placed;  ///< Copies standing on the terrain.
         std::vector<PropPlacement>  waiting; ///< Copies whose terrain has not loaded yet, so their height is unknown.
+        float                       bends = 0.0f; ///< See PlantKind.
     };
 
+    PlantKinds             m_plantKinds; ///< By the names of their models.
+    Gusts                  m_gusts;
     std::string            m_propsPath;  ///< Prop placement file named by the level, or empty.
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
     std::vector<BridgeLine> m_waitingBridges; ///< Their terrain has not loaded yet.
