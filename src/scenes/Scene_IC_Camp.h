@@ -25,7 +25,7 @@
 #include "renderer/WaterSurface.h"
 #include "renderer/Model.h"
 #include "renderer/OrbInstanceBuffer.h"
-#include "renderer/TerrainPatches.h"
+#include "renderer/TerrainPass.h"
 #include "renderer/gl/RenderTypes.h"
 #include "ui/HUD.h"
 #include "environment/CharacterControl.h"
@@ -157,7 +157,6 @@ protected:
     // Rendering — OpenGL Programs
     // =========================================================================
 
-    GLuint              m_terrainProgram        = Assets::Instance().getGLProgram("Terrain");       ///< Shader program for terrain surface.
     GLuint              m_OrbCreatureProgram    = Assets::Instance().getGLProgram("OrbCreature");   ///< Shader program for instanced orb creatures.
     GLuint              m_blitProgram           = Assets::Instance().getGLProgram("Blit");          ///< Shader program for full-screen texture blitting.
     GLuint              m_orbShadowProgram      = Assets::Instance().getGLProgram("OrbShadow");     ///< Shader program for orb creature shadow depth render.
@@ -167,7 +166,6 @@ protected:
     GLuint              m_glassProgram          = Assets::Instance().getGLProgram("Glass");         ///< Shader program for the glass of vehicles.
     GLuint              m_meshShadowProgram     = Assets::Instance().getGLProgram("MeshShadow");    ///< Shader program for model shadow depth render.
     GLuint              m_oceanProgram          = Assets::Instance().getGLProgram("Ocean");         ///< Shader program for dynamic ocean surface waves.
-    GLuint              m_terrainDepthProgram   = Assets::Instance().getGLProgram("TerrainDepth");  ///< Shader program for terrain depth pre-pass.
 
 
     // =========================================================================
@@ -181,8 +179,8 @@ protected:
     std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where orbs hit or stir the sea.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
-    // terrain pipeline
-    std::unique_ptr<TerrainPatches> m_terrainPatches;                       ///< Terrain mesh, drawn as patches.
+    std::unique_ptr<TerrainPass>  m_terrainPass;
+
     GLuint              m_fullscreenVAO                             = 0;    ///< Empty vertex array for full-screen passes that need no vertex data.
 
     // sphere impostor pipeline
@@ -743,9 +741,6 @@ protected:
 
     /** @brief Draws everything but the land into one of the shadow maps. */
     void drawShadowCasters(int cascade);
-
-    /** @brief Executes main terrain geometry deferred rendering pass into G-Buffer. */
-    void runTerrainPass();
 
     /** @brief Renders instanced orb creatures using sphere impostor shader into G-Buffer. */
     void renderOrbCreature();

@@ -33,14 +33,6 @@
 // File-Local Static Helper Utilities
 // =========================================================================
 
-/// Whether to draw the terrain's depth first so that hidden pixels are never shaded.
-/// Apple GPUs already skip hidden pixels in hardware, so there it only adds geometry work.
-#ifdef __APPLE__
-static constexpr bool terrainDepthPrePass = false;
-#else
-static constexpr bool terrainDepthPrePass = true;
-#endif
-
 static sf::Vector3f forwardFromTransform(const CTransform3D& transform)
 {
     return Camera::cameraToWorld(sf::Vector3f(0.f, 0.f, -1.f), transform);
@@ -418,7 +410,7 @@ void Scene_IC_Camp::initLevelState()
     m_entityManager.update();
     initializeOrbShaderStorage();
 
-    m_terrainPatches = std::make_unique<TerrainPatches>();
+    m_terrainPass = std::make_unique<TerrainPass>();
     buildHud();
     
     updateHUDData();
@@ -452,7 +444,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
 
     m_propGroups.clear();
     m_wildPlants.reset();
-    m_terrainPatches.reset();
+    m_terrainPass.reset();
     m_clouds.reset();
     m_waterSurface.reset();
     m_splashes.reset();
@@ -566,7 +558,13 @@ void Scene_IC_Camp::sRender()
     m_gBuffer->begin();
 
     // --- Terrain ---
-    runTerrainPass();
+    sf::Vector2i hex(-1, -1);
+    if (m_cursorMode) {
+        sf::Vector3f worldPos = screenToWorld(m_cachedMousePos);
+        hex = WCH::worldToHex(worldPos.x, worldPos.z);
+    }
+    m_terrainPass->render(transform, camData, *m_terrainStreamer, m_seaLevel,
+                          { .isCursor = m_cursorMode, .isDrawn = m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
 
     // --- Orb Creature ---
     renderOrbCreature();
@@ -578,7 +576,7 @@ void Scene_IC_Camp::sRender()
     renderProps();
 
     // --- Shadow Pass ---
-    m_shadowMaps->render(transform, camData, m_shadowSunDirection, *m_terrainStreamer, *m_terrainPatches,
+    m_shadowMaps->render(transform, camData, m_shadowSunDirection, *m_terrainStreamer, m_terrainPass->patches(),
                          [this](int cascade) { drawShadowCasters(cascade); });
 
     // --- Ambient Occlusion ---
@@ -3398,114 +3396,6 @@ void Scene_IC_Camp::streamOrbInstances(const std::string& tag, std::vector<OrbDa
     }
 
     instances.update(staging.data(), staging.size());
-}
-
-void Scene_IC_Camp::runTerrainPass() 
-{
-    sf::Vector2i hex(-1, -1);
-    if (m_cursorMode) {
-        sf::Vector3f worldPos = screenToWorld(m_cachedMousePos);
-        hex = WCH::worldToHex(worldPos.x, worldPos.z);
-    }
-
-    sf::Vector2f gridOrigin = m_terrainStreamer->getVisibleGridWorldOrigin();
-    constexpr float kTileWorldSize =
-        WorldCoordinates::Square::kTexelSizeM * WorldCoordinates::Square::kTileResolution;
-
-    const glm::mat4 viewProj =
-        glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data()) *
-        glm::make_mat4(Camera::getViewMatrix(m_entityManager.getTransform(m_camera)).data());
-    m_terrainPatches->select(*m_terrainStreamer, viewProj,
-                             toGLMVec3(m_entityManager.getTransform(m_camera).pos), 0);
-
-    if (terrainDepthPrePass)
-    {
-        // =========================================================================
-        // PASS 1: LIGHTWEIGHT DEPTH PRE-PASS
-        // =========================================================================
-        Uniforms::useProgram(m_terrainDepthProgram);
-
-        // Height Map Array required for vertex displacement
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
-        glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 0);
-
-        // Terrain Streaming Uniforms
-        glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
-        glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, kTileWorldSize);
-        glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81,
-                    m_terrainStreamer->getActiveSliceUniforms().data());
-
-        // Disable G-Buffer color writes, enable depth write
-        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        glDepthMask(GL_TRUE);
-        glDepthFunc(GL_LEQUAL);
-
-        m_terrainPatches->draw();
-    }
-
-    // =========================================================================
-    // PASS 2: FULL SHADING / G-BUFFER FILL
-    // =========================================================================
-    Uniforms::useProgram(m_terrainProgram);
-
-    // 1. Bind Texture Arrays
-    // Unit 0: Height Map Array
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadArrayTexture());
-    glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 0);
-
-    // Unit 1: Diffuse Splat Array
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getTerrainDiffuseArray());
-    glUniform1i(Uniforms::Terrain::TerrainDiffuseArray, 1);
-
-    // Unit 2: Normal Splat Array
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getTerrainNormalArray());
-    glUniform1i(Uniforms::Terrain::TerrainNormalArray, 2);
-
-    // Unit 3: Road SDF Distance Field Array (ADDED)
-    /*
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainStreamer->getOrUploadRoadArrayTexture());
-    glUniform1i(Uniforms::SharedTerrain::TerrainRoadArray, 3);
-    */
-
-    // 2. Terrain Streaming Uniforms
-    glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
-    glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, kTileWorldSize);
-    glUniform1iv(Uniforms::SharedTerrain::TerrainSliceValid, 81,
-                m_terrainStreamer->getActiveSliceUniforms().data());
-
-    // 3. Structural & Geometry Tweak Uniforms
-    glUniform1f(Uniforms::Terrain::SeaLevel, m_seaLevel);
-
-    // 4. Cursor & Selection Grid Uniforms
-    glUniform1i(Uniforms::Terrain::CursorMode, static_cast<int>(m_cursorMode));
-    glUniform1f(Uniforms::Terrain::HexSize, m_hexSize);
-    glUniform2f(Uniforms::Terrain::HoveredHex, static_cast<float>(hex.x), static_cast<float>(hex.y));
-    glUniform3f(Uniforms::Terrain::GridColour, m_gridColour.r / 255.f, m_gridColour.g / 255.f, m_gridColour.b / 255.f);
-    glUniform1i(Uniforms::Terrain::DrawHexGrid, static_cast<int>(m_drawHexGrid));
-
-    // Enable G-Buffer writes. After a pre-pass the depth buffer is already final.
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glDepthMask(terrainDepthPrePass ? GL_FALSE : GL_TRUE);
-    glDepthFunc(GL_LEQUAL);
-
-    m_terrainPatches->draw();
-
-    // =========================================================================
-    // Cleanup / Restore Render State
-    // =========================================================================
-    glDepthMask(GL_TRUE);      // Restore default depth writing state
-    glDepthFunc(GL_LEQUAL);    // Restore default depth test function
-
-    // glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, 0); // Cleanup Unit 3
-    glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    Uniforms::useProgram(0);
 }
 
 void Scene_IC_Camp::renderOrbCreature()
