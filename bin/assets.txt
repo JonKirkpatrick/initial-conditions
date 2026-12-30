@@ -69,6 +69,7 @@ Model       RuralGateFrame  models/rural_gate_frame.glb
 Model       RuralGate       models/rural_gate.glb
 Model       Walker              models/walker.glb
 Model       Buggy               models/buggy.glb
+Model       Hare                models/hare.glb
 Model       Watercraft          models/watercraft.glb
 Model       Biplane             models/biplane.glb
 Model       BridgeDeck          models/bridge_deck.glb
@@ -96,6 +97,7 @@ GLProgram   OrbCreature     shaders/orbCreature.vert shaders/orbCreature.frag
 GLProgram   OrbShadow       shaders/orbShadow.vert shaders/orbShadow.frag
 GLProgram   OrbFancy        shaders/orbFancy.vert shaders/orbFancy.frag
 GLProgram   OrbFancyShadow  shaders/orbFancyShadow.vert shaders/orbFancyShadow.frag
+GLProgram   AnimalEye       shaders/animalEye.vert shaders/animalEye.frag
 GLProgram   Mesh            shaders/mesh.vert shaders/mesh.frag
 GLProgram   MeshShadow      shaders/meshShadow.vert shaders/meshShadow.frag
 GLProgram   Glass           shaders/glass.vert shaders/glass.frag

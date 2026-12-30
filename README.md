@@ -41,6 +41,7 @@ website/        Docusaurus documentation site
 |---|---|---|
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
 | | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
+| | `Hares` | The hares: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -317,6 +318,12 @@ Bridges are listed in `bin/bridges.json`. Give the points on both banks where th
 Everything can cross on top and pass underneath, except that the biplane is wider than the deck. The cables are only for show: nothing bumps into them.
 
 A level names its bridge file with a `Bridges` line. The pieces are in `art/props/bridge.blend`, and all run along X. The deck and its railings start at their origin and are 4 m long; the other pieces have it in the middle of the deck, or where the deck ends.
+
+## Hares
+
+`Hares 8` in a level puts that many near the start. They sit, graze and hop about, watch whoever comes within 13 m, and run from anyone within 6 m. The F12 window can drop more ahead of you, in the Orb Physics tab.
+
+What a hare does and where its feet go is in `src/environment/Hare.cpp`. The model has 16 parts that each turn about their own origin, plus empties for the right eye, toe and paw, and comes from `tools/blender/animals.py`. The parts whose names start with `mid_` are drawn from 35 m on. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes, which make the same faces as those of the orbs.
 
 ## Tuning how orbs move
 

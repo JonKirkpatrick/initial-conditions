@@ -205,6 +205,7 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     std::vector<ModelCollider> colliders;
     std::vector<ModelNode>     nodes;
     std::vector<std::uint32_t> simpler[LEVELS - 1];
+    for (std::vector<ModelNode>& of : m_simplerNodes) of.clear();
     const char* error = nullptr;
 
     const std::function<void(const cgltf_node&)> visit = [&](const cgltf_node& node)
@@ -267,6 +268,10 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
         if (const int level = levelOf(node); level > 0)
         {
             const auto from = builder.indices.begin() + firstIndex;
+            const std::string_view name(node.name);
+            m_simplerNodes[level - 1].push_back({ std::string(name.substr(name.find('_') + 1)), glm::vec3(toModel[3]),
+                                                  static_cast<GLsizei>(simpler[level - 1].size()),
+                                                  static_cast<GLsizei>(builder.indices.size()) - firstIndex, false });
             simpler[level - 1].insert(simpler[level - 1].end(), from, builder.indices.end());
             builder.indices.erase(from, builder.indices.end());
         }
@@ -295,6 +300,7 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     for (int i = 0; i < LEVELS - 1; ++i)
     {
         m_simpler[i] = { static_cast<GLsizei>(builder.indices.size()), static_cast<GLsizei>(simpler[i].size()) };
+        for (ModelNode& node : m_simplerNodes[i]) node.firstIndex += m_simpler[i].first;
         builder.indices.insert(builder.indices.end(), simpler[i].begin(), simpler[i].end());
     }
 
@@ -349,6 +355,14 @@ Model::IndexRange Model::level(int level) const
     for (; level > 0; --level)
         if (m_simpler[level - 1].count > 0) return m_simpler[level - 1];
     return { 0, m_indexCount };
+}
+
+Model::IndexRange Model::levelOfNode(std::size_t node, int level) const
+{
+    for (; level > 0; --level)
+        for (const ModelNode& simpler : m_simplerNodes[level - 1])
+            if (simpler.name == m_nodes[node].name) return { simpler.firstIndex, simpler.indexCount };
+    return { m_nodes[node].firstIndex, m_nodes[node].indexCount };
 }
 
 /// Sets up the vertices of a model for the vertex array that is bound.
@@ -445,6 +459,50 @@ void ModelParts::draw(const std::vector<ModelInstance>& places, bool glass) cons
         readPlacesFrom(m_placeBuffer, i);
         glDrawElementsInstanced(GL_TRIANGLES, node.indexCount, GL_UNSIGNED_INT,
                                 reinterpret_cast<const void*>(static_cast<std::size_t>(node.firstIndex) * sizeof(std::uint32_t)), 1);
+    }
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+ModelHerd::ModelHerd(const Model& model)
+    : m_model(model)
+{
+    glGenVertexArrays(1, &m_vao);
+    glGenBuffers(1, &m_placeBuffer);
+    glBindVertexArray(m_vao);
+    readVerticesOf(model);
+    enablePlaces();
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+ModelHerd::~ModelHerd()
+{
+    glDeleteBuffers(1, &m_placeBuffer);
+    glDeleteVertexArrays(1, &m_vao);
+}
+
+void ModelHerd::setPlaces(const std::vector<ModelInstance>& places)
+{
+    m_copies = static_cast<int>(places.size() / std::max<std::size_t>(m_model.nodes().size(), 1));
+    if (m_copies == 0) return;
+    glBindBuffer(GL_ARRAY_BUFFER, m_placeBuffer);
+    glBufferData(GL_ARRAY_BUFFER, places.size() * sizeof(ModelInstance), places.data(), GL_STREAM_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+void ModelHerd::draw(int level, int first, int count) const
+{
+    count = std::min(count, m_copies - first);
+    if (count <= 0) return;
+    glBindVertexArray(m_vao);
+    for (std::size_t i = 0; i < m_model.nodes().size(); ++i)
+    {
+        const Model::IndexRange range = m_model.levelOfNode(i, level);
+        if (range.count == 0) continue;
+        readPlacesFrom(m_placeBuffer, i * m_copies + first);
+        glDrawElementsInstanced(GL_TRIANGLES, range.count, GL_UNSIGNED_INT,
+                                reinterpret_cast<const void*>(static_cast<std::size_t>(range.first) * sizeof(std::uint32_t)), count);
     }
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);

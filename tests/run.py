@@ -37,13 +37,14 @@ RULES = {
     "WeatherRules": [[]],
     "CharacterMoves": [[]],
     "WalkerGait": [[]],
+    "HareHops": [[]],
     "BuggyDrive": [[]],
     "WatercraftDrive": [[]],
     "BiplaneFlight": [[]],
     "PlantRules": [[str(ROOT / "bin" / "plants.json")]],
     "PlantGrowing": [[]],
 }
-TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "BuggyDrive": "Buggy.cpp",
+TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
           "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
@@ -52,6 +53,7 @@ ENGINE = {
     "OrbReactions": [[]],
     "OrbsRoaming": [[]],
     "OrbPushing": [[]],
+    "Hares": [[]],
     "OrbsFlying": [[]],
     "Fences": [["0"], ["1"]],
     "Gates": [[]],

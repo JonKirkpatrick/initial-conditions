@@ -95,6 +95,9 @@ public:
     const std::vector<ModelCollider>& colliders() const { return m_colliders; }
     const std::vector<ModelNode>&     nodes()     const { return m_nodes; } ///< Without the collision shapes and simpler versions.
 
+    /// The simpler version of one of the nodes(), with the same name after its "mid_" and so on. Without one, the next more detailed one.
+    IndexRange levelOfNode(std::size_t node, int level) const;
+
 private:
     GLuint  m_vbo = 0;
     GLuint  m_ebo = 0;
@@ -106,6 +109,7 @@ private:
     float   m_height = 0.0f;
     std::vector<ModelCollider> m_colliders;
     std::vector<ModelNode>     m_nodes;
+    std::vector<ModelNode>     m_simplerNodes[LEVELS - 1]; ///< With the names of those they stand for.
 };
 
 /**
@@ -146,6 +150,32 @@ private:
     const Model& m_model;
     GLuint       m_vao = 0;
     GLuint       m_placeBuffer = 0;
+};
+
+/**
+ * @brief Draws many copies of a model whose objects all move, such as animals. The model must outlive it.
+ */
+class ModelHerd {
+public:
+    explicit ModelHerd(const Model& model);
+    ~ModelHerd();
+    ModelHerd(const ModelHerd&) = delete;
+    ModelHerd& operator=(const ModelHerd&) = delete;
+
+    /**
+     * @brief Replaces every copy.
+     * @param places Where the model's origin is for an object: first the first of the model's nodes() of every copy, then the second.
+     */
+    void setPlaces(const std::vector<ModelInstance>& places);
+
+    /// Draws some of the copies with the current program.
+    void draw(int level, int first, int count) const;
+
+private:
+    const Model& m_model;
+    GLuint       m_vao = 0;
+    GLuint       m_placeBuffer = 0;
+    int          m_copies = 0;
 };
 
 /**

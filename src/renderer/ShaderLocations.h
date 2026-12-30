@@ -346,6 +346,10 @@ namespace OrbFancy {
     UNIFORM_LOCATION(OrbFancy, Hidden);
 }
 
+namespace AnimalEye {
+    UNIFORM_LOCATION(AnimalEye, LidColour);
+}
+
 namespace Lighting {
     UNIFORM_LOCATION(Lighting, NightAmbientFloor);
     UNIFORM_LOCATION(Lighting, HeadlampIntensity);

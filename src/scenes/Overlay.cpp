@@ -4,8 +4,10 @@
 #include "core/WorldCoordinates.hpp"
 #include "ecs/EntityManager.hpp"
 #include "environment/Astro.hpp"
+#include "environment/Heading.h"
 #include "environment/Weather.h"
 #include "renderer/AmbientOcclusion.h"
+#include "scenes/Hares.h"
 #include "scenes/Orbs.h"
 #include "scenes/PlayedCharacter.h"
 #include "thirdparty/imgui/imgui.h"
@@ -134,6 +136,14 @@ void Overlay::draw()
                 m_parts.orbs.physics().toss({ pos.x, pos.y, pos.z }, 60.0f, 10.0f);
             }
             if (ImGui::Button("Drop 200 orbs ahead")) m_parts.orbs.dropOrbs(200);
+            const auto dropHares = [this](int count)
+            {
+                const auto& t = m_parts.entities.getTransform(m_parts.player);
+                m_parts.hares.drop(count, { t.pos.x, t.pos.z }, Heading::of(t.orientation()));
+            };
+            if (ImGui::Button("Drop 6 hares ahead")) dropHares(6);
+            ImGui::SameLine();
+            if (ImGui::Button("Drop 300 hares ahead")) dropHares(300);
 
             ImGui::Separator();
             int bouncing = 0, rolling = 0, flying = 0, swimming = 0;

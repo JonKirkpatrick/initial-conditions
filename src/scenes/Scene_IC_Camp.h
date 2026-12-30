@@ -34,6 +34,7 @@
 #include "scenes/CharacterSelect.h"
 #include "scenes/Gates.h"
 #include "scenes/OnFoot.h"
+#include "scenes/Hares.h"
 #include "scenes/Orbs.h"
 #include "scenes/Overlay.h"
 #include "scenes/PlacedProps.h"
@@ -223,6 +224,8 @@ protected:
     std::unique_ptr<PlacedProps> m_placedProps;
     std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Orbs>        m_orbs;
+    std::unique_ptr<Hares>       m_hares;
+    int                          m_haresAround = 0; ///< How many live near the start, from the level.
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
 
@@ -396,6 +399,12 @@ protected:
 
     /** @brief Moves the eyes of the orbs near enough for it to show. */
     void updateOrbEyes(float dt);
+
+    /** @brief Moves the hares, once the camera is where it will be for this frame. */
+    void updateHares(float dt);
+
+    /** @brief 0 at night, 1 in full daylight. */
+    float daylight() const;
 
     // =========================================================================
     // Movement and Physics

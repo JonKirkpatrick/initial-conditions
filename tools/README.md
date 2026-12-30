@@ -4,13 +4,14 @@ Nothing here is part of the game. The tools make its assets and take pictures of
 
 ## Models: `blender/`
 
-These scripts model everything in eight of the Blender files from scratch:
+These scripts model everything in nine of the Blender files from scratch:
 
 | Script | Blender file | Models |
 |---|---|---|
 | `trees.py` | `art/props/trees.blend` | the trees, young and old |
 | `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
+| `animals.py` | `art/props/animals.blend` | the hare, in parts that move |
 | `basilica.py` | `art/props/basilica.blend` | the Basilica of St. John the Baptist |
 | `cabot_tower.py` | `art/props/cabot_tower.blend` | Cabot Tower on Signal Hill |
 | `the_rooms.py` | `art/props/the_rooms.blend` | The Rooms, the museum and archives |
@@ -26,6 +27,8 @@ blender -b --factory-startup --python tools/blender/trees.py -- export    # also
 
 `trees.py -- seasons` also draws the trees in autumn and winter colours, as a first idea for the seasons.
 
+`animals.py -- hop` also makes the pictures of a film of the hare hopping, and `-- check` only measures whether its feet sink or slide. That hop is for looking at the model; the game has its own rules, in `src/environment/Hare.cpp`.
+
 The scripts of the buildings, from `basilica.py` on, share `buildings.py`: materials, walls and what is on them, the export and the pictures. The origin is where a building's height is taken from the ground: the front doors, or the middle of Cabot Tower. The walls go 5 to 10 m deeper, so they can stand on a slope.
 
 The fences, the bridge and the vehicles have no script: their Blender files are the source.
@@ -36,6 +39,7 @@ These programs play the real game in a hidden window, like the engine tests.
 
 ```sh
 make play NAME=views                          # pictures at a few places, and how long a frame takes there
+make play NAME=hares                          # hares among the plants, and what 300 of them cost
 make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
 make play NAME=same ARGS=before               # the same frames every time, in a folder called before
 ```

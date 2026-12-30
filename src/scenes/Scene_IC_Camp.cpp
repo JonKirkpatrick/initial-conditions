@@ -117,6 +117,7 @@ void Scene_IC_Camp::update()
     
     m_entityManager.sUpdateTransformVectors();
     updateCamera(dt);
+    updateHares(dt);
     updateSeaSounds(dt);
     updateHUDData();
     updateAstronomySystem();
@@ -381,7 +382,7 @@ void Scene_IC_Camp::initLevelState()
 
     loadLevel(m_levelPath);
     m_overlay = std::make_unique<Overlay>(Overlay::Parts{
-        .entities = m_entityManager, .player = m_player, .camera = m_camera, .orbs = *m_orbs, .played = *m_played,
+        .entities = m_entityManager, .player = m_player, .camera = m_camera, .orbs = *m_orbs, .hares = *m_hares, .played = *m_played,
         .ambientOcclusion = *m_ambientOcclusion, .seaSounds = *m_seaSounds, .weather = m_weather, .windSpeed = m_windSpeed,
         .windDirection = m_windDirection, .cloudCover = m_cloudCover,
         .date = { .timeOfDay = m_gameTimeOfDay, .year = m_gameYear, .month = m_gameMonth, .day = m_gameDayOfMonth, .latitude = m_latitude, .longitude = m_longitude },
@@ -436,6 +437,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     }
 
     m_placedProps.reset();
+    m_hares.reset();
     m_wildPlants.reset();
     m_terrainPass.reset();
     m_clouds.reset();
@@ -988,6 +990,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             file >> m_wanderingFancies;
         }
+        else if (str == "Hares")
+        {
+            file >> m_haresAround;
+        }
         else if (str == "CloudCover")
         {
             file >> m_cloudCover;
@@ -1012,6 +1018,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     m_placedProps = std::make_unique<PlacedProps>(*m_land, m_collision, std::move(bridges));
     m_orbs = std::make_unique<Orbs>(m_entityManager, *m_land, m_collision, m_player, orbMovementPath,
                                     [this](SoAEntityHandle e) { return isDirected(e); });
+    m_hares = std::make_unique<Hares>(*m_land, m_collision);
     m_played = std::make_unique<PlayedCharacter>(m_entityManager, *m_land, m_collision, *m_orbs, m_player, m_camera, characterKind);
     m_onFoot = std::make_unique<OnFoot>(m_entityManager, *m_land, m_collision, *m_splashes, *m_seaSounds, m_player, m_camera, m_playerConfig);
     m_gates = std::make_unique<Gates>(*m_placedProps, m_collision, m_orbs->physics());
@@ -1023,6 +1030,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
 
     std::srand(std::time(0));
     m_homeLocationXZ = WCH::hexToWorld(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
+    m_hares->scatter(m_haresAround, { m_homeLocationXZ.x, m_homeLocationXZ.y });
     m_homeLocation3D = sf::Vector3f(m_homeLocationXZ.x, heightAt(m_homeLocationXZ.x, m_homeLocationXZ.y), m_homeLocationXZ.y);
     m_terrainStreamer->update({m_homeLocation3D.x, m_homeLocation3D.z});
 }
@@ -1315,6 +1323,8 @@ void Scene_IC_Camp::drawShadowCasters(int cascade)
         m_wildPlants->draw({ lightViewProj, cameraPos, end + SHADOW_LENGTH, cascade < 2 ? end + 5.0f : 0.0f });
     }
     m_vehicles->draw();
+    constexpr float HARE_SHADOW = 12.0f; // Metres. A low sun may cut them short
+    m_hares->draw(std::min(ShadowMaps::CASCADE_ENDS[cascade] + HARE_SHADOW, Hares::SEEN));
 }
 
 void Scene_IC_Camp::initUBOs() 
@@ -1363,6 +1373,7 @@ void Scene_IC_Camp::renderProps()
         m_wildPlants->draw({ proj * glm::mat4(glm::mat3(view)), toGLMVec3(camera.pos) });
     }
     m_vehicles->draw();
+    m_hares->draw();
 
     if (m_overlay->m_drawCollision)
     {
@@ -1373,6 +1384,7 @@ void Scene_IC_Camp::renderProps()
         glDepthFunc(GL_LEQUAL);
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
+    m_hares->drawEyes();
     Uniforms::useProgram(0);
 }
 
@@ -1479,11 +1491,22 @@ void Scene_IC_Camp::updateSeaSounds(float dt)
     m_seaSounds->update(dt, listener, *m_waterSurface, [this](const glm::vec2& xz) { return m_seaLevel - heightAt(xz.x, xz.y); }, m_windSpeed);
 }
 
-void Scene_IC_Camp::updateOrbEyes(float dt)
+float Scene_IC_Camp::daylight() const
 {
     // The same twilight as dayLightingFactor() in celestial.glsl
     const float sunHeight = glm::degrees(std::asin(glm::clamp(m_astroState.sunDirection.y, -1.0f, 1.0f)));
-    const float daylight  = glm::smoothstep(-8.0f, 12.0f, sunHeight);
+    return glm::smoothstep(-8.0f, 12.0f, sunHeight);
+}
+
+void Scene_IC_Camp::updateHares(float dt)
+{
+    m_hares->update(dt, { .feet = toGLMVec3(m_entityManager.getTransform(m_player).pos), .face = playerFace(),
+                          .camera = toGLMVec3(m_entityManager.getTransform(m_camera).pos), .daylight = daylight() });
+}
+
+void Scene_IC_Camp::updateOrbEyes(float dt)
+{
+    const float daylight = this->daylight();
 
     constexpr float WALKING_SPEED = 0.5f;
     const sf::Vector3f& velocity = m_entityManager.getTransform(m_player).velocity;

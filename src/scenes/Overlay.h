@@ -14,6 +14,7 @@
 
 class AmbientOcclusion;
 class EntityManager;
+class Hares;
 class Orbs;
 class PlayedCharacter;
 class SeaSounds;
@@ -44,6 +45,7 @@ public:
         const SoAEntityHandle& player;
         const SoAEntityHandle& camera;
         Orbs&                  orbs;
+        Hares&                 hares;
         PlayedCharacter&       played;
         AmbientOcclusion&      ambientOcclusion;
         SeaSounds&             seaSounds;
