@@ -214,7 +214,7 @@ python generate_tileset.py
 Props are modelled in Blender, with sources in `art/props/`, and exported as `.glb` files to `bin/models/`. The trees, plants, boulders and the buildings of St. John's are made by scripts, described in [tools/README.md](tools/README.md): change those instead of the Blender files.
 
 1. Model in metres, with the origin at ground level and the front facing +Y.
-2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same.
+2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same. All models together can have 512 materials; one that finds no room is left out, and the test `PropsAreThere` tells.
 3. To make it solid, add a simple mesh such as a cylinder or box and name it `col_` something, like `col_trunk`. The game keeps the player outside its outline seen from above, over the height it covers, and never draws it. Use several for an L-shaped prop. A prop without one can be walked through.
    To make something that can be stood on, like the boulders in `art/props/rocks.blend`, name the simple mesh `hull_` something instead. It then keeps its true shape, slopes included, but must have no hollows: use several, or Mesh > Convex Hull.
 4. Put the prop, with its `col_` or `hull_` shapes, in its own collection and add a glTF exporter to it (Collection properties > Exporters), with +Y Up and Apply Modifiers on and Compression off.

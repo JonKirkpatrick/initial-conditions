@@ -15,10 +15,9 @@
 #include <GL/glew.h>
 
 /**
- * @brief Packed 64-byte PBR material property payload for GPU uniform blocks.
+ * @brief Packed 32-byte PBR material property payload for GPU uniform blocks.
  * 
- * Standardized std140 memory layout containing surface tint, microfacet rough/metal attributes,
- * UV scale/offset parameters, and pipeline behavior bitmasks.
+ * Standardized std140 memory layout containing surface tint and microfacet rough/metal attributes.
  */
 struct MaterialData {
     // === Block 1: Base Color / Surface Tint ===
@@ -29,20 +28,10 @@ struct MaterialData {
     float metallic          = 0.0f;   ///< Metalness factor [0.0 = dielectric, 1.0 = pure metallic].
     float emissiveIntensity = 0.0f;   ///< Self-illumination emission multiplier.
     float specularReflectance = 0.04f; ///< Base dielectric Fresnel reflectivity $F_0$ (standard default $0.04$).
-
-    // === Block 3: Texture Mapping Properties ===
-    glm::vec2 uvScale       = glm::vec2(1.0f, 1.0f); ///< UV coordinate tiling multiplier $(U_{scale}, V_{scale})$.
-    glm::vec2 uvOffset      = glm::vec2(0.0f, 0.0f); ///< UV coordinate translation offset $(U_{offset}, V_{offset})$.
-
-    // === Block 4: Pipeline Behavior & Logic ===
-    uint32_t materialFlags  = 0;      ///< Feature bitmask flags (e.g. Bit 0: Unlit, Bit 1: Two-Sided).
-    float spare0            = 0.0f;   ///< Reserved padding element for std140 alignment.
-    float spare1            = 0.0f;   ///< Reserved padding element for std140 alignment.
-    float spare2            = 0.0f;   ///< Reserved padding element for std140 alignment.
 };
 
-// Perfectly aligned to a clean 64 bytes (four 16-byte chunks)
-static_assert(sizeof(MaterialData) == 64, "MaterialData alignment mismatch");
+// Perfectly aligned to a clean 32 bytes (two 16-byte chunks)
+static_assert(sizeof(MaterialData) == 32, "MaterialData alignment mismatch");
 
 /**
  * @brief Wrapper class managing an OpenGL Uniform Buffer Object (UBO) for materials.
@@ -50,7 +39,7 @@ static_assert(sizeof(MaterialData) == 64, "MaterialData alignment mismatch");
 class MaterialUBO {
 public:
     static constexpr GLuint      kBindingPoint = 4;   ///< Uniform block slot used in ubos/material.glsl.
-    static constexpr std::size_t kMaxEntries   = 256; ///< Table size; covers every 8-bit index the G-buffer can hold.
+    static constexpr std::size_t kMaxEntries   = 512; ///< Table size; covers every 9-bit index the G-buffer can hold. Only models can use those from 256.
 
     /**
      * @brief Constructs UBO manager and generates OpenGL buffer handle.
@@ -75,7 +64,7 @@ public:
 
         // The buffer must cover the whole block declared in GLSL, so allocate the
         // full table. Zero-filled entries keep unused indices well defined.
-        std::vector<MaterialData> table(kMaxEntries, MaterialData{ .albedoTint = glm::vec4(0.0f), .roughness = 0.0f, .specularReflectance = 0.0f, .uvScale = glm::vec2(0.0f) });
+        std::vector<MaterialData> table(kMaxEntries, MaterialData{ .albedoTint = glm::vec4(0.0f), .roughness = 0.0f, .specularReflectance = 0.0f });
         std::copy_n(materials.begin(), count, table.begin());
 
         glBindBuffer(GL_UNIFORM_BUFFER, m_ubo);

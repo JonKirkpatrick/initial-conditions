@@ -9,16 +9,10 @@ struct MaterialData {
     float metallic;
     float emissiveIntensity;
     float specularReflectance;
-    vec2  uvScale;
-    vec2  uvOffset;
-    uint  materialFlags;
-    float spare0;
-    float spare1;
-    float spare2;
 };
 
-// 256 entries x 64 bytes = 16 KB, the smallest block size OpenGL guarantees.
-const int kMaxMaterials = 256;
+// 512 entries x 32 bytes = 16 KB, the smallest block size OpenGL guarantees.
+const int kMaxMaterials = 512;
 
 layout (std140) uniform MaterialTable {
     MaterialData material[kMaxMaterials];

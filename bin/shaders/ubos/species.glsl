@@ -9,7 +9,7 @@ struct SpeciesData {
     vec4 tapetumColourAndPresence;          // xyz = tapetumColour, w = presence (0 or 1)
 };
 
-const int kMaxSpecies = 256;
+const int kMaxSpecies = 128;
 
 layout (std140) uniform SpeciesTable {
     SpeciesData species[kMaxSpecies];

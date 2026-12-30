@@ -56,8 +56,9 @@ void main()
     vec3 albedo        = albedoSample.rgb;
 
     // --- DUAL MATERIAL UNPACKING ---
-    int primaryMatID   = int(indicesSample.r * 255.0 + 0.5);
-    int speciesIdx     = int(indicesSample.g * 255.0 + 0.5);
+    int speciesAndPage = int(indicesSample.g * 255.0 + 0.5);
+    int speciesIdx     = speciesAndPage & 127;
+    int primaryMatID   = int(indicesSample.r * 255.0 + 0.5) + ((speciesAndPage >> 7) << 8); // Models have more than 256 materials
     int secondaryMatID = int(indicesSample.b * 255.0 + 0.5);
     float matBlend     = indicesSample.a;
 

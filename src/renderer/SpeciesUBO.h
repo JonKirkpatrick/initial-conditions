@@ -34,7 +34,7 @@ static_assert(sizeof(SpeciesData) == 48, "SpeciesData must be exactly 48 bytes")
 class SpeciesUBO {
 public:
     static constexpr GLuint      kBindingPoint = 3;   ///< Uniform block slot used in ubos/species.glsl.
-    static constexpr std::size_t kMaxEntries   = 256; ///< Table size; covers every 8-bit index the G-buffer can hold.
+    static constexpr std::size_t kMaxEntries   = 128; ///< Table size; covers every 7-bit index the G-buffer can hold.
 
     /**
      * @brief Constructs UBO manager and generates OpenGL buffer handle.

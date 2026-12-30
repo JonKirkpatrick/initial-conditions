@@ -357,11 +357,6 @@ void Assets::loadFromMaterialJSON(const std::string& path)
         m.emissiveIntensity   = entry.value("emissiveIntensity", 0.0f);
         m.specularReflectance = entry.value("specularReflectance", 0.04f);
 
-        if (entry.contains("uvScale"))
-            m.uvScale = { entry["uvScale"]["x"], entry["uvScale"]["y"] };
-        if (entry.contains("uvOffset"))
-            m.uvOffset = { entry["uvOffset"]["x"], entry["uvOffset"]["y"] };
-
         m_materialIdMap[name] = static_cast<int>(m_materials.size());
         m_materials.push_back(m);
 

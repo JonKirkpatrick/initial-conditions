@@ -62,6 +62,7 @@ ENGINE = {
     "Gates": [[]],
     "ShadowSun": [[]],
     "TileEdges": [[]],
+    "PropsAreThere": [[]],
     "PlantsInWind": [[]],
     "WildPlants": [["growing"], ["flying"]],
     "OnBoulders": [["scattered"], ["jumping"], ["Buggy"], ["Walker"]],
