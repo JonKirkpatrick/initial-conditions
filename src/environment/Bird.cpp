@@ -123,6 +123,7 @@ void Bird::step(const World& world, float dt)
             leg.isDown = false;
             leg.from   = leg.place;
             leg.swung  = 0.0f;
+            leg.lift   = legs * (strides ? 0.22f : 0.10f); // Kept if it stops halfway
         }
         const float left  = strides ? std::max((1.0f - since) * period, 0.0f) : STEP * (1.0f - leg.swung);
         const bool  lands = strides ? comes || leg.swung > 0.999f : left <= dt;
@@ -137,7 +138,7 @@ void Bird::step(const World& world, float dt)
             continue;
         }
         const float line = glm::mix(leg.from.y, world.height(to.x, to.y), leg.swung);
-        leg.place = { at.x, std::max(line, floor) + legs * (strides ? 0.22f : 0.10f) * std::sin(glm::pi<float>() * leg.swung), at.y };
+        leg.place = { at.x, std::max(line, floor) + leg.lift * std::sin(glm::pi<float>() * leg.swung), at.y };
     }
 }
 
@@ -408,6 +409,8 @@ void Bird::pose(const World& world, float dt)
     m_crouch = stepTowards(m_crouch, m_flight == Flight::Leaping && m_since < 0.6f * LEAP ? 1.0f : 0.0f, 6.0f * dt);
     m_air   += ((flies ? 1.0f : 0.0f) - m_air) * share(flies ? 3.5f : 7.0f, dt);
     m_flare += ((left < 1.3f ? 1.0f : 0.0f) - m_flare) * share(4.0f, dt);
+    // Not once its feet reach for the ground, or its knees would shake
+    m_bounce += ((m_flight == Flight::Grounded || left < 1.6f ? 0.0f : 1.0f) - m_bounce) * share(6.0f, dt);
     m_grazes += ((m_doing == Doing::Grazing && stands ? 1.0f : 0.0f) - m_grazes) * share(2.0f, dt);
     m_alert  += ((m_doing == Doing::Watching ? 1.0f : 0.0f) - m_alert) * share(4.0f, dt);
 
@@ -443,7 +446,8 @@ void Bird::pose(const World& world, float dt)
     const float legs   = joints[ShinR].y;
     const float walks  = m_flight == Flight::Grounded ? std::min(m_speed / settings.walkSpeed, 1.0f) : 0.0f;
     const float down   = std::cos(glm::two_pi<float>() * m_beat); // The wings are highest at 0
-    const float bob    = 0.02f * legs * walks * wave(2.0f * m_phase, 0.30f) + 0.002f * std::sin(m_age * 2.0f) - 0.045f * settings.height * m_effort * down * m_air;
+    const float bob    = 0.02f * legs * walks * wave(2.0f * m_phase, 0.30f) + 0.002f * std::sin(m_age * 2.0f)
+                       - 0.045f * settings.height * m_effort * down * m_air * m_bounce;
     const float nose   = glm::mix(settings.upright - settings.bows * m_grazes - 0.25f * m_crouch, m_pitch, m_air);
     const float roll   = m_bank + settings.waddles * walks * wave(m_phase, 0.31f);
     const glm::quat body = glm::angleAxis(roll, -AHEAD) * noseUp(nose);

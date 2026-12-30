@@ -321,7 +321,7 @@ A level names its bridge file with a `Bridges` line. The pieces are in `art/prop
 
 ## Animals
 
-`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears, wolves, moose, caribou, foxes, sandhill cranes, bald eagles and Atlantic puffins. The birds fly away instead, and land somewhere safe; eagles also circle overhead now and then. The F12 window can drop more ahead of you, in the Orb Physics tab.
+`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears, wolves, moose, caribou, foxes, sandhill cranes, bald eagles and Atlantic puffins. Pumas, bobcats, coyotes, skunks, porcupines, elk, crows, Canada geese and ruffed grouse are ready too, but no level has them yet: they are for places beyond Newfoundland. The birds fly away instead, and land somewhere safe; eagles also circle overhead now and then. The F12 window can drop more ahead of you, in the Orb Physics tab.
 
 `bin/animals.json` says what each kind is like, in metres and seconds:
 

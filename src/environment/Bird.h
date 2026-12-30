@@ -88,6 +88,7 @@ private:
         glm::vec3 from{ 0.0f };   ///< Where it was lifted.
         bool      isDown = true;
         float     swung  = 0.0f;  ///< Share of the way.
+        float     lift   = 0.0f;  ///< Metres it is raised halfway through the step.
         float     since  = 0.0f;  ///< Share of the stride since it should have come down.
         float     slope  = 0.0f;  ///< Radians the toes point up.
         glm::vec3 hangs{ 0.0f };  ///< Where it is in flight, from the bird's feet, facing north.
@@ -137,6 +138,7 @@ private:
     float m_beat   = 0.0f;        ///< Of the wing beat, 0 to 1.
     float m_air    = 0.0f;        ///< 0 standing, 1 flying.
     float m_flare  = 0.0f;        ///< Braking with its wings, 0 to 1.
+    float m_bounce = 0.0f;        ///< How much its body goes up and down with its wings.
     float m_pitch  = 0.0f;        ///< Radians its nose is up in flight.
     float m_bank   = 0.0f;        ///< Radians it leans to the left.
     float m_crouch = 0.0f;        ///< 0 to 1.

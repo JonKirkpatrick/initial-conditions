@@ -17,9 +17,16 @@ for n,c in {'WolfDark':(.060,.062,.068),'WolfMid':(.170,.165,.160),'WolfLight':(
  'Antler':(.420,.310,.190),'Horn':(.070,.062,.055),'HornTip':(.350,.320,.270),'Hoof':(.030,.026,.024),'Claw':(.110,.095,.080),'EarPink':(.420,.230,.180),
  'MooseDark':(.034,.020,.013),'MooseMid':(.078,.045,.026),'MooseLight':(.140,.084,.048),'MoosePale':(.330,.265,.200),
  'CaribouDark':(.085,.058,.040),'CaribouMid':(.175,.125,.088),'CaribouLight':(.330,.265,.205),'CaribouPale':(.720,.680,.600),
- 'FoxDark':(.330,.088,.018),'FoxMid':(.500,.150,.028),'FoxLight':(.600,.230,.055),'FoxPale':(.790,.750,.680),'FoxSock':(.028,.020,.018)}.items(): mat(n,c,.9)
+ 'FoxDark':(.330,.088,.018),'FoxMid':(.500,.150,.028),'FoxLight':(.600,.230,.055),'FoxPale':(.790,.750,.680),'FoxSock':(.028,.020,.018),
+ 'PumaDark':(.260,.140,.066),'PumaMid':(.400,.230,.112),'PumaLight':(.490,.310,.170),'PumaPale':(.740,.650,.530),'PumaTip':(.050,.034,.026),
+ 'BobcatDark':(.075,.045,.028),'BobcatMid':(.290,.185,.108),'BobcatLight':(.400,.280,.178),'BobcatPale':(.740,.680,.580),
+ 'CoyoteDark':(.105,.082,.062),'CoyoteMid':(.260,.200,.145),'CoyoteLight':(.400,.290,.190),'CoyotePale':(.680,.600,.490),'CoyoteRust':(.380,.190,.090),
+ 'SkunkBlack':(.018,.016,.018),'SkunkDark':(.032,.029,.032),'SkunkWhite':(.800,.790,.760),
+ 'PorcupineDark':(.034,.026,.022),'PorcupineMid':(.070,.052,.041),'PorcupineLight':(.120,.090,.068),'Quill':(.680,.610,.470),'QuillDark':(.055,.042,.035),
+ 'ElkDark':(.090,.045,.024),'ElkMid':(.310,.185,.098),'ElkLight':(.440,.290,.165),'ElkPale':(.700,.590,.430)}.items(): mat(n,c,.9)
 for n,c in {'NoseBlack':(.012,.011,.011),'WolfIris':(.486,.549,.588),'BearIris':(.612,.420,.188),'DeerIris':(.776,.525,.259),'BisonIris':(.231,.145,.086),
- 'MooseIris':(.300,.190,.110),'CaribouIris':(.420,.280,.150),'FoxIris':(.820,.560,.200)}.items(): mat(n,tuple(x**2.2 for x in c) if 'Iris' in n else c,.25)
+ 'MooseIris':(.300,.190,.110),'CaribouIris':(.420,.280,.150),'FoxIris':(.820,.560,.200),'PumaIris':(.700,.600,.300),'BobcatIris':(.780,.650,.260),'CoyoteIris':(.760,.560,.240),
+ 'SkunkIris':(.200,.140,.100),'PorcupineIris':(.220,.150,.110),'ElkIris':(.360,.230,.130)}.items(): mat(n,tuple(x**2.2 for x in c) if 'Iris' in n else c,.25)
 
 def along(p,rings,sides,colour):
     """A loft whose rings (centre, half width, half thickness) stand across the way it goes"""
@@ -327,7 +334,160 @@ def fox():
     def hand(p): along(p,[((.070,.135,.138),.018,.020),((.070,.138,.075),.016,.017),((.070,.143,.032),.020,.020)],6,only('FoxSock')); along(p,[((.070,.125,.020),.023,.020),((.070,.160,.025),.031,.025),((.070,.195,.017),.023,.017)],6,only('FoxSock'))
     b.both('Hand',hand); return b
 
-for make in(deer,wolf,bear,bison,moose,caribou,fox): b=make(); b.empties(); BEASTS.append(b)
+# ---- Legs that several kinds share ----
+
+def paw_legs(b,kx,ky,kz,t,tone,sock):
+    """A fox's, larger or smaller by some factors to the side, ahead, up and in thickness. Tone and sock say the colours."""
+    at=lambda x,y,z:(x*kx,y*ky,z*kz); w=lambda R:[(at(*c),a*t,h*t) for c,a,h in R]
+    b.both('Thigh',lambda p:lump(p,at(.066,-.225,.385),(.048*t,.092*t,.108*t),tone,2,.05,5))
+    b.both('Shin',lambda p:along(p,w([((.074,-.165,.312),.029,.038),((.075,-.215,.25),.025,.033),((.074,-.28,.19),.018,.022),((.074,-.322,.15),.017,.021)]),6,tone))
+    sole=lambda p,y:along(p,[((.072*kx,y*ky-.030*t,.020*t),.023*t,.020*t),((.072*kx,y*ky+.008*t,.025*t),.031*t,.025*t),((.072*kx,y*ky+.046*t,.017*t),.023*t,.017*t)],6,sock)
+    def foot(p): along(p,w([((.074,-.328,.168),.017,.022),((.074,-.315,.10),.016,.018),((.073,-.290,.045),.019,.020)]),6,sock); sole(p,-.275)
+    b.both('Foot',foot)
+    b.both('Arm',lambda p:lump(p,at(.065,.130,.350),(.038*t,.062*t,.088*t),tone,2,.05,8))
+    b.both('Fore',lambda p:along(p,w([((.070,.09,.318),.024,.032),((.070,.112,.22),.019,.022),((.070,.135,.125),.017,.019)]),6,tone))
+    def hand(p): along(p,w([((.070,.135,.138),.018,.020),((.070,.138,.075),.016,.017),((.071,.146,.036),.020,.020)]),6,sock); sole(p,.153)
+    b.both('Hand',hand)
+def paw_joints(kx,ky,kz,t,ear):
+    at=lambda x,y,z:(x*kx,y*ky,z*kz)
+    return {'Ear':ear,'Thigh':at(.066,-.24,.43),'Shin':at(.076,-.15,.29),'Foot':at(.074,-.32,.155),'Arm':at(.064,.16,.40),'Fore':at(.070,.09,.295),'Hand':at(.070,.135,.125)},(.072*kx,-.275*ky+.020*t,0),(.072*kx,.153*ky+.020*t,0)
+def trunk(b,rump,mid,chest,tone,low=None):
+    """The two halves of the body, each from (y, z, half width, half length, half height)"""
+    ball=lambda p,q,seed,sub=2:lump(p,(0,q[0],q[1]),q[2:],tone(seed),sub,.05,seed)
+    b.part('Rump',lambda p:ball(p,rump,1)); b.part('Chest',lambda p:(ball(p,chest,2),ball(p,mid,12,1 if DET else 2)))
+def snout(p,rings,colour): along(p,[((0,y,z),w,h) for y,z,w,h in rings],7,colour)
+
+# ---- Cats: puma and bobcat ----
+
+def puma():
+    k=(1.70,2.10,1.70,1.75); side,toe,paw=paw_joints(*k,(.092,.675,1.105))
+    b=Beast('Puma',{'Rump':(0,-.17,.80),'Chest':(0,-.08,.80),'Neck':(0,.36,.84),'Head':(0,.62,.97),'Tail':(0,-.73,.85)},side,toe,paw,(.088,.812,1.040),.046,'PumaMid')
+    fur=lambda seed:coat('Puma',lambda m,n:n.z<-.45,seed,-.1)
+    trunk(b,(-.41,.795,.160,.38,.185),(-.12,.780,.150,.38,.175),(.17,.780,.170,.40,.205),fur)
+    b.part('Neck',lambda p:along(p,[((0,.33,.83),.128,.150),((0,.46,.89),.130,.145),((0,.60,.96),.118,.125),((0,.68,1.00),.088,.095)],8,coat('Puma',lambda m,n:n.z<-.35 and n.y>-.3,3,-.1)))
+    def head(p):
+        lump(p,(0,.72,1.015),(.132,.135,.115),coat('Puma',lambda m,n:n.z<-.3,4),2,.02,4)
+        snout(p,[(.79,.990,.078,.066),(.865,.975,.064,.056),(.900,.968,.040,.038)],lambda m,n:'PumaPale' if n.z<.45 else 'PumaMid')
+        lump(p,(0,.905,.992),(.026,.016,.017),only('EarPink'),1,0)
+        if not DET:
+            for k in(-1,1): lump(p,(k*.044,.868,.958),(.040,.040,.034),only('PumaPale'),1,.02,5); p.tube([(k*.030,.880,1.020),(k*.066,.862,.985)],[.013,.010],'PumaTip',4) # Dark lines by the nose
+    b.part('Head',head); b.ear(.088,.056,(.40,-.08,1),'PumaTip','PumaPale',None,.24)
+    b.part('Tail',lambda p:along(p,[((0,-.71,.86),.044,.044),((0,-.92,.72),.042,.044),((0,-1.12,.56),.041,.043),((0,-1.30,.485),.043,.045),((0,-1.46,.520),.044,.046),((0,-1.55,.580),.018,.018)],6,lambda m,n:'PumaTip' if m.y<-1.38 else coat('Puma',None,6)(m,n))) # Long and heavy
+    paw_legs(b,*k,coat('Puma',None,5),only('PumaLight')); return b
+def bobcat():
+    k=(1.20,1.15,1.20,1.25); side,toe,paw=paw_joints(*k,(.068,.385,.800))
+    b=Beast('Bobcat',{'Rump':(0,-.09,.56),'Chest':(0,-.04,.55),'Neck':(0,.19,.58),'Head':(0,.35,.68),'Tail':(0,-.36,.61)},side,toe,paw,(.074,.490,.748),.041,'BobcatLight')
+    def fur(seed,spots=.30,pale=-.45): # Spots, which are dark faces here and there
+        c=coat('Bobcat',lambda m,n:n.z<pale,seed,-.25)
+        return lambda m,n:'BobcatDark' if n.z>-.4 and noise.noise(V((abs(m.x)*15,m.y*15,m.z*15+seed)))>spots else c(m,n) if c(m,n)!='BobcatDark' else 'BobcatMid'
+    trunk(b,(-.20,.565,.115,.205,.132),(-.06,.550,.108,.20,.124),(.10,.545,.118,.215,.140),fur)
+    b.part('Neck',lambda p:along(p,[((0,.17,.575),.085,.100),((0,.25,.620),.098,.108),((0,.34,.680),.088,.095),((0,.39,.705),.064,.070)],8,fur(3)))
+    def head(p):
+        lump(p,(0,.42,.728),(.110,.105,.093),lambda m,n:'BobcatPale' if n.z<-.3 else 'BobcatLight' if noise.noise(m*14)<.25 else 'BobcatMid',2,.02,4)
+        snout(p,[(.478,.708,.060,.050),(.528,.698,.048,.041),(.552,.693,.030,.028)],lambda m,n:'BobcatPale' if n.z<.5 else 'BobcatMid'); lump(p,(0,.556,.710),(.019,.012,.013),only('EarPink'),1,0)
+        for k in(-1,1):
+            along(p,[((k*.100,.395,.735),.030,.045),((k*.118,.385,.670),.032,.046),((k*.112,.385,.595),.006,.010)],5,lambda m,n:'BobcatPale' if m.z<.70 else 'BobcatDark') # The ruff
+            p.tube([(k*.112,.366,.905),(k*.122,.360,.962)],[.010,.002],'BobcatDark',3) # Tufts on its ears
+    b.part('Head',head); b.ear(.120,.050,(.36,-.12,1),'BobcatMid','BobcatPale','BobcatDark',pointed=True)
+    b.part('Tail',lambda p:along(p,[((0,-.34,.615),.036,.038),((0,-.41,.625),.038,.040),((0,-.465,.605),.034,.034),((0,-.490,.590),.014,.014)],6,lambda m,n:'BobcatDark' if m.y<-.44 else 'BobcatLight'))
+    paw_legs(b,*k,fur(5,.22,-2),only('BobcatLight')); return b
+
+# ---- Coyote ----
+
+def coyote():
+    k=(1.35,1.50,1.42,1.25); side,toe,paw=paw_joints(*k,(.074,.515,1.020))
+    b=Beast('Coyote',{'Rump':(0,-.10,.665),'Chest':(0,-.05,.665),'Neck':(0,.23,.70),'Head':(0,.50,.87),'Tail':(0,-.50,.70)},side,toe,paw,(.082,.648,.940),.046,'CoyoteMid')
+    fur=lambda seed:coat('Coyote',lambda m,n:n.z<-.45,seed,.12)
+    trunk(b,(-.27,.662,.125,.265,.150),(-.10,.660,.118,.265,.146),(.12,.650,.134,.290,.182),fur)
+    b.part('Neck',lambda p:along(p,[((0,.21,.695),.106,.135),((0,.32,.760),.124,.146),((0,.43,.835),.108,.124),((0,.50,.880),.084,.092)],8,coat('Coyote',lambda m,n:n.z<-.10 and n.y>-.3,3,.15)))
+    def head(p):
+        lump(p,(0,.565,.928),(.116,.130,.100),lambda m,n:'CoyotePale' if n.z<-.35 else 'CoyoteMid' if n.z>.55 else 'CoyoteRust' if m.y<.57 else 'CoyoteLight',2,.02,4)
+        snout(p,[(.615,.903,.076,.064),(.715,.878,.050,.047),(.800,.864,.036,.036),(.835,.859,.022,.022)],lambda m,n:'CoyotePale' if n.z<.1 else 'CoyoteRust'); lump(p,(0,.838,.880),(.024,.019,.019),only('NoseBlack'),1,0)
+    b.part('Head',head); b.ear(.170,.062,(.28,-.10,1),'CoyoteRust','CoyotePale','CoyoteDark',pointed=True)
+    b.part('Tail',lambda p:along(p,[((0,-.48,.710),.036,.036),((0,-.58,.620),.060,.062),((0,-.66,.480),.068,.068),((0,-.71,.350),.046,.046),((0,-.73,.270),.008,.008)],7,lambda m,n:'CoyoteDark' if m.z<.36 else coat('Coyote',None,6)(m,n)))
+    paw_legs(b,*k,coat('Coyote',None,5,-.1),only('CoyoteLight')); return b
+
+# ---- Skunk ----
+
+def skunk():
+    k=(.85,.80,.52,.80); side,toe,paw=paw_joints(*k,(.042,.268,.330))
+    b=Beast('Skunk',{'Rump':(0,-.07,.270),'Chest':(0,-.03,.262),'Neck':(0,.14,.268),'Head':(0,.24,.288),'Tail':(0,-.28,.300)},side,toe,paw,(.042,.337,.312),.025,'SkunkDark')
+    stripe=lambda seed:lambda m,n:'SkunkWhite' if n.z>.30 and .022<abs(m.x)<.085 else 'SkunkBlack' if n.z>0 else 'SkunkDark'
+    trunk(b,(-.15,.275,.112,.165,.118),(-.04,.265,.102,.150,.108),(.06,.256,.094,.160,.098),stripe)
+    b.part('Neck',lambda p:along(p,[((0,.12,.264),.074,.080),((0,.19,.278),.071,.074),((0,.26,.290),.054,.056)],8,lambda m,n:'SkunkWhite' if n.z>.45 else 'SkunkBlack'))
+    def head(p):
+        lump(p,(0,.285,.298),(.062,.070,.054),lambda m,n:'SkunkWhite' if n.z>.6 and m.y<.29 else 'SkunkBlack',2,.02,4)
+        snout(p,[(.320,.290,.042,.036),(.372,.280,.025,.024),(.398,.276,.014,.015)],only('SkunkBlack')); lump(p,(0,.402,.281),(.012,.010,.010),only('NoseBlack'),1,0)
+        p.tube([(0,.350,.323),(0,.385,.301)],[.009,.005],'SkunkWhite',4) # The line down its nose
+    b.part('Head',head); b.ear(.036,.024,(.55,-.05,1),'SkunkBlack','SkunkDark',None,.2)
+    b.part('Tail',lambda p:along(p,[((0,-.265,.295),.036,.036),((0,-.335,.380),.066,.060),((0,-.390,.500),.096,.082),((0,-.455,.600),.100,.084),((0,-.545,.625),.066,.060),((0,-.610,.590),.010,.010)],8,lambda m,n:'SkunkWhite' if abs(n.x)>.55 or m.y<-.52 else 'SkunkBlack')) # A plume, held high
+    paw_legs(b,*k,only('SkunkBlack'),only('SkunkDark')); return b
+
+# ---- Porcupine ----
+
+def quills(p,c,r,n,long,seed,top=-.15):
+    """All over a ball, pointing out and back"""
+    if DET: n//=4; long*=1.05
+    for i in range(n):
+        z=1-(i+.5)/n*(1-top); a=i*2.39996+seed; q=math.sqrt(max(1-z*z,0)); d=V((q*math.cos(a),q*math.sin(a),z))
+        if d.y>.72: continue
+        o=V(c)+V((d.x*r[0],d.y*r[1],d.z*r[2]))*.93; w=(V((d.x,d.y,d.z*.8))+V((0,-.95,.10))).normalized(); l=long*(.8+.4*((i*7+seed)%5)/4)
+        s=w.cross(V((0,0,1))); s=(s if s.length>.1 else V((1,0,0))).normalized(); u=w.cross(s); t=.0075*(1 if not DET else 2.6); tip=o+w*l; mid=o+w*l*.62
+        P=[o+s*t,o-s*t*.5+u*t*.87,o-s*t*.5-u*t*.87]; Q=[mid+(x-o)*.75 for x in P]
+        for j in range(3):
+            h=(j+1)%3
+            if DET: p.face([P[h],P[j],tip],'Quill' if i%3 else 'QuillDark')
+            else: p.face([P[h],P[j],Q[j],Q[h]],'QuillDark' if i%4 else 'Quill'); p.face([Q[h],Q[j],tip],'Quill')
+def porcupine():
+    k=(1.15,.95,.58,1.10); side,toe,paw=paw_joints(*k,(.055,.305,.350))
+    b=Beast('Porcupine',{'Rump':(0,-.10,.330),'Chest':(0,-.04,.310),'Neck':(0,.17,.300),'Head':(0,.27,.300),'Tail':(0,-.35,.275)},side,toe,paw,(.054,.388,.320),.025,'PorcupineMid')
+    fur=lambda seed:coat('Porcupine',None,seed)
+    b.part('Rump',lambda p:(lump(p,(0,-.17,.325),(.160,.210,.165),fur(1),2,.05,1),quills(p,(0,-.17,.325),(.160,.210,.165),84,.135,1)))
+    b.part('Chest',lambda p:(lump(p,(0,.07,.300),(.138,.200,.142),fur(2),2,.05,2),lump(p,(0,-.05,.318),(.150,.190,.155),fur(12),1 if DET else 2,.05,12),quills(p,(0,.03,.312),(.148,.215,.152),76,.120,2)))
+    b.part('Neck',lambda p:(along(p,[((0,.14,.300),.112,.118),((0,.22,.302),.098,.100),((0,.30,.302),.070,.070)],8,fur(3)),quills(p,(0,.20,.302),(.104,.105,.108),30,.085,3,.1)))
+    def head(p):
+        lump(p,(0,.330,.302),(.073,.080,.067),fur(4),2,.03,4)
+        snout(p,[(.370,.290,.052,.047),(.415,.280,.041,.038),(.435,.276,.026,.025)],lambda m,n:'PorcupineLight' if m.y>.40 else 'PorcupineMid'); lump(p,(0,.438,.290),(.020,.012,.013),only('NoseBlack'),1,0)
+        quills(p,(0,.315,.310),(.070,.070,.064),18,.065,5,.45)
+    b.part('Head',head); b.ear(.030,.024,(.7,-.05,1),'PorcupineDark','PorcupineMid',None,.2)
+    b.part('Tail',lambda p:(along(p,[((0,-.33,.280),.072,.064),((0,-.44,.240),.064,.052),((0,-.54,.205),.036,.030)],7,fur(6)),quills(p,(0,-.43,.245),(.070,.110,.052),34,.085,7,.0)))
+    paw_legs(b,*k,fur(5),only('PorcupineDark')); return b
+
+# ---- Elk ----
+
+def elk():
+    k=1.36; at=lambda x,y,z:(x*k,y*k,z*k)
+    b=Beast('Elk',{'Rump':(0,-.22,1.46),'Chest':(0,-.11,1.47),'Neck':(0,.46,1.50),'Head':(0,.98,2.12),'Tail':(0,-1.03,1.62)},
+     {'Ear':(.118,.96,2.30),'Thigh':at(.125,-.48,1.00),'Shin':at(.145,-.30,.70),'Foot':at(.135,-.64,.45),'Arm':at(.120,.32,.94),'Fore':at(.130,.20,.70),'Hand':at(.125,.26,.38)},
+     at(.135,-.55,0),at(.125,.28,0),(.140,1.185,2.225),.064,'ElkDark')
+    fur=lambda seed:coat('Elk',lambda m,n:m.y<-.93 and abs(m.x)<.23,seed,-.25)
+    calm=lambda seed:lambda m,n:'ElkDark' if n.z<-.45 else fur(seed)(m,n) if fur(seed)(m,n)!='ElkDark' else 'ElkMid' # Dark below, pale behind
+    trunk(b,(-.58,1.46,.295,.50,.340),(-.20,1.44,.280,.50,.322),(.22,1.45,.298,.57,.385),calm)
+    b.part('Tail',lambda p:along(p,[((0,-1.01,1.63),.050,.050),((0,-1.10,1.54),.056,.046),((0,-1.12,1.42),.022,.020)],5,only('ElkPale')))
+    def neck(p):
+        along(p,[((0,.42,1.46),.185,.240),((0,.62,1.66),.172,.225),((0,.82,1.90),.134,.170),((0,.97,2.09),.108,.128),((0,1.01,2.18),.078,.088)],8,lambda m,n:'ElkMid' if n.z>.55 and m.z<1.75 else 'ElkDark')
+        if not DET:
+            for i in range(4): y,z=.66+.10*i,1.42+.155*i; along(p,[((0,y,z+.10),.085,.085),((0,y+.02,z-.05),.060,.060),((0,y+.02,z-.19),.006,.006)],5,only('ElkDark')) # A shaggy mane
+    b.part('Neck',neck)
+    def head(p):
+        lump(p,(0,1.09,2.215),(.142,.190,.142),lambda m,n:'ElkDark' if n.z<.6 else 'ElkMid',2,.03,4)
+        snout(p,[(1.15,2.190,.110,.104),(1.31,2.132,.084,.080),(1.46,2.084,.070,.066),(1.525,2.064,.044,.044)],lambda m,n:'ElkLight' if n.z<-.5 or m.y>1.44 else 'ElkDark'); lump(p,(0,1.528,2.100),(.044,.032,.030),only('NoseBlack'),1,0)
+        for k in(-1,1): # Long beams that sweep back, with their points ahead
+            q=lambda x,y,z:V((k*(.07+(x-.07)*.88),1.0+(y-1.0)*.88,2.33+(z-2.33)*.88)); A=[q(.07,1.0,2.33),q(.22,.88,2.50),q(.42,.68,2.72),q(.53,.44,2.98),q(.50,.24,3.20),q(.42,.12,3.38)]
+            p.tube(A,[.036,.033,.030,.026,.021,.005],'Antler',4 if DET else 6)
+            for i,to in((0,q(.15,1.34,2.50)),(1,q(.28,1.22,2.74)),(2,q(.50,1.00,3.02)),(3,q(.64,.72,3.30)),(4,q(.60,.40,3.50))): p.tube([A[i],A[i].lerp(to,.55)+V((0,0,-.035)),to],[.026,.020,.004],'Antler',3 if DET else 5)
+    b.part('Head',head); b.ear(.255,.066,(1,-.10,.45),'ElkMid','ElkPale')
+    legs=lambda R:[(at(*c),w*k,h*k) for c,w,h in R]; dark=only('ElkDark')
+    b.both('Thigh',lambda p:lump(p,at(.120,-.45,.92),(.102*k,.190*k,.225*k),calm(5),2,.04,5))
+    b.both('Shin',lambda p:along(p,legs([((.138,-.35,.745),.044,.056),((.143,-.42,.62),.052,.070),((.137,-.55,.51),.036,.046),((.135,-.645,.44),.034,.042)]),6,dark))
+    def foot(p): along(p,legs([((.135,-.655,.475),.034,.045),((.135,-.62,.32),.026,.030),((.135,-.575,.14),.025,.028),((.135,-.56,.09),.032,.034)]),6,dark); hoof(p,.135*k,-.555*k,.050)
+    b.both('Foot',foot)
+    b.both('Arm',lambda p:lump(p,at(.122,.27,.82),(.080*k,.125*k,.185*k),calm(8),2,.04,8))
+    b.both('Fore',lambda p:along(p,legs([((.130,.20,.74),.048,.062),((.128,.225,.56),.036,.044),((.125,.26,.38),.032,.036)]),6,dark))
+    def hand(p): along(p,legs([((.125,.262,.41),.035,.038),((.125,.26,.25),.025,.027),((.125,.26,.09),.031,.032)]),6,dark); hoof(p,.125*k,.265*k,.050)
+    b.both('Hand',hand); return b
+
+for make in(deer,wolf,bear,bison,moose,caribou,fox,puma,bobcat,coyote,skunk,porcupine,elk): b=make(); b.empties(); BEASTS.append(b)
 finish('quadrupeds')
 
 # ---- Pictures ----
@@ -342,6 +502,6 @@ def show(which,x=0):
         for o in EYES:
             if o['of']==b.name: o.hide_render=not on
 for b in BEASTS:
-    show([b.name]); size=max(b.j['Head'][2],1.2)
+    show([b.name]); size=max(b.j['Head'][2],.42)*1.12
     for n,a in(('front',28),('side',90)):
-        a=math.radians(a); shot('%s_%s.png'%(b.name.lower(),n),(0,.05,.52*size+.12),(3.9*size*math.sin(a),3.9*size*math.cos(a),.95*size),50,800,700)
+        a=math.radians(a); shot('%s_%s.png'%(b.name.lower(),n),(0,.0,.52*size+.05),(3.9*size*math.sin(a),3.9*size*math.cos(a),.95*size),50,800,700)

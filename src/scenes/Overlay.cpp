@@ -140,13 +140,14 @@ void Overlay::draw()
             ImGui::Separator();
             ImGui::Text("Animals ahead");
             ImGui::SliderInt("How many", &m_animalsToDrop, 1, 300);
+            constexpr int IN_A_ROW = 5;
+            int button = 0;
             for (const Animals::Kind& kind : m_parts.animals.kinds())
             {
+                if (button++ % IN_A_ROW != 0) ImGui::SameLine();
                 const auto& t = m_parts.entities.getTransform(m_parts.player);
                 if (ImGui::Button(kind.name.c_str())) m_parts.animals.drop(kind.name, m_animalsToDrop, { t.pos.x, t.pos.z }, Heading::of(t.orientation()));
-                ImGui::SameLine();
             }
-            ImGui::NewLine();
 
             ImGui::Separator();
             int bouncing = 0, rolling = 0, flying = 0, swimming = 0;

@@ -16,7 +16,7 @@ int main()
     if (c->m_played->m_playsCharacter) c->leaveCharacter();
     g.wait(1);
 
-    ck("there are eleven kinds", H.kinds().size() == 11);
+    ck("there are twenty kinds", H.kinds().size() == 20);
     for (const auto& kind : H.kinds())
     {
         const int parts = kind.moves == Animals::Kind::Moves::Hops ? int(Hare::PART_COUNT)

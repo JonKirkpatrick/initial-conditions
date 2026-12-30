@@ -1,6 +1,6 @@
 /**
  * @file BirdFlight.cpp
- * @brief How cranes, eagles and puffins walk, take off, fly and land, with the real models and settings.
+ * @brief How cranes, eagles, geese and the other birds walk, take off, fly and land, with the real models and settings.
  *
  * Its argument is the folder with animals.json and models.
  */
@@ -109,6 +109,7 @@ struct Try
                 const float turned = 2 * acos(min(abs(glm::dot(j.rotation, last[p].rotation)), 1.f)) * fps;
                 if (moved > jump) jump = moved, jumper = p;
                 if (turned > turn) turn = turned, turner = p;
+                if (p >= Bird::ShinL && turned > legTurn) legTurn = turned;
             }
             copy(b.joints().begin(), b.joints().end(), last.begin());
             lastAt = b.position();
@@ -116,6 +117,7 @@ struct Try
         }
     }
     int jumper = 0, turner = 0;
+    float legTurn = 0; ///< The same for the legs alone
 };
 
 float flat(float, float) { return 0; }
@@ -148,7 +150,7 @@ int main(int argc, char** argv)
         b.nearest = h.at("nearest"), b.furthest = h.at("furthest"), b.grazes = h.at("grazes");
         kinds.push_back(k);
     }
-    ck("there are three of them", kinds.size() == 3);
+    ck("there are six of them", kinds.size() == 6);
 
     for (const Kind& k : kinds)
     {
@@ -203,15 +205,15 @@ int main(int argc, char** argv)
             t.world.threat = glm::vec3(0, 0, 0.8f * k.habits.scares);
             t.go(1.5f);
             ck("it flies when they come close", t.b.isAirborne() && t.b.doing() == Animal::Doing::Fleeing && t.b.position().y > 1);
-            t.jump = 0, t.turn = 0;
+            t.jump = 0, t.turn = 0, t.legTurn = 0;
             t.go(60, [](Try& t) { t.b.m_stays = 1e9f; stay(t); });
             const float away = glm::distance(Heading::flat(t.b.position()), Heading::flat(*t.world.threat));
             printf("  %.0f fps: fled %.0f m, %.1f m high, at up to %.1f m/s; parts %.1f m/s (%s) %.0f rad/s (%s)\n", fps, away, t.highest, t.fastest,
                    t.jump, Bird::PART_NAMES[t.jumper], t.turn, Bird::PART_NAMES[t.turner]);
             ck("and lands where it is safe, once", away > k.habits.safe && t.landings == 1 && t.starts <= 1 && t.b.flight() == Bird::Flight::Grounded);
-            ck("  high enough, and never into the ground", t.highest > 5 && t.under < 0.001f);
+            ck("  high enough, and never into the ground", t.highest > min(5.f, 0.6f * k.set.cruises) && t.under < 0.001f);
             const float quickest = max(30.f, 2.2f * k.set.flaps * 6.28f / k.set.flapTime); // Small wings beat fast
-            ck("  nothing jumps", t.finite && t.jump < 14 && t.turn < quickest && t.fastest < 1.4f * k.set.flySpeed);
+            ck("  nothing jumps", t.finite && t.jump < 14 && t.turn < quickest && t.legTurn < 30 && t.fastest < 1.4f * k.set.flySpeed);
         }
         // Of its own accord, over hills beside the sea, with someone chasing it now and then
         {
@@ -243,9 +245,9 @@ int main(int argc, char** argv)
         }
         {
             Try t(k, 60, [](float x, float) { return x * 0.1f; }, 7, -1);
-            t.go(90, [](Try& t)
+            t.go(90, [&](Try& t)
             {
-                if (t.b.flight() == Bird::Flight::Grounded) t.world.threat = t.b.position() + glm::vec3(4, 0, 0);
+                if (t.b.flight() == Bird::Flight::Grounded) t.world.threat = t.b.position() + glm::vec3(min(4.f, 0.8f * k.habits.scares), 0, 0);
             });
             printf("  chased towards the sea: %d starts, %d landings, slip %.3f\n", t.starts, t.landings, t.slip);
             ck("chased towards the sea, it always finds land", t.finite && t.starts >= 3 && t.landings >= 2 && t.under < 0.001f);

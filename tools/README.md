@@ -12,8 +12,8 @@ These scripts model everything in ten of the Blender files from scratch:
 | `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
 | `animals.py` | `art/props/animals.blend` | the hare, in parts that move |
-| `quadrupeds.py` | `art/props/quadrupeds.blend` | deer, wolf, bear, bison, moose, caribou and fox, in parts that move |
-| `birds.py` | `art/props/birds.blend` | crane, eagle and puffin, in parts that move |
+| `quadrupeds.py` | `art/props/quadrupeds.blend` | deer, wolf, bear, puma, porcupine and the other four-legged animals, in parts that move |
+| `birds.py` | `art/props/birds.blend` | crane, eagle, puffin, crow, goose and grouse, in parts that move |
 | `basilica.py` | `art/props/basilica.blend` | the Basilica of St. John the Baptist |
 | `cabot_tower.py` | `art/props/cabot_tower.blend` | Cabot Tower on Signal Hill |
 | `the_rooms.py` | `art/props/the_rooms.blend` | The Rooms, the museum and archives |

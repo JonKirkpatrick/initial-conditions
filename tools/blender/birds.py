@@ -14,8 +14,10 @@ for n,c in {'CraneDark':(.105,.125,.145),'CraneMid':(.235,.275,.305),'CraneLight
  'CraneTip':(.045,.050,.058),'CraneLeg':(.050,.048,.045),'CraneCrown':(.480,.040,.025),'CraneBill':(.115,.110,.095),
  'EagleDark':(.030,.017,.011),'EagleMid':(.068,.037,.021),'EagleLight':(.135,.077,.041),'EaglePale':(.800,.780,.720),'EagleShade':(.560,.545,.510),
  'PuffinBlack':(.022,.021,.024),'PuffinDark':(.042,.038,.040),'PuffinWhite':(.800,.790,.770),'PuffinFace':(.600,.600,.600),
- 'PuffinOrange':(.780,.170,.020),'PuffinSlate':(.110,.135,.175),'PuffinCream':(.760,.560,.220),'EagleYellow':(.780,.420,.030),'EagleClaw':(.020,.018,.017)}.items(): mat(n,c,.85)
-for n,c in {'CraneIris':(.557,.463,.094),'EagleIris':(.537,.498,.294),'PuffinIris':(.360,.300,.240)}.items(): mat(n,tuple(x**2.2 for x in c),.25)
+ 'PuffinOrange':(.780,.170,.020),'PuffinSlate':(.110,.135,.175),'PuffinCream':(.760,.560,.220), 'CrowBlack':(.014,.014,.018),'CrowDark':(.024,.025,.034),'CrowSheen':(.036,.042,.066),
+ 'GooseBlack':(.020,.018,.018),'GooseDark':(.095,.070,.052),'GooseMid':(.175,.130,.095),'GooseLight':(.290,.230,.175),'GoosePale':(.560,.500,.420),'GooseWhite':(.800,.785,.750),
+ 'GrouseDark':(.075,.042,.024),'GrouseMid':(.185,.105,.056),'GrouseLight':(.330,.215,.125),'GrousePale':(.600,.510,.390),'GrouseLeg':(.200,.160,.120),'EagleYellow':(.780,.420,.030),'EagleClaw':(.020,.018,.017)}.items(): mat(n,c,.85)
+for n,c in {'CraneIris':(.557,.463,.094),'EagleIris':(.537,.498,.294),'PuffinIris':(.360,.300,.240),'CrowIris':(.260,.170,.110),'GooseIris':(.240,.160,.110),'GrouseIris':(.480,.290,.140)}.items(): mat(n,tuple(x**2.2 for x in c),.25)
 
 def feather(p,root,way,length,width,top,under,tip=None,droop=.0,lift=0):
     """A flat blade with two sides. Way is in degrees from straight out to the side, towards the back."""
@@ -156,7 +158,92 @@ def puffin():
         for t in T: p.tube([h,h.lerp(t,.55)+V((0,0,.004)),t],[.009,.007,.003],'PuffinOrange',3)
     b.both('Toes',toes); return b
 
-for make in(crane,eagle,puffin): b=make(); b.empties(); BEASTS.append(b)
+# ---- Feet that several kinds share ----
+
+def bird_legs(b,x,y,knee,ankle,toe,thick,thigh,tone,skin,long,webbed=False):
+    """From the knee down. Thick is the radius of the shank, and thigh the radii of the feathers above it. Long is that of the toes."""
+    b.both('Shin',lambda p:(lump(p,(x,y,knee-.015),thigh,tone,1 if DET else 2,.04,5),spar(p,[(x,y,knee-thigh[2]*.6),(x,y,(knee+ankle)/2),(x,y,ankle)],[thick*2.0,thick*1.3,thick*1.15],skin)))
+    b.both('Shank',lambda p:spar(p,[(x,y,ankle+thick*.6),(x,y,(ankle+toe)/2),(x,y,toe-.004)],[thick*1.1,thick,thick*1.15],skin))
+    def toes(p):
+        o=V((x,y,0)); h=o+V((0,0,toe)); T=[]
+        for a,l in((-36,.88),(0,1),(36,.88),(180,.45)):
+            a=math.radians(a); t=o+V((math.sin(a)*l*long,math.cos(a)*l*long,.004)); T.append(t); p.tube([h,h.lerp(t,.55)+V((0,0,.003)),t],[thick*.95,thick*.75,thick*.3],skin,3 if DET else 4)
+        if webbed:
+            for q,c in((T[0],T[1]),(T[1],T[2])): d=V((0,0,.003)); p.face([h,c,q],skin); p.face([h-d*4,q-d,c-d],skin)
+    b.both('Toes',toes)
+def bird_joints(x,y,knee,ankle,toe,wing): return {'Wing':wing,'Shin':(x,y,knee),'Shank':(x,y,ankle),'Toes':(x,y,toe)},(x,y,0)
+def necks(b,y,low,top,z,radii,colour):
+    """Two parts from the chest to the head, with three radii at the ends and between them"""
+    a,m,c=radii; g=.022
+    b.part('NeckLow',lambda p:along(p,[((0,y-g,z),a*.94,a),((0,y+low*.35,z),(a*.6+m*.4),(a*.62+m*.42)),((0,y+low,z),m,m*1.04),((0,y+low+g,z),m*.7,m*.72)],8,colour))
+    b.part('NeckTop',lambda p:along(p,[((0,y+low-g,z),m*.7,m*.72),((0,y+low,z),m,m*1.04),((0,y+low+top,z),c,c*1.04),((0,y+low+top+g,z),c*.7,c*.72)],8,colour))
+
+# ---- Crow ----
+
+def crow():
+    side,toe=bird_joints(.045,-.02,.220,.120,.016,(.068,.070,.338))
+    b=Bird('Crow',{'Body':(0,0,.29),'NeckLow':(0,.115,.318),'NeckTop':(0,.165,.318),'Head':(0,.215,.318),'Tail':(0,-.165,.298)},side,toe,None,(.047,.296,.346),.023,'CrowDark')
+    black=lambda m,n:'CrowSheen' if n.z>.35 and noise.noise(V((abs(m.x),m.y,m.z))*9)>-.05 else 'CrowDark' if n.z>-.3 else 'CrowBlack'
+    b.part('Body',lambda p:along(p,[((0,-.205,.298),.032,.028),((0,-.125,.291),.072,.064),((0,-.005,.285),.096,.092),((0,.085,.296),.086,.086),((0,.145,.314),.060,.064)],9,black))
+    b.part('Tail',lambda p:[feather(p,(k*.012,-.155,.300-.002*abs(k)),90-k*8,.205-.010*abs(k),.052 if not DET else .085,'CrowSheen' if k%2 else 'CrowDark','CrowBlack') for k in((0,1,-1,2,-2) if not DET else (0,1,-1))])
+    necks(b,.115,.050,.050,.318,(.064,.058,.056),black)
+    def head(p):
+        lump(p,(0,.262,.330),(.063,.078,.060),black,2,.02,4)
+        along(p,[((0,.318,.326),.027,.027),((0,.370,.323),.021,.024),((0,.420,.313),.012,.015),((0,.445,.302),.002,.003)],6,only('CrowBlack'))
+    b.part('Head',head)
+    b.wings(.215,.185,.330,('CrowBlack','CrowDark','CrowSheen'),'CrowDark',None,.125,'CrowDark',.55)
+    bird_legs(b,.045,-.02,.220,.120,.016,.0085,(.036,.044,.058),black,'CrowBlack',.080); return b
+
+# ---- Goose: a Canada goose ----
+
+def goose():
+    side,toe=bird_joints(.078,-.03,.270,.150,.022,(.112,.105,.462))
+    b=Bird('Goose',{'Body':(0,0,.40),'NeckLow':(0,.235,.440),'NeckTop':(0,.425,.440),'Head':(0,.610,.440),'Tail':(0,-.275,.418)},side,toe,None,(.043,.683,.458),.023,'GooseBlack')
+    mottle=coat('Goose',lambda m,n:False,2,.05)
+    body=lambda m,n:'GooseWhite' if m.y<-.17 and n.z<.1 else 'GoosePale' if m.y>.12 and n.z<.25 else 'GooseLight' if n.z<-.2 else mottle(m,n)
+    b.part('Body',lambda p:along(p,[((0,-.345,.418),.042,.040),((0,-.230,.405),.122,.110),((0,-.030,.388),.166,.156),((0,.140,.400),.146,.146),((0,.240,.430),.086,.092),((0,.285,.440),.058,.062)],9,body))
+    def tail(p):
+        for i,k in enumerate((0,1,-1,2,-2)): feather(p,(k*.018,-.255,.424-.003*abs(k)),90-k*11,.185-.012*abs(k),.062,'GooseBlack','GooseBlack')
+        for k in(0,1,-1): feather(p,(k*.026,-.225,.440),90-k*12,.100,.075,'GooseWhite','GooseWhite',None,.01)
+    b.part('Tail',tail)
+    necks(b,.235,.190,.185,.440,(.066,.047,.041),lambda m,n:'GoosePale' if m.y<.245 and n.z<.3 else 'GooseBlack')
+    def head(p):
+        lump(p,(0,.655,.448),(.049,.076,.050),lambda m,n:'GooseWhite' if m.z<.452 and .615<m.y<.690 else 'GooseBlack',2,.02,4)
+        along(p,[((0,.712,.446),.031,.028),((0,.760,.438),.026,.019),((0,.800,.432),.018,.011),((0,.812,.430),.008,.005)],6,only('GooseBlack'))
+        if not DET:
+            for k in(-1,1): lump(p,(k*.036,.650,.428),(.018,.033,.024),only('GooseWhite'),1,.02,3) # The strap under its chin
+    b.part('Head',head)
+    b.wings(.390,.300,.500,('GooseDark','GooseMid','GooseLight'),'GooseLight','GooseBlack',.115,'GooseMid',.85)
+    bird_legs(b,.078,-.03,.270,.150,.022,.0135,(.060,.072,.080),lambda m,n:'GooseWhite' if n.z<-.2 else 'GooseLight','GooseBlack',.120,True); return b
+
+# ---- Grouse: a ruffed grouse ----
+
+def grouse():
+    side,toe=bird_joints(.052,-.02,.165,.092,.014,(.092,.062,.290))
+    b=Bird('Grouse',{'Body':(0,0,.245),'NeckLow':(0,.115,.285),'NeckTop':(0,.175,.285),'Head':(0,.232,.285),'Tail':(0,-.135,.256)},side,toe,None,(.040,.291,.308),.022,'GrouseMid')
+    def speckled(seed): # Barred and flecked, like dead leaves
+        c=coat('Grouse',None,seed); return lambda m,n:'GrousePale' if noise.noise(V((abs(m.x)*24,m.y*24,m.z*24+seed)))>.27 else 'GrouseDark' if n.z<.4 and math.sin(m.y*75+m.z*40)>.72 else 'GrousePale' if n.z<-.25 else c(m,n)
+    b.part('Body',lambda p:along(p,[((0,-.180,.256),.040,.038),((0,-.115,.247),.092,.086),((0,-.055,.242),.115,.110),((0,.010,.240),.121,.119),((0,.080,.252),.108,.108),((0,.135,.276),.070,.076)],10,speckled(1)))
+    def tail(p): # A fan with a dark band near its edge
+        n=7 if not DET else 3
+        for i in range(n):
+            k=(i-(n-1)/2)*(1 if not DET else 2.6); w=90-k*13; a=math.radians(w); d=V((math.cos(a),-math.sin(a),0)); o=V((k*.009,-.125,.262-.002*abs(k)+.001*(i%2))); f=.066 if not DET else .110
+            feather(p,o,w,.190,f*.96,'GrousePale','GrousePale'); feather(p,o,w,.176,f,'GrouseDark','GrouseDark',None,0,.0045); feather(p,o,w,.140,f,'GrouseLight' if i%2 else 'GrouseMid','GrouseMid',None,0,.009)
+    b.part('Tail',tail)
+    def low(p):
+        along(p,[((0,.090,.283),.068,.074),((0,.130,.285),.062,.066),((0,.175,.285),.050,.054),((0,.195,.285),.034,.036)],8,speckled(3))
+        for k in(-1,1): lump(p,(k*.050,.150,.290),(.022,.036,.034),only('GrouseDark'),1,.05,3) # The ruff
+    b.part('NeckLow',low)
+    b.part('NeckTop',lambda p:along(p,[((0,.155,.285),.034,.036),((0,.175,.285),.050,.054),((0,.232,.286),.045,.048),((0,.252,.287),.032,.034)],8,speckled(4)))
+    def head(p):
+        lump(p,(0,.268,.295),(.050,.062,.047),lambda m,n:'GrousePale' if n.z<-.3 else 'GrouseMid' if noise.noise(m*30)>-.1 else 'GrouseLight',2,.02,4)
+        along(p,[((0,.318,.292),.018,.019),((0,.342,.287),.013,.015),((0,.360,.277),.003,.004)],5,only('GrouseLeg'))
+        for i in range(1 if DET else 3): p.tube([(0,.272-.018*i,.332),(0,.246-.022*i,.362-.004*i),(0,.222-.024*i,.376-.010*i)],[.014,.011,.002],'GrouseMid' if i%2 else 'GrouseDark',4) # A crest
+    b.part('Head',head)
+    b.wings(.165,.135,.205,('GrouseDark','GrouseMid','GrouseLight'),'GrousePale',None,.150,'GrouseMid',.5)
+    bird_legs(b,.052,-.02,.165,.092,.014,.0085,(.038,.046,.052),speckled(5),'GrouseLeg',.070); return b
+
+for make in(crane,eagle,puffin,crow,goose,grouse): b=make(); b.empties(); BEASTS.append(b)
 finish('birds')
 
 # ---- Pictures ----

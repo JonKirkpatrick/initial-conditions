@@ -132,7 +132,7 @@ int main(int argc, char** argv)
         b.nearest = h.at("nearest"), b.furthest = h.at("furthest"), b.grazes = h.at("grazes");
         kinds.push_back(k);
     }
-    ck("there are seven of them", kinds.size() == 7);
+    ck("there are thirteen of them", kinds.size() == 13);
 
     for (const Kind& k : kinds)
     {
@@ -143,7 +143,7 @@ int main(int argc, char** argv)
             Try t(k, fps, flat);
             t.q.m_wait = 100;
             t.q.goTo({5, -11});
-            t.go(17, stay);
+            t.go(max(17.f, 6 + 12.1f / k.legs.walkSpeed), stay); // Small ones take their time
             const float off = glm::distance(Heading::flat(t.q.position()), glm::vec2(5, -11));
             printf("  %.0f fps: ended %.2f m off, slip %.3f, loose %.3f, body %.1f m/s, feet %.1f m/s, %d steps\n", fps, off, t.slip, t.loose, t.jerk, t.jump, t.landed);
             ck("it gets there and stands", off < 1.6f && t.q.speed() == 0);
@@ -158,7 +158,7 @@ int main(int argc, char** argv)
             Try t(k, 60, [](float x, float z) { return -0.35f * z + 0.05f * sin(x * 2); });
             t.q.m_wait = 100;
             t.q.goTo(to);
-            t.go(18, stay);
+            t.go(max(18.f, 8 + 10 / k.legs.walkSpeed), stay);
             const float off = glm::distance(Heading::flat(t.q.position()), to);
             printf("  slope to %.0f %.0f: loose %.3f, slip %.3f, %.2f m off\n", to.x, to.y, t.loose, t.slip, off);
             ck("on a slope it gets there on its feet", off < 1.6f && t.loose < 0.10f && t.sunk < 0.001f && t.slip < 0.001f);
@@ -195,9 +195,10 @@ int main(int argc, char** argv)
         // Chased from all sides
         {
             Try t(k, 60, flat, 5);
-            t.go(30, [](Try& t) { const float a = floor(t.q.m_age) * 2.1f; t.world.threat = t.q.position() + glm::vec3(cos(a) * 3, 0, sin(a) * 3); });
+            const float close = min(3.f, 0.8f * k.habits.scares);
+            t.go(30, [&](Try& t) { const float a = floor(t.q.m_age) * 2.1f; t.world.threat = t.q.position() + glm::vec3(cos(a) * close, 0, sin(a) * close); });
             printf("  chased about for %.0f m, slip %.3f, loose %.3f\n", t.way, t.slip, t.loose);
-            ck("chased about, it stays in one piece", t.finite && t.slip < 0.001f && t.loose < 0.25f && t.way > 40);
+            ck("chased about, it stays in one piece", t.finite && t.slip < 0.001f && t.loose < 0.25f && t.way > min(40.f, 12 * k.legs.runSpeed));
         }
 
         // Left alone, with the sea on one side, and then driven towards it

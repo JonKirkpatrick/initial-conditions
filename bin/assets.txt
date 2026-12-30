@@ -80,6 +80,15 @@ Model       Moose               models/moose.glb
 Model       Caribou             models/caribou.glb
 Model       Fox                 models/fox.glb
 Model       Puffin              models/puffin.glb
+Model       Puma                models/puma.glb
+Model       Bobcat              models/bobcat.glb
+Model       Coyote              models/coyote.glb
+Model       Skunk               models/skunk.glb
+Model       Porcupine           models/porcupine.glb
+Model       Elk                 models/elk.glb
+Model       Crow                models/crow.glb
+Model       Goose               models/goose.glb
+Model       Grouse              models/grouse.glb
 Model       Watercraft          models/watercraft.glb
 Model       Biplane             models/biplane.glb
 Model       BridgeDeck          models/bridge_deck.glb
