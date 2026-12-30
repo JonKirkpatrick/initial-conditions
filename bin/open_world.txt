@@ -15,6 +15,10 @@ Animals Bear 1
 Animals Wolf 3
 Animals Crane 3
 Animals Eagle 2
+Animals Moose 2
+Animals Caribou 6
+Animals Fox 2
+Animals Puffin 8
 Walker 7 -4 150
 Buggy -7 -5 200
 Watercraft -12 -18 225

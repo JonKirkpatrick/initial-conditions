@@ -457,9 +457,13 @@ void Assets::loadFromSpeciesJSON(const std::string& path)
         data.tapetumColourAndPresence = { tapetum["r"], tapetum["g"], tapetum["b"], tapetum["presence"] };
 
         // --- Textures (array index == species index from addSpecies) ---
-        const auto& tex = entry.at("textures");
-        m_speciesTexturePaths.push_back({ tex.at("diffuse"), tex.at("normal") });
-        buildSpeciesTextureArrays(); // Rebuild the texture arrays after adding new textures
+        // Only those that are also orbs have any, and they come first
+        if (entry.contains("textures"))
+        {
+            const auto& tex = entry.at("textures");
+            m_speciesTexturePaths.push_back({ tex.at("diffuse"), tex.at("normal") });
+            buildSpeciesTextureArrays(); // Rebuild the texture arrays after adding new textures
+        }
 
         addSpecies(name, data);
         std::cout << "Loaded species: " << name << std::endl;

@@ -71,7 +71,7 @@ void Animals::load(const std::string& path)
             Animal::Habits& h = kind.habits;
             for (const auto& [name, value] : { std::pair("notices", &h.notices), std::pair("scares", &h.scares), std::pair("safe", &h.safe),
                                                std::pair("roams", &h.roams), std::pair("nearest", &h.nearest),
-                                               std::pair("furthest", &h.furthest), std::pair("grazes", &h.grazes) })
+                                               std::pair("furthest", &h.furthest), std::pair("grazes", &h.grazes), std::pair("highest", &h.highest) })
                 *value = habits.value(name, *value);
 
             const nlohmann::json legs = entry.value("legs", nlohmann::json::object());
@@ -224,7 +224,7 @@ bool Animals::isRoomAt(glm::vec2 place, const Kind& kind) const
     const float room = kind.radius() + 0.3f;
     if (!m_land.isLoaded(place.x, place.y)) return false;
     const float height = m_land.heightAt(place.x, place.y);
-    if (height < m_land.seaLevel() + DRY || m_land.normalAt(place.x, place.y).y < LEVEL) return false;
+    if (height < m_land.seaLevel() + DRY || height > m_land.seaLevel() + kind.habits.highest || m_land.normalAt(place.x, place.y).y < LEVEL) return false;
     bool blocked = false;
     m_collision.forEachPropContact({ place.x, height + room, place.y }, room, [&](const glm::vec3&, float, float) { blocked = true; });
     return !blocked && std::ranges::none_of(m_residents, [&](const Resident& other)

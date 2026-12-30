@@ -32,6 +32,7 @@ public:
         float roams    = 18.0f; ///< How far it goes from its home.
         float nearest  = 2.5f;  ///< Distance it goes at a time.
         float furthest = 10.0f;
+        float highest  = 1.0e9f; ///< Above the sea at which it lives. Low for those that like the shore.
         float grazes   = 0.6f;  ///< How often it puts its head down when it gets somewhere, 0 to 1.
     };
 

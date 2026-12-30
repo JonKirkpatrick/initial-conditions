@@ -1,6 +1,6 @@
 /**
  * @file Quadruped.h
- * @brief An animal that walks and gallops on four long legs: deer, bison, bears and wolves.
+ * @brief An animal that walks and gallops on four long legs: deer, moose, bears, foxes and the like.
  */
 
 #pragma once

@@ -1,6 +1,6 @@
 /**
  * @file QuadrupedWalk.cpp
- * @brief What deer, bison, bears and wolves do and where their feet go, with the real models and settings.
+ * @brief What deer, bison, foxes and the other four-legged ones do and where their feet go, with the real models and settings.
  *
  * Its argument is the folder with animals.json and models.
  */
@@ -132,7 +132,7 @@ int main(int argc, char** argv)
         b.nearest = h.at("nearest"), b.furthest = h.at("furthest"), b.grazes = h.at("grazes");
         kinds.push_back(k);
     }
-    ck("there are four of them", kinds.size() == 4);
+    ck("there are seven of them", kinds.size() == 7);
 
     for (const Kind& k : kinds)
     {

@@ -56,5 +56,39 @@
         "flight": { "speed": 10.5, "climbs": 2.6, "cruises": 24, "flapTime": 0.48, "flaps": 0.60, "glides": 0.8, "stays": 40, "soars": 60, "circles": 28,
                     "folded": 0.45, "drops": 0.13, "tucks": true },
         "group": 1, "from": 40, "to": 150
+    },
+    {
+        "name": "Moose", "model": "Moose", "moves": "walks",
+        "eye": { "radius": 0.062, "outward": 0.75, "lids": [0.310, 0.233, 0.176] },
+        "habits": { "notices": 22, "scares": 8, "safe": 32, "roams": 45, "nearest": 5, "furthest": 18, "grazes": 0.75 },
+        "legs": { "walkSpeed": 1.3, "walkTime": 1.55, "runSpeed": 8.0, "runTime": 0.66, "turnSpeed": 1.1, "gains": 4.5, "bounds": 0.8,
+                  "neckDown": 1.30, "headDown": 0.45, "neckUp": 0.12, "radius": 0.75, "height": 2.4 },
+        "group": 1, "from": 60, "to": 180
+    },
+    {
+        "name": "Caribou", "model": "Caribou", "moves": "walks",
+        "eye": { "radius": 0.062, "outward": 0.65, "lids": [0.455, 0.390, 0.330] },
+        "habits": { "notices": 26, "scares": 13, "safe": 45, "roams": 45, "nearest": 5, "furthest": 18, "grazes": 0.8 },
+        "legs": { "walkSpeed": 1.3, "walkTime": 1.15, "runSpeed": 9.0, "runTime": 0.52, "turnSpeed": 1.6, "gains": 8.0, "bounds": 1.1,
+                  "neckDown": 1.70, "headDown": 0.80, "neckUp": 0.12, "radius": 0.50, "height": 1.7 },
+        "group": 6, "from": 70, "to": 200
+    },
+    {
+        "name": "Fox", "model": "Fox", "moves": "walks",
+        "eye": { "radius": 0.042, "outward": 0.50, "lids": [0.735, 0.425, 0.185] },
+        "habits": { "notices": 24, "scares": 9, "safe": 30, "roams": 45, "nearest": 5, "furthest": 18, "grazes": 0.25 },
+        "legs": { "walkSpeed": 1.0, "walkTime": 0.62, "runSpeed": 7.0, "runTime": 0.36, "turnSpeed": 2.8, "gains": 10.0, "bounds": 1.3,
+                  "neckDown": 1.45, "headDown": 0.85, "neckUp": 0.12, "radius": 0.28, "height": 0.75 },
+        "group": 1, "from": 30, "to": 140
+    },
+    {
+        "name": "Puffin", "model": "Puffin", "moves": "flies",
+        "eye": { "radius": 0.027, "outward": 0.95, "lids": [0.795, 0.795, 0.795] },
+        "habits": { "notices": 14, "scares": 6, "safe": 25, "roams": 25, "nearest": 1, "furthest": 4, "grazes": 0.3, "highest": 6 },
+        "legs": { "walkSpeed": 0.35, "walkTime": 0.50, "turnSpeed": 2.6, "upright": 0.85, "neckUp": 0.90, "bows": 1.05, "headDown": 0.7,
+                  "bobs": 0.0, "waddles": 0.16, "radius": 0.22, "height": 0.55 },
+        "flight": { "speed": 11, "climbs": 3.0, "cruises": 8, "flapTime": 0.17, "flaps": 0.60, "glides": 0.05, "stays": 60, "soars": 12, "circles": 22,
+                    "folded": 0.50, "drops": 0.055, "tucks": true },
+        "group": 8, "from": 15, "to": 120
     }
 ]

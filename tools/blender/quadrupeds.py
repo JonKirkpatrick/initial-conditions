@@ -14,8 +14,12 @@ for n,c in {'WolfDark':(.060,.062,.068),'WolfMid':(.170,.165,.160),'WolfLight':(
  'BearDark':(.040,.022,.013),'BearMid':(.095,.050,.026),'BearLight':(.175,.098,.050),'BearPale':(.330,.205,.115),
  'DeerDark':(.150,.068,.028),'DeerMid':(.270,.125,.050),'DeerLight':(.400,.210,.092),'DeerPale':(.780,.690,.560),
  'BisonDark':(.026,.015,.010),'BisonMid':(.070,.038,.021),'BisonLight':(.210,.118,.056),'BisonPale':(.330,.200,.100),
- 'Antler':(.420,.310,.190),'Horn':(.070,.062,.055),'HornTip':(.350,.320,.270),'Hoof':(.030,.026,.024),'Claw':(.110,.095,.080),'EarPink':(.420,.230,.180)}.items(): mat(n,c,.9)
-for n,c in {'NoseBlack':(.012,.011,.011),'WolfIris':(.486,.549,.588),'BearIris':(.612,.420,.188),'DeerIris':(.776,.525,.259),'BisonIris':(.231,.145,.086)}.items(): mat(n,tuple(x**2.2 for x in c) if 'Iris' in n else c,.25)
+ 'Antler':(.420,.310,.190),'Horn':(.070,.062,.055),'HornTip':(.350,.320,.270),'Hoof':(.030,.026,.024),'Claw':(.110,.095,.080),'EarPink':(.420,.230,.180),
+ 'MooseDark':(.034,.020,.013),'MooseMid':(.078,.045,.026),'MooseLight':(.140,.084,.048),'MoosePale':(.330,.265,.200),
+ 'CaribouDark':(.085,.058,.040),'CaribouMid':(.175,.125,.088),'CaribouLight':(.330,.265,.205),'CaribouPale':(.720,.680,.600),
+ 'FoxDark':(.330,.088,.018),'FoxMid':(.500,.150,.028),'FoxLight':(.600,.230,.055),'FoxPale':(.790,.750,.680),'FoxSock':(.028,.020,.018)}.items(): mat(n,c,.9)
+for n,c in {'NoseBlack':(.012,.011,.011),'WolfIris':(.486,.549,.588),'BearIris':(.612,.420,.188),'DeerIris':(.776,.525,.259),'BisonIris':(.231,.145,.086),
+ 'MooseIris':(.300,.190,.110),'CaribouIris':(.420,.280,.150),'FoxIris':(.820,.560,.200)}.items(): mat(n,tuple(x**2.2 for x in c) if 'Iris' in n else c,.25)
 
 def along(p,rings,sides,colour):
     """A loft whose rings (centre, half width, half thickness) stand across the way it goes"""
@@ -213,7 +217,117 @@ def bison():
     def hand(p): along(p,[((.255,.322,.39),.048,.052),((.255,.32,.24),.039,.042),((.255,.32,.09),.049,.050)],6,only('BisonDark')); hoof(p,.255,.325,.058)
     b.both('Hand',hand); return b
 
-for make in(deer,wolf,bear,bison): b=make(); b.empties(); BEASTS.append(b)
+# ---- Moose ----
+
+def moose():
+    b=Beast('Moose',{'Rump':(0,-.30,1.60),'Chest':(0,-.14,1.64),'Neck':(0,.50,1.72),'Head':(0,1.00,1.98),'Tail':(0,-1.10,1.70)},
+     {'Ear':(.125,.98,2.12),'Thigh':(.190,-.78,1.46),'Shin':(.215,-.54,1.05),'Foot':(.205,-1.00,.68),'Arm':(.195,.46,1.40),'Fore':(.215,.28,1.05),'Hand':(.210,.37,.58)},
+     (.205,-.88,0),(.210,.40,0),(.135,1.205,2.065),.062,'MooseMid')
+    b.part('Rump',lambda p:lump(p,(0,-.62,1.57),(.295,.56,.350),coat('Moose',None,1),2,.05,1))
+    def chest(p):
+        lump(p,(0,.14,1.63),(.320,.58,.430),coat('Moose',None,2,.05),2,.05,2)
+        lump(p,(0,.26,1.84),(.215,.50,.320),coat('Moose',None,3,-.05),1 if DET else 2,.05,3); lump(p,(0,-.24,1.59),(.300,.48,.365),coat('Moose',None,12),1 if DET else 2,.05,12) # High shoulders
+    b.part('Chest',chest)
+    b.part('Tail',lambda p:lump(p,(0,-1.14,1.67),(.050,.060,.095),only('MooseMid'),1,.08,3))
+    b.part('Neck',lambda p:along(p,[((0,.46,1.70),.235,.310),((0,.68,1.82),.205,.260),((0,.90,1.94),.165,.200),((0,1.04,2.01),.125,.145)],8,coat('Moose',None,4,.12)))
+    def head(p):
+        lump(p,(0,1.10,2.02),(.150,.200,.155),coat('Moose',None,5),2,.03,4)
+        along(p,[((0,1.17,1.990),.122,.125),((0,1.38,1.880),.094,.108),((0,1.55,1.775),.108,.122),((0,1.66,1.700),.098,.108),((0,1.71,1.655),.058,.062)],8,lambda m,n:'MooseLight' if m.y>1.46 else 'MooseMid') # The long nose hangs over
+        if not DET:
+            for k in(-1,1): lump(p,(k*.062,1.685,1.745),(.024,.030,.022),only('NoseBlack'),1,0)
+        along(p,[((0,1.14,1.90),.050,.075),((0,1.17,1.76),.050,.055),((0,1.18,1.62),.032,.035),((0,1.18,1.52),.006,.006)],5,only('MooseDark')) # The bell under its chin
+        for k in(-1,1): # Antlers like open hands
+            stem=V((k*.36,1.00,2.20)); p.tube([(k*.075,1.02,2.14),(k*.22,1.02,2.155),stem],[.040,.034,.040],'Antler',4 if DET else 6)
+            u=V((k*.80,-.10,.60)).normalized(); v=V((0,-1,.16)).normalized(); edge=[]; n=6 if DET else 15
+            for i in range(n): # Points and dips in turn
+                a=math.radians(-118+226*i/(n-1)); r=(.50 if i%2==0 else .345)*(1.08 if a>0 else .86)*(1 if not DET else .92)
+                edge.append(stem+(u*math.cos(a)*r*.92+v*math.sin(a)*r+V((0,0,.05 if i%2==0 else 0))))
+            low=stem-u*.03; w=u.cross(v).normalized()*.011; w=w if w.z>0 else -w
+            for a,c in zip(edge,edge[1:]):
+                for d,f in((w,1),(-w,-1)):
+                    t=[low+d,a+d*.4,c+d*.4]; t=t if (t[1]-t[0]).cross(t[2]-t[0]).dot(d)>0 else [t[0],t[2],t[1]]; p.face(t,'Antler')
+    b.part('Head',head); b.ear(.235,.060,(1,-.20,.45),'MooseMid','MoosePale')
+    b.both('Thigh',lambda p:lump(p,(.185,-.74,1.34),(.130,.240,.300),coat('Moose',None,7),2,.05,5))
+    leg=lambda seed:lambda m,n:'MoosePale' if m.z<.80 else coat('Moose',None,seed)(m,n)
+    b.both('Shin',lambda p:along(p,[((.205,-.60,1.11),.060,.070),((.215,-.68,.96),.070,.090),((.208,-.88,.78),.050,.062),((.205,-1.005,.67),.047,.057)],6,leg(8)))
+    def foot(p): along(p,[((.205,-1.015,.71),.047,.060),((.205,-.98,.48),.036,.042),((.205,-.92,.20),.036,.040),((.205,-.895,.10),.048,.050)],6,only('MoosePale')); hoof(p,.205,-.885,.056)
+    b.both('Foot',foot)
+    b.both('Arm',lambda p:lump(p,(.195,.40,1.24),(.115,.180,.260),coat('Moose',None,9),2,.05,8))
+    b.both('Fore',lambda p:along(p,[((.213,.28,1.11),.072,.095),((.213,.315,.85),.055,.066),((.210,.365,.62),.046,.052),((.210,.37,.56),.044,.048)],6,leg(10)))
+    def hand(p): along(p,[((.210,.372,.61),.047,.051),((.210,.375,.38),.036,.039),((.210,.38,.18),.036,.039),((.210,.385,.10),.047,.048)],6,only('MoosePale')); hoof(p,.210,.385,.056)
+    b.both('Hand',hand); return b
+
+# ---- Caribou ----
+
+def caribou():
+    b=Beast('Caribou',{'Rump':(0,-.16,1.06),'Chest':(0,-.08,1.07),'Neck':(0,.36,1.08),'Head':(0,.86,1.40),'Tail':(0,-.78,1.18)},
+     {'Ear':(.100,.84,1.53),'Thigh':(.140,-.50,.98),'Shin':(.160,-.31,.70),'Foot':(.150,-.67,.44),'Arm':(.135,.34,.92),'Fore':(.145,.21,.69),'Hand':(.140,.28,.37)},
+     (.150,-.58,0),(.140,.30,0),(.112,1.005,1.470),.062,'CaribouMid')
+    low=lambda m,n:n.z<-.55
+    b.part('Rump',lambda p:lump(p,(0,-.44,1.05),(.250,.39,.285),coat('Caribou',lambda m,n:low(m,n) or m.y<-.68 and abs(m.x)<.17,1),2,.05,1))
+    def chest(p): lump(p,(0,.17,1.05),(.250,.44,.315),coat('Caribou',lambda m,n:low(m,n) or m.y>.42,2),2,.05,2); lump(p,(0,-.14,1.04),(.235,.38,.270),coat('Caribou',low,12),1 if DET else 2,.04,12)
+    b.part('Chest',chest)
+    b.part('Tail',lambda p:along(p,[((0,-.76,1.19),.048,.046),((0,-.84,1.12),.060,.044),((0,-.87,1.02),.026,.022)],5,only('CaribouPale')))
+    def neck(p):
+        along(p,[((0,.32,1.05),.165,.215),((0,.50,1.16),.150,.205),((0,.70,1.29),.120,.160),((0,.88,1.41),.092,.112),((0,.93,1.44),.070,.080)],8,lambda m,n:'CaribouPale' if n.z<.72 else 'CaribouLight')
+        if not DET: # A mane under the throat
+            for i in range(4): y=.42+.13*i; z=1.00+.075*i; along(p,[((0,y,z+.08),.070,.070),((0,y+.01,z-.04),.052,.052),((0,y+.02,z-.14+.02*i),.006,.006)],5,only('CaribouPale'))
+    b.part('Neck',neck)
+    def head(p):
+        lump(p,(0,.94,1.475),(.118,.155,.115),coat('Caribou',None,4,.15),2,.03,4)
+        along(p,[((0,.98,1.455),.092,.090),((0,1.12,1.400),.073,.076),((0,1.25,1.350),.072,.070),((0,1.31,1.325),.048,.048)],7,lambda m,n:'CaribouPale' if m.y>1.22 or n.z<-.4 else 'CaribouDark')
+        lump(p,(0,1.312,1.355),(.040,.028,.026),only('NoseBlack'),1,0)
+        s=3 if DET else 5
+        for k in(-1,1): # A long beam back and up and forward again, and a shovel over the nose
+            A=[V((k*.050,.88,1.56)),V((k*.140,.73,1.68)),V((k*.250,.62,1.84)),V((k*.320,.63,2.02)),V((k*.305,.75,2.17)),V((k*.250,.91,2.24))]
+            p.tube(A,[.028,.025,.022,.020,.017,.006],'Antler',s)
+            for at,to in((3,(k*.365,.47,2.11)),(4,(k*.335,.68,2.33)),(4,(k*.255,.92,2.10)),(5,(k*.230,.95,2.36))):
+                if DET and at==5: continue
+                p.tube([A[at],A[at].lerp(V(to),.55)+V((0,0,-.012)),to],[.018,.013,.003],'Antler',3 if DET else 4)
+            p.tube([A[0]+V((k*.03,-.05,.06)),V((k*.120,1.00,1.72)),V((k*.105,1.14,1.80))],[.020,.017,.012],'Antler',3 if DET else 4)
+            if not DET:
+                for d in(-.035,.0,.035): p.tube([(k*.105,1.12,1.79),(k*.105+d,1.24,1.86+abs(d)*.3)],[.013,.003],'Antler',3)
+        shovel=[(.040,1.02,1.60),(.052,1.16,1.62),(.050,1.30,1.68),(.046,1.33,1.78),(.044,1.20,1.74),(.040,1.06,1.68)]
+        for x in((.007,1),(-.007,-1)): f=[V((c[0]+x[0],c[1],c[2])) for c in shovel]; p.face(f if x[1]>0 else f[::-1],'Antler')
+        p.tube([(.045,.89,1.565),(.045,1.04,1.63)],[.020,.018],'Antler',3)
+    b.part('Head',head); b.ear(.165,.050,(1,-.15,.35),'CaribouMid','CaribouPale')
+    b.both('Thigh',lambda p:lump(p,(.135,-.47,.90),(.108,.200,.235),coat('Caribou',None,5),2,.04,5))
+    b.both('Shin',lambda p:along(p,[((.152,-.36,.75),.050,.062),((.158,-.43,.62),.058,.078),((.152,-.57,.50),.042,.052),((.150,-.675,.43),.039,.047)],6,coat('Caribou',None,6,.25)))
+    ring=lambda m,n:'CaribouPale' if m.z<.16 else 'CaribouDark'
+    def foot(p): along(p,[((.150,-.685,.465),.039,.050),((.150,-.65,.31),.031,.035),((.150,-.605,.14),.032,.035),((.150,-.590,.09),.042,.043)],6,ring); hoof(p,.150,-.585,.048)
+    b.both('Foot',foot)
+    b.both('Arm',lambda p:lump(p,(.135,.29,.81),(.088,.138,.190),coat('Caribou',None,8),2,.04,8))
+    b.both('Fore',lambda p:along(p,[((.143,.21,.73),.055,.070),((.141,.24,.55),.043,.050),((.140,.275,.37),.038,.042)],6,coat('Caribou',None,9,.25)))
+    def hand(p): along(p,[((.140,.282,.40),.040,.043),((.140,.28,.25),.031,.033),((.140,.28,.09),.041,.042)],6,ring); hoof(p,.140,.285,.048)
+    b.both('Hand',hand); return b
+
+# ---- Fox ----
+
+def fox():
+    b=Beast('Fox',{'Rump':(0,-.08,.47),'Chest':(0,-.04,.47),'Neck':(0,.17,.50),'Head':(0,.36,.625),'Tail':(0,-.36,.50)},
+     {'Ear':(.066,.375,.745),'Thigh':(.066,-.24,.43),'Shin':(.076,-.15,.29),'Foot':(.074,-.32,.155),'Arm':(.064,.16,.40),'Fore':(.070,.09,.295),'Hand':(.070,.135,.125)},
+     (.074,-.245,0),(.070,.175,0),(.074,.480,.680),.042,'FoxMid')
+    low=lambda m,n:n.z<-.50
+    b.part('Rump',lambda p:lump(p,(0,-.19,.465),(.096,.190,.106),coat('Fox',low,1),2,.05,1))
+    def chest(p): lump(p,(0,.09,.460),(.104,.205,.128),coat('Fox',lambda m,n:low(m,n) or n.y>.65 and n.z<.3,2),2,.05,2); lump(p,(0,-.07,.468),(.092,.190,.106),coat('Fox',low,12),1 if DET else 2,.04,12)
+    b.part('Chest',chest)
+    b.part('Neck',lambda p:along(p,[((0,.155,.495),.082,.098),((0,.23,.545),.094,.108),((0,.31,.600),.084,.094),((0,.37,.640),.066,.070)],8,coat('Fox',lambda m,n:n.z<-.10 and n.y>-.3,3)))
+    def head(p):
+        lump(p,(0,.420,.668),(.106,.102,.084),coat('Fox',lambda m,n:m.z<.652 and m.y>.38 or n.z<-.4,4,.0),2,.02,4)
+        along(p,[((0,.470,.650),.066,.052),((0,.540,.634),.040,.036),((0,.595,.625),.026,.026),((0,.622,.622),.016,.016)],7,lambda m,n:'FoxPale' if n.z<.15 else 'FoxMid')
+        lump(p,(0,.624,.638),(.019,.015,.015),only('NoseBlack'),1,0)
+    b.part('Head',head); b.ear(.140,.052,(.26,-.10,1),'FoxSock','FoxPale','FoxSock',pointed=True)
+    b.part('Tail',lambda p:along(p,[((0,-.34,.505),.030,.030),((0,-.43,.470),.058,.060),((0,-.55,.400),.082,.084),((0,-.67,.330),.078,.080),((0,-.75,.290),.050,.052),((0,-.80,.270),.008,.008)],7,lambda m,n:'FoxPale' if m.y<-.70 else coat('Fox',None,6)(m,n))) # The brush
+    b.both('Thigh',lambda p:lump(p,(.066,-.225,.385),(.048,.092,.108),coat('Fox',None,5),2,.05,5))
+    b.both('Shin',lambda p:along(p,[((.074,-.16,.315),.032,.044),((.075,-.215,.25),.025,.033),((.074,-.28,.19),.018,.022),((.074,-.322,.15),.017,.021)],6,coat('Fox',None,7)))
+    def foot(p): along(p,[((.074,-.328,.168),.017,.022),((.074,-.315,.10),.016,.018),((.074,-.295,.04),.019,.020)],6,only('FoxSock')); along(p,[((.074,-.315,.020),.023,.020),((.074,-.275,.024),.030,.024),((.074,-.235,.016),.022,.016)],6,only('FoxSock'))
+    b.both('Foot',foot)
+    b.both('Arm',lambda p:lump(p,(.065,.130,.350),(.038,.062,.088),coat('Fox',None,8),2,.05,8))
+    b.both('Fore',lambda p:along(p,[((.070,.09,.318),.024,.032),((.070,.112,.22),.019,.022),((.070,.135,.125),.017,.019)],6,lambda m,n:'FoxSock' if m.z<.23 else 'FoxMid'))
+    def hand(p): along(p,[((.070,.135,.138),.018,.020),((.070,.138,.075),.016,.017),((.070,.143,.032),.020,.020)],6,only('FoxSock')); along(p,[((.070,.125,.020),.023,.020),((.070,.160,.025),.031,.025),((.070,.195,.017),.023,.017)],6,only('FoxSock'))
+    b.both('Hand',hand); return b
+
+for make in(deer,wolf,bear,bison,moose,caribou,fox): b=make(); b.empties(); BEASTS.append(b)
 finish('quadrupeds')
 
 # ---- Pictures ----

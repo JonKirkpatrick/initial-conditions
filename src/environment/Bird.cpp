@@ -99,8 +99,9 @@ void Bird::walk(const World& world, float dt)
 
 void Bird::step(const World& world, float dt)
 {
-    constexpr float TOO_FAR = 0.05f, STEP = 0.30f; // Metres off, and seconds for a step while it stands
+    constexpr float STEP = 0.30f; // Seconds for a step while it stands
     const float legs    = m_frame.joints[ShinR].y;
+    const float tooFar  = std::clamp(0.07f * legs, 0.02f, 0.05f); // Metres off
     const bool  strides = m_speed > 0.05f;
     const float period  = std::min(settings.walkTime, 1.1f * legs / (STANCE * std::max(m_speed, 0.01f)));
     if (strides) m_phase = part(m_phase + dt / period);
@@ -117,7 +118,7 @@ void Bird::step(const World& world, float dt)
         leg.since = since;
         if (leg.isDown)
         {
-            const bool lifts = strides ? since >= STANCE || off > 0.75f * legs : m_legs[1 - i].isDown && off > TOO_FAR;
+            const bool lifts = strides ? since >= STANCE || off > 0.75f * legs : m_legs[1 - i].isDown && off > tooFar;
             if (!lifts) continue;
             leg.isDown = false;
             leg.from   = leg.place;
@@ -190,6 +191,7 @@ bool Bird::chooseSpot(const World& world)
         const float     way   = away + random(-wide, wide);
         const glm::vec2 to    = glm::vec2(-std::sin(way), -std::cos(way));
         const glm::vec2 place = flees ? here + to * random(1.0f, 1.7f) * habits.safe : m_home + to * habits.roams * std::sqrt(random(0.0f, 1.0f));
+        if (i < TRIES / 2 && world.height(place.x, place.y) > world.seaLevel + habits.highest) continue; // Better by the shore
         if (!isSpot(place, world)) continue;
         m_spot    = place;
         m_hasSpot = true;
@@ -452,7 +454,7 @@ void Bird::pose(const World& world, float dt)
     float missing = 0.0f;
     std::array<glm::vec3, 2> heels;
     // The toes pivot where they touch, a bit ahead of the ankle
-    const glm::vec3 ball = AHEAD * 0.06f;
+    const glm::vec3 ball = AHEAD * (0.042f * settings.height);
     const auto heelOver = [&](float slope) { return ball - noseUp(slope) * (ball - UP * ankle); }; ///< From where the foot touches
     for (int i = 0; i < 2; ++i)
     {

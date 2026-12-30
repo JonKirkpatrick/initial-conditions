@@ -1,6 +1,6 @@
 /**
  * @file BirdFlight.cpp
- * @brief How cranes and eagles walk, take off, fly and land, with the real models and settings.
+ * @brief How cranes, eagles and puffins walk, take off, fly and land, with the real models and settings.
  *
  * Its argument is the folder with animals.json and models.
  */
@@ -148,7 +148,7 @@ int main(int argc, char** argv)
         b.nearest = h.at("nearest"), b.furthest = h.at("furthest"), b.grazes = h.at("grazes");
         kinds.push_back(k);
     }
-    ck("there are two of them", kinds.size() == 2);
+    ck("there are three of them", kinds.size() == 3);
 
     for (const Kind& k : kinds)
     {
@@ -184,7 +184,7 @@ int main(int argc, char** argv)
             tall = t.b.head().position.y;
             // The fans, from the wrist back
             const auto& fan = t.b.joints()[Bird::FanCR];
-            const glm::vec3 tip = fan.position + fan.rotation * glm::vec3(0.6f * fan.scale, 0, 0);
+            const glm::vec3 tip = fan.position + fan.rotation * glm::vec3((k.set.height > 0.8f ? 0.6f : 0.25f) * fan.scale, 0, 0);
             printf("  stands with its head at %.2f m, wing tips %.2f m up and %.2f to the side\n", tall, tip.y, tip.x);
             ck("standing, its head is up and its wings are closed", tall > 0.7f * k.set.height && tip.y > 0.02f && abs(tip.x) < 0.25f && low > 0.02f);
             t.b.m_doing = Animal::Doing::Grazing;
@@ -210,7 +210,8 @@ int main(int argc, char** argv)
                    t.jump, Bird::PART_NAMES[t.jumper], t.turn, Bird::PART_NAMES[t.turner]);
             ck("and lands where it is safe, once", away > k.habits.safe && t.landings == 1 && t.starts <= 1 && t.b.flight() == Bird::Flight::Grounded);
             ck("  high enough, and never into the ground", t.highest > 5 && t.under < 0.001f);
-            ck("  nothing jumps", t.finite && t.jump < 14 && t.turn < 30 && t.fastest < 1.4f * k.set.flySpeed);
+            const float quickest = max(30.f, 2.2f * k.set.flaps * 6.28f / k.set.flapTime); // Small wings beat fast
+            ck("  nothing jumps", t.finite && t.jump < 14 && t.turn < quickest && t.fastest < 1.4f * k.set.flySpeed);
         }
         // Of its own accord, over hills beside the sea, with someone chasing it now and then
         {

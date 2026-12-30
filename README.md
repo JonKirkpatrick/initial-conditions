@@ -41,7 +41,7 @@ website/        Docusaurus documentation site
 |---|---|---|
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
 | | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
-| | `Animals` | Hares, deer, bison, bears, wolves, cranes and eagles: making them, their eyes, and drawing them |
+| | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -321,21 +321,21 @@ A level names its bridge file with a `Bridges` line. The pieces are in `art/prop
 
 ## Animals
 
-`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears, wolves, sandhill cranes and bald eagles. The birds fly away instead, and land somewhere safe; eagles also circle overhead now and then. The F12 window can drop more ahead of you, in the Orb Physics tab.
+`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears, wolves, moose, caribou, foxes, sandhill cranes, bald eagles and Atlantic puffins. The birds fly away instead, and land somewhere safe; eagles also circle overhead now and then. The F12 window can drop more ahead of you, in the Orb Physics tab.
 
 `bin/animals.json` says what each kind is like, in metres and seconds:
 
 | Setting | Meaning |
 | --- | --- |
 | `eye` | Radius, how far each eye faces `outward` in radians, and the colour of the `lids`. The iris comes from `species.json` |
-| `habits` | The distance at which it `notices` someone, runs (`scares`) and stops running (`safe`); how far it `roams`, and goes at a time (`nearest`, `furthest`); how often it `grazes`, 0 to 1 |
+| `habits` | The distance at which it `notices` someone, runs (`scares`) and stops running (`safe`); how far it `roams`, and goes at a time (`nearest`, `furthest`); how often it `grazes`, 0 to 1. Those with a `highest` live no higher above the sea than that |
 | `legs` | Speeds, and the time of a whole stride, walking and running; how it turns and `gains` speed; how much it `bounds`; and how far neck and head go down to graze. For a bird also how `upright` it stands, how it `bows` to reach the ground, and whether its head `bobs` or its body `waddles` |
 | `flight` | Only for birds: `speed`, how fast it `climbs` and how high it `cruises`; the time and strength of a wing beat, and how often it `glides`; the seconds it `stays` on the ground and `soars` in `circles`; whether it `tucks` in its feet; and how its closed wings sit |
 | `group`, `from`, `to` | How many keep together, and how far from the start they live |
 
 What an animal wants is in `src/environment/Animal.cpp`. `Hare.cpp` hops, and `Quadruped.cpp` walks and gallops, and `Bird.cpp` walks and flies; all plant their feet in the world and bend the legs to suit. The models are made of parts that each turn about their own origin, with empties for the right `eye`, `toe` and `paw`. They come from `animals.py`, `quadrupeds.py` and `birds.py` in `tools/blender`. The parts whose names start with `mid_` are for the distance. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes, which make the same faces as those of the orbs.
 
-To add another four-legged animal or bird, model it in `quadrupeds.py` or `birds.py`, name the model in `bin/assets.txt`, and add it to `species.json` and `animals.json`.
+To add another four-legged animal or bird, model it in `quadrupeds.py` or `birds.py`, name the model in `bin/assets.txt`, and add it to `species.json` and `animals.json`. Only the first seven in `species.json`, which are also orbs, need textures.
 
 ## Tuning how orbs move
 

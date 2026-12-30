@@ -16,7 +16,7 @@ int main()
     if (c->m_played->m_playsCharacter) c->leaveCharacter();
     g.wait(1);
 
-    ck("there are seven kinds", H.kinds().size() == 7);
+    ck("there are eleven kinds", H.kinds().size() == 11);
     for (const auto& kind : H.kinds())
     {
         const int parts = kind.moves == Animals::Kind::Moves::Hops ? int(Hare::PART_COUNT)
@@ -123,7 +123,7 @@ int main()
     ck("far enough", closest > 13);
 
     // Birds fly away from the player, and land somewhere else on dry land
-    for (const char* name : { "Crane", "Eagle" })
+    for (const char* name : { "Crane", "Eagle", "Puffin" })
     {
         H.all().clear();
         H.drop(name, 3, {p.pos.x, p.pos.z}, ahead);

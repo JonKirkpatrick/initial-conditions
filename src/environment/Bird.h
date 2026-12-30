@@ -1,6 +1,6 @@
 /**
  * @file Bird.h
- * @brief An animal that walks on two legs and flies: cranes and eagles.
+ * @brief An animal that walks on two legs and flies: cranes, eagles and puffins.
  */
 
 #pragma once
