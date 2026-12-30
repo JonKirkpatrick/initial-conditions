@@ -4,7 +4,7 @@ Nothing here is part of the game. The tools make its assets and take pictures of
 
 ## Models: `blender/`
 
-These scripts model everything in four of the Blender files from scratch:
+These scripts model everything in eight of the Blender files from scratch:
 
 | Script | Blender file | Models |
 |---|---|---|
@@ -12,6 +12,10 @@ These scripts model everything in four of the Blender files from scratch:
 | `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
 | `basilica.py` | `art/props/basilica.blend` | the Basilica of St. John the Baptist |
+| `cabot_tower.py` | `art/props/cabot_tower.blend` | Cabot Tower on Signal Hill |
+| `the_rooms.py` | `art/props/the_rooms.blend` | The Rooms, the museum and archives |
+| `confederation_building.py` | `art/props/confederation_building.blend` | the Confederation Building |
+| `mary_browns_centre.py` | `art/props/mary_browns_centre.blend` | Mary Brown's Centre, the arena |
 
 ```sh
 blender -b --factory-startup --python tools/blender/trees.py              # only pictures, in build/blender
@@ -22,7 +26,7 @@ blender -b --factory-startup --python tools/blender/trees.py -- export    # also
 
 `trees.py -- seasons` also draws the trees in autumn and winter colours, as a first idea for the seasons.
 
-`basilica.py` stands by itself. The front doors are at the origin's height, and the walls go 7 m deeper, so it can stand on a slope.
+The scripts of the buildings, from `basilica.py` on, share `buildings.py`: materials, walls and what is on them, the export and the pictures. The origin is where a building's height is taken from the ground: the front doors, or the middle of Cabot Tower. The walls go 5 to 10 m deeper, so they can stand on a slope.
 
 The fences, the bridge and the vehicles have no script: their Blender files are the source.
 

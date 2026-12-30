@@ -77,6 +77,10 @@ Model       BridgeTower         models/bridge_tower.glb
 Model       BridgeAnchor        models/bridge_anchor.glb
 Model       BridgeCable         models/bridge_cable.glb
 Model       Basilica            models/basilica.glb
+Model       CabotTower          models/cabot_tower.glb
+Model       TheRooms            models/the_rooms.glb
+Model       ConfederationBuilding models/confederation_building.glb
+Model       MaryBrownsCentre    models/mary_browns_centre.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
