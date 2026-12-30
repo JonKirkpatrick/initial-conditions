@@ -13,6 +13,7 @@ These scripts model everything in ten of the Blender files from scratch:
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
 | `animals.py` | `art/props/animals.blend` | the hare, in parts that move |
 | `quadrupeds.py` | `art/props/quadrupeds.blend` | deer, bison, bear and wolf, in parts that move |
+| `birds.py` | `art/props/birds.blend` | crane and eagle, in parts that move |
 | `basilica.py` | `art/props/basilica.blend` | the Basilica of St. John the Baptist |
 | `cabot_tower.py` | `art/props/cabot_tower.blend` | Cabot Tower on Signal Hill |
 | `the_rooms.py` | `art/props/the_rooms.blend` | The Rooms, the museum and archives |

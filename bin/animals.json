@@ -36,5 +36,25 @@
         "legs": { "walkSpeed": 1.5, "walkTime": 0.85, "runSpeed": 8.0, "runTime": 0.46, "turnSpeed": 2.2, "gains": 9.0, "bounds": 1.2,
                   "neckDown": 1.40, "headDown": 0.85, "neckUp": 0.10, "radius": 0.40, "height": 1.2 },
         "group": 3, "from": 70, "to": 200
+    },
+    {
+        "name": "Crane", "model": "Crane", "moves": "flies",
+        "eye": { "radius": 0.042, "outward": 0.85, "lids": [0.665, 0.694, 0.710] },
+        "habits": { "notices": 28, "scares": 13, "safe": 40, "roams": 40, "nearest": 3, "furthest": 12, "grazes": 0.75 },
+        "legs": { "walkSpeed": 0.8, "walkTime": 1.35, "turnSpeed": 1.6, "upright": 0.12, "neckUp": 0.88, "bows": 0.42, "headDown": 1.15,
+                  "bobs": 1.0, "waddles": 0.0, "radius": 0.40, "height": 1.45 },
+        "flight": { "speed": 9.5, "climbs": 3.2, "cruises": 14, "flapTime": 0.55, "flaps": 0.62, "glides": 0.15, "stays": 150, "soars": 0,
+                    "folded": 0.60, "drops": 0.11, "tucks": false },
+        "group": 3, "from": 35, "to": 130
+    },
+    {
+        "name": "Eagle", "model": "Eagle", "moves": "flies",
+        "eye": { "radius": 0.046, "outward": 0.65, "lids": [0.906, 0.894, 0.863] },
+        "habits": { "notices": 32, "scares": 14, "safe": 45, "roams": 70, "nearest": 2, "furthest": 5, "grazes": 0.1 },
+        "legs": { "walkSpeed": 0.45, "walkTime": 0.8, "turnSpeed": 1.6, "upright": 0.70, "neckUp": 0.90, "bows": 0.75, "headDown": 0.9,
+                  "bobs": 0.0, "waddles": 0.12, "radius": 0.40, "height": 0.95 },
+        "flight": { "speed": 10.5, "climbs": 2.6, "cruises": 24, "flapTime": 0.48, "flaps": 0.60, "glides": 0.8, "stays": 40, "soars": 60, "circles": 28,
+                    "folded": 0.45, "drops": 0.13, "tucks": true },
+        "group": 1, "from": 40, "to": 150
     }
 ]

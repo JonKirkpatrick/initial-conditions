@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ecs/ComponentTypes.hpp"
+#include "environment/Bird.h"
 #include "environment/EyeBehaviour.h"
 #include "environment/Hare.h"
 #include "environment/Quadruped.h"
@@ -46,11 +47,13 @@ public:
         std::string    name;
         const Model*   model = nullptr;
         int            species = 0;      ///< For the colours of its eyes.
-        bool           hops = false;     ///< Moves as a hare does. The others are quadrupeds.
+        enum class Moves { Hops, Walks, Flies } moves = Moves::Walks; ///< As a hare, a quadruped or a bird does.
         Animal::Habits habits;
         Hare::Frame         hare;
         Quadruped::Frame    frame;
         Quadruped::Settings legs;
+        Bird::Frame         birdFrame;
+        Bird::Settings      bird;
         glm::vec3      eye{ 0.0f };      ///< Middle of the right one, in the model.
         float          eyeRadius = 0.08f;
         float          eyeOutward = 0.55f; ///< Radians each eye faces away from the way ahead.
@@ -61,6 +64,9 @@ public:
         std::vector<int>       parts;    ///< For each object of the model, which part it is, or -1.
         std::unique_ptr<ModelHerd> herd;
         std::vector<float> distances;    ///< Of those that are drawn, the nearest first.
+
+        float radius() const; ///< Metres of room it needs around its middle.
+        float height() const; ///< Metres.
     };
 
     /** @brief One animal. */
@@ -77,6 +83,9 @@ public:
 
     /** @brief Puts some in rows ahead of a place, facing it. */
     void drop(std::string_view kind, int count, glm::vec2 place, glm::vec2 ahead);
+
+    /** @brief Makes one, without bringing it into the world. */
+    std::unique_ptr<Animal> make(const Kind& kind, glm::vec2 place, glm::vec2 heading, std::uint32_t seed) const;
 
     /** @brief What they take notice of. */
     struct View

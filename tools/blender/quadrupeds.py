@@ -33,7 +33,7 @@ def coat(name,pale=None,seed=0,dark=0):
 
 class Beast:
     def __init__(s,name,joints,sides,toe,paw,eye,eyer,lid):
-        s.name=name; s.j=joints; s.s=sides; s.toe=V(toe); s.paw=V(paw); s.eye=V(eye); s.eyer=eyer; s.lid=lid; s.o={}; s.simple=[]
+        s.name=name; s.j=joints; s.s=sides; s.toe=V(toe); s.paw=V(paw) if paw else None; s.eye=V(eye); s.eyer=eyer; s.lid=lid; s.o={}; s.simple=[]
         s.c=bpy.data.collections.new(name); sc.collection.children.link(s.c)
     def part(s,name,build):
         global DET
@@ -67,6 +67,7 @@ class Beast:
         s.both('Ear',b)
     def empties(s):
         for n,at in(('eye',s.eye),('toe',s.toe),('paw',s.paw)):
+            if at is None: continue # Birds have no front paws
             e=bpy.data.objects.new(s.name+'_'+n,None); e['part']=n; e.location=at; e.empty_display_size=.05; s.c.objects.link(e)
     def eyes(s):
         """Only for the pictures. The game draws its own"""
@@ -80,6 +81,19 @@ class Beast:
 EYES=[]; BEASTS=[]; noise.seed_set(7)
 def hoof(p,x,y,w): # Two toes, seen as one
     loft(p,[((x,y-.01,.10),w*.80,w*.80,90),((x,y+.015,.05),w,w*1.15,90),((x,y+.03,.0),w*1.15,w*1.45,90)],6,only('Hoof'))
+
+def finish(blend):
+    """Says how big they are, and on export writes a model of each, and the .blend"""
+    for b in BEASTS: print('STAT',b.name,sum(len(o.data.polygons) for o in b.o.values()),'triangles, from afar',sum(len(o.data.polygons) for o in b.simple),'lowest',round(min((o.location+v.co).z for o in b.o.values() for v in o.data.vertices),3))
+    if 'export' not in sys.argv: return
+    # The parts of every animal have the same names in the game, so each goes out while it alone has them
+    for b in BEASTS:
+        for o in b.c.objects: o['was']=o.name; o.name=o['part']
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in b.c.objects: o.hide_set(False); o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=ROOT+'bin/models/%s.glb'%b.name.lower(),export_format='GLB',use_selection=True,export_yup=True,export_apply=True,export_draco_mesh_compression_enable=False,export_animations=False)
+        for o in b.c.objects: o.name=o['was']; o.hide_set('_mid_' in o.name)
+    bpy.ops.wm.save_as_mainfile(filepath=ROOT+'art/props/%s.blend'%blend); sys.exit()
 
 # ---- Deer ----
 
@@ -200,16 +214,7 @@ def bison():
     b.both('Hand',hand); return b
 
 for make in(deer,wolf,bear,bison): b=make(); b.empties(); BEASTS.append(b)
-for b in BEASTS: print('STAT',b.name,sum(len(o.data.polygons) for o in b.o.values()),'triangles, from afar',sum(len(o.data.polygons) for o in b.simple),'lowest',round(min((o.location+v.co).z for o in b.o.values() for v in o.data.vertices),3))
-if 'export' in sys.argv:
-    # The parts of every animal have the same names in the game, so each goes out while it alone has them
-    for b in BEASTS:
-        for o in b.c.objects: o['was']=o.name; o.name=o['part']
-        bpy.ops.object.select_all(action='DESELECT')
-        for o in b.c.objects: o.hide_set(False); o.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=ROOT+'bin/models/%s.glb'%b.name.lower(),export_format='GLB',use_selection=True,export_yup=True,export_apply=True,export_draco_mesh_compression_enable=False,export_animations=False)
-        for o in b.c.objects: o.name=o['was']; o.hide_set('_mid_' in o.name)
-    bpy.ops.wm.save_as_mainfile(filepath=ROOT+'art/props/quadrupeds.blend'); sys.exit()
+finish('quadrupeds')
 
 # ---- Pictures ----
 

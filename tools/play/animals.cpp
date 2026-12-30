@@ -9,6 +9,18 @@
 #include "environment/Limbs.h"
 const sf::Vector2u testWindow{2560, 1440};
 
+/// A bird that hangs where it is put.
+struct Still : Bird
+{
+    Still(const Bird& bird, glm::vec3 place, float yaw = 0) : Bird(bird)
+    {
+        const glm::quat turn = Limbs::turned(yaw - bird.m_yaw);
+        for (auto& j : m_joints) j.position = place + turn * (j.position - bird.m_position), j.rotation = turn * j.rotation;
+        m_position = place, m_yaw = yaw;
+    }
+    void update(const World&, float) override {}
+};
+
 int main(int argc, char** argv)
 {
     TestGame g;
@@ -34,7 +46,7 @@ int main(int argc, char** argv)
     for (const auto& kind : A.kinds())
     {
         if (!only.empty() && kind.name != only) continue;
-        const float size = kind.hops ? 1.f : kind.legs.height;
+        const float size = kind.height();
         const auto stand = [&] { put(s.x, s.y, 60, -.14f); };
         stand();
         g.wait(.5f);
@@ -51,9 +63,7 @@ int main(int argc, char** argv)
                 auto& a = *all[i].animal;
                 const glm::vec2 at = s + ahead * (3.2f * size + 1.5f) + right * (aside + 2.2f * size * (i - .5f * (count - 1)));
                 const glm::vec2 to = Heading::rotated(-ahead, turn);
-                const auto world = A.worldFor(nullptr);
-                all[i].animal.reset(kind.hops ? static_cast<Animal*>(new Hare(kind.hare, kind.habits, at, to, i + 1, world))
-                                              : new Quadruped(kind.frame, kind.legs, kind.habits, at, to, i + 1, world));
+                all[i].animal = A.make(kind, at, to, i + 1);
             }
             A.m_big.clear(); // It knows those that are gone
             calm(0);
@@ -70,6 +80,36 @@ int main(int argc, char** argv)
             all[0].animal->goTo(Heading::flat(all[0].animal->position()) + way * 40.f);
             g.wait(1.f);
             for (int i = 0; i < 3; ++i) g.wait(.25f), snap("_walk" + std::to_string(i));
+            if (kind.moves == Animals::Kind::Moves::Flies)
+            {
+                // Up and away. Each picture is of a still copy in front of the camera, turned by some degrees
+                const auto show = [&](const std::string& what, float turned)
+                {
+                    auto flying = std::move(all[0].animal);
+                    all[0].animal = std::make_unique<Still>(static_cast<Bird&>(*flying), flying->position());
+                    stand(), g.run(2), stand();
+                    const glm::vec2 at = s + ahead * 4.5f;
+                    const float up = static_cast<Bird&>(*flying).isAirborne() ? 0.6f : 0.f;
+                    all[0].animal = std::make_unique<Still>(static_cast<Bird&>(*flying), glm::vec3(at.x, c->heightAt(at.x, at.y) + up, at.y),
+                                                            Limbs::yawOf(ahead) + glm::radians(turned));
+                    g.snap("animals_" + kind.name + what);
+                    all[0].animal = std::move(flying);
+                };
+                bring(1, turn, 0);
+                auto& b = static_cast<Bird&>(*all[0].animal);
+                const auto pass = [&](float seconds) { for (int i = 0; i < seconds * 60; ++i) c->updateAnimals(1 / 60.f); };
+                b.takeOff();
+                pass(.25f), show("_leap", 120);
+                for (int i = 0; i < 4; ++i) pass(.22f), show("_rise" + std::to_string(i), 110);
+                b.m_soars = 1000;
+                pass(7);
+                for (int i = 0; i < 4; ++i) pass(.13f), show("_fly" + std::to_string(i), i * 60.f);
+                b.m_soars = 0;
+                for (int i = 0; i < 6000 && b.flight() != Bird::Flight::Landing; ++i) c->updateAnimals(1 / 60.f);
+                while (b.flight() == Bird::Flight::Landing && b.m_takes - b.m_since > 1.1f) c->updateAnimals(1 / 60.f);
+                for (int i = 0; i < 4; ++i) show("_land" + std::to_string(i), 130), pass(.33f);
+                continue;
+            }
             bring(1, turn, glm::dot(way, right) > 0 ? -9.f * size : 9.f * size);
             // Flees across the picture
             auto& a = *all[0].animal;

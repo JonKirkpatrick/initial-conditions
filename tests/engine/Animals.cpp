@@ -16,10 +16,11 @@ int main()
     if (c->m_played->m_playsCharacter) c->leaveCharacter();
     g.wait(1);
 
-    ck("there are five kinds", H.kinds().size() == 5);
+    ck("there are seven kinds", H.kinds().size() == 7);
     for (const auto& kind : H.kinds())
     {
-        const int parts = kind.hops ? int(Hare::PART_COUNT) : int(Quadruped::PART_COUNT);
+        const int parts = kind.moves == Animals::Kind::Moves::Hops ? int(Hare::PART_COUNT)
+                        : kind.moves == Animals::Kind::Moves::Flies ? int(Bird::PART_COUNT) : int(Quadruped::PART_COUNT);
         ck((kind.name + ": the model has every part").c_str(), std::ranges::count_if(kind.parts, [](int p) { return p >= 0; }) == parts);
         bool simpler = true;
         for (size_t i = 0; i < kind.parts.size(); ++i)
@@ -120,6 +121,47 @@ int main()
     for (auto& r : H.all()) closest = std::min(closest, glm::distance(Heading::flat(r.animal->position()), {p.pos.x, p.pos.z}));
     printf("  the closest is %.0f m away\n", closest);
     ck("far enough", closest > 13);
+
+    // Birds fly away from the player, and land somewhere else on dry land
+    for (const char* name : { "Crane", "Eagle" })
+    {
+        H.all().clear();
+        H.drop(name, 3, {p.pos.x, p.pos.z}, ahead);
+        for (auto& r : H.all()) r.animal->habits.scares = 40;
+        int flew = 0;
+        float highest = 0, deepest = 0;
+        std::vector<bool> scared(H.all().size());
+        advance(2.5f, [&]
+        {
+            for (size_t i = 0; i < scared.size(); ++i) scared[i] = scared[i] || H.all()[i].eyes.mood == EyeMood::Scared;
+            for (auto& r : H.all()) highest = std::max(highest, r.animal->position().y - c->heightAt(r.animal->position().x, r.animal->position().z));
+        });
+        for (size_t i = 0; i < scared.size(); ++i) flew += scared[i] && static_cast<Bird&>(*H.all()[i].animal).isAirborne(); // They calm down once they are high
+        g.snap(std::string("animals_flying_") + name);
+        for (auto& r : H.all()) r.animal->habits.scares = 5;
+        float left = 90; // Seconds
+        const auto up = [&] { return std::ranges::any_of(H.all(), [](const auto& r) { return static_cast<Bird&>(*r.animal).flight() != Bird::Flight::Grounded; }); };
+        while (left > 0 && up())
+            advance(0.5f, [&]
+            {
+                for (auto& r : H.all())
+                {
+                    const auto at = r.animal->position();
+                    highest = std::max(highest, at.y - c->heightAt(at.x, at.z));
+                    deepest = std::max(deepest, c->heightAt(at.x, at.z) - at.y);
+                }
+            }), left -= 0.5f;
+        bool safe = true, apart = true;
+        for (auto& r : H.all())
+        {
+            const auto at = r.animal->position();
+            safe &= glm::distance(Heading::flat(at), {p.pos.x, p.pos.z}) > 25 && at.y > c->m_seaLevel;
+            for (auto& o : H.all()) apart &= &o == &r || glm::distance(at, o.animal->position()) > 0.7f;
+        }
+        printf("  %s: %d of 3 flew, %.1f m high, %.2f m into the ground, landed after %.0f s\n", name, flew, highest, deepest, 92.5f - left);
+        ck((std::string(name) + "s fly from the player").c_str(), flew == 3 && highest > 4);
+        ck("  and land again, away from them and from each other", !up() && safe && apart && deepest < 0.05f);
+    }
 
     // Every kind comes, and shines its eyes in the light of the headlamp
     for (const auto& kind : H.kinds())

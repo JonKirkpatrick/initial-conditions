@@ -112,6 +112,7 @@ void Animal::think(const World& world, float dt)
     case Doing::Watching:
         if (danger > habits.notices && m_wait <= 0.0f) m_doing = Doing::Resting, m_wait = random(1.0f, 4.0f);
         break;
+    case Doing::Flying: break;
     case Doing::Resting:
     case Doing::Grazing:
         if (danger < habits.notices)

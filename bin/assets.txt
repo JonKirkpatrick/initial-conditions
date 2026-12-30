@@ -74,6 +74,8 @@ Model       Deer                models/deer.glb
 Model       Bison               models/bison.glb
 Model       Bear                models/bear.glb
 Model       Wolf                models/wolf.glb
+Model       Crane               models/crane.glb
+Model       Eagle               models/eagle.glb
 Model       Watercraft          models/watercraft.glb
 Model       Biplane             models/biplane.glb
 Model       BridgeDeck          models/bridge_deck.glb

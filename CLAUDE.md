@@ -33,7 +33,7 @@ make play NAME=views            # pictures and frame times at a few places, see 
 - **Line endings:** these files use CRLF, so keep it: `Makefile`, `bin/assets.txt`, `src/core/main.cpp`, `src/core/Action.hpp`, and the `.cpp` and `.h` of `Assets`, `GameEngine`, `Scene` and `Scene_Menu`.
 - **Never commit `bin/controls.json`** or change it: it holds the player's own controls on that computer.
 - **Start position:** the one in `bin/open_world.txt`, on the shore by the vehicles, is deliberate. Don't commit another one used for testing.
-- **Models:** `animals.blend`, `quadrupeds.blend`, `trees.blend`, `plants.blend`, `rocks.blend`, `basilica.blend`, `cabot_tower.blend`, `the_rooms.blend`, `confederation_building.blend` and `mary_browns_centre.blend` are made by the scripts in `tools/blender`. Change the script, not the file. Delete `.blend1` backups.
+- **Models:** `animals.blend`, `quadrupeds.blend`, `birds.blend`, `trees.blend`, `plants.blend`, `rocks.blend`, `basilica.blend`, `cabot_tower.blend`, `the_rooms.blend`, `confederation_building.blend` and `mary_browns_centre.blend` are made by the scripts in `tools/blender`. Change the script, not the file. Delete `.blend1` backups.
 - **Threads:** the game limits OpenMP to half the cores on purpose. Using all of them made frames wait.
 
 ## Facts to know
@@ -52,7 +52,7 @@ Ask before changing any of these.
 ### The game
 - The three playable characters are **Tomosuke** ("Tomo", the mushroom), **Yarō** (with the mohawk) and **Ojō** (the beetle). The game shows only these names, spelled with the ō.
 - Nothing may assume that there is only one of them in the world: the others may appear as friends, or as other players.
-- Birds and wasps stay out of the world until the game needs them. The wasps will be the enemy.
+- Cranes and eagles live among the animals. The wasps, and the birds that are orbs, stay out of the world until the game needs them. The wasps will be the enemy.
 - Characters are about 1 m tall.
 - Plants and trees should give the impression of the real ones; they needn't be accurate. Trees come in all ages, with a few giants, and nothing should look planted in rows.
 - The bridge is modelled on the Eric Harvie Bridge in Calgary. Keep it recognisable: four leaning concrete legs, a round blue handrail, blue cable drums.

@@ -21,6 +21,7 @@ public:
     struct Joint {
         glm::vec3 position{ 0.0f };
         glm::quat rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
+        float     scale = 1.0f;
     };
 
     /// Metres.
@@ -41,9 +42,11 @@ public:
         std::function<glm::vec2(glm::vec2 from, glm::vec2 to, float dt)> slide;
         float seaLevel = -1.0e9f;
         std::optional<glm::vec3> threat; ///< Feet of the player.
+        /// Whether nothing solid is within its radius() of a point. Everywhere is clear without it.
+        std::function<bool(const glm::vec3& point)> isClear;
     };
 
-    enum class Doing { Resting, Grazing, Watching, Going, Fleeing };
+    enum class Doing { Resting, Grazing, Watching, Going, Fleeing, Flying };
 
     virtual ~Animal() = default;
 
@@ -52,7 +55,7 @@ public:
     /// Sends it somewhere. It gives up if it can't get there, or if it is frightened on the way.
     void goTo(glm::vec2 place);
 
-    const glm::vec3& position() const { return m_position; } ///< On the ground below it.
+    const glm::vec3& position() const { return m_position; } ///< On the ground below it, or at its feet while it flies.
     glm::vec2        heading()  const;
     Doing            doing()    const { return m_doing; }
 
@@ -70,6 +73,8 @@ protected:
     /// @param neck What the head turns about, in the model.
     Animal(const Habits& habits, const glm::vec3& neck, glm::vec2 place, glm::vec2 heading, std::uint32_t seed, const World& world);
 
+    /// Somewhere to stand, near where it is: dry, and not up or down a cliff.
+    bool  isGood(glm::vec2 place, const World& world) const;
     void  think(const World& world, float dt);
     float random(float low, float high);
 
@@ -88,7 +93,6 @@ protected:
 
 private:
     void wander(const World& world);
-    bool isGood(glm::vec2 place, const World& world) const;
 
     glm::vec3 m_neck;
     float     m_dodge     = 0.0f;     ///< Radians off the straight way while it flees.

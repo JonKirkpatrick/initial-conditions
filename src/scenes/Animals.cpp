@@ -5,7 +5,6 @@
 #include "environment/Land.h"
 #include "renderer/ShaderLocations.h"
 
-
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -57,7 +56,8 @@ void Animals::load(const std::string& path)
                 std::cerr << path << ": no model or species for " << kind.name << std::endl;
                 continue;
             }
-            kind.hops  = entry.value("moves", "walks") == "hops";
+            const std::string moves = entry.value("moves", "walks");
+            kind.moves = moves == "hops" ? Kind::Moves::Hops : moves == "flies" ? Kind::Moves::Flies : Kind::Moves::Walks;
             kind.group = std::max(entry.value("group", kind.group), 1);
             kind.from  = entry.value("from", kind.from);
             kind.to    = std::max(entry.value("to", kind.to), kind.from + 1.0f);
@@ -85,8 +85,29 @@ void Animals::load(const std::string& path)
                 *value = legs.value(name, *value);
             s.flatFeet = legs.value("flatFeet", s.flatFeet);
 
+            const nlohmann::json flight = entry.value("flight", nlohmann::json::object());
+            Bird::Settings& b = kind.bird;
+            for (const auto& [name, value] : { std::pair("walkSpeed", &b.walkSpeed), std::pair("walkTime", &b.walkTime), std::pair("turnSpeed", &b.turnSpeed),
+                                               std::pair("upright", &b.upright), std::pair("neckUp", &b.neckUp), std::pair("bows", &b.bows),
+                                               std::pair("headDown", &b.headDown), std::pair("bobs", &b.bobs), std::pair("waddles", &b.waddles),
+                                               std::pair("radius", &b.radius), std::pair("height", &b.height) })
+                *value = legs.value(name, *value);
+            for (const auto& [name, value] : { std::pair("speed", &b.flySpeed), std::pair("climbs", &b.climbs), std::pair("cruises", &b.cruises),
+                                               std::pair("flapTime", &b.flapTime), std::pair("flaps", &b.flaps), std::pair("glides", &b.glides),
+                                               std::pair("stays", &b.stays), std::pair("soars", &b.soars), std::pair("circles", &b.circles),
+                                               std::pair("folded", &b.folded), std::pair("drops", &b.drops) })
+                *value = flight.value(name, *value);
+            b.tucks = flight.value("tucks", b.tucks);
+
             std::span<const char* const> names;
-            if (kind.hops)
+            if (kind.moves == Kind::Moves::Flies)
+            {
+                kind.birdFrame = Bird::Frame::of(*kind.model);
+                kind.eye       = kind.birdFrame.eye;
+                kind.joints.assign(kind.birdFrame.joints.begin(), kind.birdFrame.joints.end());
+                names = Bird::PART_NAMES;
+            }
+            else if (kind.moves == Kind::Moves::Hops)
             {
                 kind.hare = Hare::Frame::of(*kind.model);
                 kind.eye  = kind.hare.eye;
@@ -114,6 +135,14 @@ void Animals::load(const std::string& path)
         std::cerr << path << ": " << e.what() << std::endl;
     }
 }
+
+float Animals::Kind::radius() const
+{
+    constexpr float HARE = 0.3f;
+    return moves == Moves::Hops ? HARE : moves == Moves::Flies ? bird.radius : legs.radius;
+}
+
+float Animals::Kind::height() const { return moves == Moves::Hops ? 1.0f : moves == Moves::Flies ? bird.height : legs.height; }
 
 int Animals::kindCalled(std::string_view name) const
 {
@@ -161,13 +190,23 @@ void Animals::buildEyeball()
 // Coming into the world
 // -------------------------------------------------------------------------
 
+std::unique_ptr<Animal> Animals::make(const Kind& kind, glm::vec2 place, glm::vec2 heading, std::uint32_t seed) const
+{
+    const Animal::World world = worldFor(nullptr);
+    switch (kind.moves)
+    {
+    case Kind::Moves::Hops:  return std::make_unique<Hare>(kind.hare, kind.habits, place, heading, seed, world);
+    case Kind::Moves::Flies: return std::make_unique<Bird>(kind.birdFrame, kind.bird, kind.habits, place, heading, seed, world);
+    case Kind::Moves::Walks: break;
+    }
+    return std::make_unique<Quadruped>(kind.frame, kind.legs, kind.habits, place, heading, seed, world);
+}
+
 void Animals::add(int index, glm::vec2 place, glm::vec2 heading)
 {
-    const Kind& kind = m_kinds[index];
     Resident resident;
     resident.kind = index;
-    if (kind.hops) resident.animal = std::make_unique<Hare>(kind.hare, kind.habits, place, heading, m_rng(), worldFor(nullptr));
-    else           resident.animal = std::make_unique<Quadruped>(kind.frame, kind.legs, kind.habits, place, heading, m_rng(), worldFor(nullptr));
+    resident.animal = make(m_kinds[index], place, heading, m_rng());
     m_residents.push_back(std::move(resident));
 }
 
@@ -182,7 +221,7 @@ void Animals::scatter(std::string_view name, int count, glm::vec2 centre)
 bool Animals::isRoomAt(glm::vec2 place, const Kind& kind) const
 {
     constexpr float DRY = 1.0f, LEVEL = 0.9f; // Metres above the sea, height of the normal
-    const float room = kind.hops ? 0.6f : kind.legs.radius + 0.3f;
+    const float room = kind.radius() + 0.3f;
     if (!m_land.isLoaded(place.x, place.y)) return false;
     const float height = m_land.heightAt(place.x, place.y);
     if (height < m_land.seaLevel() + DRY || m_land.normalAt(place.x, place.y).y < LEVEL) return false;
@@ -211,7 +250,7 @@ void Animals::placeWaiting()
             int placed = 0;
             for (int i = 0; i < 12 * waiting.count && placed < waiting.count; ++i)
             {
-                const float     turn = way(m_rng), spread = (2.0f + 4.0f * kind.legs.radius) * std::sqrt(static_cast<float>(i));
+                const float     turn = way(m_rng), spread = (2.0f + 4.0f * kind.radius()) * std::sqrt(static_cast<float>(i));
                 const glm::vec2 place = middle + spread * glm::vec2(std::cos(turn), std::sin(turn));
                 if (!isRoomAt(place, kind)) continue;
                 add(waiting.kind, place, { std::cos(turn * 3.0f), std::sin(turn * 3.0f) });
@@ -228,8 +267,8 @@ void Animals::drop(std::string_view name, int count, glm::vec2 place, glm::vec2 
 {
     const int kind = kindCalled(name);
     if (kind < 0) return;
-    const float     spacing = m_kinds[kind].hops ? 1.8f : 1.0f + 3.6f * m_kinds[kind].legs.radius;
-    const float     distance = m_kinds[kind].hops ? 8.0f : std::max(m_kinds[kind].habits.scares + 2.0f, 8.0f);
+    const float     spacing = 1.0f + 3.6f * m_kinds[kind].radius();
+    const float     distance = std::max(m_kinds[kind].habits.scares + 2.0f, 8.0f);
     const int       wide = std::max(static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count) * 1.5f))), 1);
     const glm::vec2 right(-ahead.y, ahead.x);
     for (int i = 0; i < count; ++i)
@@ -283,6 +322,19 @@ Animal::World Animals::worldFor(const Animal* animal) const
         const sf::Vector2f end = m_collision.slide({ from.x, from.y }, { to.x, to.y }, dt, body, velocity);
         return glm::vec2(end.x, end.y);
     };
+    world.isClear = [this, animal](const glm::vec3& point)
+    {
+        bool clear = true;
+        m_collision.forEachPropContact(point, animal->radius(), [&](const glm::vec3&, float, float) { clear = false; });
+        return clear && std::ranges::none_of(m_residents, [&](const Resident& other)
+        {
+            // Birds that are about to land somewhere have taken that place
+            const Bird*     bird = dynamic_cast<const Bird*>(other.animal.get());
+            const glm::vec2 at   = bird != nullptr ? bird->spot() : Heading::flat(other.animal->position());
+            return other.animal.get() != animal && glm::distance(at, Heading::flat(point)) < animal->radius() + other.animal->radius() + 0.3f
+                && point.y < m_land.heightAt(at.x, at.y) + other.animal->height();
+        });
+    };
     return world;
 }
 
@@ -300,7 +352,9 @@ void Animals::update(float dt, const View& view)
         Animal& animal = *resident.animal;
         const glm::vec3 at = animal.position();
         resident.distance = glm::distance(at, view.camera);
-        if (glm::distance(Heading::flat(at), Heading::flat(view.feet)) > LIVELY || !m_land.isLoaded(at.x, at.z)) continue;
+        const Bird* bird = m_kinds[resident.kind].moves == Kind::Moves::Flies ? static_cast<const Bird*>(&animal) : nullptr;
+        const float lively = bird != nullptr && bird->flight() != Bird::Flight::Grounded ? 1.5f * SEEN : LIVELY; // None hangs still in the sky
+        if (glm::distance(Heading::flat(at), Heading::flat(view.feet)) > lively || !m_land.isLoaded(at.x, at.z)) continue;
 
         Animal::World world = worldFor(&animal);
         world.threat = view.feet;
@@ -354,7 +408,7 @@ void Animals::collectForDrawing()
             {
                 if (part < 0) { m_places.push_back(ModelInstance::make(glm::vec3(0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 1.0f)); continue; }
                 const Animal::Joint& joint = resident->animal->joints()[part];
-                m_places.push_back(ModelInstance::make(joint.position - joint.rotation * kind.joints[part], joint.rotation, 1.0f));
+                m_places.push_back(ModelInstance::make(joint.position - joint.rotation * kind.joints[part] * joint.scale, joint.rotation, joint.scale));
             }
         kind.herd->setPlaces(m_places);
 
@@ -383,7 +437,7 @@ void Animals::draw(float reach) const
     for (const Kind& kind : m_kinds)
     {
         const auto within = [&](float distance) { return static_cast<int>(std::ranges::upper_bound(kind.distances, distance) - kind.distances.begin()); };
-        const float size = kind.hops ? 1.0f : kind.legs.height;
+        const float size = kind.height();
         const int   near = within(std::min(SIMPLER * size, reach)), all = within(reach);
         kind.herd->draw(0, 0, near);
         kind.herd->draw(1, near, all - near);

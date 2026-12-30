@@ -13,6 +13,8 @@ Animals Deer 8
 Animals Bison 5
 Animals Bear 1
 Animals Wolf 3
+Animals Crane 3
+Animals Eagle 2
 Walker 7 -4 150
 Buggy -7 -5 200
 Watercraft -12 -18 225
