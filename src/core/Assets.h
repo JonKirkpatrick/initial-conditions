@@ -303,6 +303,11 @@ public:
      */
     const Model* getModel(const std::string& name) const;
 
+    /**
+     * @brief Index of a named material for a mesh that is made in code, adding it if it is new. -1 if there is no room.
+     */
+    int useMaterial(const std::string& name, const MaterialData& data) { return addMaterial(name, data); }
+
     /// @}
 
     /// @name GPU Buffer & Array Handles

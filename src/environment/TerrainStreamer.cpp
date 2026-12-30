@@ -376,6 +376,7 @@ void TerrainStreamer::drainCompletionQueue()
 
     if (processedAny)
     {
+        refreshActiveSliceUniforms(); // Or tiles that come late stay hidden until the next edge is crossed
         m_initialLoadCV.notify_all();
     }
 }

@@ -46,11 +46,13 @@ RULES = {
     "PlantRules": [[str(ROOT / "bin" / "plants.json")]],
     "PlantGrowing": [[]],
     "RoadTiles": [[]],
+    "RoadBridgeShape": [[str(ROOT / "bin" / "stjohns_manifest.json")]],
 }
 TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
-          "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp"}  # The others are about OrbPhysics.cpp
+          "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
+          "RoadBridgeShape": "RoadBridge.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "OrbMoods": [[]],
@@ -87,6 +89,7 @@ ENGINE = {
     "Overlay": [[]],
     "NewGame": [[]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
+    "RoadBridgeCrossing": [["walk", "57"], ["walk", "71"], ["drive"], ["orbs"]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
 

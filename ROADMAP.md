@@ -39,7 +39,7 @@ These belong together, and are **on hold** until the props are far enough along:
 - More props: the current focus.
 - Campfires, which need a list of lights in the deferred shader.
 - Trees and props that fade when they come between the camera and the character.
-- A sign with the bridge's name, and proper ends for the bridges.
+- A sign with the name of the Eric Harvie Bridge, and proper ends for it. It stands nowhere at the moment. The bridges of the roads are plain and all alike.
 - Roads, kept clear of trees.
 - Cirrus clouds.
 

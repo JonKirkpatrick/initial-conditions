@@ -38,6 +38,7 @@
 #include "scenes/Orbs.h"
 #include "scenes/Overlay.h"
 #include "scenes/PlacedProps.h"
+#include "scenes/RoadBridges.h"
 #include "scenes/PlayedCharacter.h"
 #include "scenes/Ride.h"
 #include "scenes/Scene.h"
@@ -222,6 +223,7 @@ protected:
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
 
     std::unique_ptr<PlacedProps> m_placedProps;
+    std::unique_ptr<RoadBridges> m_roadBridges;
     std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Orbs>        m_orbs;
     std::unique_ptr<Animals>     m_animals;

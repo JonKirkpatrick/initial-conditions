@@ -40,6 +40,7 @@ website/        Docusaurus documentation site
 | Where | Class | What it does |
 |---|---|---|
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
+| `src/scenes` | `RoadBridges` | The bridges of the map's roads |
 | | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
 | | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
@@ -204,7 +205,7 @@ On macOS the controller is read through Apple's GameController framework. One th
 
 The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too. The game draws no other water yet, so lakes and rivers that lie higher are dry hollows.
 
-The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. Bridges that carry a road over another, or further than 25 m, are only listed in the manifest: nothing builds them yet.
+The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. Bridges that carry a road over another, or further than 25 m, are listed in the manifest, and the game builds them: see [The bridges of the roads](#the-bridges-of-the-roads).
 
 `terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
 
@@ -271,7 +272,7 @@ A level with a `PlantSeed` line grows plants by itself, over the whole map. The 
 
 The boulders that the ice left behind, `ErraticRound`, `ErraticSlab`, `ErraticBlock`, `ErraticTall` and `ErraticSplit`, are scattered in the same way. A character can jump onto those up to about 1.5 m high, and stand on any of them.
 
-Nothing grows by itself on top of props, fences and bridges, and trees leave the starting place free.
+Nothing grows by itself on top of props, fences and bridges, or under the bridges of roads, and trees leave the starting place free.
 
 From a distance the game draws simpler versions of a model, if it has them: objects whose names start with `mid_` from 45 m, `far_` from 170 m, and `tiny_` from 750 m, and later for trees that are higher than 5.5 m. For smaller plants, `far_` starts at 28 m. They stand in the same place as the full model, and are hidden in Blender. Props that you place yourself are always drawn in full.
 
@@ -303,7 +304,7 @@ A level names its fence file with a `Fences` line, as in `bin/open_world.txt`.
 
 ## Building bridges
 
-Bridges are listed in `bin/bridges.json`. Give the points on both banks where the bridge starts and ends; the game fills in the deck, railings, towers and cables, and puts the ends level with the ground there.
+These are bridges modelled on the Eric Harvie Bridge in Calgary, to put wherever you like. They are listed in `bin/bridges.json`, which has none at the moment. Give the points on both banks where the bridge starts and ends; the game fills in the deck, railings, towers and cables, and puts the ends level with the ground there.
 
 ```json
 "bridges": [
@@ -317,6 +318,17 @@ Bridges are listed in `bin/bridges.json`. Give the points on both banks where th
 Everything can cross on top and pass underneath, except that the biplane is wider than the deck. The cables are only for show: nothing bumps into them.
 
 A level names its bridge file with a `Bridges` line. The pieces are in `art/props/bridge.blend`, and all run along X. The deck and its railings start at their origin and are 4 m long; the other pieces have it in the middle of the deck, or where the deck ends.
+
+### The bridges of the roads
+
+The bridges on the map itself need no file of their own: the terrain's manifest lists them under `bridges`, with a name, width, whether they are paved, and points as x, height and z in metres. `src/environment/RoadBridge.cpp` gives them their shape, without any model, and `src/scenes/RoadBridges.cpp` builds each one once its land has loaded.
+
+- From 4 m wide they are for cars: asphalt, concrete parapets, and pairs of columns. Narrower ones are for walking, with railings, and of wood if they are not paved.
+- Columns stand where there is no road or other bridge below.
+- An end that hangs in the air gets a ramp down to the ground, unless another bridge goes on from there. That of a path turns aside if it would end on a street.
+- There is no railing where the decks of two bridges meet.
+
+To change where one goes, change Landfall, which also makes sure that there is 5.5 m between a bridge and the road below it.
 
 ## Animals
 

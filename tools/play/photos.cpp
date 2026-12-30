@@ -91,6 +91,11 @@ int main(int n, char** a)
         me.pos = {x, std::max(H(x, z), sea - 1) + .1f, z};
         g.wait(getenv("SIZE") ? 1.6f : .8f);
     };
+    // One like the Eric Harvie Bridge, over the harbour. The game itself has none at the moment
+    auto bridge = [&]() -> const Bridge& {
+        if (c->m_land->m_bridges.empty()) c->m_placedProps->addBridge({{11693.6f, 8062.8f}, {11612.3f, 8029.1f}, 3.2f});
+        return c->m_land->m_bridges.at(0);
+    };
     auto self = [&]() -> OrbBody& {
         return P.bodies()[E.getOrb(c->m_played->m_character).body];
     };

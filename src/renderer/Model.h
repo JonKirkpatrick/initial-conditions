@@ -71,6 +71,9 @@ public:
      */
     bool loadFromFile(const std::string& path, const MaterialResolver& resolveMaterial);
 
+    /// Uploads triangles that were made in code. It has no nodes, collision shapes or simpler versions.
+    void build(const std::vector<ModelVertex>& vertices, const std::vector<std::uint32_t>& indices);
+
     GLuint  vertexBuffer() const { return m_vbo; }
     GLuint  indexBuffer()  const { return m_ebo; }
     GLsizei indexCount()   const { return m_indexCount; }
@@ -99,6 +102,9 @@ public:
     IndexRange levelOfNode(std::size_t node, int level) const;
 
 private:
+    void measure(const std::vector<ModelVertex>& vertices, const std::vector<std::uint32_t>& indices);
+    void upload(const std::vector<ModelVertex>& vertices, const std::vector<std::uint32_t>& indices);
+
     GLuint  m_vbo = 0;
     GLuint  m_ebo = 0;
     GLsizei m_indexCount = 0;

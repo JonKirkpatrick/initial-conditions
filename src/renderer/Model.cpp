@@ -289,13 +289,7 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     if (builder.indices.empty()) return fail("it contains no triangles");
 
     const std::size_t visibleIndices = builder.indices.size();
-    m_radius = m_height = 0.0f;
-    for (const std::uint32_t i : builder.indices)
-    {
-        const glm::vec3& p = builder.vertices[i].position;
-        m_radius = std::max(m_radius, glm::length(glm::vec2(p.x, p.z)));
-        m_height = std::max(m_height, p.y);
-    }
+    measure(builder.vertices, builder.indices);
 
     for (int i = 0; i < LEVELS - 1; ++i)
     {
@@ -330,15 +324,7 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
         }
     }
 
-    if (m_vbo == 0) glGenBuffers(1, &m_vbo);
-    if (m_ebo == 0) glGenBuffers(1, &m_ebo);
-
-    // The index buffer binding belongs to the vertex array, so upload through GL_ARRAY_BUFFER
-    glBindBuffer(GL_ARRAY_BUFFER, m_ebo);
-    glBufferData(GL_ARRAY_BUFFER, builder.indices.size() * sizeof(std::uint32_t), builder.indices.data(), GL_STATIC_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
-    glBufferData(GL_ARRAY_BUFFER, builder.vertices.size() * sizeof(ModelVertex), builder.vertices.data(), GL_STATIC_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    upload(builder.vertices, builder.indices);
     m_indexCount = static_cast<GLsizei>(visibleIndices);
     m_colliderIndexCount = static_cast<GLsizei>(builder.indices.size() - firstOfColliders);
     m_firstColliderIndex = static_cast<GLsizei>(firstOfColliders);
@@ -348,6 +334,42 @@ bool Model::loadFromFile(const std::string& path, const MaterialResolver& resolv
     std::cout << "Loaded model: " << path << " (" << visibleIndices / 3 << " triangles, "
               << m_colliders.size() << " collision shapes)" << std::endl;
     return true;
+}
+
+void Model::build(const std::vector<ModelVertex>& vertices, const std::vector<std::uint32_t>& indices)
+{
+    measure(vertices, indices);
+    upload(vertices, indices);
+    m_indexCount = m_firstColliderIndex = static_cast<GLsizei>(indices.size());
+    m_colliderIndexCount = 0;
+    for (IndexRange& range : m_simpler) range = { m_indexCount, 0 };
+    for (std::vector<ModelNode>& of : m_simplerNodes) of.clear();
+    m_colliders.clear();
+    m_nodes.clear();
+}
+
+void Model::measure(const std::vector<ModelVertex>& vertices, const std::vector<std::uint32_t>& indices)
+{
+    m_radius = m_height = 0.0f;
+    for (const std::uint32_t i : indices)
+    {
+        const glm::vec3& p = vertices[i].position;
+        m_radius = std::max(m_radius, glm::length(glm::vec2(p.x, p.z)));
+        m_height = std::max(m_height, p.y);
+    }
+}
+
+void Model::upload(const std::vector<ModelVertex>& vertices, const std::vector<std::uint32_t>& indices)
+{
+    if (m_vbo == 0) glGenBuffers(1, &m_vbo);
+    if (m_ebo == 0) glGenBuffers(1, &m_ebo);
+
+    // The index buffer binding belongs to the vertex array, so upload through GL_ARRAY_BUFFER
+    glBindBuffer(GL_ARRAY_BUFFER, m_ebo);
+    glBufferData(GL_ARRAY_BUFFER, indices.size() * sizeof(std::uint32_t), indices.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(ModelVertex), vertices.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 Model::IndexRange Model::level(int level) const

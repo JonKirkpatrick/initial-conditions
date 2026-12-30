@@ -7,6 +7,7 @@
 
 #include "environment/Bridge.h"
 #include "environment/OrbPhysics.h"
+#include "environment/RoadBridge.h"
 #include "environment/Topography.h"
 
 #include <glm/glm.hpp>
@@ -42,6 +43,7 @@ public:
 
     /** @brief Adds a bridge to stand on. */
     void addBridge(const Bridge& bridge) { m_bridges.push_back(bridge); }
+    void addBridge(const RoadBridge& bridge) { m_roadBridges.push_back(bridge); }
 
     /**
      * @brief Queries terrain height elevation at world XZ coordinates.
@@ -55,6 +57,9 @@ public:
 
     /** @brief Metres to the edge of the nearest road, negative on it. Tells no more than Roads::RANGE. */
     float toRoad(float x, float z) const { return Topography::toRoad(m_context, sf::Vector2f(x, z)); }
+
+    /** @brief The same for the nearest bridge that carries a road, seen from above. */
+    float toBridge(float x, float z) const;
 
     /**
      * @brief Queries terrain surface normal vector at world XZ coordinates.
@@ -108,4 +113,5 @@ private:
     const WaterSurface&        m_water;
     const float&               m_seaLevel;
     std::vector<Bridge>        m_bridges;
+    std::vector<RoadBridge>    m_roadBridges;
 };

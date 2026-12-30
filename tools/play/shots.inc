@@ -12,21 +12,20 @@ shots.push_back({"01_harbour_morning", [&] {
 }});
 
 shots.push_back({"02_bridge_golden", [&] {
-    go(11530, 8700);
+    go(11650, 8050);
     when(2026, 8, 4, 18.5);
     air(2, .3f);
-    vec2 e(11575, 8730), w = glm::normalize(vec2(11500, 8650) - e);
-    for (int i = 0; i < 60 && H(e.x, e.y) > sea - .4f; i++) e += w;
-    e += w * 2.f;
-    still({e.x, sea + 1.3f, e.y}, {11480, 12, 8640}, 55);
+    auto& b = bridge();
+    vec2 mid = b.m_from + b.m_way * (b.length() * .5f), e = mid + b.m_side * 45.f - b.m_way * 25.f;
+    still({e.x, sea + 1.3f, e.y}, {mid.x, b.heightBeside(mid) + 3, mid.y}, 55);
     take("02_bridge_golden", 1);
 }});
 
 shots.push_back({"03_bridge_deck", [&] {
-    go(11530, 8700);
+    go(11650, 8050);
     when(2026, 8, 4, 8.6);
     air(3, .4f);
-    auto& b = c->m_land->m_bridges.at(0);
+    auto& b = bridge();
     vec2 q = b.m_from + b.m_way * 34.f;
     me.pos = {q.x, b.heightBeside(q), q.y};
     c->becomeCharacter(0);
@@ -151,10 +150,10 @@ shots.push_back({"11_biplane", [&] {
 }});
 
 shots.push_back({"12_under_bridge", [&] {
-    go(11530, 8700);
+    go(11650, 8050);
     when(2026, 8, 4, 16.5);
     air(2, .12f);
-    auto& b = c->m_land->m_bridges.at(0);
+    auto& b = bridge();
     vec2 mid = b.m_from + b.m_way * (b.length() * .5f), w = b.m_side;
     if (glm::dot(w, sunWay()) < 0) w = -w;
     printf("mid height %.1f bed %.1f\n", b.heightBeside(mid), H(mid.x, mid.y));
@@ -524,10 +523,12 @@ shots.push_back({"30_choose", [&] {
 }});
 
 shots.push_back({"25b_aerial_bridge", [&] {
-    go(11530, 8700);
+    go(11650, 8050);
     when(2026, 8, 4, 9);
     air(3, .3f);
-    still({11720, 48, 8560}, {11470, 6, 8640}, 50);
+    auto& b = bridge();
+    vec2 mid = b.m_from + b.m_way * (b.length() * .5f), e = mid - b.m_side * 95.f + b.m_way * 60.f;
+    still({e.x, 48, e.y}, {mid.x, 6, mid.y}, 50);
     take("25b_aerial_bridge", 1);
 }});
 
