@@ -66,6 +66,14 @@ float PlantGrowth::woodsAt(glm::vec2 xz) const
     return glm::smoothstep(0.22f, 0.78f, sum);
 }
 
+CoverKind PlantGrowth::coverAt(glm::vec2 xz, const PlantGround& ground) const
+{
+    if (!ground.cover) return {};
+    constexpr float WAVER = 14.0f, ACROSS = 38.0f; // Metres
+    const glm::vec2 at = xz + WAVER * (2.0f * glm::vec2(patches(xz, ACROSS, 4), patches(xz, ACROSS, 5)) - 1.0f);
+    return ground.cover(at.x, at.y);
+}
+
 namespace {
 
 constexpr float LARGEST_ROCK = 9.0f; ///< Metres from the middle of a rock within which nothing else looks for it.
@@ -148,27 +156,32 @@ std::vector<WildPlant> PlantGrowth::growAt(PlantSize size, glm::ivec2 from, glm:
 
             const float height = ground.height(xz.x, xz.y);
             const float above  = height - ground.seaLevel;
-            if (above <= 0.0f) continue;
+            if (above <= 0.0f || height <= ground.waterAt(xz.x, xz.y)) continue;
             if (ground.toRoad && ground.toRoad(xz.x, xz.y) < roadside(size)) continue;
 
             constexpr float STEP = 3.0f;
             const glm::vec2 slope((ground.height(xz.x + STEP, xz.y) - ground.height(xz.x - STEP, xz.y)) / (2.0f * STEP),
                                   (ground.height(xz.x, xz.y + STEP) - ground.height(xz.x, xz.y - STEP)) / (2.0f * STEP));
             const float steep = glm::degrees(std::atan(glm::length(slope)));
-            const float woods = woodsAt(xz);
+            const CoverKind cover = coverAt(xz, ground);
+            const float woods = glm::mix(cover.woods.least, cover.woods.most, woodsAt(xz));
+            const float share = size == PlantSize::Tree ? cover.trees : size == PlantSize::Rock ? cover.rocks : cover.plants;
+            if (share <= 0.0f) continue;
 
-            // The lowest land around, and how much higher it is on average
+            // Whether there is water around, and how much higher the land there is on average
             const auto around = [&](float metres)
             {
-                float lowest = height, sum = 0.0f;
+                bool  isWet = false;
+                float sum   = 0.0f;
                 for (int i = 0; i < 8; ++i)
                 {
                     const float angle = glm::quarter_pi<float>() * i;
-                    const float h = ground.height(xz.x + metres * std::cos(angle), xz.y + metres * std::sin(angle));
-                    lowest = std::min(lowest, h);
+                    const glm::vec2 there = xz + metres * glm::vec2(std::cos(angle), std::sin(angle));
+                    const float h = ground.height(there.x, there.y);
+                    isWet = isWet || h < ground.waterAt(there.x, there.y);
                     sum += h;
                 }
-                return std::pair(lowest, sum / 8.0f - height);
+                return std::pair(isWet, sum / 8.0f - height);
             };
 
             // Metres to the nearest spot that goes before this one, among those close enough to matter. Of two
@@ -198,15 +211,15 @@ std::vector<WildPlant> PlantGrowth::growAt(PlantSize size, glm::ivec2 from, glm:
                 if (!m_kinds[k].growth || m_kinds[k].growth->size != size) continue;
                 const PlantGrowthRules& rules = *m_kinds[k].growth;
 
-                float chance = rules.perHectare / hectare
+                float chance = share * rules.perHectare / hectare
                              * within(rules.height, above, 0.15f * (rules.height.most - rules.height.least))
                              * within(rules.slope, steep, rules.slope.least > 0.0f ? 3.0f : 0.0f)
                              * (steep > 0.8f * rules.slope.most ? 0.5f : 1.0f)
                              * within({ rules.woods.least > 0.0f ? rules.woods.least : -1.0f, rules.woods.most < 1.0f ? rules.woods.most : 2.0f }, woods, 0.12f);
                 if (chance > 0.0f && rules.patches > 0.0f) // Twice as many in some places and none in others
                     chance *= 2.0f * glm::smoothstep(0.30f, 0.70f, patches(xz, rules.patches, 100 + static_cast<std::uint32_t>(m_patchesOf[k])));
-                if (chance > 0.0f && rules.nearWater > 0.0f && around(std::min(rules.nearWater, LOOKS_AROUND)).first >= ground.seaLevel) chance = 0.0f;
-                if (chance > 0.0f && rules.inHollows && around(24.0f).second < 0.25f) chance = 0.0f;
+                if (chance > 0.0f && rules.nearWater > 0.0f && !around(std::min(rules.nearWater, LOOKS_AROUND)).first) chance = 0.0f;
+                if (chance > 0.0f && rules.inHollows && !cover.isWet && around(24.0f).second < 0.25f) chance = 0.0f;
                 if (chance > 0.0f && rules.room > 0.0f)
                 {
                     // Few spots have that much room, so those that do have to make up for the rest

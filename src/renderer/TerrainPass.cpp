@@ -6,6 +6,8 @@
 #include "renderer/Camera.h"
 #include "renderer/ShaderLocations.h"
 
+#include <algorithm>
+#include <array>
 #include <glm/gtc/type_ptr.hpp>
 
 /// Whether to draw the terrain's depth first so that hidden pixels are never shaded.
@@ -24,7 +26,7 @@ TerrainPass::TerrainPass()
 }
 
 void TerrainPass::render(const CTransform3D& camTransform, const CCamera& camData, TerrainStreamer& terrain,
-                         float seaLevel, const HexGrid& grid)
+                         float seaLevel, const CoverKinds& cover, const HexGrid& grid)
 {
     sf::Vector2f gridOrigin = terrain.getVisibleGridWorldOrigin();
     constexpr float kTileWorldSize =
@@ -88,6 +90,19 @@ void TerrainPass::render(const CTransform3D& camTransform, const CCamera& camDat
     glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadRoadArrayTexture());
     glUniform1i(Uniforms::SharedTerrain::TerrainRoadArray, 3);
 
+    // Unit 4: Lakes and rivers
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadWaterArrayTexture());
+    glUniform1i(Uniforms::SharedTerrain::TerrainWaterArray, 4);
+
+    // Unit 5: What covers the land
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadCoverArrayTexture());
+    glUniform1i(Uniforms::Terrain::TerrainCoverArray, 5);
+    std::array<glm::vec4, std::tuple_size_v<CoverKinds>> looks;
+    std::ranges::transform(cover, looks.begin(), [](const CoverKind& kind) { return glm::vec4(kind.tint, kind.bare); });
+    glUniform4fv(Uniforms::Terrain::CoverLooks, static_cast<GLsizei>(looks.size()), glm::value_ptr(looks[0]));
+
     // 2. Terrain Streaming Uniforms
     glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
     glUniform1f(Uniforms::SharedTerrain::TerrainTileWorldSize, kTileWorldSize);
@@ -117,6 +132,8 @@ void TerrainPass::render(const CTransform3D& camTransform, const CCamera& camDat
     glDepthMask(GL_TRUE);      // Restore default depth writing state
     glDepthFunc(GL_LEQUAL);    // Restore default depth test function
 
+    glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);

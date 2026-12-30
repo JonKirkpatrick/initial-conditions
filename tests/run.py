@@ -43,7 +43,7 @@ RULES = {
     "BuggyDrive": [[]],
     "WatercraftDrive": [[]],
     "BiplaneFlight": [[]],
-    "PlantRules": [[str(ROOT / "bin" / "plants.json")]],
+    "PlantRules": [[str(ROOT / "bin" / "plants.json"), str(ROOT / "bin" / "cover.json")]],
     "PlantGrowing": [[]],
     "RoadTiles": [[]],
     "EdgesOfProps": [[]],
@@ -52,7 +52,7 @@ RULES = {
 TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
-          "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
+          "PlantRules": "Plants.cpp Cover.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
           "RoadBridgeShape": "RoadBridge.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
@@ -75,6 +75,7 @@ ENGINE = {
     "OrbsFloating": [["w2", "2"], ["w9", "9"]],
     "OrbsAtSea": [["w6", "6"]],
     "ShoreWaves": [["w3", "3"], ["w10", "10"]],
+    "Lakes": [[]],
     "SeaSounds": [["w3", "3"]],
     "Diving": [["w3", "3"]],
     "WeatherChanges": [["w4", "4"]],

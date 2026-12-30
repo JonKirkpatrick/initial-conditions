@@ -13,7 +13,8 @@
 #include <glm/gtc/type_ptr.hpp>
 
 OceanPass::OceanPass()
-    : m_oceanProgram(Assets::Instance().getGLProgram("Ocean")),
+    : m_inlandProgram(Assets::Instance().getGLProgram("InlandWater")),
+      m_oceanProgram(Assets::Instance().getGLProgram("Ocean")),
       m_seaPatches(std::make_unique<SeaPatches>())
 {
 }
@@ -30,9 +31,30 @@ void OceanPass::begin(const Inputs& scene)
     glDepthMask(GL_TRUE);
 
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    m_cullWasEnabled = glIsEnabled(GL_CULL_FACE);
+    glDisable(GL_CULL_FACE);
 
-    Uniforms::useProgram(m_oceanProgram);
-    
+    const glm::mat4 viewProj = glm::make_mat4(Camera::getProjectionMatrix(scene.camData).data()) *
+        glm::make_mat4(Camera::getViewMatrix(scene.camTransform).data());
+    const glm::vec3 camera = toGLMVec3(scene.camTransform.pos);
+
+    // Lakes come first, since they hide the sea below them
+    m_inlandPatches.select(scene.terrain, viewProj, camera, scene.seaLevel);
+    if (!m_inlandPatches.empty())
+    {
+        use(m_inlandProgram, scene);
+        m_inlandPatches.draw();
+    }
+
+    use(m_oceanProgram, scene);
+    m_seaPatches->select(viewProj, camera, scene.seaLevel);
+    m_seaPatches->draw();
+}
+
+void OceanPass::use(GLuint program, const Inputs& scene) const
+{
+    Uniforms::useProgram(program);
+
     glUniform1f(Uniforms::Ocean::SeaLevel, scene.seaLevel);
     glUniform4fv(Uniforms::Underwater::Eye, 1, &scene.underwaterEye[0]);
     glUniform4fv(Uniforms::Ocean::Cabins, CABINS * 2, &scene.cabins[0].x);
@@ -60,13 +82,9 @@ void OceanPass::begin(const Inputs& scene)
 
     glUniform3fv(Uniforms::Ocean::NightAmbientFloor, 1, &scene.nightAmbientFloor[0]);
 
-    m_cullWasEnabled = glIsEnabled(GL_CULL_FACE);
-    glDisable(GL_CULL_FACE);
-
-    const glm::mat4 viewProj = glm::make_mat4(Camera::getProjectionMatrix(scene.camData).data()) *
-        glm::make_mat4(Camera::getViewMatrix(scene.camTransform).data());
-    m_seaPatches->select(viewProj, toGLMVec3(scene.camTransform.pos), scene.seaLevel);
-    m_seaPatches->draw();
+    glActiveTexture(GL_TEXTURE9);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, scene.terrain.getOrUploadWaterArrayTexture());
+    glUniform1i(Uniforms::SharedTerrain::TerrainWaterArray, 9);
 }
 
 void OceanPass::end()
@@ -83,6 +101,8 @@ void OceanPass::end()
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE6);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     for (const int unit : { 2, 3, 4, 5, 7, 8 }) {
         glActiveTexture(GL_TEXTURE0 + unit);

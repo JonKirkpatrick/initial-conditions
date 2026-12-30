@@ -161,6 +161,23 @@ public:
      */
     const std::uint8_t* getRoadData(TileCoord coord) const;
 
+    /// Height of the water where there is none: no lake or river. The same in the tiles that Landfall makes.
+    static constexpr float kNoWater = -1000.0f;
+
+    /**
+     * @brief Get the height of the water of lakes and rivers in a tile, laid out as its heights.
+     *
+     * It goes on a little below the banks, and is kNoWater further away.
+     * @return nullptr if the tile has none, or is not resident in the cache.
+     */
+    const float* getWaterData(TileCoord coord) const;
+
+    /**
+     * @brief Get what covers the land in a tile, laid out as its heights. The numbers are those of Cover.
+     * @return nullptr if nothing is known of it, or it is not resident in the cache.
+     */
+    const std::uint8_t* getCoverData(TileCoord coord) const;
+
     /// @brief Get the tile coordinate corresponding to the manifest's origin.
     TileCoord getOriginTile() const;
 
@@ -208,6 +225,18 @@ public:
      */
     GLuint getOrUploadRoadArrayTexture();
 
+    /**
+     * @brief The same with the water of lakes and rivers, in metres. See common/inlandWater.glsl.
+     * @note Must be called from a thread with the relevant GL context current.
+     */
+    GLuint getOrUploadWaterArrayTexture();
+
+    /**
+     * @brief The same with what covers the land, as whole numbers. See common/cover.glsl.
+     * @note Must be called from a thread with the relevant GL context current.
+     */
+    GLuint getOrUploadCoverArrayTexture();
+
     /// @brief Lowest and highest terrain height within an area, in meters.
     struct HeightRange
     {
@@ -238,13 +267,20 @@ private:
      * @param outHeightBuffer Destination buffer for height samples; must be
      *                        at least tileAllocFloatCount() floats.
      * @param outRoads        Its roads.
+     * @param outWater        Its lakes and rivers. Empty if there are none.
+     * @param outCover        What covers it. Empty if nothing is known.
      * @return true on success (including the "file absent, defaults used"
      *         case).
      */
     static bool loadTileFromDisk(const TerrainManifest& manifest,
                                  TileCoord coord,
                                  float* outHeightBuffer,
-                                 Roads::Tile& outRoads);
+                                 Roads::Tile& outRoads,
+                                 std::vector<float>& outWater,
+                                 std::vector<std::uint8_t>& outCover);
+
+    /// @brief The layer that a tile keeps for as long as it is visible, in the textures of roads, water and cover.
+    int lastingLayerOf(TileCoord coord) const;
 
     /// @brief Clamp a tile coordinate to the manifest's dataset bounds.
     TileCoord clampToWorldBounds(TileCoord coord) const;
@@ -304,6 +340,10 @@ private:
         TileHeightRanges heightRanges{};
         /// Its roads.
         Roads::Tile roads;
+        /// Its lakes and rivers, if any.
+        std::vector<float> water;
+        /// What covers it, if known.
+        std::vector<std::uint8_t> cover;
     };
 
     /**
@@ -351,6 +391,10 @@ private:
     std::vector<float>     m_tileStorage;
     /// The roads of each slot's tile.
     std::vector<Roads::Tile> m_slotRoads;
+    /// The lakes and rivers of each slot's tile. Empty if there are none.
+    std::vector<std::vector<float>> m_slotWater;
+    /// What covers each slot's tile. Empty if nothing is known.
+    std::vector<std::vector<std::uint8_t>> m_slotCover;
     /// Height ranges of each slot's tile.
     std::vector<TileHeightRanges> m_slotHeightRanges;
     /// Absolute tile coordinate currently occupying each slot.
@@ -396,11 +440,23 @@ private:
     GLuint m_roadArrayTexture = 0;
     /// The tile in each layer of m_roadArrayTexture, if any.
     std::array<std::optional<TileCoord>, 81> m_roadLayers{};
+    /// GL_TEXTURE_2D_ARRAY holding the lakes and rivers of the visible window.
+    GLuint m_waterArrayTexture = 0;
+    /// The tile in each layer of m_waterArrayTexture, if any.
+    std::array<std::optional<TileCoord>, 81> m_waterLayers{};
+    /// GL_TEXTURE_2D_ARRAY holding what covers the visible window.
+    GLuint m_coverArrayTexture = 0;
+    /// The tile in each layer of m_coverArrayTexture, if any.
+    std::array<std::optional<TileCoord>, 81> m_coverLayers{};
 
     /// True if m_arrayTexture needs to be re-uploaded from the CPU cache.
     bool m_subgridDirty     = true;
     /// True if m_roadArrayTexture may lack a tile that is in the CPU cache.
     bool m_roadSubgridDirty = true;
+    /// The same for m_waterArrayTexture.
+    bool m_waterSubgridDirty = true;
+    /// And for m_coverArrayTexture.
+    bool m_coverSubgridDirty = true;
     /// True once the initial tile window has finished loading.
     bool m_gridInitialized  = false;
 

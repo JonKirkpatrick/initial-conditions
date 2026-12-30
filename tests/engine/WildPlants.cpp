@@ -38,7 +38,7 @@ int main(int, char** arguments)
                     for (auto& plant : cell.plants)
                     {
                         const glm::vec3 at(plant.instance.positionAndScale);
-                        grounded &= std::abs(at.y - c->heightAt(at.x, at.z)) < .01f && at.y > c->m_seaLevel;
+                        grounded &= std::abs(at.y - c->heightAt(at.x, at.z)) < .01f && at.y > c->m_land->stillWaterAt(at.x, at.z);
                     }
             ck("everything stands on dry ground", grounded);
             for (auto& group : c->m_placedProps->m_propGroups)
@@ -83,6 +83,29 @@ int main(int, char** arguments)
             g.run(3);
             ck("the same wood grows again", count(wild.m_trees) == trees && solidShapes() == solid);
             g.snap("wild_plants");
+
+            // North-west of the town lies a real forest, and at the Goulds real fields
+            const auto treesIn = [&](float x, float z, Cover cover)
+            {
+                for (int k = 0; k < 900 && (k < 3 || !c->m_land->isLoaded(x, z) || !c->m_land->isLoaded(x + 600, z + 600) || !c->m_land->isLoaded(x - 600, z - 600)); k++)
+                    player.pos = {x, c->heightAt(x, z) + 40, z}, player.velocity = {}, g.run(1);
+                wild.keepClear(wild.m_keepClear, c->m_collision);
+                g.run(3);
+                size_t trees = 0, texels = 0;
+                for (float dx = -500; dx <= 500; dx += 4) for (float dz = -500; dz <= 500; dz += 4) texels += c->m_land->coverAt(x + dx, z + dz) == size_t(cover);
+                for (auto& [key, cell] : wild.m_trees)
+                    for (auto& plant : cell.plants)
+                    {
+                        const glm::vec3 at(plant.instance.positionAndScale);
+                        trees += std::abs(at.x - x) <= 500 && std::abs(at.z - z) <= 500 && c->m_land->coverAt(at.x, at.z) == size_t(cover);
+                    }
+                const float hectares = texels * 16 / 10000.f;
+                printf("  %.0f hectares with %.1f trees on each\n", hectares, trees / hectares);
+                return hectares > 5 ? trees / hectares : -1.f;
+            };
+            const float forest = treesIn(6500, 4700, Cover::Woods), fields = treesIn(6300, 15200, Cover::Field);
+            ck("forests are where they really are", forest > 40);
+            ck("and so are fields", fields >= 0 && fields < 6);
         }
         else
         {

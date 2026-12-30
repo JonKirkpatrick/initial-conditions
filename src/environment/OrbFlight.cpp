@@ -28,7 +28,7 @@ float highestBetween(const OrbBehaviour::World& world, glm::vec2 from, glm::vec2
     for (int i = 0; i <= SAMPLES; ++i)
     {
         const glm::vec2 p = glm::mix(from, to, static_cast<float>(i) / SAMPLES);
-        highest = std::max(highest, world.ground(p.x, p.y).height);
+        highest = std::max({ highest, world.ground(p.x, p.y).height, world.waterAt(p) });
     }
     return highest;
 }
@@ -50,7 +50,7 @@ glm::vec2 awayFromProps(const OrbBehaviour::World& world, glm::vec2 point, float
 bool OrbBehaviour::isLandingPlace(glm::vec2 place, float radius, const World& world)
 {
     const OrbPhysics::Ground there = world.ground(place.x, place.y);
-    return there.height > world.seaLevel + 0.3f && there.normal.y > FLATTEST
+    return there.height > world.waterAt(place) + 0.3f && there.normal.y > FLATTEST
         && awayFromProps(world, place, radius * WINGSPAN + 2.0f) == glm::vec2(0.0f);
 }
 
@@ -137,7 +137,7 @@ void OrbBehaviour::fly(OrbPhysics& physics, int index, COrb& orb, const OrbMovem
     if (trip.mood == OrbMood::Landing && body.supported)
     {
         const glm::vec2 here = flat(body.position);
-        if (world.ground(here.x, here.y).height > world.seaLevel)
+        if (world.ground(here.x, here.y).height > world.waterAt(here))
         {
             land(physics, index, orb, movement);
             return;

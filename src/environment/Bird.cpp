@@ -87,7 +87,7 @@ void Bird::walk(const World& world, float dt)
     const glm::vec2 here = Heading::flat(m_position), wish = here + heading() * (m_speed * dt);
     glm::vec2 there = world.slide ? world.slide(here, wish, dt) : wish;
     const float floor = world.height(there.x, there.y);
-    if (floor < world.seaLevel + 0.1f && floor < m_position.y) there = here; // It will not get its feet wet
+    if (floor < world.waterAt(there) + 0.1f && floor < m_position.y) there = here; // It will not get its feet wet
     if (glm::distance(here, there) < 0.25f * m_speed * dt)
     {
         m_speed = std::min(m_speed, 0.3f * settings.walkSpeed); // Something is in the way
@@ -169,7 +169,7 @@ bool Bird::isSpot(glm::vec2 place, const World& world) const
 {
     constexpr float DRY = 0.6f, APART = 0.6f, STEEPEST = 0.35f; // Metres above the sea, metres to each side, metres up per metre
     const float height = world.height(place.x, place.y);
-    if (height < world.seaLevel + DRY) return false;
+    if (height < world.waterAt(place) + DRY) return false;
     const float east  = world.height(place.x + APART, place.y) - world.height(place.x - APART, place.y);
     const float south = world.height(place.x, place.y + APART) - world.height(place.x, place.y - APART);
     if (std::hypot(east, south) > 2.0f * APART * STEEPEST) return false;
@@ -276,7 +276,7 @@ void Bird::cruise(const World& world, float dt)
     for (const float ahead : { 0.0f, 0.8f, 1.8f, 3.0f }) // Seconds
     {
         const glm::vec2 at = here + heading() * (ahead * settings.flySpeed);
-        floor = std::max(floor, world.height(at.x, at.y));
+        floor = std::max({ floor, world.height(at.x, at.y), world.waterAt(at) });
     }
     float rise = std::clamp(0.7f * (floor + settings.cruises - m_position.y), -2.5f, settings.climbs);
 
@@ -290,7 +290,7 @@ void Bird::cruise(const World& world, float dt)
     }
     m_rise = stepTowards(m_rise, rise, 5.0f * dt);
     m_position = { there.x, m_position.y + m_rise * dt, there.y };
-    m_position.y = std::max(m_position.y, std::max(world.height(there.x, there.y), world.seaLevel) + 0.05f);
+    m_position.y = std::max(m_position.y, std::max(world.height(there.x, there.y), world.waterAt(there)) + 0.05f);
 }
 
 void Bird::land(const World& world, float dt)

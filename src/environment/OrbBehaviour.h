@@ -20,6 +20,9 @@ public:
         float seaLevel;
         const CollisionWorld& props;
         const OrbPhysics::Water& water;
+        std::function<float(float x, float z)> stillWater{}; ///< Height without waves, where there are lakes and rivers.
+
+        float waterAt(glm::vec2 place) const { return stillWater ? stillWater(place.x, place.y) : seaLevel; }
     };
 
     /// Lets one orb of the simulation decide what to do next.

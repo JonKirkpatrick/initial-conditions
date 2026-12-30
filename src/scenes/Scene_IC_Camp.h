@@ -215,6 +215,7 @@ protected:
     // =========================================================================
 
     PlantKinds             m_plantKinds; ///< By the names of their models.
+    CoverKinds             m_coverKinds = loadCoverKinds("./cover.json"); ///< What covers the land, and what that does to it.
     Gusts                  m_gusts;
     std::optional<std::uint32_t> m_plantSeed;  ///< Named by the level if its land plants itself.
     std::unique_ptr<WildPlants>  m_wildPlants;

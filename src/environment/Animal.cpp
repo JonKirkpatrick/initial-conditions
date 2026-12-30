@@ -39,7 +39,7 @@ bool Animal::isGood(glm::vec2 place, const World& world) const
 {
     constexpr float DRY = 0.4f, STEEPEST = 0.8f; // Metres above the sea, metres up per metre
     const float height = world.height(place.x, place.y);
-    if (height < world.seaLevel + DRY) return false;
+    if (height < world.waterAt(place) + DRY) return false;
     const float away = glm::distance(place, Heading::flat(m_position));
     return std::abs(height - m_position.y) < STEEPEST * std::max(away, 0.5f);
 }

@@ -28,7 +28,7 @@ std::optional<glm::vec2> nearestShore(glm::vec2 from, const OrbBehaviour::World&
             const float     angle = glm::two_pi<float>() * i / WAYS;
             const glm::vec2 place = from + glm::vec2(std::cos(angle), std::sin(angle)) * distance;
             const OrbPhysics::Ground there = world.ground(place.x, place.y);
-            if (there.height > world.seaLevel + above && there.normal.y > steepest) return place;
+            if (there.height > std::max(world.waterAt(place), world.waterAt(from)) + above && there.normal.y > steepest) return place;
         }
     }
     return std::nullopt;

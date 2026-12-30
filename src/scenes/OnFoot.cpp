@@ -220,7 +220,7 @@ void OnFoot::checkPlayerDepth()
     auto& phys = m_entityManager.getPhysics(m_player);
 
     const float ground = m_land.heightAt(t.pos.x, t.pos.z);
-    if (ground > m_land.highestSea())
+    if (ground > m_land.highestWaterAt(t.pos.x, t.pos.z))
     {
         phys.waterDepth = 0.0f;
         phys.isSwimming = false;

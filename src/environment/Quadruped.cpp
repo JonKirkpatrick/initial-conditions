@@ -81,7 +81,7 @@ void Quadruped::go(const World& world, float dt)
 
     const glm::vec2 here = Heading::flat(m_position), wish = here + heading() * (m_speed * dt);
     glm::vec2 there = world.slide ? world.slide(here, wish, dt) : wish;
-    const float lowest = world.seaLevel + 0.1f, floor = world.height(there.x, there.y);
+    const float lowest = world.waterAt(there) + 0.1f, floor = world.height(there.x, there.y);
     if (floor < lowest && floor < m_position.y) there = here; // It will not get its feet wet
     const float went = glm::distance(here, there);
     if (went < 0.25f * m_speed * dt)

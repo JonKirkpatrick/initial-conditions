@@ -32,7 +32,7 @@ bool Vehicles::addVehicle(const std::string& kind, glm::vec2 place, glm::vec2 he
         .height = [this](float x, float z) { return m_land.heightAt(x, z); },
         .normal = [this](float x, float z) { return toGLMVec3(m_land.normalAt(x, z)); },
         .slide  = {},
-        .seaLevel = m_land.seaLevel(),
+        .seaLevel = m_land.stillWaterAt(place.x, place.y),
         .sea    = [this](float x, float z) { const auto sea = m_land.seaAt(x, z); return Vehicle::Sea{ sea.height, sea.velocity }; } };
     const auto make = [&](glm::vec2 at) -> std::unique_ptr<Vehicle>
     {
@@ -52,10 +52,10 @@ bool Vehicles::addVehicle(const std::string& kind, glm::vec2 place, glm::vec2 he
     constexpr float LEVEL = 0.95f, DRY = 0.6f;                 // Height of the normal, metres above the sea
     const auto isClear = [&](glm::vec2 at)
     {
-        const float ground = m_land.heightAt(at.x, at.y);
+        const float ground = m_land.heightAt(at.x, at.y), water = m_land.stillWaterAt(at.x, at.y);
         constexpr float SHALLOW = 0.6f, DEEP = 1.1f; // Metres of water, so that one can wade to it
-        if (build.floats ? ground > m_land.seaLevel() - SHALLOW || ground < m_land.seaLevel() - DEEP
-                         : ground < m_land.seaLevel() + DRY || m_land.normalAt(at.x, at.y).y < LEVEL) return false;
+        if (build.floats ? ground > water - SHALLOW || ground < water - DEEP
+                         : ground < water + DRY || m_land.normalAt(at.x, at.y).y < LEVEL) return false;
         bool blocked = false;
         m_collision.forEachPropContact({ at.x, ground + 0.8f, at.y }, room, [&](const glm::vec3&, float, float) { blocked = true; });
         return !blocked;
@@ -147,7 +147,7 @@ void Vehicles::updateVehicles(float dt)
                 const sf::Vector2f end = m_collision.slide({ from.x, from.y }, { to.x, to.y }, step, body, velocity);
                 return glm::vec2(end.x, end.y);
             },
-            .seaLevel = m_land.seaLevel(),
+            .seaLevel = m_land.stillWaterAt(vehicle.position().x, vehicle.position().z),
             .sea = [this](float x, float z) { const auto sea = m_land.seaAt(x, z); return Vehicle::Sea{ sea.height, sea.velocity }; } };
         if (dt > 0.0f)
         {
@@ -186,7 +186,7 @@ bool Vehicles::isHighUp(const Vehicle& vehicle) const
 {
     constexpr float HIGH = 2.5f; // Metres
     const glm::vec3 at = vehicle.position();
-    return vehicle.isInAir() && at.y > std::max(m_land.floorAt(at.x, at.y, at.z), m_land.seaLevel()) + HIGH;
+    return vehicle.isInAir() && at.y > std::max(m_land.floorAt(at.x, at.y, at.z), m_land.stillWaterAt(at.x, at.z)) + HIGH;
 }
 
 void Vehicles::shoveOrbs(Vehicle& vehicle)
@@ -267,10 +267,10 @@ void Vehicles::wetVehicle(const Vehicle& vehicle, float dt)
 {
     for (const Vehicle::Step& step : vehicle.steps())
     {
-        const float depth = m_land.seaLevel() - step.place.y;
+        const float water = m_land.stillWaterAt(step.place.x, step.place.z), depth = water - step.place.y;
         if (depth > 0.03f)
         {
-            m_splashes.splash(glm::dvec3(step.place.x, m_land.seaLevel(), step.place.z), 0.3f, 1.0f + 2.5f * step.force);
+            m_splashes.splash(glm::dvec3(step.place.x, water, step.place.z), 0.3f, 1.0f + 2.5f * step.force);
             m_seaSounds.wade(step.isLeft, depth, 2.0f + 5.0f * step.force);
         }
         // The footsteps of a person, but lower
@@ -295,7 +295,7 @@ void Vehicles::wetVehicle(const Vehicle& vehicle, float dt)
     // Wheels throw up water all the time
     if (vehicle.build().turnsToLook || vehicle.build().floats) return;
     const glm::vec3 at    = vehicle.position();
-    const float     speed = glm::length(vehicle.velocity()), depth = m_land.seaLevel() - at.y;
+    const float     speed = glm::length(vehicle.velocity()), water = m_land.stillWaterAt(at.x, at.z), depth = water - at.y;
     if (depth < 0.05f || speed < 1.0f) return;
     constexpr float SPACING = 0.7f; // Metres
     m_vehicleStirred += speed * dt;
@@ -304,7 +304,7 @@ void Vehicles::wetVehicle(const Vehicle& vehicle, float dt)
     m_splashesLeft   = !m_splashesLeft;
     const glm::vec2 ahead = vehicle.heading(), right(-ahead.y, ahead.x);
     const glm::vec2 wheel = Heading::flat(at) + ahead * 0.8f + right * (m_splashesLeft ? -0.75f : 0.75f);
-    m_splashes.splash(glm::dvec3(wheel.x, m_land.seaLevel(), wheel.y), 0.3f, std::min(1.0f + speed * 0.35f, 4.5f));
+    m_splashes.splash(glm::dvec3(wheel.x, water, wheel.y), 0.3f, std::min(1.0f + speed * 0.35f, 4.5f));
     m_seaSounds.wade(m_splashesLeft, depth, speed);
 }
 

@@ -4,7 +4,7 @@
 // What the sea does to light on its way down, and on from there to an eye below the surface.
 // Needs ubos/camera.glsl, ubos/environment.glsl and common/clouds.glsl
 
-uniform vec4 u_underwater; // x = 1 if the eye is below the surface, y = sea level, z = seconds, w = strength of the headlamp
+uniform vec4 u_underwater; // x = 1 if the eye is below the surface, y = height of the water there, z = seconds, w = strength of the headlamp
 
 const vec3 WATER_FADE = vec3(0.30, 0.090, 0.078); // Share of light lost per metre. Red goes first
 const vec3 WATER_GLOW = vec3(0.07, 0.62, 0.70);   // Colour of what the water scatters

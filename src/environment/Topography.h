@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <glm/glm.hpp>
+#include <optional>
 
 namespace Topography {
 
@@ -50,9 +52,26 @@ namespace Topography {
      */
     sf::Vector3f normalAt(const TerrainContext& ctx, sf::Vector2f worldPos);
 
+    /** @brief The surface of a lake or river. */
+    struct Inland
+    {
+        float     height; ///< Metres above the sea.
+        glm::vec2 rise;   ///< Metres it rises per metre along X and Z. Rivers run the other way.
+    };
+
+    /**
+     * @brief The lake or river at a place, if there is one. It goes on a little below the banks.
+     */
+    std::optional<Inland> inlandWaterAt(const TerrainContext& ctx, sf::Vector2f worldPos);
+
     /**
      * @brief Metres to the edge of the nearest road, negative on it. Roads::RANGE where there is none, or no tile yet.
      */
     float toRoad(const TerrainContext& ctx, sf::Vector2f worldPos);
+
+    /**
+     * @brief What covers the land at a place, as a number of Cover. 0 where it is not known, or there is no tile yet.
+     */
+    std::uint8_t coverAt(const TerrainContext& ctx, sf::Vector2f worldPos);
 
 } // namespace Topography

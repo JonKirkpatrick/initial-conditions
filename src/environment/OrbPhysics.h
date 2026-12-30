@@ -51,6 +51,8 @@ struct OrbBody {
     bool  startled  = false;   ///< Tossed, shoved by the player or hit by another orb. Stays set until cleared.
     bool  shoved    = false;   ///< It was the player who startled it.
     glm::dvec3 startledFrom{0.0}; ///< Where that came from.
+    float      stillWater = -1.0e9f; ///< Height of the water where it last looked. Every orb looking at every step would take too long.
+    glm::dvec2 lookedAt{1.0e9};      ///< World X and Z of that place.
     float submerged = 0.0f;    ///< Share of its volume under water. It floats at Settings::density.
     float stirring  = 0.0f;    ///< Speed through the water, in metres per second.
     float stirred   = 0.0f;    ///< Metres it moved through the water. Whoever draws the wake sets it back.
@@ -91,6 +93,14 @@ public:
         };
         std::function<Surface(float x, float z)> at;
         float highest = 0.0f; ///< No wave reaches above this.
+        std::function<float(float x, float z)> stillAt; ///< Without waves, but with lakes and rivers. Only the sea if empty.
+
+        /// Whether an orb is too high up to touch the water.
+        bool isOutOfReach(const OrbBody& body) const
+        {
+            constexpr float RISE = 0.7f; // Metres that a river can rise at most until the orb looks again
+            return body.position.y - body.groundRadius > std::max(highest, body.stillWater + RISE);
+        }
     };
 
     /// Upright capsule that orbs bounce off, and that can push them along.

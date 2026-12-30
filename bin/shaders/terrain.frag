@@ -4,6 +4,8 @@
 #include "ubos/environment.glsl"
 #include "common/terrain.glsl"
 #include "common/roads.glsl"
+#include "common/inlandWater.glsl"
+#include "common/cover.glsl"
 
 // ==============================================================================
 // == Uniforms ==================================================================
@@ -185,6 +187,10 @@ vec3 calculateTerrainColour(
     vec3 rockTexColour  = sampleLayerDualScale(u_terrainDiffuseArray, geo.pos, geo.normal, MAT_ROCK,  distBlend);
     vec3 shoreTexColour = sampleLayerDualScale(u_terrainDiffuseArray, geo.pos, geo.normal, MAT_SHORE, distBlend);
 
+    // What covers the land
+    vec4 looks = coverLooks(geo.pos.xz);
+    grassTexColour = mix(grassTexColour * looks.rgb, shoreTexColour, looks.a);
+
     // --- 2. Slope / Cliff Blending ---
     float slopeCos    = geo.normal.y; 
     float cliffFactor = 1.0 - smoothstep(0.80, 0.90, slopeCos);
@@ -196,6 +202,10 @@ vec3 calculateTerrainColour(
     float heightAboveSea = geo.pos.y - u_seaLevel;
     float shoreBandWidth = 20.0; 
     float shoreFactor    = 1.0 - smoothstep(0.0, shoreBandWidth, heightAboveSea);
+
+    // Lakes and rivers have a narrow one, and a bed
+    const float BANK = 0.7; // Metres above the water
+    shoreFactor = max(shoreFactor, 1.0 - smoothstep(0.0, BANK, geo.pos.y - inlandWater(geo.pos.xz)));
 
     // Combine slope and shoreline colors
     vec3 finalTerrainColour = mix(baseColour, shoreTexColour, shoreFactor);

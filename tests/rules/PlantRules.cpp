@@ -1,8 +1,9 @@
 /**
  * @file PlantRules.cpp
- * @brief Reading the file about plants, and gusts that never jump.
+ * @brief Reading the files about plants and about what covers the land, and gusts that never jump.
  */
 
+#include "environment/Cover.h"
 #include "environment/Plants.h"
 #include <cmath>
 #include <cstdio>
@@ -44,6 +45,16 @@ int main(int, char** arguments)
         "Lost": { "grows": { "size": "tree", "perHectare": 5, "with": "Nobody" } }, "Wide": { "grows": { "size": "tree", "perHectare": 5, "room": 50 } } })";
     const PlantKinds old = loadPlantKinds(path);
     ck("company and room are read", old.size() == 3 && old.at("Old").growth->with == "Young" && old.at("Old").growth->room == 9 && old.at("Lost").growth->with.empty());
+    remove(path);
+
+    const CoverKinds covers = loadCoverKinds(arguments[2]);
+    const auto cover = [&](Cover which) { return covers[static_cast<size_t>(which)]; };
+    ck("woods are denser than towns, and those than fields", cover(Cover::Woods).woods.least > cover(Cover::Town).woods.least && cover(Cover::Town).woods.most > cover(Cover::Field).woods.most);
+    ck("marshes are wet, and what is unknown stays as it is", cover(Cover::Marsh).isWet && cover(Cover::Unknown).trees == 1 && cover(Cover::Unknown).tint == glm::vec3(1) && cover(Cover::Unknown).woods.most == 1);
+    ofstream(path) << R"({ "field": { "trees": 0.25 }, "moon": {}, "town": { "trees": -1 }, "park": { "woods": [0.8, 0.2] }, "rock": { "bare": 2 }, "sand": { "tint": [1, 1] }, "ice": { "cold": true } })";
+    const CoverKinds few = loadCoverKinds(path);
+    ck("covers that are wrong are left out", few[size_t(Cover::Field)].trees == .25f && few[size_t(Cover::Town)].trees == 1 && few[size_t(Cover::Park)].woods.least == 0 && few[size_t(Cover::Rock)].bare == 0 && few[size_t(Cover::Sand)].tint == glm::vec3(1));
+    ck("numbers from newer tiles count as unknown", &coverKind(few, 200) == &few[0] && &coverKind(few, 6) == &few[6]);
     remove(path);
 
     // An hour of wind that keeps changing

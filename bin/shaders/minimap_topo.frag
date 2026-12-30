@@ -1,6 +1,7 @@
 #version 410 core
 
 #include "common/terrain.glsl"
+#include "common/inlandWater.glsl"
 
 // == Minimap Parameters =====================================================
 uniform vec2  u_playerXZ;
@@ -107,9 +108,10 @@ void main() {
     float shade = clamp(dot(normal, light), 0.0, 1.0);
 
     vec3 colour;
-    if (h <= u_seaLevel) {
-        // Compute how far below sea level the terrain is
-        float depth = u_seaLevel - h;
+    float water = max(u_seaLevel, inlandWater(xz));
+    if (h <= water) {
+        // Compute how far below the water the terrain is
+        float depth = water - h;
         colour = waterColour(depth, shade);
     } else {
         // Standard topographical terrain colouring for land

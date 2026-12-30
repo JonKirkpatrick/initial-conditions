@@ -39,7 +39,7 @@ make play NAME=views            # pictures and frame times at a few places, see 
 ## Facts to know
 
 - Metres; Y is up, −Z is north and forward, +X is east. The sea is at 0 m.
-- The land is 21×21 tiles of 1024 m around St. John's, Newfoundland. `../landfall`, a repository of its own, makes the tiles, with a bed for the sea, lakes and rivers.
+- The land is 21×21 tiles of 1024 m around St. John's, Newfoundland. `../landfall`, a repository of its own, makes the tiles, with a bed for the sea, lakes and rivers. Lakes and rivers lie higher than the sea: ask `Land::stillWaterAt`, not the sea level.
 - The camp scene, `src/scenes/Scene_IC_Camp.cpp`, loads a level, passes on the input, and says in which order everything moves and is drawn. The parts are classes of their own, listed in [README.md](README.md#the-parts-of-the-camp). Change those, and the scene only for a new line in a level or a frame. Put new things in classes of their own.
 - Two branches can work at the same time if they change different parts. Don't let them change the same one.
 - Rules of movement, flight, planting and so on are in `src/environment`, apart from drawing, so they can be tested without a window. Keep it that way.

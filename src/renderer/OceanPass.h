@@ -1,11 +1,12 @@
 /**
  * @file OceanPass.h
- * @brief Draws the sea over the finished picture.
+ * @brief Draws the sea, lakes and rivers over the finished picture.
  */
 
 #pragma once
 
 #include "ecs/ComponentTypes.hpp"
+#include "renderer/InlandPatches.h"
 #include "renderer/SeaPatches.h"
 
 #include <GL/glew.h>
@@ -66,6 +67,11 @@ public:
     void end();
 
 private:
+    /** @brief Makes a program current and gives it everything that ocean.frag needs. */
+    void use(GLuint program, const Inputs& scene) const;
+
+    GLuint              m_inlandProgram;                        ///< For lakes and rivers.
+    InlandPatches       m_inlandPatches;
     GLuint              m_oceanProgram;                                      ///< Shader program for dynamic ocean surface waves.
     std::unique_ptr<SeaPatches>   m_seaPatches;                         ///< Mesh of the sea around the camera.
     GLint               m_previousPolygonMode[2]{};                 ///< From before `begin()`.

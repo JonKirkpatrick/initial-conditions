@@ -224,7 +224,7 @@ bool Animals::isRoomAt(glm::vec2 place, const Kind& kind) const
     const float room = kind.radius() + 0.3f;
     if (!m_land.isLoaded(place.x, place.y)) return false;
     const float height = m_land.heightAt(place.x, place.y);
-    if (height < m_land.seaLevel() + DRY || height > m_land.seaLevel() + kind.habits.highest || m_land.normalAt(place.x, place.y).y < LEVEL) return false;
+    if (height < m_land.stillWaterAt(place.x, place.y) + DRY || height > m_land.seaLevel() + kind.habits.highest || m_land.normalAt(place.x, place.y).y < LEVEL) return false;
     bool blocked = false;
     m_collision.forEachPropContact({ place.x, height + room, place.y }, room, [&](const glm::vec3&, float, float) { blocked = true; });
     return !blocked && std::ranges::none_of(m_residents, [&](const Resident& other)
@@ -306,6 +306,7 @@ Animal::World Animals::worldFor(const Animal* animal) const
 {
     Animal::World world;
     world.seaLevel = m_land.seaLevel();
+    world.water    = [this](float x, float z) { return m_land.stillWaterAt(x, z); };
     if (animal == nullptr)
     {
         world.height = [this](float x, float z) { return m_land.heightAt(x, z); };

@@ -545,7 +545,7 @@ void Scene_IC_Camp::sRender()
         sf::Vector3f worldPos = screenToWorld(m_cachedMousePos);
         hex = WCH::worldToHex(worldPos.x, worldPos.z);
     }
-    m_terrainPass->render(transform, camData, *m_terrainStreamer, m_seaLevel,
+    m_terrainPass->render(transform, camData, *m_terrainStreamer, m_seaLevel, m_coverKinds,
                           { .isCursor = m_cursorMode, .isDrawn = m_overlay->m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
 
     // --- Orb Creature ---
@@ -852,7 +852,7 @@ float Scene_IC_Camp::playerEyeHeight() const
 bool Scene_IC_Camp::isCameraUnderwater()
 {
     const sf::Vector3f& eye = m_entityManager.getTransform(m_camera).pos;
-    return eye.y < m_land->highestSea() && eye.y < seaAt(eye.x, eye.z).height;
+    return eye.y < m_land->highestWaterAt(eye.x, eye.z) && eye.y < seaAt(eye.x, eye.z).height;
 }
 
 // =========================================================================
@@ -1170,7 +1170,9 @@ void Scene_IC_Camp::updateWildPlants()
     const sf::Vector3f camera = m_entityManager.getTransform(m_camera).pos, player = m_entityManager.getTransform(m_player).pos;
     m_wildPlants->update({ camera.x, camera.z }, { player.x, player.z },
                          { [this](float x, float z) { return heightAt(x, z); }, m_seaLevel,
-                           [this](float x, float z) { return std::min(m_land->toRoad(x, z), m_land->toBridge(x, z)); } }, isLoaded, m_collision);
+                           [this](float x, float z) { return std::min(m_land->toRoad(x, z), m_land->toBridge(x, z)); },
+                           [this](float x, float z) { return m_land->stillWaterAt(x, z); },
+                           [this](float x, float z) -> const CoverKind& { return coverKind(m_coverKinds, m_land->coverAt(x, z)); } }, isLoaded, m_collision);
 }
 
 void Scene_IC_Camp::updateCamera(float dt) 
@@ -1235,7 +1237,8 @@ void Scene_IC_Camp::buildHud()
 
 glm::vec4 Scene_IC_Camp::underwaterEye(bool isUnderwater) const
 {
-    return { isUnderwater ? 1.0f : 0.0f, m_seaLevel, m_lastFrameTime,
+    const sf::Vector3f& eye = m_entityManager.getTransform(m_camera).pos;
+    return { isUnderwater ? 1.0f : 0.0f, m_land->stillWaterAt(eye.x, eye.z), m_lastFrameTime,
              shouldHeadlightsBeOn() ? HEADLAMP_INTENSITY : 0.0f };
 }
 

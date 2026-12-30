@@ -54,7 +54,14 @@ void OrbPhysics::update(float dt, const GroundQuery& ground, const CollisionWorl
         constexpr float WAKING_SHARE = 0.2f;
         for (OrbBody& body : m_bodies)
         {
-            if (!body.asleep || body.position.y - body.groundRadius > water->highest) continue;
+            constexpr double AGAIN = 0.5; // Metres from there
+            const glm::dvec2 here(body.position.x, body.position.z), moved = here - body.lookedAt;
+            if (water->stillAt && glm::dot(moved, moved) > AGAIN * AGAIN)
+            {
+                body.stillWater = water->stillAt(float(here.x), float(here.y));
+                body.lookedAt   = here;
+            }
+            if (!body.asleep || water->isOutOfReach(body)) continue;
             const Water::Surface surface = water->at(float(body.position.x), float(body.position.z));
             if (submergedShare(body, surface.height) > WAKING_SHARE) wake(body);
         }
@@ -254,7 +261,7 @@ void OrbPhysics::step(const GroundQuery& ground, const CollisionWorld& props, co
         body.previousOrientation = body.orientation;
         body.restless = body.supported = false;
         body.velocity.y -= settings.gravity * STEP;
-        if (!water || body.position.y - body.groundRadius >= water->highest) body.submerged = 0.0f;
+        if (!water || water->isOutOfReach(body)) body.submerged = 0.0f;
         else
             stayAfloat(body, water->at(float(body.position.x), float(body.position.z)));
         if (body.effort != glm::vec3(0.0f))

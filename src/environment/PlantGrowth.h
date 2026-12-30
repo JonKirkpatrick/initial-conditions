@@ -4,6 +4,7 @@
  */
 
 #pragma once
+#include "environment/Cover.h"
 #include "environment/Plants.h"
 #include <cstdint>
 #include <functional>
@@ -15,6 +16,10 @@ struct PlantGround {
     std::function<float(float x, float z)> height; ///< Metres.
     float seaLevel = 0.0f;
     std::function<float(float x, float z)> toRoad; ///< Metres to the edge of the nearest road, negative on it. None if empty.
+    std::function<float(float x, float z)> water;  ///< Height of the water at a place, for lakes and rivers. Only the sea if empty.
+    std::function<const CoverKind&(float x, float z)> cover; ///< What covers it. All of it is unknown if empty.
+
+    float waterAt(float x, float z) const { return water ? water(x, z) : seaLevel; }
 };
 
 /// A place that plants leave free.
@@ -58,8 +63,11 @@ public:
     std::vector<WildPlant> grow(PlantSize size, glm::ivec2 cell, const PlantGround& ground,
                                 const std::vector<KeepClear>& keepClear) const;
 
-    /// How wooded the land is at a place, from 0 in the open to 1 deep in the woods.
+    /// How wooded the land would be at a place if nothing were known of it, from 0 in the open to 1 deep in the woods.
     float woodsAt(glm::vec2 xz) const;
+
+    /// What covers a place. Its edges waver by some metres, since they are mapped with straight lines.
+    CoverKind coverAt(glm::vec2 xz, const PlantGround& ground) const;
 
 private:
     /// Everything that grows at a range of spots. The last ones are included.

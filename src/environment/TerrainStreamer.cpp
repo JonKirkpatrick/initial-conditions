@@ -73,6 +73,8 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
 
     m_tileStorage.assign(floatsPerTile * slotCount, WorldCoordinates::Square::kNoDataHeight);
     m_slotRoads.assign(slotCount, Roads::none());
+    m_slotWater.resize(slotCount);
+    m_slotCover.resize(slotCount);
 
     m_slotHeightRanges.assign(slotCount, TileHeightRanges{});
     m_slotWorldCoord.assign(slotCount, TileCoord{});
@@ -121,6 +123,24 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &most);
         glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(most, 8.0f));
     }
+
+    // 3. Lakes and rivers
+    glGenTextures(1, &m_waterArrayTexture);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_waterArrayTexture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32F, kTexSide, kTexSide, kVisibleLayers, 0, GL_RED, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // 4. What covers the land
+    glGenTextures(1, &m_coverArrayTexture);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_coverArrayTexture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R8UI, kTexSide, kTexSide, kVisibleLayers, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST); // Whole numbers allow nothing else
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 
     m_workerThread = std::thread(&TerrainStreamer::workerThreadMain, this);
@@ -139,6 +159,8 @@ TerrainStreamer::~TerrainStreamer()
     if (m_arrayTexture != 0)     glDeleteTextures(1, &m_arrayTexture);
     if (m_pbo != 0)              glDeleteBuffers(1, &m_pbo);
     if (m_roadArrayTexture != 0) glDeleteTextures(1, &m_roadArrayTexture);
+    if (m_waterArrayTexture != 0) glDeleteTextures(1, &m_waterArrayTexture);
+    if (m_coverArrayTexture != 0) glDeleteTextures(1, &m_coverArrayTexture);
 }
 
 // ---------------------------------------------------------------------
@@ -209,8 +231,10 @@ void TerrainStreamer::initializeGrid(const sf::Vector2f& cameraWorldPos)
     drainCompletionQueue();
 
     m_gridInitialized  = true;
-    m_subgridDirty     = true;
-    m_roadSubgridDirty = true;
+    m_subgridDirty      = true;
+    m_roadSubgridDirty  = true;
+    m_waterSubgridDirty = true;
+    m_coverSubgridDirty = true;
     refreshActiveSliceUniforms();
 }
 
@@ -246,14 +270,18 @@ void TerrainStreamer::checkBoundaryCrossing(const sf::Vector2f& cameraWorldPos)
     }
 
     refreshActiveSliceUniforms();
-    m_subgridDirty     = true;
-    m_roadSubgridDirty = true;
+    m_subgridDirty      = true;
+    m_roadSubgridDirty  = true;
+    m_waterSubgridDirty = true;
+    m_coverSubgridDirty = true;
 }
 
 bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
                                        TileCoord coord,
                                        float* outHeightBuffer,
-                                       Roads::Tile& outRoads)
+                                       Roads::Tile& outRoads,
+                                       std::vector<float>& outWater,
+                                       std::vector<std::uint8_t>& outCover)
 {
     using namespace WorldCoordinates::Square;
     
@@ -281,6 +309,28 @@ bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
     {
         outRoads = Roads::load(manifest.tileDirectory
                                / ("road_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin"));
+    }
+
+    // Most tiles have none, and then no file either
+    outWater.clear();
+    const std::filesystem::path waterPath = manifest.tileDirectory
+        / ("water_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin");
+    std::error_code error;
+    if (manifest.hasChannel("water") && std::filesystem::file_size(waterPath, error) == bytesPerTile && !error)
+    {
+        outWater.resize(floatsPerTile);
+        std::ifstream file(waterPath, std::ios::binary);
+        if (!file.read(reinterpret_cast<char*>(outWater.data()), bytesPerTile)) outWater.clear();
+    }
+
+    outCover.clear();
+    const std::filesystem::path coverPath = manifest.tileDirectory
+        / ("cover_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin");
+    if (manifest.hasChannel("cover") && std::filesystem::file_size(coverPath, error) == floatsPerTile && !error)
+    {
+        outCover.resize(floatsPerTile);
+        std::ifstream file(coverPath, std::ios::binary);
+        if (!file.read(reinterpret_cast<char*>(outCover.data()), floatsPerTile)) outCover.clear();
     }
 
     return true;
@@ -329,7 +379,9 @@ void TerrainStreamer::workerThreadMain()
         result.success = loadTileFromDisk(m_manifest,
                                            request.coord,
                                            result.heightBuffer.data(),
-                                           result.roads);
+                                           result.roads,
+                                           result.water,
+                                           result.cover);
         result.heightRanges = computeHeightRanges(result.heightBuffer.data());
 
         {
@@ -364,6 +416,8 @@ void TerrainStreamer::drainCompletionQueue()
 
         std::memcpy(slotData(result.slotIndex), result.heightBuffer.data(), bytesPerTile);
         m_slotRoads[result.slotIndex] = std::move(result.roads);
+        m_slotWater[result.slotIndex] = std::move(result.water);
+        m_slotCover[result.slotIndex] = std::move(result.cover);
 
         m_slotHeightRanges[result.slotIndex] = result.heightRanges;
         m_slotWorldCoord[result.slotIndex] = result.coord;
@@ -371,6 +425,8 @@ void TerrainStreamer::drainCompletionQueue()
 
         m_subgridDirty     = true;
         m_roadSubgridDirty = true;
+        m_waterSubgridDirty = true;
+        m_coverSubgridDirty = true;
         processedAny       = true;
     }
 
@@ -401,6 +457,26 @@ const std::uint8_t* TerrainStreamer::getRoadData(TileCoord coord) const
     if (m_slotValid[slot] && m_slotWorldCoord[slot] == coord)
     {
         return m_slotRoads[slot].data();
+    }
+    return nullptr;
+}
+
+const float* TerrainStreamer::getWaterData(TileCoord coord) const
+{
+    const int slot = WorldCoordinates::Square::slotIndexForTile(coord);
+    if (m_slotValid[slot] && m_slotWorldCoord[slot] == coord && !m_slotWater[slot].empty())
+    {
+        return m_slotWater[slot].data();
+    }
+    return nullptr;
+}
+
+const std::uint8_t* TerrainStreamer::getCoverData(TileCoord coord) const
+{
+    const int slot = WorldCoordinates::Square::slotIndexForTile(coord);
+    if (m_slotValid[slot] && m_slotWorldCoord[slot] == coord && !m_slotCover[slot].empty())
+    {
+        return m_slotCover[slot].data();
     }
     return nullptr;
 }
@@ -521,20 +597,72 @@ GLuint TerrainStreamer::getOrUploadArrayTexture()
     return m_arrayTexture;
 }
 
+int TerrainStreamer::lastingLayerOf(TileCoord coord) const
+{
+    using namespace WorldCoordinates::Square;
+    const auto wrapped = [](int i) { return ((i % kVisibleGridDim) + kVisibleGridDim) % kVisibleGridDim; };
+    return wrapped(coord.row - m_manifest.tileBoundsUpperLeft.row) * kVisibleGridDim
+         + wrapped(coord.col - m_manifest.tileBoundsUpperLeft.col);
+}
+
+GLuint TerrainStreamer::getOrUploadWaterArrayTexture()
+{
+    if (!m_waterSubgridDirty) return m_waterArrayTexture;
+    m_waterSubgridDirty = false;
+
+    using namespace WorldCoordinates::Square;
+    constexpr int kTexSide = kTileResolution + kApronTexels;
+    static const std::vector<float> kDry(tileAllocFloatCount(), kNoWater);
+
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_waterArrayTexture);
+    for (const ActiveTileSlice& slice : getActiveSubgrid())
+    {
+        const int layer = lastingLayerOf(slice.coord);
+        if (!slice.valid || m_waterLayers[layer] == slice.coord) continue;
+        m_waterLayers[layer] = slice.coord;
+        const float* water = getWaterData(slice.coord);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, kTexSide, kTexSide, 1, GL_RED, GL_FLOAT, water ? water : kDry.data());
+    }
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    return m_waterArrayTexture;
+}
+
+GLuint TerrainStreamer::getOrUploadCoverArrayTexture()
+{
+    if (!m_coverSubgridDirty) return m_coverArrayTexture;
+    m_coverSubgridDirty = false;
+
+    using namespace WorldCoordinates::Square;
+    constexpr int kTexSide = kTileResolution + kApronTexels;
+    static const std::vector<std::uint8_t> kUnknown(tileAllocFloatCount(), 0);
+
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_coverArrayTexture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // A row has an odd number of bytes
+    for (const ActiveTileSlice& slice : getActiveSubgrid())
+    {
+        const int layer = lastingLayerOf(slice.coord);
+        if (!slice.valid || m_coverLayers[layer] == slice.coord) continue;
+        m_coverLayers[layer] = slice.coord;
+        const std::uint8_t* cover = getCoverData(slice.coord);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, kTexSide, kTexSide, 1, GL_RED_INTEGER, GL_UNSIGNED_BYTE, cover ? cover : kUnknown.data());
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    return m_coverArrayTexture;
+}
+
 GLuint TerrainStreamer::getOrUploadRoadArrayTexture()
 {
     if (!m_roadSubgridDirty) return m_roadArrayTexture;
     m_roadSubgridDirty = false;
 
     using namespace WorldCoordinates::Square;
-    const auto wrapped = [](int i) { return ((i % kVisibleGridDim) + kVisibleGridDim) % kVisibleGridDim; };
 
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_roadArrayTexture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     for (const ActiveTileSlice& slice : getActiveSubgrid())
     {
-        const int layer = wrapped(slice.coord.row - m_manifest.tileBoundsUpperLeft.row) * kVisibleGridDim
-                        + wrapped(slice.coord.col - m_manifest.tileBoundsUpperLeft.col);
+        const int layer = lastingLayerOf(slice.coord);
         if (!slice.valid || m_roadLayers[layer] == slice.coord) continue;
         m_roadLayers[layer] = slice.coord;
 

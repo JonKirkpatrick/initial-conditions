@@ -40,7 +40,7 @@ These belong together, and are **on hold** until the props are far enough along:
 - Campfires, which need a list of lights in the deferred shader.
 - Trees and props that fade when they come between the camera and the character.
 - A sign with the name of the Eric Harvie Bridge, and proper ends for it. It stands nowhere at the moment. The bridges of the roads are plain and all alike.
-- Roads, kept clear of trees.
+- What covers the land south of St. John's, where OpenStreetMap has next to nothing.
 - Cirrus clouds.
 
 ## Vehicles

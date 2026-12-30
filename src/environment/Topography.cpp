@@ -73,6 +73,43 @@ namespace Topography {
         return Roads::toEdge(roads, worldPos.x - (tile.col - origin.col) * kTileSizeM, worldPos.y - (tile.row - origin.row) * kTileSizeM);
     }
 
+    std::uint8_t coverAt(const TerrainContext& ctx, sf::Vector2f worldPos) {
+        using namespace WorldCoordinates::Square;
+        if (!ctx.streamer) return 0;
+
+        const TileCoord     origin = ctx.streamer->getOriginTile();
+        const TileCoord     tile   = worldPosToAbsoluteTile(worldPos, origin);
+        const std::uint8_t* cover  = ctx.streamer->getCoverData(tile);
+        if (!cover) return 0;
+
+        const auto texel = [](float at, int first) { return std::clamp(static_cast<int>(std::lround(at / kTexelSizeM)) - first * kTileResolution, 0, kTileResolution); };
+        return cover[texel(worldPos.y, tile.row - origin.row) * (kTileResolution + kApronTexels) + texel(worldPos.x, tile.col - origin.col)];
+    }
+
+    std::optional<Inland> inlandWaterAt(const TerrainContext& ctx, sf::Vector2f worldPos) {
+        using namespace WorldCoordinates::Square;
+        if (!ctx.streamer) return std::nullopt;
+
+        const TileCoord origin = ctx.streamer->getOriginTile();
+        const TileCoord tile   = worldPosToAbsoluteTile(worldPos, origin);
+        const float*    water  = ctx.streamer->getWaterData(tile);
+        if (!water) return std::nullopt;
+
+        constexpr float kTileSizeM = kTexelSizeM * kTileResolution;
+        constexpr int   kStride    = kTileResolution + kApronTexels;
+        const float x   = std::clamp(worldPos.x / kTexelSizeM - (tile.col - origin.col) * (kTileSizeM / kTexelSizeM), 0.0f, static_cast<float>(kTileResolution));
+        const float z   = std::clamp(worldPos.y / kTexelSizeM - (tile.row - origin.row) * (kTileSizeM / kTexelSizeM), 0.0f, static_cast<float>(kTileResolution));
+        const int   col = std::min(static_cast<int>(x), kTileResolution - 1), row = std::min(static_cast<int>(z), kTileResolution - 1);
+        const float right = x - col, down = z - row;
+
+        // Only where all four corners have some, as InlandPatches draws it
+        const float* corner = water + row * kStride + col;
+        const float  nw = corner[0], ne = corner[1], sw = corner[kStride], se = corner[kStride + 1];
+        if (std::min({ nw, ne, sw, se }) <= TerrainStreamer::kNoWater) return std::nullopt;
+        return Inland{ (nw + right * (ne - nw)) * (1.0f - down) + (sw + right * (se - sw)) * down,
+                       glm::vec2((1.0f - down) * (ne - nw) + down * (se - sw), (1.0f - right) * (sw - nw) + right * (se - ne)) / kTexelSizeM };
+    }
+
     sf::Vector3f normalAt(const TerrainContext& ctx, sf::Vector2f worldPos) {
         using namespace WorldCoordinates::Square;
 

@@ -99,12 +99,11 @@ FollowCamera::Subject PlayedCharacter::characterSubject() const
 
 void PlayedCharacter::updateFollowCamera(float dt, const FollowCamera::Subject& subject, const FollowCamera::Subject& filmed, const Camera::Lens& lens)
 {
-    const float highest = m_land.highestSea();
     m_followCamera.update(filmed, {
         .floor = [&](float x, float z)
         {
             const float land = m_land.cameraFloorAt(x, z, glm::vec3(subject.position));
-            return land > highest ? land : glm::mix(std::max(land, m_land.seaAt(x, z).height), land, subject.under);
+            return land > m_land.highestWaterAt(x, z) ? land : glm::mix(std::max(land, m_land.seaAt(x, z).height), land, subject.under);
         },
         .isSolid = [&](const glm::vec3& centre, float radius)
         {
@@ -132,7 +131,7 @@ void PlayedCharacter::updateFollowCamera(float dt, const FollowCamera::Subject& 
     const glm::vec2 heading  = upright ? Heading::of(attitude) : subject.heading;
     const sf::Vector3f& place   = m_entityManager.getTransform(m_player).pos;
     const glm::vec3     normal  = m_land.floorNormalAt(place.x, place.y, place.z);
-    const float land  = place.y > m_land.seaLevel() ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
+    const float land  = place.y > m_land.stillWaterAt(place.x, place.z) ? -(normal.x * heading.x + normal.z * heading.y) / std::max(normal.y, 0.3f) : 0.0f;
     const float slope = glm::mix(land, std::tan(subject.climb), subject.flying);
     const float left  = std::remainder(std::atan2(-heading.x, -heading.y) - m_lampYaw, 2.0f * glm::pi<float>());
     m_lampYaw   += left * (1.0f - std::exp(-LAMP_TURN * dt));

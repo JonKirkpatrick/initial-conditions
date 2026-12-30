@@ -17,7 +17,8 @@
     "channels": [
         "height",
         "roads",
-        "water"
+        "water",
+        "cover"
     ],
     "madeBy": "landfall",
     "bridges": [

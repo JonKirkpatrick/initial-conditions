@@ -8,6 +8,7 @@
 #include "common/clouds.glsl"
 #include "common/terrain.glsl"
 #include "common/water.glsl"
+#include "common/inlandWater.glsl"
 #include "common/optics.glsl"
 #include "common/fog.glsl"
 #include "common/gBuffer.glsl"
@@ -15,6 +16,7 @@
 
 in vec3 FragPos;
 in vec2 v_restXZ; // Where this bit of water would be without waves
+in vec3 v_still;  // xy = metres it rises per metre along x and z, z = height without waves. Rivers run down
 
 out vec4 FragColor;
 
@@ -26,6 +28,25 @@ uniform sampler2D u_splashMap;  // RG: slope of rings on the water, B: foam
 uniform vec3      u_splashArea; // xy = middle of that map, z = metres to its edge
 uniform float     u_rippleStrength;
 uniform float     u_whitecaps;       // 0 in light wind, 1 in strong wind
+
+// ================== LAKES AND RIVERS ==================
+
+const float MOUTH = 0.05; // Metres above the sea from which water is inland. Must match Land::inlandAt
+
+bool isInland() { return v_still.z > u_seaLevel + MOUTH; }
+
+// How steeply a river runs, from 0 on a lake
+float steepness() { return length(v_still.xy); }
+
+// Metres per second, as Land::seaAt has it
+vec2 currentHere()
+{
+    float steep = steepness();
+    return steep < 0.0001 ? vec2(0.0) : -v_still.xy / steep * min(7.0 * sqrt(steep), 2.5);
+}
+
+// Height of the ground below
+float bedAt(vec2 xz) { return u_seaLevel - seaDepth(xz); }
 
 // ================== CABINS ==================
 
@@ -78,11 +99,21 @@ Surface seaSurface(vec2 xz, float shelter, float fromShore)
     }
     surface.slope /= max(1.0 - surface.squeeze, 0.3);
 
+    const float AGAIN = 2.0; // Seconds
+    vec2 current = currentHere();
+    bool runs    = dot(current, current) > 0.01;
     for (int i = 0; i < 3; ++i) {
         vec2 across  = u_rippleLayers[i].xy;
         vec2 place   = xz - u_waveOrigin;
         place        = vec2(dot(place, across), dot(place, vec2(-across.y, across.x))) + u_rippleLayers[i].zw;
         vec3 ripples = texture(u_ripples, place).rgb;
+        if (runs) // Carried along for a while, then again from the start. The one takes over from the other
+        {
+            vec2 off    = vec2(dot(current, across), dot(current, vec2(-across.y, across.x))) * AGAIN;
+            vec2 passed = fract(u_underwater.z / AGAIN + vec2(0.0, 0.5));
+            ripples = mix(texture(u_ripples, place - off * passed.x).rgb, texture(u_ripples, place - off * passed.y + 0.37).rgb,
+                          abs(2.0 * passed.x - 1.0)) * (1.0 + 3.0 * smoothstep(0.0, 0.1, steepness()));
+        }
 
         vec2 heading = normalize(across);
         surface.slope     += u_rippleStrength * (heading * ripples.x + vec2(-heading.y, heading.x) * ripples.y);
@@ -95,12 +126,19 @@ Surface seaSurface(vec2 xz, float shelter, float fromShore)
 // reach the shore
 float foamCover(Surface surface, float bed, float splashed, ShoreWave wave)
 {
-    float crest = FragPos.y - u_seaLevel;
+    float crest = FragPos.y - v_still.z;
     float depth = max(FragPos.y - bed, 0.0);
 
     float whitecaps = smoothstep(0.10, 0.34, surface.squeeze) * u_whitecaps;
     float breaking  = smoothstep(0.15, 0.6, crest / max(depth, 0.15)) * (1.0 - smoothstep(1.5, 3.5, depth));
     float edge      = mix(0.35, 0.75, smoothstep(-0.12, 0.15, crest)) * (1.0 - smoothstep(0.1, 0.7, depth));
+
+    if (isInland()) // Lakes just lap at their shore, and rapids are white
+    {
+        float rapid = smoothstep(0.04, 0.35, steepness());
+        edge     = 0.7 * rapid;
+        breaking = 0.0;
+    }
 
     // A wave that breaks spills over here and there along its crest, and leaves a trail that slowly
     // dissolves
@@ -117,7 +155,11 @@ float foamCover(Surface surface, float bed, float splashed, ShoreWave wave)
     if (amount <= 0.0) return 0.0;
 
     // The lace moves along with the water. It fills in as foam gets thicker
-    float lace = 0.6 * texture(u_ripples, v_restXZ / 5.3).a + 0.4 * texture(u_ripples, v_restXZ.yx / 1.9).a;
+    vec2  passed = fract(u_underwater.z * 0.5 + vec2(0.0, 0.5)), run = currentHere() * 2.0;
+    vec2  one = v_restXZ - run * passed.x, two = v_restXZ - run * passed.y;
+    float lace = 0.6 * texture(u_ripples, one / 5.3).a + 0.4 * texture(u_ripples, one.yx / 1.9).a;
+    if (dot(run, run) > 0.01)
+        lace = mix(lace, 0.6 * texture(u_ripples, two / 5.3).a + 0.4 * texture(u_ripples, two.yx / 1.9).a, abs(2.0 * passed.x - 1.0));
     return smoothstep(1.0 - amount, 1.35 - amount, lace) * min(amount * 2.0, 1.0);
 }
 
@@ -200,6 +242,13 @@ void main()
 {
     if (isInCabin(FragPos)) discard;
 
+    // The sea lies below everything, also below lakes whose bed is lower
+    bool inland = isInland();
+    if (!inland) {
+        float lake = inlandWater(FragPos.xz);
+        if (lake > u_seaLevel + MOUTH && lake > bedAt(FragPos.xz)) discard;
+    }
+
     // 1. Depth of what lies behind the water. Water behind land never gets here
     vec2 screenUV = gl_FragCoord.xy / u_viewportSize;
     float terrainDepth = texture(u_gDepth, screenUV).r;
@@ -216,9 +265,11 @@ void main()
     float sunElevation     = sunElevationDegrees(sunDirNorm);
 
     vec3 viewDir     = normalize(u_cameraPos - FragPos);
-    float restDepth  = seaDepth(v_restXZ);
-    vec4 shore       = shoreAt(v_restXZ);
-    Surface surface  = seaSurface(v_restXZ, shoreShelter(restDepth), shore.z);
+    float restDepth  = v_still.z - bedAt(v_restXZ);
+    vec4 shore       = inland ? vec4(0.0) : shoreAt(v_restXZ);
+    const float CALM = 0.3; // Share of the sea's waves that lakes have
+    Surface surface  = seaSurface(v_restXZ, shoreShelter(restDepth) * (inland ? CALM : 1.0), shore.z);
+    surface.slope   += v_still.xy;
 
     ShoreWave towardsShore = shoreWave(shore, v_restXZ, restDepth);
     float perPixel  = towardsShore.steepest * (length(dFdx(v_restXZ)) + length(dFdy(v_restXZ))) / 6.2831853;
@@ -254,11 +305,11 @@ void main()
     vec3 diffuseLight        = u_sunColor.rgb * sunLambert * waterAlbedo * sunlight * dayLightingFactor;
 
     // Low sun shines through the crests of waves in front of it
-    float throughCrest = max(FragPos.y - u_seaLevel + 0.2, 0.0) * pow(max(dot(-viewDir, sunDirNorm), 0.0), 3.0);
+    float throughCrest = max(FragPos.y - v_still.z + 0.2, 0.0) * pow(max(dot(-viewDir, sunDirNorm), 0.0), 3.0);
     diffuseLight      += u_sunColor.rgb * vec3(0.01, 0.16, 0.14) * min(throughCrest, 1.0) * sunlight * dayLightingFactor;
 
     if (eyeIsUnderwater()) {
-        float bed   = u_seaLevel - seaDepth(FragPos.xz);
+        float bed   = bedAt(FragPos.xz);
         float foam  = foamCover(surface, bed, min(splash.z, 0.6), towardsShore);
         vec3  sun   = u_sunColor.rgb * dayLightingFactor * sunlight;
         vec3  atEye = u_sunColor.rgb * dayLightingFactor * cloudShadow(u_cameraPos, sunDirNorm);
@@ -279,7 +330,7 @@ void main()
     finalColor      += min(sparkle, vec3(1.5));
 
     // 7. Foam
-    float foam      = foamCover(surface, u_seaLevel - seaDepth(FragPos.xz), min(splash.z, 0.6), towardsShore);
+    float foam      = foamCover(surface, bedAt(FragPos.xz), min(splash.z, 0.6), towardsShore);
     float foamSun   = max(dot(normalize(vec3(-surface.slope.x, 2.0, -surface.slope.y)), sunDirNorm), 0.0);
     vec3  foamLight = skyAmbient * 1.5 + u_sunColor.rgb * foamSun * sunlight * dayLightingFactor;
     finalColor      = mix(finalColor, vec3(0.80, 0.85, 0.88) * foamLight, foam);

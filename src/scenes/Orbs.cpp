@@ -200,7 +200,7 @@ void Orbs::spawnDebugOrbs(int count, sf::Vector2i centre)
         sf::Vector2f worldPos = WCH::hexToWorld(hexQ, hexR);
         float height = m_land.heightAt(worldPos.x, worldPos.y);
 
-        if (height <= m_land.seaLevel() + 1.5f) {
+        if (height <= m_land.stillWaterAt(worldPos.x, worldPos.y) + 1.5f) {
             continue;
         }
 
@@ -300,7 +300,7 @@ void Orbs::spawnDebugFancy(int count, sf::Vector2i centre)
         const int hexQ = centre.x + dq;
         const int hexR = centre.y + dr;
         const sf::Vector2f worldPos = WCH::hexToWorld(hexQ, hexR);
-        if (m_land.heightAt(worldPos.x, worldPos.y) <= m_land.seaLevel() + 1.5f) continue;
+        if (m_land.heightAt(worldPos.x, worldPos.y) <= m_land.stillWaterAt(worldPos.x, worldPos.y) + 1.5f) continue;
         if (!occupied.emplace(cellQ, cellR).second) continue;
 
         CEyes eyes;
@@ -432,7 +432,7 @@ void Orbs::updateOrbBobbing(SoAEntityHandle e, float dt)
     const float bobbed  = m_land.floorAt(t.pos.x, t.pos.y, t.pos.z) + bob.magnitude * (1.0f + bobbing) + orb.radius + orb.hover;
 
     // Afloat, a bit over a third of it is under water
-    const float afloat = m_land.seaLevel() + orb.radius * (0.2f + 0.15f * bobbing);
+    const float afloat = m_land.stillWaterAt(t.pos.x, t.pos.z) + orb.radius * (0.2f + 0.15f * bobbing);
 
     t.pos.y      = std::max(bobbed, afloat);
     t.velocity.y = 0.0f;
@@ -532,8 +532,9 @@ void Orbs::updateOrbPhysics(float dt, const OrbPhysics::Player& walker)
     };
     const OrbPhysics::Water water{
         .at = [this](float x, float z) { return m_land.seaAt(x, z); },
-        .highest = m_land.highestSea() };
-    const OrbBehaviour::World world{ floor, m_land.seaLevel(), m_collision, water };
+        .highest = m_land.highestSea(),
+        .stillAt = [this](float x, float z) { return m_land.stillWaterAt(x, z); } };
+    const OrbBehaviour::World world{ floor, m_land.seaLevel(), m_collision, water, water.stillAt };
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i)
     {
         if (m_isDirected(bodies[i].owner)) continue; // Does as it is told

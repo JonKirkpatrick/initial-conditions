@@ -303,6 +303,7 @@ namespace SharedTerrain {
     UNIFORM_LOCATION(SharedTerrain, TerrainTileWorldSize);
     UNIFORM_LOCATION(SharedTerrain, TerrainHeightArray);
     UNIFORM_LOCATION(SharedTerrain, TerrainRoadArray);
+    UNIFORM_LOCATION(SharedTerrain, TerrainWaterArray);
     UNIFORM_LOCATION(SharedTerrain, TerrainSliceValid);
 }
 
@@ -330,6 +331,8 @@ namespace Terrain {
     UNIFORM_LOCATION(Terrain, TerrainDiffuseArray);
     UNIFORM_LOCATION(Terrain, TerrainNormalArray);
     UNIFORM_LOCATION(Terrain, DrawHexGrid);
+    UNIFORM_LOCATION(Terrain, TerrainCoverArray);
+    UNIFORM_LOCATION(Terrain, CoverLooks);
 }
 
 namespace ShadowPass {

@@ -45,6 +45,9 @@ public:
         std::optional<glm::vec3> threat; ///< Feet of the player.
         /// Whether nothing solid is within its radius() of a point. Everywhere is clear without it.
         std::function<bool(const glm::vec3& point)> isClear;
+        /// Height of the water at a place, for lakes and rivers. Without it there is only the sea.
+        std::function<float(float x, float z)> water;
+        float waterAt(glm::vec2 place) const { return water ? water(place.x, place.y) : seaLevel; }
     };
 
     enum class Doing { Resting, Grazing, Watching, Going, Fleeing, Flying };

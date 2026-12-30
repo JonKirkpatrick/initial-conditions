@@ -68,6 +68,9 @@ void Minimap::render(const sf::Vector3f& playerPos, sf::Vector2f homeLocationXZ,
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadArrayTexture());
     glUniform1i(Uniforms::SharedTerrain::TerrainHeightArray, 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadWaterArrayTexture());
+    glUniform1i(Uniforms::SharedTerrain::TerrainWaterArray, 1);
 
     sf::Vector2f gridOrigin = terrain.getVisibleGridWorldOrigin();
     glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
@@ -83,7 +86,9 @@ void Minimap::render(const sf::Vector3f& playerPos, sf::Vector2f homeLocationXZ,
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
-    // Unbind shader and texture to clean up raw GL states
+    // Unbind shader and textures to clean up raw GL states
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     Uniforms::useProgram(0);
 

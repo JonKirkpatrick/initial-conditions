@@ -1,0 +1,14 @@
+{
+    "woods": { "woods": [0.55, 1], "tint": [0.66, 0.84, 0.66] },
+    "scrub": { "woods": [0.25, 0.55], "trees": 0.7, "tint": [0.95, 0.95, 0.80] },
+    "heath": { "woods": [0, 0.3], "trees": 0.5, "tint": [1.15, 0.90, 0.80] },
+    "marsh": { "woods": [0, 0.35], "trees": 0.5, "rocks": 0.3, "wet": true, "tint": [1.20, 1.00, 0.70] },
+    "grass": { "woods": [0, 0.2], "trees": 0.3, "plants": 0.5, "rocks": 0.2, "tint": [1.05, 1.15, 0.90] },
+    "field": { "woods": [0, 0.1], "trees": 0.1, "plants": 0.5, "rocks": 0.05, "tint": [1.22, 1.28, 0.80] },
+    "rock":  { "woods": [0, 0.15], "trees": 0.2, "plants": 0.3, "rocks": 2, "bare": 0.8 },
+    "sand":  { "woods": [0, 0], "trees": 0, "plants": 0.2, "rocks": 0.3, "tint": [1.3, 1.2, 1.0], "bare": 0.7 },
+    "town":  { "woods": [0.15, 0.55], "trees": 0.5, "plants": 0.3, "rocks": 0.1, "tint": [1.02, 1.08, 0.95], "bare": 0.1 },
+    "works": { "woods": [0, 0.3], "trees": 0.3, "plants": 0.15, "rocks": 0.1, "bare": 0.6 },
+    "park":  { "woods": [0.2, 0.65], "trees": 0.6, "plants": 0.4, "rocks": 0.3, "tint": [0.98, 1.12, 0.88] },
+    "ice":   { "woods": [0, 0], "trees": 0, "plants": 0, "rocks": 0.2, "tint": [4, 4, 4.5], "bare": 0.3 }
+}

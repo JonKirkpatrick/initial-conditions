@@ -198,7 +198,7 @@ void OrbBehaviour::wander(const OrbBody& body, COrb& orb, const OrbMovement& mov
         const glm::vec2 goal = flat(body.position)
                              + glm::vec2(std::cos(angle), std::sin(angle)) * (furthest * random(0.4f, 1.0f));
         const OrbPhysics::Ground there = world.ground(goal.x, goal.y);
-        if (there.height < world.seaLevel + SHORE || there.normal.y < STEEPEST) continue;
+        if (there.height < world.waterAt(goal) + SHORE || there.normal.y < STEEPEST) continue;
 
         setGoal(orb, goal, 0.5f + body.groundRadius);
         return;
@@ -293,7 +293,7 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
     const float steepEnough = -std::tan(glm::radians(std::min(movement.rollSlope, 89.0f)));
     if (distance > WORTH_ROLLING + trip.arrivalDistance
         && climb(WORTH_ROLLING * 0.5f) < steepEnough && climb(WORTH_ROLLING) < steepEnough
-        && ground.height + climb(WORTH_ROLLING) * WORTH_ROLLING > world.seaLevel + SHORE
+        && ground.height + climb(WORTH_ROLLING) * WORTH_ROLLING > world.waterAt(here + direction * WORTH_ROLLING) + SHORE
         && glm::dot(downhill, direction) > 0.7f * glm::length(downhill))
     {
         physics.tuck(index);
@@ -318,7 +318,7 @@ void OrbBehaviour::bounce(OrbPhysics& physics, int index, COrb& orb, const OrbMo
     const glm::vec2 landing = here + direction * hop;
     const float landingHeight = world.ground(landing.x, landing.y).height;
     trip.sincePush = 0.0f;
-    if (landingHeight < world.seaLevel + SHORE && landingHeight < ground.height)
+    if (landingHeight < world.waterAt(landing) + SHORE && landingHeight < ground.height)
     {
         trip.detour = random(-glm::pi<float>(), glm::pi<float>()); // Look for a way around the water
         return;
@@ -345,7 +345,7 @@ void OrbBehaviour::roll(OrbPhysics& physics, int index, COrb& orb, const World& 
     const float brakingDistance = speed * speed / (2.0f * physics.settings.grip * physics.settings.gravity);
     const glm::vec2 ahead  = flat(body.position)
         + flat(glm::dvec3(body.velocity)) * ((brakingDistance + 2.0f) / std::max(speed, 0.1f));
-    const bool shore   = world.ground(ahead.x, ahead.y).height < world.seaLevel + SHORE;
+    const bool shore   = world.ground(ahead.x, ahead.y).height < world.waterAt(ahead) + SHORE;
     const bool arrives = distance < trip.arrivalDistance + brakingDistance;
     const bool goesOn  = progresses(trip, distance, dt);
     if (goesOn && !slowed && !astray && !shore && !arrives) return;

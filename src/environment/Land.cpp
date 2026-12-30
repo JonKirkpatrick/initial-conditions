@@ -20,9 +20,28 @@ bool Land::isLoaded(float x, float z) const
     return m_terrain.getTileData(WCS::worldPosToAbsoluteTile({ x, z }, m_terrain.getOriginTile())) != nullptr;
 }
 
+std::optional<Topography::Inland> Land::inlandAt(float x, float z) const
+{
+    constexpr float MOUTH = 0.05f; // Metres. A river that has come down this far is part of the sea
+    const auto inland = Topography::inlandWaterAt(m_context, { x, z });
+    return inland && inland->height > m_seaLevel + MOUTH ? inland : std::nullopt;
+}
+
 float Land::highestSea() const
 {
     return m_seaLevel + m_water.highestWave();
+}
+
+float Land::stillWaterAt(float x, float z) const
+{
+    const auto inland = inlandAt(x, z);
+    return inland ? inland->height : m_seaLevel;
+}
+
+float Land::highestWaterAt(float x, float z) const
+{
+    const auto inland = inlandAt(x, z);
+    return inland ? inland->height : highestSea();
 }
 
 std::optional<Bridge::Deck> Land::deckBelow(const glm::vec3& place) const
@@ -99,6 +118,14 @@ float Land::cameraFloorAt(float x, float z, const glm::vec3& subject) const
 
 OrbPhysics::Water::Surface Land::seaAt(float x, float z) const
 {
+    if (const auto inland = inlandAt(x, z))
+    {
+        // Rivers carry things along, the steeper the faster
+        constexpr float PACE = 7.0f, FASTEST = 2.5f; // Metres per second
+        const float     steep = glm::length(inland->rise);
+        const glm::vec2 flow  = steep > 1.0e-4f ? -inland->rise / steep * std::min(PACE * std::sqrt(steep), FASTEST) : glm::vec2(0.0f);
+        return { inland->height, glm::normalize(glm::vec3(-inland->rise.x, 1.0f, -inland->rise.y)), { flow.x, glm::dot(flow, inland->rise), flow.y } };
+    }
     const WaterSurface::Point point = m_water.surfaceAt({ x, z }, m_seaLevel - heightAt(x, z), m_seaLevel);
     return { m_seaLevel + point.height, point.normal, point.velocity };
 }

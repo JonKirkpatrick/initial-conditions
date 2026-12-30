@@ -10,6 +10,7 @@ layout(location = X) in vec3 a_patch;       // xy = world position of the origin
 
 out vec3 FragPos;
 out vec2 v_restXZ; // Where this bit of water would be without waves
+out vec3 v_still;  // xy = how it rises, z = height without waves. inland.vert has more to say here
 
 void main()
 {
@@ -42,6 +43,7 @@ void main()
         moved.y += towardsShore.height * smoothstep(2.5, 5.0, 6.2831853 / towardsShore.steepest / quad);
 
     v_restXZ    = xz;
+    v_still     = vec3(0.0, 0.0, u_seaLevel);
     FragPos     = moved;
     gl_Position = worldToClip(moved);
 }

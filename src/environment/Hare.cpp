@@ -87,7 +87,7 @@ void Hare::hop(const World& world, float dt)
     const float speed = m_stride / m_time;
     const glm::vec2 here = Heading::flat(m_position), ahead = heading(), right(-ahead.y, ahead.x);
     glm::vec2 there = world.slide ? world.slide(here, here + ahead * (speed * dt), dt) : here + ahead * (speed * dt);
-    const float lowest = world.seaLevel + 0.1f, floor = world.height(there.x, there.y);
+    const float lowest = world.waterAt(there) + 0.1f, floor = world.height(there.x, there.y);
     if (floor < lowest && floor < m_position.y) there = here; // It will not get its feet wet
     const float went = glm::distance(here, there);
     m_position.x = there.x;

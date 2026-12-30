@@ -172,6 +172,32 @@ int main()
     printf("beside the road: trees %.1f m, plants %.1f m away, %zu of %zu left\n", treeRoad, plantRoad, besides, usual);
     ck("nothing grows on a road", treeRoad >= 2.5f && plantRoad >= .3f && besides < usual && besides > usual / 2);
 
+    // West of x = 0 lies a field, and east of it a wood. Nobody knows what is north of z = -512
+    {
+        CoverKind field, wood;
+        field.woods = {0, .1f}, field.trees = 0, field.plants = .5f;
+        wood.woods = {.6f, 1};
+        const CoverKind unknown;
+        PlantGround covered = ground;
+        covered.cover = [&](float x, float z) -> const CoverKind& { return z < -512 ? unknown : x < 0 ? field : wood; };
+        size_t inField = 0, inWood = 0, wild = 0, west = 0, east = 0;
+        bool   same = true;
+        for (int z = -8; z < 8; z++)
+            for (int x = -8; x < 8; x++)
+            {
+                const auto some = growth.grow(PlantSize::Tree, {x, z}, covered, {}), usually = growth.grow(PlantSize::Tree, {x, z}, ground, {});
+                if (z < -5) same &= some.size() == usually.size();
+                if (z < -3) continue; // The edge of what is known wavers too
+                wild += x >= 0 ? usually.size() : 0;
+                for (const auto& p : some) (p.position.x > 0 ? inWood : inField) += p.position.x > 0 || p.position.x < -14.01f;
+            }
+        for (float z = -400; z < 1000; z += 5) west += growth.coverAt({-3, z}, covered).trees > 0, east += growth.coverAt({3, z}, covered).trees == 0;
+        printf("  %zu trees in the wood where %zu would grow by themselves, %zu in the field; the edge is further west in %zu places and further east in %zu of 280\n", inWood, wild, inField, west, east);
+        ck("trees grow in woods and not in fields", inField == 0 && inWood > wild);
+        ck("the edge between them is not straight", west > 30 && east > 30);
+        ck("where nothing is known, all is as before", same);
+    }
+
     ck("places are left free, and nothing else changes", free && kept.size() < trees.size() && kept.size() > trees.size() * .97);
     return bad != 0;
 }

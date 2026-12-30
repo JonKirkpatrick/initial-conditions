@@ -1,6 +1,6 @@
 /**
  * @file Land.h
- * @brief How high things are: the ground, bridges and boulders to stand on, and the sea.
+ * @brief How high things are: the ground, bridges and boulders to stand on, and the water.
  */
 
 #pragma once
@@ -56,6 +56,8 @@ public:
     }
 
     /** @brief Metres to the edge of the nearest road, negative on it. Tells no more than Roads::RANGE. */
+    /** @brief What covers the land, as a number of Cover. */
+    std::uint8_t coverAt(float x, float z) const { return Topography::coverAt(m_context, sf::Vector2f(x, z)); }
     float toRoad(float x, float z) const { return Topography::toRoad(m_context, sf::Vector2f(x, z)); }
 
     /** @brief The same for the nearest bridge that carries a road, seen from above. */
@@ -97,7 +99,7 @@ public:
     /// What the follow camera takes for the ground while it looks at something at a place.
     float cameraFloorAt(float x, float z, const glm::vec3& subject) const;
 
-    /** @brief The surface of the sea at a place, waves included. It carries on below the land. */
+    /** @brief The surface of the water at a place, waves included: a lake or river, or else the sea, which carries on below the land. */
     OrbPhysics::Water::Surface seaAt(float x, float z) const;
 
     /** @brief Height of the sea without waves. */
@@ -106,7 +108,19 @@ public:
     /** @brief Height that no wave goes above. */
     float highestSea() const;
 
+    /** @brief Height of the water at a place without waves: of a lake or river, or else of the sea. */
+    float stillWaterAt(float x, float z) const;
+
+    /** @brief Height that no wave goes above at a place. */
+    float highestWaterAt(float x, float z) const;
+
+    /** @brief Whether a lake or river is there, or would be if its bank were not in the way. */
+    bool isInland(float x, float z) const { return inlandAt(x, z).has_value(); }
+
 private:
+    /** @brief The lake or river at a place, if it is higher than the sea. */
+    std::optional<Topography::Inland> inlandAt(float x, float z) const;
+
     Topography::TerrainContext m_context;
     const TerrainStreamer&     m_terrain;
     const CollisionWorld&      m_collision;

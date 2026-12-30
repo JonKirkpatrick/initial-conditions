@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ecs/ComponentTypes.hpp"
+#include "environment/Cover.h"
 #include "renderer/TerrainPatches.h"
 
 #include <GL/glew.h>
@@ -40,7 +41,7 @@ public:
 
     /** @brief Draws the land in view into the framebuffer that is bound. */
     void render(const CTransform3D& camTransform, const CCamera& camData, TerrainStreamer& terrain,
-                float seaLevel, const HexGrid& grid);
+                float seaLevel, const CoverKinds& cover, const HexGrid& grid);
 
     /** @brief The mesh of the land, for its shadows. */
     TerrainPatches& patches() { return *m_terrainPatches; }

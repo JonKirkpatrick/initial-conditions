@@ -46,8 +46,8 @@ website/        Docusaurus documentation site
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
-| `src/environment` | `Land` | How high the ground, the bridges and the sea are at a place |
-| `src/renderer` | `TerrainPass`, `OceanPass`, `SkyPass`, `OrbPass`, `WildPlants` | Drawing one thing each |
+| `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
+| `src/renderer` | `TerrainPass`, `OceanPass` (with lakes and rivers), `SkyPass`, `OrbPass`, `WildPlants` | Drawing one thing each |
 | | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
 | | `Minimap` | The round map in the corner |
 
@@ -203,9 +203,23 @@ On macOS the controller is read through Apple's GameController framework. One th
 
 ## Terrain tiles
 
-The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too. The game draws no other water yet, so lakes and rivers that lie higher are dry hollows.
+The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
 
 The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. Bridges that carry a road over another, or further than 25 m, are listed in the manifest, and the game builds them: see [The bridges of the roads](#the-bridges-of-the-roads).
+
+The `water_` tiles hold the height of lakes and rivers, a little further than their banks, so that the shore is wherever the land comes through. `InlandPatches` draws them, with the same shader as the sea. Lakes lie flat, and rivers run down along their slope at up to 2.5 m/s and carry whatever floats in them. `Land::stillWaterAt` gives the height of whichever water there is at a place, so everything that swims, floats, drinks or keeps its feet dry should ask that, and not take the sea's.
+
+The `cover_` tiles say what covers the land: woods, marshes, fields, towns and so on. `bin/cover.json` says what each does:
+
+| Setting | Meaning |
+|---|---|
+| `woods` | Its most open and its densest places, on the scale that `plants.json` uses. |
+| `trees`, `plants`, `rocks` | Share of those that would grow there otherwise. 1 if left out. |
+| `wet` | `true` if plants that like hollows grow anywhere in it. |
+| `tint` | What the colour of the grass is multiplied with. |
+| `bare` | Share of gravel instead of grass. |
+
+Where OpenStreetMap knows nothing, which is most of the land south of the town, the cover is `unknown`, and the seed alone decides where woods are.
 
 `terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
 
@@ -262,11 +276,11 @@ A level with a `PlantSeed` line grows plants by itself, over the whole map. The 
 | `perHectare` | How many grow on 100 by 100 metres where everything suits them. At most about 240 trees and 2,500 plants of all kinds fit. |
 | `height` | Lowest and highest place, in metres above the sea. |
 | `slope` | Flattest and steepest ground, in degrees. |
-| `woods` | 0 is open land and 1 is deep in the woods. |
+| `woods` | 0 is open land and 1 is deep in the woods. Where the map knows what covers the land, `bin/cover.json` narrows it down. |
 | `patches` | Metres across the patches it grows in. Without it, it is spread evenly. |
 | `with` | Another kind that it shares its patches with, such as the young trees of the same kind. |
 | `room` | Metres to the next tree that wants room, at most 12. For large trees. |
-| `nearWater` | Metres it grows at most from the sea. |
+| `nearWater` | Metres it grows at most from the sea, a lake or a river. |
 | `inHollows` | `true` if it only grows where the land around is higher. |
 | `scale` | Smallest and largest size. More are small than large. |
 

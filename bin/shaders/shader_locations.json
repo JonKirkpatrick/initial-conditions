@@ -28,6 +28,7 @@
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainTileWorldSize",    "glsl": "u_terrainTileWorldSize" },
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainHeightArray",      "glsl": "u_terrainHeightArray" },
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainRoadArray",        "glsl": "u_terrainRoadArray" },
+        { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainWaterArray",       "glsl": "u_terrainWaterArray" },
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainSliceValid",       "glsl": "u_terrainSliceValid" }
     ],
     "targets": 
@@ -71,7 +72,9 @@
             { "cppNamespace":   "Terrain",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
             { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainDiffuseArray", "glsl": "u_terrainDiffuseArray" },
             { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainNormalArray",  "glsl": "u_terrainNormalArray" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid" }
+            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainCoverArray",   "glsl": "u_terrainCoverArray" },
+            { "cppNamespace":   "Terrain",      "cppSymbol": "CoverLooks",          "glsl": "u_coverLooks" }
         ],
         "PaperTerrain": 
         [
@@ -237,6 +240,28 @@
         [
             { "glsl":           "a_patchVertex", "location": 0 },
             { "glsl":           "a_patch",      "location": 1 },
+
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Waves",               "glsl": "u_waves" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "WaveOrigin",          "glsl": "u_waveOrigin" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "RippleLayers",        "glsl": "u_rippleLayers" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "RippleStrength",      "glsl": "u_rippleStrength" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Whitecaps",           "glsl": "u_whitecaps" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SkyMap",              "glsl": "u_skyMap" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Ripples",             "glsl": "u_ripples" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "ShoreMap",            "glsl": "u_shoreMap" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "ShoreArea",           "glsl": "u_shoreArea" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "ShoreWave",           "glsl": "u_shoreWave" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SplashMap",           "glsl": "u_splashMap" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "SplashArea",          "glsl": "u_splashArea" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" },
+            { "cppNamespace":   "Ocean",        "cppSymbol": "Cabins",              "glsl": "u_cabins" },
+            { "cppNamespace":   "Underwater",   "cppSymbol": "Eye",                 "glsl": "u_underwater" }
+        ],
+        "InlandWater": 
+        [
+            { "glsl":           "a_place",      "location": 0 },
+            { "glsl":           "a_rise",       "location": 1 },
 
             { "cppNamespace":   "Ocean",        "cppSymbol": "Waves",               "glsl": "u_waves" },
             { "cppNamespace":   "Ocean",        "cppSymbol": "WaveOrigin",          "glsl": "u_waveOrigin" },
