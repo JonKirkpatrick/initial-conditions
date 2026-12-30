@@ -20,19 +20,20 @@ float wavePhase(int i, vec2 xz)
 
 // ================== SHORE ==================
 
-// Metres of still water at a place. The height data knows nothing below the real sea, so away from
-// the coast this is always the same few metres
+// Metres of still water at a place
 float seaDepth(vec2 xz)
 {
     vec2 gridUV;
-    return u_seaLevel - (worldXZToGridUV(xz, gridUV) ? terrainHeight(gridUV) : 0.0);
+    return u_seaLevel - (worldXZToGridUV(xz, gridUV) ? terrainHeight(gridUV) : NO_DATA_HEIGHT);
 }
 
 // Must match WaterSurface::surfaceAt, which orbs float on.
-// Share of their height that waves keep. That few metres counts as the open sea
+// Share of their height that waves keep
+const float FULL_WAVES = 4.3; // Metres of water from which they keep all of it
+
 float shoreShelter(float depth)
 {
-    return mix(0.3, 1.0, smoothstep(0.0, u_seaLevel * 0.95, depth));
+    return mix(0.3, 1.0, smoothstep(0.0, FULL_WAVES, depth));
 }
 
 // ================== WAVES THAT RUN UP THE SHORE ==================

@@ -31,12 +31,12 @@ int main()
     }
     printf("w_ %zu vehicles parked, %zu waiting\n", c->m_vehicles->m_vehicles.size(), c->m_vehicles->m_waitingVehicles.size());
     auto look = [&](float x, float z, float yaw, float up, float high, const char* n) {
-        p.pos = {x, std::max(c->heightAt(x, z), 4.5f) + high, z};
+        p.pos = {x, std::max(c->heightAt(x, z), c->m_seaLevel) + high, z};
         p.pos.y = std::max(p.pos.y, 6.f);
         const float a = glm::radians(yaw);
         const glm::quat q = Heading::facing({std::sin(a), -std::cos(a)}) * glm::angleAxis(up, glm::vec3(1, 0, 0));
         g.wait(1.5f);
-        p.pos.y = std::max(c->heightAt(x, z), 4.5f) + high;
+        p.pos.y = std::max(c->heightAt(x, z), c->m_seaLevel) + high;
         p.setOrientation(q);
         g.run(3);
         p.setOrientation(q);

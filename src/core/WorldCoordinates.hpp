@@ -21,6 +21,8 @@ namespace WorldCoordinates {
     namespace Square {
         /** @brief Length of a single texel / collision cell side in world meters (4.0m). */
         constexpr float kTexelSizeM      = 4.0f;
+        // Metres. Where there is no height data it is the open sea. Must match common/terrain.glsl
+        constexpr float kNoDataHeight    = -100.0f;
 
         /** @brief Number of core texels along one edge of a terrain tile (256). */
         constexpr int   kTileResolution  = 256;

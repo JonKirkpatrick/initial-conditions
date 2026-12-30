@@ -1,6 +1,6 @@
 /**
  * @file BridgeCrossing.cpp
- * @brief Over and under the bridges of the real level: on foot, rolling, driving, sailing and flying.
+ * @brief Over and under the bridges of tests/bridges.json, which cross a corner of the harbour: on foot, rolling, driving, sailing and flying.
  *
  * The first argument is the part to run: walk with the number of a character, player, orbs, drive or under.
  */
@@ -23,7 +23,7 @@ int main(int, char** arguments)
         c->m_windSpeed = 4;
 
         const auto lines = loadBridges("bridges.json");
-        ck("the level has two bridges", lines.size() == 2);
+        ck("there are two bridges", lines.size() == 2);
         player.pos = {lines[0].from.x, 20, lines[0].from.y};
         c->m_placedProps->m_waitingBridges = lines;
         for (sf::Clock k; !c->m_placedProps->m_waitingBridges.empty() && k.getElapsedTime().asSeconds() < 20;) g.run(1), player.pos.y = 20;

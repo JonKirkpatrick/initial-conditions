@@ -1,7 +1,10 @@
 {
     "schemaVersion": 2,
     "name": "StJohns",
-    "worldOriginLatLon": [47.0, -53.0],
+    "worldOriginLatLon": [
+        47.632191,
+        -52.86398
+    ],
     "tileBoundsUpperLeft": {
         "row": 40,
         "col": 10
@@ -11,5 +14,14 @@
         "col": 30
     },
     "tileDirectory": "./tiles/StJohns",
-    "channels": ["height", "roads"]
+    "channels": [
+        "height",
+        "roads"
+    ],
+    "madeBy": "landfall",
+    "credits": [
+        "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+        "© OpenStreetMap contributors, available under the Open Database License",
+        "Depth of the sea from NOAA National Centers for Environmental Information"
+    ]
 }

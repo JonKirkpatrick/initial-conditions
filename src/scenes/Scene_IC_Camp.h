@@ -127,7 +127,7 @@ protected:
     // Ocean
     // =========================================================================
 
-    float               m_seaLevel                                  = 4.5f;     ///< World height elevation defining sea level plane.
+    float               m_seaLevel                                  = 0.0f;     ///< Height of the sea without waves. Heights of the land are measured from it.
 
     // =========================================================================
     // Wind

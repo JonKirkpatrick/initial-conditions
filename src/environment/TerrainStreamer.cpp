@@ -71,7 +71,7 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
     const size_t slotCount     = WorldCoordinates::Square::kStreamerGridDim
                                 * WorldCoordinates::Square::kStreamerGridDim;
 
-    m_tileStorage.assign(floatsPerTile * slotCount, 0.0f);
+    m_tileStorage.assign(floatsPerTile * slotCount, WorldCoordinates::Square::kNoDataHeight);
     m_roadStorage.assign(floatsPerTile * slotCount, 1.0f);
 
     m_slotHeightRanges.assign(slotCount, TileHeightRanges{});
@@ -95,7 +95,7 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 
-    m_packedSubgridData.resize(kVisibleLayers * floatsPerTile, 0.0f);
+    m_packedSubgridData.resize(kVisibleLayers * floatsPerTile, kNoDataHeight);
 
     glGenBuffers(1, &m_pbo);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, m_pbo);
@@ -261,7 +261,7 @@ bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
         static_cast<size_t>(kTileResolution + kApronTexels);
     const size_t bytesPerTile = floatsPerTile * sizeof(float);
 
-    std::memset(outHeightBuffer, 0, bytesPerTile);
+    std::fill_n(outHeightBuffer, floatsPerTile, kNoDataHeight);
     std::fill_n(outRoadBuffer, floatsPerTile, 1.0f);
 
     std::string heightFileName = "tile_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin";
@@ -511,14 +511,14 @@ GLuint TerrainStreamer::getOrUploadArrayTexture()
     constexpr int kTexSide = kTileResolution + kApronTexels;
     const size_t floatsPerTile = tileAllocFloatCount();
     const size_t bytesPerTile  = floatsPerTile * sizeof(float);
-    static const std::vector<float> kZeroTile(floatsPerTile, 0.0f);
+    static const std::vector<float> kNoDataTile(floatsPerTile, kNoDataHeight);
 
     const ActiveSubgrid subgrid = getActiveSubgrid();
 
     for (int layer = 0; layer < static_cast<int>(subgrid.size()); ++layer)
     {
         const ActiveTileSlice& slice = subgrid[layer];
-        const float* src = (slice.valid && slice.heightData) ? slice.heightData : kZeroTile.data();
+        const float* src = (slice.valid && slice.heightData) ? slice.heightData : kNoDataTile.data();
 
         float* dst = m_packedSubgridData.data() + (layer * floatsPerTile);
         std::memcpy(dst, src, bytesPerTile);
@@ -615,7 +615,7 @@ TerrainStreamer::HeightRange TerrainStreamer::getVisibleHeightRange(int row, int
     const int slot = slotIndexForTile(coord);
     if (!m_slotValid[slot] || m_slotWorldCoord[slot] != coord)
     {
-        return {};
+        return { kNoDataHeight, kNoDataHeight };
     }
     return m_slotHeightRanges[slot][(row % kHeightRangesPerTile) * kHeightRangesPerTile
                                     + col % kHeightRangesPerTile];

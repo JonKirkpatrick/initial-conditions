@@ -258,7 +258,7 @@ void main()
     diffuseLight      += u_sunColor.rgb * vec3(0.01, 0.16, 0.14) * min(throughCrest, 1.0) * sunlight * dayLightingFactor;
 
     if (eyeIsUnderwater()) {
-        float bed   = restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0;
+        float bed   = u_seaLevel - seaDepth(FragPos.xz);
         float foam  = foamCover(surface, bed, min(splash.z, 0.6), towardsShore);
         vec3  sun   = u_sunColor.rgb * dayLightingFactor * sunlight;
         vec3  atEye = u_sunColor.rgb * dayLightingFactor * cloudShadow(u_cameraPos, sunDirNorm);
@@ -279,7 +279,7 @@ void main()
     finalColor      += min(sparkle, vec3(1.5));
 
     // 7. Foam
-    float foam      = foamCover(surface, restDepth < u_seaLevel * 0.98 ? u_seaLevel - seaDepth(FragPos.xz) : 0.0, min(splash.z, 0.6), towardsShore);
+    float foam      = foamCover(surface, u_seaLevel - seaDepth(FragPos.xz), min(splash.z, 0.6), towardsShore);
     float foamSun   = max(dot(normalize(vec3(-surface.slope.x, 2.0, -surface.slope.y)), sunDirNorm), 0.0);
     vec3  foamLight = skyAmbient * 1.5 + u_sunColor.rgb * foamSun * sunlight * dayLightingFactor;
     finalColor      = mix(finalColor, vec3(0.80, 0.85, 0.88) * foamLight, foam);
@@ -299,8 +299,7 @@ void main()
     vec3 fogColor   = cloudyFog(mix(u_fogColorNight.rgb, u_fogColorDay.rgb, dayLightingFactor));
     finalColor      = mix(finalColor, fogColor, fogAmount);
 
-    // The bed shows through shallow water, but not through a reflection or foam. Away from the coast
-    // it is only a flat floor, which must stay hidden
-    float bodyOpacity = mix(0.85, 1.0, max(smoothstep(2.0, 12.0, depthDifference), smoothstep(0.5, 0.9, restDepth / u_seaLevel)));
+    // The bed shows through shallow water, but not through a reflection or foam
+    float bodyOpacity = mix(0.85, 1.0, smoothstep(2.0, 12.0, depthDifference));
     FragColor = vec4(finalColor, mix(mix(bodyOpacity, 1.0, reflection.a) * shoreFade, 1.0, foam * smoothstep(0.0, 0.1, depthDifference)));
 }

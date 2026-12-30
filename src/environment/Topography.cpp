@@ -8,7 +8,7 @@ namespace Topography {
         using namespace WorldCoordinates::Square;
 
         if (!ctx.streamer) {
-        return 0.0f;
+            return kNoDataHeight;
         }
 
         TileCoord originTile = ctx.streamer->getOriginTile();
@@ -16,7 +16,7 @@ namespace Topography {
         const float* tileBuffer = ctx.streamer->getTileData(absoluteTile);
 
         if (!tileBuffer) {
-            return 0.0f;
+            return kNoDataHeight;
         }
 
         constexpr float kTileSizeM = kTexelSizeM * kTileResolution;

@@ -20,6 +20,7 @@ const glm::dvec2 SWELL(-0.94, 0.34); // Comes in from the open Atlantic, whateve
 constexpr float SHORE_OMEGA = 0.9666f;
 constexpr float SHORE_SLOPE = 0.13f;
 constexpr float SHORE_SHELF = 34.6f;
+constexpr float FULL_WAVES  = 4.3f;
 
 float shoreShare(float away) { return 1.0f - glm::smoothstep(45.0f, 140.0f, away); }
 
@@ -321,7 +322,7 @@ WaterSurface::Breaker WaterSurface::breakerAt(const glm::vec2& xz, float depth) 
 WaterSurface::Point WaterSurface::surfaceAt(const glm::vec2& xz, float depth, float seaLevel) const
 {
     // Must match shoreShelter in common/water.glsl and the choice of waves in ocean.vert
-    const float shelter = glm::mix(0.3f, 1.0f, glm::smoothstep(0.0f, seaLevel * 0.95f, depth));
+    const float shelter = glm::mix(0.3f, 1.0f, glm::smoothstep(0.0f, FULL_WAVES, depth));
     const float quad    = std::max(0.5f, glm::distance(xz, m_origin) / 30.5f);
 
     const ShoreMap::Shore shore = m_shore.at(xz);

@@ -128,9 +128,10 @@ def prepare_run_folder():
     RUN.mkdir(parents=True)
     (OUT / "pictures").mkdir(exist_ok=True)
     for item in (ROOT / "bin").iterdir():
-        if item.name not in ("open_world.txt", "imgui.ini", "sfmlgame", "controls.json"):
+        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json"):
             (RUN / item.name).symlink_to(item)
     shutil.copy(ROOT / "tests" / "open_world.txt", RUN)
+    shutil.copy(ROOT / "tests" / "bridges.json", RUN)  # Over water, wherever those of the game are
 
 
 def run(name, program, arguments, threads):

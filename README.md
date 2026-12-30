@@ -8,7 +8,7 @@ This is a work in progress. The renderer targets OpenGL 4.1, the newest version 
 
 - **Entity-component system.** Structure-of-arrays storage with sparse-dense packing, generational handles, and deferred spawn/destroy queues. Components of one type sit in contiguous arrays for cache locality.
 - **Terrain streaming.** `TerrainStreamer` keeps a window of tiles around the camera, loads them on a background thread, and uploads them to GL texture arrays through pixel buffer objects so the render loop doesn't stall.
-- **Real elevation data.** `terrain_generation/generate_tileset.py` builds the tiles from a Copernicus DEM of the St. John's area.
+- **Real elevation data.** The tiles show the St. John's area, from the Copernicus elevation model, with a bed for the sea, lakes and rivers.
 - **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
 - **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`, along with how cloudy it is at first). The wind and the clouds then change by themselves every few minutes, and the waves and the surf with them. `Weather fixed` in the same file stops that, and the Weather tab of the F12 overlay can call up any kind.
 - **UI and audio.** Dear ImGui overlays, a compass HUD, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place.
@@ -202,12 +202,9 @@ On macOS the controller is read through Apple's GameController framework. One th
 
 ## Terrain tiles
 
-To regenerate tiles you need Python 3 with `numpy`, `scipy`, `Pillow` and `rasterio`:
+The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by Landfall, a tool of its own next to this repository. Heights are in metres above the real sea, which is at 0 m in the game too. The game draws no other water yet, so lakes and rivers that lie higher are dry hollows.
 
-```sh
-cd terrain_generation
-python generate_tileset.py
-```
+`terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
 
 ## Adding a prop
 
@@ -382,7 +379,9 @@ The site is deployed to GitHub Pages by `.github/workflows/deploy-docs.yml` on p
 ## Credits
 
 - [Dear ImGui](https://github.com/ocornut/imgui) (in `src/thirdparty/imgui`)
-- Elevation data: Copernicus DEM
+- Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+- Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License
+- Depth of the sea: NOAA National Centers for Environmental Information
 
 ## License
 

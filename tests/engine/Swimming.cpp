@@ -71,7 +71,7 @@ int main(int argc, char** argv)
         c->m_windSpeed = 2;
         {
             float sl = c->m_seaLevel;
-            auto pos = t.pos;
+            sf::Vector3f pos{11874, 0, 8309}; // By the harbour, which has a gentle beach
             bool f = false;
             for (int k = 0; k < 3000 && !f; k++)
             {

@@ -59,18 +59,20 @@ int calculateTerrainSliceIndex(vec2 worldXZ, out vec2 texUV)
 }
 
 // -----------------------------------------------------------------------------
-// Terrain height at a full-grid UV, or 0 outside the grid and in unloaded tiles.
+// Terrain height at a full-grid UV, or that of the open sea outside the grid and in unloaded tiles.
 // -----------------------------------------------------------------------------
+const float NO_DATA_HEIGHT = -100.0; // Must match kNoDataHeight in WorldCoordinates.hpp
+
 float terrainHeight(vec2 gridUV)
 {
     if (any(lessThan(gridUV, vec2(0.0))) || any(greaterThanEqual(gridUV, vec2(0.99999))))
     {
-        return 0.0;
+        return NO_DATA_HEIGHT;
     }
 
     int layer; vec2 texUV;
     resolveTileSample(gridUV, layer, texUV);
-    if (u_terrainSliceValid[layer] == 0) return 0.0;
+    if (u_terrainSliceValid[layer] == 0) return NO_DATA_HEIGHT;
     return textureLod(u_terrainHeightArray, vec3(texUV, float(layer)), 0.0).r;
 }
 

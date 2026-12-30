@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 
 namespace WCS = WorldCoordinates::Square;
 
@@ -153,9 +154,11 @@ void TerrainPatches::addPatch(const Selection& selection, int level, int row, in
     const glm::vec2 worldMin = selection.gridOrigin + originTexel * WCS::kTexelSizeM;
     const glm::vec2 worldMax = worldMin + patchWorldSize(level);
 
-    // The outer edge of the grid and unloaded tiles are drawn at height 0.
-    float minHeight = 0.f;
-    float maxHeight = 0.f;
+    // The last vertices of the grid are drawn as if there were no data.
+    constexpr int kSections = WCS::kVisibleGridDim * TerrainStreamer::kHeightRangesPerTile;
+    const bool isAtEdge = (row + 1) * stride >= kSections || (col + 1) * stride >= kSections;
+    float minHeight = isAtEdge ? WCS::kNoDataHeight : std::numeric_limits<float>::max();
+    float maxHeight = std::numeric_limits<float>::lowest();
     for (int r = row * stride; r < (row + 1) * stride; ++r)
     {
         for (int c = col * stride; c < (col + 1) * stride; ++c)

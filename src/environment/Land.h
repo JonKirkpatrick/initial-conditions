@@ -34,7 +34,7 @@ public:
     Land(const Land&) = delete;
     Land& operator=(const Land&) = delete;
 
-    /** @brief Whether the terrain there is known yet. Until then its height is 0. */
+    /** @brief Whether the terrain there is known yet. Until then it counts as deep sea. */
     bool isLoaded(float x, float z) const;
 
     /** @brief Which part of the world there is terrain for. */

@@ -193,7 +193,7 @@ vec3 calculateTerrainColour(
     // --- 3. Shoreline Proximity ---
     float heightAboveSea = geo.pos.y - u_seaLevel;
     float shoreBandWidth = 20.0; 
-    float shoreFactor    = 1.0 - smoothstep(0.0, shoreBandWidth, abs(heightAboveSea));
+    float shoreFactor    = 1.0 - smoothstep(0.0, shoreBandWidth, heightAboveSea);
 
     // Combine slope and shoreline colors
     vec3 finalTerrainColour = mix(baseColour, shoreTexColour, shoreFactor);
