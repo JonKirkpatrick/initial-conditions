@@ -41,7 +41,7 @@ website/        Docusaurus documentation site
 |---|---|---|
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
 | | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
-| | `Hares` | The hares: making them, their eyes, and drawing them |
+| | `Animals` | Hares, deer, bison, bears and wolves: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -319,11 +319,22 @@ Everything can cross on top and pass underneath, except that the biplane is wide
 
 A level names its bridge file with a `Bridges` line. The pieces are in `art/props/bridge.blend`, and all run along X. The deck and its railings start at their origin and are 4 m long; the other pieces have it in the middle of the deck, or where the deck ends.
 
-## Hares
+## Animals
 
-`Hares 8` in a level puts that many near the start. They sit, graze and hop about, watch whoever comes within 13 m, and run from anyone within 6 m. The F12 window can drop more ahead of you, in the Orb Physics tab.
+`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears and wolves so far. The F12 window can drop more ahead of you, in the Orb Physics tab.
 
-What a hare does and where its feet go is in `src/environment/Hare.cpp`. The model has 16 parts that each turn about their own origin, plus empties for the right eye, toe and paw, and comes from `tools/blender/animals.py`. The parts whose names start with `mid_` are drawn from 35 m on. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes, which make the same faces as those of the orbs.
+`bin/animals.json` says what each kind is like, in metres and seconds:
+
+| Setting | Meaning |
+| --- | --- |
+| `eye` | Radius, how far each eye faces `outward` in radians, and the colour of the `lids`. The iris comes from `species.json` |
+| `habits` | The distance at which it `notices` someone, runs (`scares`) and stops running (`safe`); how far it `roams`, and goes at a time (`nearest`, `furthest`); how often it `grazes`, 0 to 1 |
+| `legs` | Speeds, and the time of a whole stride, walking and running; how it turns and `gains` speed; how much it `bounds`; and how far neck and head go down to graze |
+| `group`, `from`, `to` | How many keep together, and how far from the start they live |
+
+What an animal wants is in `src/environment/Animal.cpp`. `Hare.cpp` hops, and `Quadruped.cpp` walks and gallops; both plant their feet in the world and bend the legs to suit. The models are made of parts that each turn about their own origin, with empties for the right `eye`, `toe` and `paw`. They come from `tools/blender/animals.py` and `quadrupeds.py`. The parts whose names start with `mid_` are for the distance. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes, which make the same faces as those of the orbs.
+
+To add another four-legged animal, model it in `quadrupeds.py`, name the model in `bin/assets.txt`, and add it to `species.json` and `animals.json`.
 
 ## Tuning how orbs move
 

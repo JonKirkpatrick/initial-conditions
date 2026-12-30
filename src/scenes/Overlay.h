@@ -13,8 +13,8 @@
 #include <SFML/System/Vector3.hpp>
 
 class AmbientOcclusion;
+class Animals;
 class EntityManager;
-class Hares;
 class Orbs;
 class PlayedCharacter;
 class SeaSounds;
@@ -45,7 +45,7 @@ public:
         const SoAEntityHandle& player;
         const SoAEntityHandle& camera;
         Orbs&                  orbs;
-        Hares&                 hares;
+        Animals&               animals;
         PlayedCharacter&       played;
         AmbientOcclusion&      ambientOcclusion;
         SeaSounds&             seaSounds;
@@ -76,6 +76,7 @@ public:
     // Whoever draws the picture asks for these
     bool m_drawHexGrid            = false; ///< Toggle visibility of tactical hex cell grid lines.
     bool m_drawCollision          = false; ///< Toggle rendering of entity collision boundaries.
+    int  m_animalsToDrop          = 6;     ///< At a time, ahead of the player.
     bool m_debugShowSSAOBlur      = false; ///< Debug flag to display blurred SSAO texture on screen.
 
 private:

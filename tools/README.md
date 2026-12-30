@@ -4,7 +4,7 @@ Nothing here is part of the game. The tools make its assets and take pictures of
 
 ## Models: `blender/`
 
-These scripts model everything in nine of the Blender files from scratch:
+These scripts model everything in ten of the Blender files from scratch:
 
 | Script | Blender file | Models |
 |---|---|---|
@@ -12,6 +12,7 @@ These scripts model everything in nine of the Blender files from scratch:
 | `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
 | `animals.py` | `art/props/animals.blend` | the hare, in parts that move |
+| `quadrupeds.py` | `art/props/quadrupeds.blend` | deer, bison, bear and wolf, in parts that move |
 | `basilica.py` | `art/props/basilica.blend` | the Basilica of St. John the Baptist |
 | `cabot_tower.py` | `art/props/cabot_tower.blend` | Cabot Tower on Signal Hill |
 | `the_rooms.py` | `art/props/the_rooms.blend` | The Rooms, the museum and archives |
@@ -39,7 +40,7 @@ These programs play the real game in a hidden window, like the engine tests.
 
 ```sh
 make play NAME=views                          # pictures at a few places, and how long a frame takes there
-make play NAME=hares                          # hares among the plants, and what 300 of them cost
+make play NAME=animals                        # every kind of animal, and what a crowd costs. ARGS=Deer for one kind
 make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
 make play NAME=same ARGS=before               # the same frames every time, in a folder called before
 ```

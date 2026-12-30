@@ -1,0 +1,40 @@
+[
+    {
+        "name": "Hare", "model": "Hare", "moves": "hops",
+        "eye": { "radius": 0.082, "outward": 0.55, "lids": [0.890, 0.843, 0.773] },
+        "habits": { "notices": 13, "scares": 6, "safe": 24, "roams": 18, "nearest": 2.5, "furthest": 10, "grazes": 0.6 },
+        "group": 1, "from": 14, "to": 70
+    },
+    {
+        "name": "Deer", "model": "Deer", "moves": "walks",
+        "eye": { "radius": 0.066, "outward": 0.60, "lids": [0.665, 0.496, 0.337] },
+        "habits": { "notices": 26, "scares": 14, "safe": 45, "roams": 35, "nearest": 4, "furthest": 16, "grazes": 0.75 },
+        "legs": { "walkSpeed": 1.2, "walkTime": 1.15, "runSpeed": 9.0, "runTime": 0.50, "turnSpeed": 1.8, "gains": 9.0, "bounds": 1.3,
+                  "neckDown": 2.15, "headDown": 0.90, "neckUp": 0.12, "radius": 0.45, "height": 1.7 },
+        "group": 4, "from": 40, "to": 160
+    },
+    {
+        "name": "Bison", "model": "Bison", "moves": "walks",
+        "eye": { "radius": 0.066, "outward": 0.75, "lids": [0.294, 0.215, 0.156] },
+        "habits": { "notices": 18, "scares": 6, "safe": 26, "roams": 30, "nearest": 4, "furthest": 14, "grazes": 0.85 },
+        "legs": { "walkSpeed": 0.9, "walkTime": 1.55, "runSpeed": 6.5, "runTime": 0.62, "turnSpeed": 0.9, "gains": 4.0, "bounds": 1.0,
+                  "neckDown": 0.95, "headDown": 0.15, "neckUp": 0.10, "radius": 0.75, "height": 1.9 },
+        "group": 5, "from": 60, "to": 180
+    },
+    {
+        "name": "Bear", "model": "Bear", "moves": "walks",
+        "eye": { "radius": 0.062, "outward": 0.50, "lids": [0.455, 0.347, 0.247] },
+        "habits": { "notices": 20, "scares": 4, "safe": 16, "roams": 40, "nearest": 5, "furthest": 20, "grazes": 0.45 },
+        "legs": { "walkSpeed": 1.0, "walkTime": 1.35, "runSpeed": 5.0, "runTime": 0.60, "turnSpeed": 1.2, "gains": 4.0, "bounds": 1.1,
+                  "neckDown": 1.10, "headDown": 0.75, "neckUp": 0.15, "radius": 0.60, "height": 1.4, "flatFeet": true },
+        "group": 1, "from": 70, "to": 200
+    },
+    {
+        "name": "Wolf", "model": "Wolf", "moves": "walks",
+        "eye": { "radius": 0.058, "outward": 0.50, "lids": [0.611, 0.594, 0.571] },
+        "habits": { "notices": 30, "scares": 11, "safe": 40, "roams": 50, "nearest": 8, "furthest": 25, "grazes": 0.2 },
+        "legs": { "walkSpeed": 1.5, "walkTime": 0.85, "runSpeed": 8.0, "runTime": 0.46, "turnSpeed": 2.2, "gains": 9.0, "bounds": 1.2,
+                  "neckDown": 1.40, "headDown": 0.85, "neckUp": 0.10, "radius": 0.40, "height": 1.2 },
+        "group": 3, "from": 70, "to": 200
+    }
+]

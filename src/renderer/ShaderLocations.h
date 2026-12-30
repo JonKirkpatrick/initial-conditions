@@ -347,7 +347,7 @@ namespace OrbFancy {
 }
 
 namespace AnimalEye {
-    UNIFORM_LOCATION(AnimalEye, LidColour);
+    UNIFORM_LOCATION(AnimalEye, LidColours);
 }
 
 namespace Lighting {

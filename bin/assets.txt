@@ -70,6 +70,10 @@ Model       RuralGate       models/rural_gate.glb
 Model       Walker              models/walker.glb
 Model       Buggy               models/buggy.glb
 Model       Hare                models/hare.glb
+Model       Deer                models/deer.glb
+Model       Bison               models/bison.glb
+Model       Bear                models/bear.glb
+Model       Wolf                models/wolf.glb
 Model       Watercraft          models/watercraft.glb
 Model       Biplane             models/biplane.glb
 Model       BridgeDeck          models/bridge_deck.glb

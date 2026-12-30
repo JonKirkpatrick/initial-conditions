@@ -38,13 +38,15 @@ RULES = {
     "CharacterMoves": [[]],
     "WalkerGait": [[]],
     "HareHops": [[]],
+    "QuadrupedWalk": [[str(ROOT / "bin")]],
     "BuggyDrive": [[]],
     "WatercraftDrive": [[]],
     "BiplaneFlight": [[]],
     "PlantRules": [[str(ROOT / "bin" / "plants.json")]],
     "PlantGrowing": [[]],
 }
-TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp", "BuggyDrive": "Buggy.cpp",
+TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
+          "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
           "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
@@ -53,7 +55,7 @@ ENGINE = {
     "OrbReactions": [[]],
     "OrbsRoaming": [[]],
     "OrbPushing": [[]],
-    "Hares": [[]],
+    "Animals": [[]],
     "OrbsFlying": [[]],
     "Fences": [["0"], ["1"]],
     "Gates": [[]],
@@ -173,7 +175,7 @@ def main():
     jobs = []
     for name in rules:
         source = [f"tests/rules/{name}.cpp"]
-        source.append("src/environment/" + TESTED.get(name, "OrbPhysics.cpp"))
+        source += ["src/environment/" + f for f in TESTED.get(name, "OrbPhysics.cpp").split()]
         jobs.append([*CXX, "-O2", *flags, *source, *LDFLAGS, "-o", OUT / name])
         if name in SANITIZED:
             jobs.append([*CXX, "-O1", *flags, "-fsanitize=address,undefined", *source, *LDFLAGS, "-o",

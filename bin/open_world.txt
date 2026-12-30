@@ -8,7 +8,11 @@ OrbMovement ./orb_movement.json
 Camera 45.0 1.0 5000.0
 Player 6.0 18.0 1.72 0.20 7916 839
 Character choose
-Hares 8
+Animals Hare 8
+Animals Deer 8
+Animals Bison 5
+Animals Bear 1
+Animals Wolf 3
 Walker 7 -4 150
 Buggy -7 -5 200
 Watercraft -12 -18 225

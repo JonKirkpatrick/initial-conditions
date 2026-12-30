@@ -68,7 +68,7 @@ SCENES = {"photos": photo_scene, "same": same_scene}
 def level(name):
     """The real level without the choice of a character, at a time with good light."""
     text = (ROOT / "bin" / "open_world.txt").read_text()
-    leave_out = "Character|Hares|Walker|Buggy|Watercraft|Biplane" if name == "photos" else "Character"
+    leave_out = "Character|Animals|Walker|Buggy|Watercraft|Biplane" if name == "photos" else "Character"
     text = re.sub(rf"^(?:{leave_out}) .*\n?", "", text, flags=re.M)
     text = re.sub(r"^DateTimePlace .*", "DateTimePlace 2026 8 4 15", text, flags=re.M)
     more = "Fancies 1000\n" if name == "same" else ""

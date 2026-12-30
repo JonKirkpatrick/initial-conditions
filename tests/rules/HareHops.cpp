@@ -55,7 +55,7 @@ struct Try
     bool first = true;
 
     Try(float fps, function<float(float, float)> land, unsigned seed = 1, float sea = -1e9f)
-        : fps(fps), world{land, {}, sea, {}}, h(frame(), {0, 0}, {0, -1}, seed, world)
+        : fps(fps), world{land, {}, sea, {}}, h(frame(), {}, {0, 0}, {0, -1}, seed, world)
     {
     }
 
@@ -185,7 +185,7 @@ int main()
             {
                 const auto at = Heading::flat(t.h.position());
                 wet    += t.h.position().y < -0.6f;
-                wild   += glm::length(at) > t.h.settings.roams + 2;
+                wild   += glm::length(at) > t.h.habits.roams + 2;
                 grazed += t.h.doing() == Hare::Doing::Grazing;
             });
             moved += t.way > 5;

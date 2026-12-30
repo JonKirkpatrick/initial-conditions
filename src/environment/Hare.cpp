@@ -1,58 +1,20 @@
 #include "environment/Hare.h"
 #include "environment/Heading.h"
+#include "environment/Limbs.h"
 #include "renderer/Model.h"
 
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
-namespace {
+using namespace Limbs;
 
-const glm::vec3 UP(0.0f, 1.0f, 0.0f), RIGHT(1.0f, 0.0f, 0.0f), AHEAD(0.0f, 0.0f, -1.0f);
+namespace {
 
 // Of a whole hop
 constexpr float FRONT_LANDS = 0.58f, FRONT_APART = 0.07f; // The right front paw first, then the left one
 constexpr float HIND_STANCE = 0.465f, FRONT_STANCE = 0.248f; // Metres the legs can reach comfortably
 constexpr float HIND_MIDDLE = 0.0125f, FRONT_MIDDLE = 0.211f; // Metres in front of its middle
-
-glm::quat turned(float yaw)   { return glm::angleAxis(yaw, UP); }
-glm::quat noseUp(float angle) { return glm::angleAxis(angle, RIGHT); }
-
-/// Share of the way to a goal that is covered in a time.
-float share(float perSecond, float dt) { return 1.0f - std::exp(-perSecond * dt); }
-
-float wrapped(float angle) { return std::remainder(angle, glm::two_pi<float>()); }
-
-/// Moves an angle or a number towards another, no faster than allowed.
-float stepTowards(float from, float to, float most) { return from + std::clamp(to - from, -most, most); }
-
-/// Goes up and down once in every hop, and is highest at a share of it.
-float wave(float phase, float at) { return std::cos(glm::two_pi<float>() * (phase - at)); }
-
-float yawOf(glm::vec2 direction) { return std::atan2(-direction.x, -direction.y); }
-
-/// Turn of a bone that points in one direction at rest, seen from the side, to point in another.
-glm::quat aimed(const glm::vec3& rest, const glm::vec3& now)
-{
-    const float  swing = std::atan2(now.y, -now.z) - std::atan2(rest.y, -rest.z);
-    const float  length = std::max(glm::length(now), 1.0e-4f);
-    const glm::vec3 to = now / length, flat = glm::normalize(glm::vec3(0.0f, now.y, now.z) + AHEAD * 1.0e-5f);
-    return glm::normalize(glm::quat(1.0f + glm::dot(flat, to), glm::cross(flat, to))) * noseUp(swing);
-}
-
-/// Where the joint between two bones goes, and the end of the second one. It sticks out to the front, or to the back.
-std::array<glm::vec3, 2> bent(float upper, float lower, const glm::vec3& from, const glm::vec3& to, bool forwards)
-{
-    glm::vec3   along = to - from;
-    const float wide  = std::max(glm::length(along), 1.0e-4f);
-    along /= wide;
-    const float length = std::clamp(wide, std::abs(upper - lower) + 1.0e-3f, (upper + lower) * 0.999f);
-    const float before = (upper * upper - lower * lower + length * length) / (2.0f * length);
-    const float aside  = std::sqrt(std::max(upper * upper - before * before, 0.0f));
-    glm::vec3 out = AHEAD - along * glm::dot(AHEAD, along);
-    out = glm::length(out) > 1.0e-4f ? glm::normalize(out) : UP;
-    return { from + along * before + out * (forwards ? aside : -aside), from + along * length };
-}
 
 } // namespace
 
@@ -70,135 +32,18 @@ Hare::Frame Hare::Frame::of(const Model& model)
     return frame;
 }
 
-Hare::Hare(const Frame& frame, glm::vec2 place, glm::vec2 heading, std::uint32_t seed, const World& world)
-    : m_frame(frame), m_rng(seed), m_position(place.x, world.height(place.x, place.y), place.y), m_yaw(yawOf(heading)), m_home(place)
+Hare::Hare(const Frame& frame, const Habits& habits, glm::vec2 place, glm::vec2 heading, std::uint32_t seed, const World& world)
+    : Animal(habits, frame.joints[Head], place, heading, seed, world), m_frame(frame)
 {
-    m_wantedYaw = m_yaw;
     m_stride    = settings.stride;
     m_time      = settings.hopTime;
     m_ground    = m_position.y;
-    m_age       = random(0.0f, 100.0f);
-    m_wait      = random(0.5f, 7.0f);
     for (int i = 0; i < PAWS; ++i)
     {
         const glm::vec2 at = restingPlace(i);
         m_paws[i].place = { at.x, world.height(at.x, at.y), at.y };
     }
     for (int i = 0; i < 30; ++i) pose(world, 1.0f / 30.0f); // Settles on uneven ground
-}
-
-glm::vec2 Hare::heading() const { return { -std::sin(m_yaw), -std::cos(m_yaw) }; }
-
-glm::vec3 Hare::onHead(const glm::vec3& point) const
-{
-    return m_joints[Head].position + m_joints[Head].rotation * (point - m_frame.joints[Head]);
-}
-
-float Hare::random(float low, float high) { return std::uniform_real_distribution<float>(low, high)(m_rng); }
-
-// -------------------------------------------------------------------------
-// What it wants
-// -------------------------------------------------------------------------
-
-void Hare::goTo(glm::vec2 place)
-{
-    m_goal  = place;
-    m_doing = Doing::Hopping;
-    m_tries = 0.0f;
-}
-
-bool Hare::isGood(glm::vec2 place, const World& world) const
-{
-    constexpr float DRY = 0.4f, STEEPEST = 0.8f; // Metres above the sea, metres up per metre
-    const float height = world.height(place.x, place.y);
-    if (height < world.seaLevel + DRY) return false;
-    const float away = glm::distance(place, Heading::flat(m_position));
-    return std::abs(height - m_position.y) < STEEPEST * std::max(away, 0.5f);
-}
-
-void Hare::wander(const World& world)
-{
-    for (int i = 0; i < 8; ++i)
-    {
-        const float     way   = random(-glm::pi<float>(), glm::pi<float>());
-        const glm::vec2 place = Heading::flat(m_position) + glm::vec2(std::cos(way), std::sin(way)) * random(2.5f, 10.0f);
-        if (glm::distance(place, m_home) > settings.roams || !isGood(place, world)) continue;
-        goTo(place);
-        return;
-    }
-}
-
-void Hare::think(const World& world, float dt)
-{
-    m_wait -= dt;
-    const glm::vec2 here = Heading::flat(m_position);
-    const float     danger = world.threat && std::abs(world.threat->y - m_position.y) < 6.0f
-        ? glm::distance(Heading::flat(*world.threat), here) : 1.0e9f;
-
-    if (danger < settings.scares) m_doing = Doing::Fleeing;
-    switch (m_doing)
-    {
-    case Doing::Fleeing:
-    {
-        if (danger > settings.safe)
-        {
-            m_doing = Doing::Watching;
-            m_wait  = random(3.0f, 6.0f);
-            m_home  = here; // It has had enough of the old one
-            break;
-        }
-        // Away, but never straight for long
-        m_dodgeTime -= dt;
-        if (m_dodgeTime <= 0.0f)
-        {
-            m_dodge     = random(0.15f, 0.7f) * (m_dodge > 0.0f ? -1.0f : 1.0f);
-            m_dodgeTime = random(0.5f, 1.2f);
-        }
-        const glm::vec2 from = here - Heading::flat(*world.threat);
-        const glm::vec2 away = glm::length(from) > 0.01f ? glm::normalize(from) : heading();
-        // Round the water and cliffs, by the smallest turn that will do
-        constexpr float FEELER = 4.0f; // Metres
-        glm::vec2 way = Heading::rotated(away, m_dodge);
-        for (const float turn : { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.5f, -1.5f, 2.0f, -2.0f })
-        {
-            way = Heading::rotated(away, m_dodge + turn);
-            if (isGood(here + way * FEELER, world)) break;
-        }
-        m_wantedYaw = yawOf(way);
-        break;
-    }
-    case Doing::Hopping:
-    {
-        m_tries += dt;
-        const float left = glm::distance(m_goal, here);
-        constexpr float LONGEST = 14.0f; // Seconds
-        if (left < m_stride * 0.7f || m_tries > LONGEST || !isGood(here + heading() * 1.2f, world))
-        {
-            m_doing = random(0.0f, 1.0f) < 0.6f ? Doing::Grazing : Doing::Sitting;
-            m_wait  = random(3.0f, 11.0f);
-            break;
-        }
-        m_wantedYaw = yawOf(m_goal - here);
-        break;
-    }
-    case Doing::Watching:
-        if (danger > settings.notices && m_wait <= 0.0f) m_doing = Doing::Sitting, m_wait = random(1.0f, 4.0f);
-        break;
-    case Doing::Sitting:
-    case Doing::Grazing:
-        if (danger < settings.notices)
-        {
-            m_doing = Doing::Watching;
-            m_wait  = random(2.0f, 5.0f);
-        }
-        else if (m_wait <= 0.0f)
-        {
-            m_wait = random(3.0f, 9.0f);
-            if (random(0.0f, 1.0f) < 0.65f) wander(world);
-            else m_doing = m_doing == Doing::Sitting ? Doing::Grazing : Doing::Sitting;
-        }
-        break;
-    }
 }
 
 // -------------------------------------------------------------------------
@@ -226,7 +71,7 @@ glm::vec2 Hare::restingPlace(int paw) const
 void Hare::hop(const World& world, float dt)
 {
     const bool flees = m_doing == Doing::Fleeing;
-    const bool going = flees || m_doing == Doing::Hopping;
+    const bool going = flees || m_doing == Doing::Going;
     constexpr float SHORTEST = 0.7f; // Metres
     m_stops = !going;
 
@@ -314,7 +159,7 @@ void Hare::hop(const World& world, float dt)
 
 void Hare::sit(const World& world, float dt)
 {
-    const bool leaves = m_doing == Doing::Fleeing || m_doing == Doing::Hopping;
+    const bool leaves = m_doing == Doing::Fleeing || m_doing == Doing::Going;
     const float off   = leaves ? wrapped(m_wantedYaw - m_yaw) : 0.0f;
     const bool  flees = m_doing == Doing::Fleeing;
 
@@ -381,6 +226,7 @@ void Hare::sit(const World& world, float dt)
 
 void Hare::advance(const World& world, float dt)
 {
+    m_arrives = 0.7f * m_stride;
     think(world, dt);
     if (m_hops) hop(world, dt);
     else        sit(world, dt);
@@ -422,7 +268,7 @@ void Hare::pose(const World& world, float dt)
     float look = 0.0f;
     if (m_doing == Doing::Watching && world.threat)
         look = std::clamp(wrapped(yawOf(Heading::flat(*world.threat) - here) - m_yaw), -1.0f, 1.0f);
-    else if (m_doing == Doing::Sitting) look = 0.5f * std::sin(m_age * 0.7f) * glm::smoothstep(0.2f, 0.8f, std::sin(m_age * 0.23f));
+    else if (m_doing == Doing::Resting) look = 0.5f * std::sin(m_age * 0.7f) * glm::smoothstep(0.2f, 0.8f, std::sin(m_age * 0.23f));
     m_look = stepTowards(m_look, m_hops ? 0.0f : look, 4.0f * dt);
     for (float& twitch : m_twitch)
     {
@@ -461,7 +307,6 @@ void Hare::pose(const World& world, float dt)
     }
 
     const glm::quat toLocal = glm::inverse(upright);
-    const auto flat = [](glm::vec3 bone) { return glm::vec3(0.0f, bone.y, bone.z); };
     for (int side = 0; side < 2; ++side)
     {
         const float across = side == 0 ? -1.0f : 1.0f;

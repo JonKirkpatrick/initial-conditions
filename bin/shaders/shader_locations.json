@@ -159,7 +159,7 @@
             { "glsl":           "outIndices",   "location": 2 },
             { "glsl":           "outRetro",     "location": 3 },
 
-            { "cppNamespace":   "AnimalEye",    "cppSymbol": "LidColour",           "glsl": "u_lidColour" }
+            { "cppNamespace":   "AnimalEye",    "cppSymbol": "LidColours",          "glsl": "u_lidColours" }
         ],
         "OrbFancyShadow": 
         [

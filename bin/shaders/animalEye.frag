@@ -9,7 +9,7 @@
 flat in OrbData v_eye;
 in vec3 v_unitPos;
 
-uniform vec3 u_lidColour;
+uniform vec3 u_lidColours[32]; // One for each species
 
 layout(location = X) out vec4 outAlbedo;
 layout(location = X) out vec4 outNormal;
@@ -49,7 +49,7 @@ void main()
     albedo         *= 1.0 - pupilMask;
 
     Eyelids lids = eyelidsAt(unitPos.y * side, unitPos.z, v_eye);
-    albedo = mix(albedo, u_lidColour, lids.cover);
+    albedo = mix(albedo, u_lidColours[int(v_eye.centreAndSpeciesIdx.w)], lids.cover);
     normal = normalize(mix(normal, vec3(0.0, 0.0, lids.edgeUp), lids.edge * 0.5));
     if (lids.cover > 0.5)
     {

@@ -7,7 +7,7 @@
 #include "environment/Heading.h"
 #include "environment/Weather.h"
 #include "renderer/AmbientOcclusion.h"
-#include "scenes/Hares.h"
+#include "scenes/Animals.h"
 #include "scenes/Orbs.h"
 #include "scenes/PlayedCharacter.h"
 #include "thirdparty/imgui/imgui.h"
@@ -136,14 +136,17 @@ void Overlay::draw()
                 m_parts.orbs.physics().toss({ pos.x, pos.y, pos.z }, 60.0f, 10.0f);
             }
             if (ImGui::Button("Drop 200 orbs ahead")) m_parts.orbs.dropOrbs(200);
-            const auto dropHares = [this](int count)
+
+            ImGui::Separator();
+            ImGui::Text("Animals ahead");
+            ImGui::SliderInt("How many", &m_animalsToDrop, 1, 300);
+            for (const Animals::Kind& kind : m_parts.animals.kinds())
             {
                 const auto& t = m_parts.entities.getTransform(m_parts.player);
-                m_parts.hares.drop(count, { t.pos.x, t.pos.z }, Heading::of(t.orientation()));
-            };
-            if (ImGui::Button("Drop 6 hares ahead")) dropHares(6);
-            ImGui::SameLine();
-            if (ImGui::Button("Drop 300 hares ahead")) dropHares(300);
+                if (ImGui::Button(kind.name.c_str())) m_parts.animals.drop(kind.name, m_animalsToDrop, { t.pos.x, t.pos.z }, Heading::of(t.orientation()));
+                ImGui::SameLine();
+            }
+            ImGui::NewLine();
 
             ImGui::Separator();
             int bouncing = 0, rolling = 0, flying = 0, swimming = 0;
