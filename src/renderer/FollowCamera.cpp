@@ -23,6 +23,13 @@ void glide(float& value, float& pace, float goal, float rate, float dt)
     value = goal + (away + push) * decay;
 }
 
+/// The larger of two values, but with a bend instead of a corner where they are less than `bend` apart. Never less than either.
+float smoothMax(float a, float b, float bend)
+{
+    const float apart = std::abs(a - b), into = std::max(bend - apart, 0.0f);
+    return std::max(a, b) + into * into / (4.0f * bend);
+}
+
 } // namespace
 
 glm::quat FollowCamera::aim() const
@@ -145,7 +152,8 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
         const float highest = world.surface(m_position.x, m_position.z) - BELOW_SURFACE;
         m_position.y = glm::mix(m_position.y, std::min(m_position.y, highest), subject.under);
     }
-    m_position.y = std::max(m_position.y, floor + CLEARANCE);
+    constexpr float BEND = 0.4f; // Metres above that where it begins to ease off, or it would stop with a jolt
+    m_position.y = smoothMax(m_position.y, floor + CLEARANCE, BEND);
 
     const glm::vec3 towards = glm::normalize(m_focus - m_position);
     m_orientation = std::abs(towards.y) < 0.999f ? glm::quatLookAt(towards, UP) : aim();

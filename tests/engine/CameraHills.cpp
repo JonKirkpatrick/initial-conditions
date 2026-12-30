@@ -7,8 +7,9 @@
 
 const sf::Vector2u testWindow{640, 360};
 
-int main()
+int main(int, char** arguments)
 {
+    const std::string part = arguments[1]; // "near", "zoomed" out, or "uphill"
     {
         TestGame g;
         auto c = g.camp;
@@ -31,6 +32,7 @@ int main()
         for (const float zoom : {1.f, 2.f})
             for (int style = 0; style < int(camera.styles.size()) && !hills.empty(); style++)
             {
+                if (part != (zoom > 1 ? "zoomed" : "near")) continue;
                 constexpr int PLACES = 6;
                 camera.style = style;
                 camera.scale = std::min(zoom, 30 / camera.styles[style].distance); // As far as the wheel goes
@@ -79,6 +81,8 @@ int main()
                 ck(("keeps its distance: " + name).c_str(), nearest > .75f * distance);
                 ck(("stays above the ground: " + name).c_str(), lowest > .25f);
             }
+
+        if (part != "uphill") return failures ? 1 : 0;
 
         // Hopping has to look the same as rolling, also uphill, where the ground rises between two landings
         camera.style = 0;

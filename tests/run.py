@@ -46,6 +46,7 @@ RULES = {
     "PlantRules": [[str(ROOT / "bin" / "plants.json")]],
     "PlantGrowing": [[]],
     "RoadTiles": [[]],
+    "EdgesOfProps": [[]],
     "RoadBridgeShape": [[str(ROOT / "bin" / "stjohns_manifest.json")]],
 }
 TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
@@ -78,7 +79,7 @@ ENGINE = {
     "Diving": [["w3", "3"]],
     "WeatherChanges": [["w4", "4"]],
     "Character": [[]],
-    "CameraHills": [[]],
+    "CameraHills": [["near"], ["zoomed"], ["uphill"]],
     "ChooseCharacter": [[]],
     "WalkerRide": [[]],
     "BuggyRide": [[]],

@@ -28,6 +28,7 @@ CollisionWorld::Nearest CollisionWorld::nearestTo(const std::vector<glm::vec2>& 
     {
         const glm::vec2 a = outline[i];
         const glm::vec2 edge = outline[(i + 1) % outline.size()] - a;
+        if (edge == glm::vec2(0.0f)) continue; // Two corners of something small, far out where floats are a millimetre apart
         const glm::vec2 outward = glm::normalize(glm::vec2(edge.y, -edge.x));
 
         const float side = glm::dot(point - a, outward);
@@ -39,7 +40,8 @@ CollisionWorld::Nearest CollisionWorld::nearestTo(const std::vector<glm::vec2>& 
         if (distance < nearestDistance) { nearestDistance = distance; nearest = offset; }
     }
 
-    if (innermost <= ON_EDGE) return { exit, innermost }; // Inside
+    // Inside, or on the edge. Far out the two can disagree, and there is no direction in a distance of 0
+    if (innermost <= ON_EDGE || nearestDistance <= ON_EDGE) return { exit, std::min(innermost, nearestDistance) };
     return { nearest / nearestDistance, nearestDistance };
 }
 
