@@ -202,7 +202,9 @@ On macOS the controller is read through Apple's GameController framework. One th
 
 ## Terrain tiles
 
-The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by Landfall, a tool of its own next to this repository. Heights are in metres above the real sea, which is at 0 m in the game too. The game draws no other water yet, so lakes and rivers that lie higher are dry hollows.
+The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too. The game draws no other water yet, so lakes and rivers that lie higher are dry hollows.
+
+The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. Bridges that carry a road over another, or further than 25 m, are only listed in the manifest: nothing builds them yet.
 
 `terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
 
@@ -379,10 +381,10 @@ The site is deployed to GitHub Pages by `.github/workflows/deploy-docs.yml` on p
 ## Credits
 
 - [Dear ImGui](https://github.com/ocornut/imgui) (in `src/thirdparty/imgui`)
-- Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
-- Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License
-- Depth of the sea: NOAA National Centers for Environmental Information
+- Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. The `.tif` in `terrain_generation` is unmodified: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+- Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. What the tiles and their manifest hold from it is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and Landfall is how it was made
+- Depth of the sea: NOAA National Centers for Environmental Information, whose mosaic includes the [GEBCO](https://www.gebco.net) grid
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by default.
+No license has been chosen yet, so all rights are reserved by default. The map data in `bin/tiles`, `bin/stjohns_manifest.json` and `terrain_generation` stay under the terms of their sources, named above.

@@ -83,6 +83,12 @@ Spots spotsOf(PlantSize size)
     return { count, PlantGrowth::cellSize(size) / count, size == PlantSize::Tree ? 2.4f : size == PlantSize::Rock ? 7.0f : 0.0f };
 }
 
+/// Metres that stay free beside a road.
+float roadside(PlantSize size)
+{
+    return size == PlantSize::Tree ? 2.5f : size == PlantSize::Rock ? 5.0f : 0.3f;
+}
+
 } // namespace
 
 std::vector<WildPlant> PlantGrowth::grow(PlantSize size, glm::ivec2 cell, const PlantGround& ground,
@@ -143,6 +149,7 @@ std::vector<WildPlant> PlantGrowth::growAt(PlantSize size, glm::ivec2 from, glm:
             const float height = ground.height(xz.x, xz.y);
             const float above  = height - ground.seaLevel;
             if (above <= 0.0f) continue;
+            if (ground.toRoad && ground.toRoad(xz.x, xz.y) < roadside(size)) continue;
 
             constexpr float STEP = 3.0f;
             const glm::vec2 slope((ground.height(xz.x + STEP, xz.y) - ground.height(xz.x - STEP, xz.y)) / (2.0f * STEP),

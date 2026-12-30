@@ -3,6 +3,7 @@
 #include <GL/glew.h>
 #include <SFML/System.hpp>
 #include "core/WorldCoordinates.hpp"
+#include "environment/Roads.h"
 
 #include <array>
 #include <atomic>
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 #include <thread>
@@ -152,12 +154,12 @@ public:
     const float* getTileData(TileCoord coord) const;
 
     /**
-     * @brief Get a pointer to the cached road-SDF data for a tile.
+     * @brief Get a pointer to the cached roads of a tile, see Roads.h.
      * @param coord Absolute tile coordinate to look up.
      * @return Pointer to the tile's road buffer, or nullptr if that tile is
      *         not currently resident/valid in the cache.
      */
-    const float* getRoadData(TileCoord coord) const;
+    const std::uint8_t* getRoadData(TileCoord coord) const;
 
     /// @brief Get the tile coordinate corresponding to the manifest's origin.
     TileCoord getOriginTile() const;
@@ -173,9 +175,6 @@ public:
 
         /// Pointer to cached heightfield data, or nullptr if not loaded.
         const float* heightData = nullptr;
-
-        /// Pointer to cached road-SDF data, or nullptr if not loaded.
-        const float* roadData   = nullptr;
 
         /// True if this slice's data is currently loaded and up to date.
         bool         valid      = false;
@@ -200,9 +199,11 @@ public:
     GLuint getOrUploadArrayTexture();
 
     /**
-     * @brief Get the road-SDF array texture, uploading fresh data first if
-     *        the active subgrid has changed since the last upload.
-     * @return GL handle of the road-SDF GL_TEXTURE_2D_ARRAY.
+     * @brief Get the array texture of the roads, uploading the tiles that it lacks first.
+     *
+     * A tile stays in the same layer for as long as it is visible: the one of its row and column, counted from the
+     * origin of the map and starting again after every kVisibleGridDim. See common/roads.glsl.
+     * @return GL handle of the GL_TEXTURE_2D_ARRAY.
      * @note Must be called from a thread with the relevant GL context current.
      */
     GLuint getOrUploadRoadArrayTexture();
@@ -236,15 +237,14 @@ private:
      * @param coord           Absolute tile coordinate to load.
      * @param outHeightBuffer Destination buffer for height samples; must be
      *                        at least tileAllocFloatCount() floats.
-     * @param outRoadBuffer   Destination buffer for road samples; must be
-     *                        at least tileAllocFloatCount() floats.
+     * @param outRoads        Its roads.
      * @return true on success (including the "file absent, defaults used"
      *         case).
      */
     static bool loadTileFromDisk(const TerrainManifest& manifest,
                                  TileCoord coord,
                                  float* outHeightBuffer,
-                                 float* outRoadBuffer);
+                                 Roads::Tile& outRoads);
 
     /// @brief Clamp a tile coordinate to the manifest's dataset bounds.
     TileCoord clampToWorldBounds(TileCoord coord) const;
@@ -302,8 +302,8 @@ private:
         std::vector<float> heightBuffer;
         /// Height ranges of heightBuffer.
         TileHeightRanges heightRanges{};
-        /// Freshly loaded road-SDF samples for this tile.
-        std::vector<float> roadBuffer;
+        /// Its roads.
+        Roads::Tile roads;
     };
 
     /**
@@ -341,10 +341,6 @@ private:
     float* slotData(int slotIndex);
     /// @brief Const pointer to a slot's heightfield data within m_tileStorage.
     const float* slotData(int slotIndex) const;
-    /// @brief Mutable pointer to a slot's road-SDF data within m_roadStorage.
-    float* slotRoadData(int slotIndex);
-    /// @brief Const pointer to a slot's road-SDF data within m_roadStorage.
-    const float* slotRoadData(int slotIndex) const;
 
     /// Manifest this streamer was constructed from; immutable after construction.
     TerrainManifest m_manifest;
@@ -353,8 +349,8 @@ private:
 
     /// Flat storage for all slots' heightfield data (tileAllocFloatCount() floats per slot).
     std::vector<float>     m_tileStorage;
-    /// Flat storage for all slots' road-SDF data (tileAllocFloatCount() floats per slot).
-    std::vector<float>     m_roadStorage;
+    /// The roads of each slot's tile.
+    std::vector<Roads::Tile> m_slotRoads;
     /// Height ranges of each slot's tile.
     std::vector<TileHeightRanges> m_slotHeightRanges;
     /// Absolute tile coordinate currently occupying each slot.
@@ -396,20 +392,18 @@ private:
     GLuint m_arrayTexture     = 0;
     /// Pixel unpack buffer used to stream data into m_arrayTexture.
     GLuint m_pbo              = 0;
-    /// GL_TEXTURE_2D_ARRAY holding the visible window's road-SDF data.
+    /// GL_TEXTURE_2D_ARRAY holding the roads of the visible window.
     GLuint m_roadArrayTexture = 0;
-    /// Pixel unpack buffer used to stream data into m_roadArrayTexture.
-    GLuint m_roadPbo          = 0;
+    /// The tile in each layer of m_roadArrayTexture, if any.
+    std::array<std::optional<TileCoord>, 81> m_roadLayers{};
 
     /// True if m_arrayTexture needs to be re-uploaded from the CPU cache.
     bool m_subgridDirty     = true;
-    /// True if m_roadArrayTexture needs to be re-uploaded from the CPU cache.
+    /// True if m_roadArrayTexture may lack a tile that is in the CPU cache.
     bool m_roadSubgridDirty = true;
     /// True once the initial tile window has finished loading.
     bool m_gridInitialized  = false;
 
     /// Scratch buffer holding packed heightfield data for the next texture upload.
     std::vector<float> m_packedSubgridData;
-    /// Scratch buffer holding packed road-SDF data for the next texture upload.
-    std::vector<float> m_packedRoadSubgridData;
 };

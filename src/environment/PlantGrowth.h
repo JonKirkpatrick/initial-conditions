@@ -14,6 +14,7 @@
 struct PlantGround {
     std::function<float(float x, float z)> height; ///< Metres.
     float seaLevel = 0.0f;
+    std::function<float(float x, float z)> toRoad; ///< Metres to the edge of the nearest road, negative on it. None if empty.
 };
 
 /// A place that plants leave free.

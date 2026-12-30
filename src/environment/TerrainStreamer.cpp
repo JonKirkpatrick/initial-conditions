@@ -72,7 +72,7 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
                                 * WorldCoordinates::Square::kStreamerGridDim;
 
     m_tileStorage.assign(floatsPerTile * slotCount, WorldCoordinates::Square::kNoDataHeight);
-    m_roadStorage.assign(floatsPerTile * slotCount, 1.0f);
+    m_slotRoads.assign(slotCount, Roads::none());
 
     m_slotHeightRanges.assign(slotCount, TileHeightRanges{});
     m_slotWorldCoord.assign(slotCount, TileCoord{});
@@ -102,24 +102,26 @@ TerrainStreamer::TerrainStreamer(const std::filesystem::path& manifestPath)
     glBufferData(GL_PIXEL_UNPACK_BUFFER, totalSubgridBytes, nullptr, GL_STREAM_DRAW);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
 
-    // 2. Road SDF Texture Array & PBO
+    // 2. Roads
     glGenTextures(1, &m_roadArrayTexture);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_roadArrayTexture);
-    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32F, kTexSide, kTexSide, kVisibleLayers,
-                 0, GL_RED, GL_FLOAT, nullptr);
-    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0); // Single mip level
-    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    for (int level = 0; level < Roads::LEVELS; ++level)
+    {
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, level, GL_RG8, Roads::sideOf(level), Roads::sideOf(level), kVisibleLayers,
+                     0, GL_RG, GL_UNSIGNED_BYTE, nullptr);
+    }
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, Roads::LEVELS - 1);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (GLEW_EXT_texture_filter_anisotropic) // Roads are mostly seen at a flat angle
+    {
+        float most = 1.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &most);
+        glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(most, 8.0f));
+    }
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-
-    m_packedRoadSubgridData.resize(kVisibleLayers * floatsPerTile, 1.0f);
-
-    glGenBuffers(1, &m_roadPbo);
-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, m_roadPbo);
-    glBufferData(GL_PIXEL_UNPACK_BUFFER, totalSubgridBytes, nullptr, GL_STREAM_DRAW);
-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
 
     m_workerThread = std::thread(&TerrainStreamer::workerThreadMain, this);
 }
@@ -137,7 +139,6 @@ TerrainStreamer::~TerrainStreamer()
     if (m_arrayTexture != 0)     glDeleteTextures(1, &m_arrayTexture);
     if (m_pbo != 0)              glDeleteBuffers(1, &m_pbo);
     if (m_roadArrayTexture != 0) glDeleteTextures(1, &m_roadArrayTexture);
-    if (m_roadPbo != 0)          glDeleteBuffers(1, &m_roadPbo);
 }
 
 // ---------------------------------------------------------------------
@@ -252,7 +253,7 @@ void TerrainStreamer::checkBoundaryCrossing(const sf::Vector2f& cameraWorldPos)
 bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
                                        TileCoord coord,
                                        float* outHeightBuffer,
-                                       float* outRoadBuffer)
+                                       Roads::Tile& outRoads)
 {
     using namespace WorldCoordinates::Square;
     
@@ -262,7 +263,7 @@ bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
     const size_t bytesPerTile = floatsPerTile * sizeof(float);
 
     std::fill_n(outHeightBuffer, floatsPerTile, kNoDataHeight);
-    std::fill_n(outRoadBuffer, floatsPerTile, 1.0f);
+    outRoads = Roads::none();
 
     std::string heightFileName = "tile_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin";
     std::filesystem::path heightPath = manifest.tileDirectory / heightFileName;
@@ -278,17 +279,8 @@ bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
 
     if (manifest.hasChannel("roads"))
     {
-        std::string roadFileName = "road_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin";
-        std::filesystem::path roadPath = manifest.tileDirectory / roadFileName;
-
-        if (std::filesystem::exists(roadPath))
-        {
-            std::ifstream file(roadPath, std::ios::binary);
-            if (file.is_open())
-            {
-                file.read(reinterpret_cast<char*>(outRoadBuffer), bytesPerTile);
-            }
-        }
+        outRoads = Roads::load(manifest.tileDirectory
+                               / ("road_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin"));
     }
 
     return true;
@@ -333,12 +325,11 @@ void TerrainStreamer::workerThreadMain()
         result.slotIndex = request.slotIndex;
         result.coord     = request.coord;
         result.heightBuffer.resize(floatsPerTile);
-        result.roadBuffer.resize(floatsPerTile);
 
         result.success = loadTileFromDisk(m_manifest,
                                            request.coord,
                                            result.heightBuffer.data(),
-                                           result.roadBuffer.data());
+                                           result.roads);
         result.heightRanges = computeHeightRanges(result.heightBuffer.data());
 
         {
@@ -372,7 +363,7 @@ void TerrainStreamer::drainCompletionQueue()
         }
 
         std::memcpy(slotData(result.slotIndex), result.heightBuffer.data(), bytesPerTile);
-        std::memcpy(slotRoadData(result.slotIndex), result.roadBuffer.data(), bytesPerTile);
+        m_slotRoads[result.slotIndex] = std::move(result.roads);
 
         m_slotHeightRanges[result.slotIndex] = result.heightRanges;
         m_slotWorldCoord[result.slotIndex] = result.coord;
@@ -403,12 +394,12 @@ const float* TerrainStreamer::getTileData(TileCoord coord) const
     return nullptr;
 }
 
-const float* TerrainStreamer::getRoadData(TileCoord coord) const
+const std::uint8_t* TerrainStreamer::getRoadData(TileCoord coord) const
 {
     const int slot = WorldCoordinates::Square::slotIndexForTile(coord);
     if (m_slotValid[slot] && m_slotWorldCoord[slot] == coord)
     {
-        return slotRoadData(slot);
+        return m_slotRoads[slot].data();
     }
     return nullptr;
 }
@@ -435,16 +426,6 @@ const float* TerrainStreamer::slotData(int slotIndex) const
     return m_tileStorage.data() + static_cast<size_t>(slotIndex) * tileAllocFloatCount();
 }
 
-float* TerrainStreamer::slotRoadData(int slotIndex)
-{
-    return m_roadStorage.data() + static_cast<size_t>(slotIndex) * tileAllocFloatCount();
-}
-
-const float* TerrainStreamer::slotRoadData(int slotIndex) const
-{
-    return m_roadStorage.data() + static_cast<size_t>(slotIndex) * tileAllocFloatCount();
-}
-
 TerrainStreamer::ActiveSubgrid TerrainStreamer::getActiveSubgrid() const
 {
     using namespace WorldCoordinates::Square;
@@ -467,7 +448,6 @@ TerrainStreamer::ActiveSubgrid TerrainStreamer::getActiveSubgrid() const
             if (m_slotValid[slot] && m_slotWorldCoord[slot] == coord)
             {
                 slice.heightData = slotData(slot);
-                slice.roadData   = slotRoadData(slot);
                 slice.valid      = true;
             }
         }
@@ -542,41 +522,31 @@ GLuint TerrainStreamer::getOrUploadArrayTexture()
 
 GLuint TerrainStreamer::getOrUploadRoadArrayTexture()
 {
-    if (!m_roadSubgridDirty)
-    {
-        return m_roadArrayTexture;
-    }
+    if (!m_roadSubgridDirty) return m_roadArrayTexture;
+    m_roadSubgridDirty = false;
 
     using namespace WorldCoordinates::Square;
-    constexpr int kTexSide = kTileResolution + kApronTexels;
-    const size_t floatsPerTile = tileAllocFloatCount();
-    const size_t bytesPerTile  = floatsPerTile * sizeof(float);
-    static const std::vector<float> kDefaultRoadTile(floatsPerTile, 1.0f);
-
-    const ActiveSubgrid subgrid = getActiveSubgrid();
-
-    for (int layer = 0; layer < static_cast<int>(subgrid.size()); ++layer)
-    {
-        const ActiveTileSlice& slice = subgrid[layer];
-        const float* src = (slice.valid && slice.roadData) ? slice.roadData : kDefaultRoadTile.data();
-
-        float* dst = m_packedRoadSubgridData.data() + (layer * floatsPerTile);
-        std::memcpy(dst, src, bytesPerTile);
-    }
-
-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, m_roadPbo);
-    glBufferData(GL_PIXEL_UNPACK_BUFFER, m_packedRoadSubgridData.size() * sizeof(float), m_packedRoadSubgridData.data(), GL_STREAM_DRAW);
+    const auto wrapped = [](int i) { return ((i % kVisibleGridDim) + kVisibleGridDim) % kVisibleGridDim; };
 
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_roadArrayTexture);
-    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0,
-                    0, 0, 0,
-                    kTexSide, kTexSide, subgrid.size(),
-                    GL_RED, GL_FLOAT, nullptr);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    for (const ActiveTileSlice& slice : getActiveSubgrid())
+    {
+        const int layer = wrapped(slice.coord.row - m_manifest.tileBoundsUpperLeft.row) * kVisibleGridDim
+                        + wrapped(slice.coord.col - m_manifest.tileBoundsUpperLeft.col);
+        if (!slice.valid || m_roadLayers[layer] == slice.coord) continue;
+        m_roadLayers[layer] = slice.coord;
 
+        const std::uint8_t* texels = m_slotRoads[slotIndexForTile(slice.coord)].data();
+        for (int level = 0; level < Roads::LEVELS; ++level)
+        {
+            const int side = Roads::sideOf(level);
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, level, 0, 0, layer, side, side, 1, GL_RG, GL_UNSIGNED_BYTE, texels);
+            texels += 2 * side * side;
+        }
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-
-    m_roadSubgridDirty = false;
     return m_roadArrayTexture;
 }
 

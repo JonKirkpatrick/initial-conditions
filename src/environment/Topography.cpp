@@ -60,6 +60,19 @@ namespace Topography {
         return (h00 + fx * (h10 - h00)) * (1.0f - fz) + (h01 + fx * (h11 - h01)) * fz;
     }
 
+    float toRoad(const TerrainContext& ctx, sf::Vector2f worldPos) {
+        using namespace WorldCoordinates::Square;
+        if (!ctx.streamer) return Roads::RANGE;
+
+        const TileCoord     origin = ctx.streamer->getOriginTile();
+        const TileCoord     tile   = worldPosToAbsoluteTile(worldPos, origin);
+        const std::uint8_t* roads  = ctx.streamer->getRoadData(tile);
+        if (!roads) return Roads::RANGE;
+
+        constexpr float kTileSizeM = kTexelSizeM * kTileResolution;
+        return Roads::toEdge(roads, worldPos.x - (tile.col - origin.col) * kTileSizeM, worldPos.y - (tile.row - origin.row) * kTileSizeM);
+    }
+
     sf::Vector3f normalAt(const TerrainContext& ctx, sf::Vector2f worldPos) {
         using namespace WorldCoordinates::Square;
 

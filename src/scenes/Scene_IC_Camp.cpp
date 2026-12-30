@@ -1164,7 +1164,8 @@ void Scene_IC_Camp::updateWildPlants()
     };
     const sf::Vector3f camera = m_entityManager.getTransform(m_camera).pos, player = m_entityManager.getTransform(m_player).pos;
     m_wildPlants->update({ camera.x, camera.z }, { player.x, player.z },
-                         { [this](float x, float z) { return heightAt(x, z); }, m_seaLevel }, isLoaded, m_collision);
+                         { [this](float x, float z) { return heightAt(x, z); }, m_seaLevel,
+                           [this](float x, float z) { return m_land->toRoad(x, z); } }, isLoaded, m_collision);
 }
 
 void Scene_IC_Camp::updateCamera(float dt) 

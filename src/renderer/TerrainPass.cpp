@@ -83,12 +83,10 @@ void TerrainPass::render(const CTransform3D& camTransform, const CCamera& camDat
     glBindTexture(GL_TEXTURE_2D_ARRAY, Assets::Instance().getTerrainNormalArray());
     glUniform1i(Uniforms::Terrain::TerrainNormalArray, 2);
 
-    // Unit 3: Road SDF Distance Field Array (ADDED)
-    /*
+    // Unit 3: Roads
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadRoadArrayTexture());
     glUniform1i(Uniforms::SharedTerrain::TerrainRoadArray, 3);
-    */
 
     // 2. Terrain Streaming Uniforms
     glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
@@ -119,7 +117,7 @@ void TerrainPass::render(const CTransform3D& camTransform, const CCamera& camDat
     glDepthMask(GL_TRUE);      // Restore default depth writing state
     glDepthFunc(GL_LEQUAL);    // Restore default depth test function
 
-    // glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, 0); // Cleanup Unit 3
+    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, 0);

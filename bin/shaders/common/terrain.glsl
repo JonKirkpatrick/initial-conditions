@@ -6,7 +6,6 @@ uniform float          u_heightMax;
 uniform vec2           u_terrainGridWorldOrigin;
 uniform float          u_terrainTileWorldSize;
 uniform sampler2DArray u_terrainHeightArray;
-uniform sampler2DArray u_terrainRoadArray;
 uniform int            u_terrainSliceValid[81];
 
 // Constants matching streamer dimensions

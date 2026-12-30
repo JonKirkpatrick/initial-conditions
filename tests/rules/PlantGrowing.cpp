@@ -158,6 +158,20 @@ int main()
     const auto kept = all(growth, PlantSize::Tree, 12, clear);
     bool free = true;
     for (const auto& p : kept) for (const auto& c : clear) free &= glm::distance(c.centre, {p.position.x, p.position.z}) >= c.ofTrees;
+    // A road along x = 10, 6 m wide
+    PlantGround crossed = ground;
+    crossed.toRoad = [](float x, float) { return min(abs(x - 10) - 3, 8.0f); };
+    float treeRoad = 99, plantRoad = 99;
+    size_t besides = 0, usual = 0;
+    for (int z = -40; z < 40; z++)
+    {
+        for (const auto& p : growth.grow(PlantSize::Tree, {0, z}, crossed, {})) treeRoad = min(treeRoad, crossed.toRoad(p.position.x, 0)), besides++;
+        for (const auto& p : growth.grow(PlantSize::Plant, {0, z}, crossed, {})) plantRoad = min(plantRoad, crossed.toRoad(p.position.x, 0)), besides++;
+        usual += growth.grow(PlantSize::Tree, {0, z}, ground, {}).size() + growth.grow(PlantSize::Plant, {0, z}, ground, {}).size();
+    }
+    printf("beside the road: trees %.1f m, plants %.1f m away, %zu of %zu left\n", treeRoad, plantRoad, besides, usual);
+    ck("nothing grows on a road", treeRoad >= 2.5f && plantRoad >= .3f && besides < usual && besides > usual / 2);
+
     ck("places are left free, and nothing else changes", free && kept.size() < trees.size() && kept.size() > trees.size() * .97);
     return bad != 0;
 }

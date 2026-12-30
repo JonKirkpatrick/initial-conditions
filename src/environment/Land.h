@@ -53,6 +53,9 @@ public:
         return Topography::heightAt(m_context, sf::Vector2f(x, z));
     }
 
+    /** @brief Metres to the edge of the nearest road, negative on it. Tells no more than Roads::RANGE. */
+    float toRoad(float x, float z) const { return Topography::toRoad(m_context, sf::Vector2f(x, z)); }
+
     /**
      * @brief Queries terrain surface normal vector at world XZ coordinates.
      * @param x World space X position coordinate.

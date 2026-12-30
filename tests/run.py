@@ -45,11 +45,12 @@ RULES = {
     "BiplaneFlight": [[]],
     "PlantRules": [[str(ROOT / "bin" / "plants.json")]],
     "PlantGrowing": [[]],
+    "RoadTiles": [[]],
 }
 TESTED = {"WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
-          "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp"}  # The others are about OrbPhysics.cpp
+          "PlantRules": "Plants.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp"}  # The others are about OrbPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "OrbMoods": [[]],

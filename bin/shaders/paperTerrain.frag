@@ -3,6 +3,7 @@
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
 #include "common/terrain.glsl"
+#include "common/roads.glsl"
 
 // ==============================================================================
 // == Uniforms ==================================================================
@@ -56,58 +57,6 @@ vec3 computeNormal() {
     vec2 gridUV;
     worldXZToGridUV(v_worldXZ, gridUV);
     return terrainNormal(gridUV);
-}
-
-// ==============================================================================
-// == Road SDF Helpers ===========================================================
-// ==============================================================================
-
-// Bicubic (Catmull-Rom) sample of a single channel from a 2DArray
-float sampleBicubicSDF(sampler2DArray tex, vec3 uvw) {
-    vec2 texSize = vec2(textureSize(tex, 0).xy);
-    vec2 invSize = 1.0 / texSize;
-    vec2 uv = uvw.xy * texSize - 0.5;
-    vec2 i  = floor(uv);
-    vec2 f  = fract(uv);
-
-    // Catmull-Rom weights
-    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    vec2 w3 = f * f * (-0.5 + 0.5 * f);
-
-    vec2 s0 = w0 + w1;
-    vec2 s1 = w2 + w3;
-    vec2 t0 = i - 1.0 + w1 / s0;
-    vec2 t1 = i + 1.0 + w3 / s1;
-
-    t0 *= invSize;
-    t1 *= invSize;
-
-    float layer = uvw.z;
-    return
-        texture(tex, vec3(t0.x, t0.y, layer)).r * s0.x * s0.y +
-        texture(tex, vec3(t1.x, t0.y, layer)).r * s1.x * s0.y +
-        texture(tex, vec3(t0.x, t1.y, layer)).r * s0.x * s1.y +
-        texture(tex, vec3(t1.x, t1.y, layer)).r * s1.x * s1.y;
-}
-
-// Samples the Road SDF distance value in world meters at world XZ position
-float sampleRoadSDF(vec2 worldXZ) {
-    vec2 texUV; // Changed from vec3 sliceUV to vec2 texUV
-    int sliceIdx = calculateTerrainSliceIndex(worldXZ, texUV);
-    
-    // Unused or invalid tile boundary returns max distance
-    if (sliceIdx < 0 || u_terrainSliceValid[sliceIdx] == 0) {
-        return 1000.0;
-    }
-    
-    // Sample raw normalized SDF from texture layer
-    float rawSDF = sampleBicubicSDF(u_terrainRoadArray, vec3(texUV, float(sliceIdx)));
-    
-    // Expand normalized [0,1] back into world distance (in meters)
-    const float kMaxSDFDistanceMeters = 50.0;
-    return rawSDF * kMaxSDFDistanceMeters;
 }
 
 // ==============================================================================
@@ -285,17 +234,12 @@ MaterialSample resolveMaterial(inout GeometrySample geo)
 
     vec3 finalColor = rawTerrainColour;
 
-    // ================== ROAD SDF PASS ==================
-    float distToRoad = sampleRoadSDF(geo.pos.xz);
-    
-    // Tweak road width & casing width (in meters)
-    const float roadWidth      = 12.0;  // Core road half-width
-    const float roadCasingWidth = 12.5;  // Outer ink line casing half-width
-    const float roadFeather     = 0.35; // Anti-aliasing soft edge
-
-    // Calculate core road and casing mask using smoothstep
-    float roadCoreMask   = 1.0 - smoothstep(roadWidth - roadFeather, roadWidth + roadFeather, distToRoad);
-    float roadCasingMask = 1.0 - smoothstep(roadCasingWidth - roadFeather, roadCasingWidth + roadFeather, distToRoad);
+    // ================== ROADS ==================
+    float toRoad = roadAt(geo.pos.xz).x; // Metres to the edge
+    float roadFeather = clamp(length(fwidth(geo.pos.xz)) * 0.5, 0.35, 4.0);
+    const float roadCasing = 0.5; // Metres of ink along the edge
+    float roadCoreMask   = 1.0 - smoothstep(-roadFeather, roadFeather, toRoad);
+    float roadCasingMask = 1.0 - smoothstep(-roadFeather, roadFeather, toRoad - roadCasing);
 
     // Ink casing line (dark outline along road edges)
     const vec3 roadCasingColour = vec3(0.15, 0.12, 0.10);

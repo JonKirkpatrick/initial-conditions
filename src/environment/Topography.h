@@ -50,4 +50,9 @@ namespace Topography {
      */
     sf::Vector3f normalAt(const TerrainContext& ctx, sf::Vector2f worldPos);
 
+    /**
+     * @brief Metres to the edge of the nearest road, negative on it. Roads::RANGE where there is none, or no tile yet.
+     */
+    float toRoad(const TerrainContext& ctx, sf::Vector2f worldPos);
+
 } // namespace Topography

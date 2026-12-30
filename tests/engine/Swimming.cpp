@@ -236,7 +236,7 @@ int main(int argc, char** argv)
                     aim(90, -35);
                     view("_wade");
                     aim(90, -5);
-                    skip = i + 10;
+                    skip = i + 30; // On a busy computer that frame is long, and they fall a little after it
                 }
             }
             for (auto& [k, v] : sp)

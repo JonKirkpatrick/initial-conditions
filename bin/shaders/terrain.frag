@@ -3,6 +3,7 @@
 #include "ubos/camera.glsl"
 #include "ubos/environment.glsl"
 #include "common/terrain.glsl"
+#include "common/roads.glsl"
 
 // ==============================================================================
 // == Uniforms ==================================================================
@@ -30,6 +31,7 @@ layout(location = X) out vec4 outRetro;
 const uint MAT_GRASS = 2u;
 const uint MAT_ROCK  = 3u;
 const uint MAT_SHORE = 4u;
+const uint MAT_ROAD  = 5u;
 
 // ==============================================================================
 // == G-Buffer Structs ==========================================================
@@ -231,6 +233,36 @@ vec3 calculateTerrainColour(
     return finalTerrainColour;
 }
 
+// Draws the road over the ground, if there is one
+void addRoad(GeometrySample geo, inout vec3 colour, inout vec3 normal, inout uint primaryMatID, inout uint secondaryMatID, inout float blendFactor)
+{
+    vec2  road  = roadAt(geo.pos.xz);
+    float pixel = length(fwidth(geo.pos.xz)) * 0.5; // Metres
+    if (road.x > 4.0) return;
+
+    // Asphalt ends in a line, gravel frays out into the grass
+    float fray = 0.5 * sin(geo.pos.x * 1.7 + 2.0 * sin(geo.pos.z * 0.9)) * sin(geo.pos.z * 1.9 + 2.0 * sin(geo.pos.x * 1.1));
+    float soft = clamp(max(mix(0.6, 0.12, road.y), pixel), 0.0, 4.0);
+    float cover = 1.0 - smoothstep(-soft, soft, road.x + fray * (1.0 - road.y));
+    if (cover < 0.004) return;
+
+    float distBlend = smoothstep(15.0, 75.0, geo.dist);
+    vec3  up        = vec3(0.0, 1.0, 0.0);
+    vec3  asphalt   = sampleLayerDualScale(u_terrainDiffuseArray, geo.pos, up, MAT_ROAD, distBlend);
+    asphalt = mix(vec3(dot(asphalt, vec3(0.299, 0.587, 0.114))), asphalt, 0.2) * vec3(0.44, 0.45, 0.47); // The picture is of pale, sandy asphalt
+    vec3  gravel    = sampleLayerDualScale(u_terrainDiffuseArray, geo.pos, up, MAT_SHORE, distBlend) * vec3(1.05, 0.95, 0.80);
+    vec3  bumps     = sampleNormalLayerDualScale(u_terrainNormalArray, geo.pos, geo.normal, road.y > 0.5 ? MAT_ROAD : MAT_SHORE, distBlend);
+
+    colour = mix(colour, mix(gravel, asphalt, road.y), cover);
+    normal = normalize(mix(normal, bumps, cover));
+    if (cover > 0.5) // Two materials at most: what lies under the road is the other one
+    {
+        primaryMatID   = blendFactor > 0.5 ? secondaryMatID : primaryMatID;
+        secondaryMatID = road.y > 0.5 ? MAT_ROAD : MAT_SHORE;
+        blendFactor    = cover;
+    }
+}
+
 // ==============================================================================
 // == PHASE 1 — Geometry ========================================================
 // ==============================================================================
@@ -264,6 +296,8 @@ MaterialSample resolveMaterial(inout GeometrySample geo)
         mat.secondaryMaterialID, 
         mat.blendFactor
     );
+
+    addRoad(geo, rawTerrainColour, geo.normal, mat.materialID, mat.secondaryMaterialID, mat.blendFactor);
 
     vec3 finalColor = rawTerrainColour;
     float gridMask = 0.0;
