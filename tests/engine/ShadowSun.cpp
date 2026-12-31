@@ -29,8 +29,6 @@ int main()
         wait(1);
         t.pos.y = c->heightAt(t.pos.x, t.pos.z);
         t.setRotation(0, 0, 0);
-        ck("settings per species", c->m_orbs->m_orbMovements.size() == 7 && c->m_orbs->m_orbFancyMovements.size() == 5 &&
-                                       c->m_orbs->m_orbMovements[4].strength == 6.5f && c->m_orbs->m_orbFancyMovements[1].angle == 60);
 
         auto look = [&](double px, double pz, double tx, double tz, float up, float ty, const char* n)
         {

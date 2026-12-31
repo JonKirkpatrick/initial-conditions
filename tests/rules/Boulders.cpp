@@ -1,9 +1,9 @@
 /**
  * @file Boulders.cpp
- * @brief Boulders in their true shape: standing on them, bumping into them, and orbs that land and roll on them.
+ * @brief Boulders in their true shape: standing on them, bumping into them, and balls that land and roll on them.
  */
 
-#include "environment/OrbPhysics.h"
+#include "environment/BallPhysics.h"
 #include "environment/CollisionWorld.cpp"
 #include <cstdio>
 #include <random>
@@ -39,11 +39,11 @@ ModelInstance at(float y = 0, float yaw = 0, float scale = 1, float stretch = 1)
     return ModelInstance::make({X, y, Z}, glm::angleAxis(yaw, glm::vec3(0, 1, 0)), scale, stretch);
 }
 
-OrbBody orb(double x, double y, double z, float r)
+BallBody ball(double x, double y, double z, float r)
 {
-    OrbBody b;
+    BallBody b;
     b.position    = {X + x, y, Z + z};
-    b.radius      = b.groundRadius = r;
+    b.radius      = r;
     b.inverseMass = 1 / (r * r);
     return b;
 }
@@ -105,38 +105,37 @@ int main()
         end = w.slide({X - 3, Z}, {X, Z + 1.8f}, .6f, {.4f, 0, 1.8f}, v);
         ck("one slides along its side", end.y - Z > 1.5f && X - end.x > 2.2f);
     }
-    const auto ground = [](float, float) { return OrbPhysics::Ground{0, {0, 1, 0}}; };
-    const OrbPhysics::Player nobody{{0, -1000, 0}, .65f, 1.95f};
-    const auto run = [&](OrbPhysics& o, const CollisionWorld& w, float seconds) { for (int i = 0; i < seconds * 60; i++) o.update(1 / 60.f, ground, w, nobody); };
+    const auto ground = [](float, float) { return BallPhysics::Ground{0, {0, 1, 0}}; };
+    const auto run = [&](BallPhysics& o, const CollisionWorld& w, float seconds) { for (int i = 0; i < seconds * 60; i++) o.update(1 / 60.f, ground, w); };
     {
         CollisionWorld w;
         w.addProp(block(2, .3f), at());
-        OrbPhysics o;
-        o.add(orb(.4, 6, .3, .4f));
+        BallPhysics o;
+        o.add(ball(.4, 6, .3, .4f));
         run(o, w, 8);
         printf("  it rests at %.3f m\n", o.bodies()[0].position.y);
-        ck("an orb dropped on it stays there", abs(o.bodies()[0].position.y - 2.4) < .02);
+        ck("a ball dropped on it stays there", abs(o.bodies()[0].position.y - 2.4) < .02);
         ck("and goes to sleep", o.bodies()[0].asleep);
 
-        OrbPhysics fast;
-        auto b = orb(-1, 60, .5, .35f);
+        BallPhysics fast;
+        auto b = ball(-1, 60, .5, .35f);
         b.velocity.y = -30;
         fast.add(b);
         bool through = false;
         for (int i = 0; i < 600; i++)
         {
-            fast.update(1 / 60.f, ground, w, nobody);
+            fast.update(1 / 60.f, ground, w);
             const auto p = fast.bodies()[0].position - glm::dvec3(X, 0, Z);
             through |= max(abs(p.x), abs(p.z)) < 1.6 && p.y < 2;
         }
         ck("one that falls fast does not go through", !through);
 
-        OrbPhysics rolls;
-        b = orb(-6, .4, 0, .4f);
+        BallPhysics rolls;
+        b = ball(-6, .4, 0, .4f);
         b.velocity.x = 6;
         rolls.add(b);
         double furthest = -9;
-        for (int i = 0; i < 300; i++) rolls.update(1 / 60.f, ground, w, nobody), furthest = max(furthest, rolls.bodies()[0].position.x - X);
+        for (int i = 0; i < 300; i++) rolls.update(1 / 60.f, ground, w), furthest = max(furthest, rolls.bodies()[0].position.x - X);
         printf("  one that rolls against it gets to %.2f m\n", furthest);
         ck("one that rolls against it bounces off", furthest < -2.2 && rolls.bodies()[0].position.x - X < -2.5);
     }
@@ -144,10 +143,10 @@ int main()
         // Down onto a ridge or a corner: always out of it, and never into the ground
         CollisionWorld w;
         w.addProp(block(1.5f, 1.2f), at(0, .4f));
-        OrbPhysics o;
+        BallPhysics o;
         mt19937 random(8);
         uniform_real_distribution<double> way(-2.4, 2.4);
-        for (int i = 0; i < 40; i++) o.add(orb(way(random), 3 + i, way(random), .3f));
+        for (int i = 0; i < 40; i++) o.add(ball(way(random), 3 + i, way(random), .3f));
         run(o, w, 12);
         bool sound = true;
         for (auto& b : o.bodies())
@@ -155,7 +154,7 @@ int main()
             sound &= b.position.y > .25 && b.position.y < 6;
             w.forEachPropContact(b.position, b.radius, [&](const glm::vec3&, float depth, float) { sound &= depth < .05f; });
         }
-        ck("a heap of orbs ends up on it and around it", sound);
+        ck("a heap of balls ends up on it and around it", sound);
     }
     return bad != 0;
 }

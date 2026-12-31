@@ -1,18 +1,17 @@
 /**
  * @file CharacterControl.h
- * @brief Turns what a player wants into the hops or steps, jumps and rolls of a character.
+ * @brief Turns what a player wants into the steps, jumps and special moves of a character.
  */
 
 #pragma once
-#include "environment/OrbPhysics.h"
+#include "environment/BallPhysics.h"
 
 /**
- * @brief Steers one orb of the simulation, in place of OrbBehaviour.
+ * @brief Steers one ball of the simulation.
  *
- * It hops where it is told to go, and tucks itself in to roll, just like orbs do by themselves. One with legs walks instead,
- * and a hill does the work when it rolls. One with a springy cap gets onto that instead of rolling, and bounces high.
+ * It walks where it is told to go, and a hill does the work when it rolls. One with a springy cap gets onto that instead of rolling, and bounces high.
  * One with wings opens them instead, and glides.
- * Holds nothing but the state of its own orb, so there can be any number of them.
+ * Holds nothing but the state of its own ball, so there can be any number of them.
  */
 class CharacterControl {
 public:
@@ -28,24 +27,20 @@ public:
 
     /// Metres and seconds.
     struct Settings {
-        float hopSpeed  = 5.5f;  ///< Over the ground.
-        float hopKick   = 2.4f;  ///< Upwards, at the start of every hop.
-        float jumpKick  = 6.2f;  ///< The same for a jump, if the key is held.
+        float speed     = 5.5f;  ///< Over the ground.
+        float walkGrip  = 38.0f; ///< Change of speed on the ground, per second.
+        float slowing   = 13.0f; ///< The same while it goes faster than it can walk, as after a roll.
+        float jumpKick  = 6.2f;  ///< Upwards, if the key is held.
         float airGrip   = 20.0f; ///< Change of speed in the air, per second.
         float rollSpeed = 11.0f; ///< On the flat. Downhill there is no limit.
         float rollPush  = 9.0f;  ///< Gain in speed per second.
+        float rollStart = 5.0f;  ///< Speed it throws itself into a roll with.
+        float rollSteer = 6.0f;  ///< Change of speed to either side in a roll, per second. It hardly has a say.
+        float rollDownhill = 0.6f; ///< How much more than its weight a hill pulls it down.
         float swimSpeed = 2.4f;
         float runFaster = 1.45f; ///< Times its speed, when it runs.
         float crouched  = 0.4f;  ///< The same when it crouches.
         float diveSpeed = 2.2f;  ///< Straight down, and up again.
-
-        // Of one with legs
-        bool  walks       = false;
-        float walkGrip    = 38.0f; ///< Change of speed on the ground, per second.
-        float slowing     = 13.0f; ///< The same while it goes faster than it can walk, as after a roll.
-        float rollStart   = 5.0f;  ///< Speed it throws itself into a roll with.
-        float rollSteer   = 6.0f;  ///< Change of speed to either side in a roll, per second. It hardly has a say.
-        float rollDownhill = 0.6f; ///< How much more than its weight a hill pulls it down.
 
         // Of one with a springy cap, which bounces on that instead of rolling
         bool  springs    = false;
@@ -61,14 +56,16 @@ public:
         float glideFall  = 1.8f;  ///< Speed it comes down at.
         float glideSpeed = 10.0f; ///< Over the ground.
         float glideGrip  = 8.0f;  ///< Change of that, per second.
+
+        bool rolls() const { return !springs && !glides; } ///< What it does if it has nothing else.
     };
 
     /**
-     * @brief Pushes the orb the way it should go. Call once per frame, before OrbPhysics::update().
-     * @param ground Direction straight out of the ground below the orb.
+     * @brief Pushes the ball the way it should go. Call once per frame, before BallPhysics::update().
+     * @param ground Direction straight out of the ground below the ball.
      */
-    void update(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground,
-                const OrbPhysics::Water::Surface& water, float dt);
+    void update(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground,
+                const BallPhysics::Water::Surface& water, float dt);
 
     /// Starts afresh, facing a direction.
     void reset(glm::vec2 heading);
@@ -80,25 +77,23 @@ public:
     bool isGliding()  const { return m_isGliding; } ///< With its wings open.
     bool isOnCap()    const { return m_isOnCap; }   ///< Upside down, or about to be.
     bool isPressed()  const { return m_isPressed; } ///< The cap is on the ground, and about to spring up.
-    bool hasHopped()  const { return m_hasHopped; } ///< During the last update(). Jumps count as well.
+    bool hasHopped()  const { return m_hasHopped; } ///< During the last update(): jumped or sprung.
     bool isOnGround() const { return m_sinceGround < 0.1f && m_sincePush > 0.1f; } ///< Or left it only just now, without a jump.
     glm::vec2 heading() const { return m_heading; } ///< Where it faces, as world X and Z.
 
     Settings settings;
 
 private:
-    void hop(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
-    void walk(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
-    void roll(OrbPhysics& physics, int index, const Wish& wish, float dt);
-    void tumble(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
-    void flip(OrbPhysics& physics, int index);
-    void spring(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
-    void glide(OrbPhysics& physics, int index, const Wish& wish, float dt);
-    void steerInAir(OrbPhysics& physics, int index, const Wish& wish, float dt);
-    float speedUp(const OrbBody& body, float climb) const; ///< How fast it goes there, for metres up per metre ahead.
-    void swim(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt);
-    void dive(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt);
-    void jump(OrbPhysics& physics, int index, float upwards);
+    void walk(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
+    void roll(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
+    void flip(BallPhysics& physics, int index);
+    void spring(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
+    void glide(BallPhysics& physics, int index, const Wish& wish, float dt);
+    void steerInAir(BallPhysics& physics, int index, const Wish& wish, float dt);
+    float speedUp(const BallBody& body, float climb) const; ///< How fast it goes there, for metres up per metre ahead.
+    void swim(BallPhysics& physics, int index, const Wish& wish, const BallPhysics::Water::Surface& water, float dt);
+    void dive(BallPhysics& physics, int index, const Wish& wish, const BallPhysics::Water::Surface& water, float dt);
+    void jump(BallPhysics& physics, int index, float upwards);
 
     static constexpr float LONG_AGO = 1000.0f;
 
@@ -108,7 +103,6 @@ private:
     bool  m_isDiving    = false;
     bool  m_isCrouching = false;
     float m_pace        = 1.0f;     ///< Times its usual speed that it wants to go now.
-    bool  m_isHopping   = false;    ///< In the air because of a hop, so it may still jump.
     bool  m_startsRoll  = false;    ///< Still has to throw itself into it.
     bool  m_isJumping   = false;    ///< On its way up, and the key is still down.
     bool  m_hasHopped   = false;

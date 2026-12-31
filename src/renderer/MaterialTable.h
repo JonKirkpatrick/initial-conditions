@@ -31,7 +31,7 @@ static_assert(sizeof(MaterialData) == 32, "MaterialData must be two texels");
  */
 class MaterialTable {
 public:
-    /// How many fit. Terrain and orbs can only use the first 256, see common/materials.glsl.
+    /// How many fit. Terrain can only use the first 256, see common/materials.glsl.
     static constexpr std::size_t MOST = 2048;
 
     MaterialTable()

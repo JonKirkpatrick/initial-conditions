@@ -6,7 +6,7 @@
 #pragma once
 
 #include "environment/Bridge.h"
-#include "environment/OrbPhysics.h"
+#include "environment/BallPhysics.h"
 #include "environment/RoadRibbon.h"
 #include "environment/Topography.h"
 
@@ -109,7 +109,7 @@ public:
     float cameraFloorAt(float x, float z, const glm::vec3& subject) const;
 
     /** @brief The surface of the water at a place, waves included: a lake or river, or else the sea, which carries on below the land. */
-    OrbPhysics::Water::Surface seaAt(float x, float z) const;
+    BallPhysics::Water::Surface seaAt(float x, float z) const;
 
     /** @brief Height of the sea without waves. */
     float seaLevel() const { return m_seaLevel; }

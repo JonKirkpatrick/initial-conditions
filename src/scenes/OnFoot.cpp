@@ -229,7 +229,7 @@ void OnFoot::checkPlayerDepth()
     }
 
     // For a diver, as if they stood upright with their eyes at the same height
-    const OrbPhysics::Water::Surface sea = m_land.seaAt(t.pos.x, t.pos.z);
+    const BallPhysics::Water::Surface sea = m_land.seaAt(t.pos.x, t.pos.z);
     const bool wasDry = phys.waterDepth <= 0.0f;
     phys.waterDepth   = std::max(sea.height - (t.pos.y - STRETCHED_OUT * m_diveFactor), 0.0f);
 
@@ -262,7 +262,7 @@ void OnFoot::swim(const sf::Vector3f& forward, float dt)
     if (glm::length(way) > 1.0f) way = glm::normalize(way);
 
     constexpr float SHARE = 0.4f, FASTER = 2.0f; // Of the walking speed
-    const OrbPhysics::Water::Surface sea = m_land.seaAt(t.pos.x, t.pos.z);
+    const BallPhysics::Water::Surface sea = m_land.seaAt(t.pos.x, t.pos.z);
     const float speed = m_playerConfig.MOVE_SPEED * SHARE * (phys.isSprinting ? FASTER : 1.0f);
 
     // Below the surface they go where they look, and slowly rise when they do nothing

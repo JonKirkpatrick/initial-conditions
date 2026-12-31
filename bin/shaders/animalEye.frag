@@ -1,12 +1,12 @@
 #version 410 core
 
-// The eyes of animals that are meshes. They look and feel like those in orbFancy.frag
+// The eyes of animals and characters
 
-#include "orb/orbData.glsl"
+#include "eye/eyeData.glsl"
 #include "ubos/species.glsl"
-#include "orb/orbEyelids.glsl"
+#include "eye/eyelids.glsl"
 
-flat in OrbData v_eye;
+flat in EyeData v_eye;
 in vec3 v_unitPos;
 
 uniform vec3 u_lidColours[128]; // One for each species

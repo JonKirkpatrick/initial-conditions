@@ -15,10 +15,10 @@
 #include <optional>
 #include <vector>
 
-class OrbPhysics;
+class BallPhysics;
 
 /**
- * @brief Swings gates. One waits while a player or an orb blocks it.
+ * @brief Swings gates. One waits while a player or a character blocks it.
  *
  * Everything it is made from must outlive it.
  */
@@ -46,8 +46,8 @@ public:
         CollisionWorld::Body body;
     };
 
-    Gates(PlacedProps& props, CollisionWorld& collision, OrbPhysics& orbPhysics)
-        : m_props(props), m_collision(collision), m_orbPhysics(orbPhysics) {}
+    Gates(PlacedProps& props, CollisionWorld& collision, BallPhysics& ballPhysics)
+        : m_props(props), m_collision(collision), m_ballPhysics(ballPhysics) {}
 
     Gates(const Gates&) = delete;
     Gates& operator=(const Gates&) = delete;
@@ -66,7 +66,7 @@ public:
 
     /**
      * @brief Swings the gates that are on their way. One waits while something blocks it.
-     * @param player Nobody while the player counts as an orb.
+     * @param player Nobody while the player is a character.
      */
     void updateGates(float dt, const std::optional<Passer>& player);
 
@@ -76,6 +76,6 @@ private:
 
     PlacedProps&      m_props;
     CollisionWorld&   m_collision;
-    OrbPhysics&       m_orbPhysics;
+    BallPhysics&       m_ballPhysics;
     std::vector<Gate> m_gates;
 };

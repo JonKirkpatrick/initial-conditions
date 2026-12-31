@@ -54,7 +54,7 @@ CharacterControl::Settings moves;
 
 struct Try
 {
-    OrbPhysics o;
+    BallPhysics o;
     CollisionWorld props;
     CharacterControl c;
     float slope, fps, bumps;
@@ -70,8 +70,8 @@ struct Try
 
     Try(float fps, float degrees = 0, float bumps = 0) : slope(tan(glm::radians(degrees))), fps(fps), bumps(bumps)
     {
-        OrbBody b;
-        b.radius = b.groundRadius = R;
+        BallBody b;
+        b.radius = R;
         b.inverseMass = 1 / (R * R * 3);
         b.position = {0, height(0, 0) + R + .02, 0};
         o.add(b);
@@ -86,7 +86,7 @@ struct Try
         const float e = .05f;
         return glm::normalize(glm::vec3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)));
     }
-    OrbBody& b() { return o.bodies()[0]; }
+    BallBody& b() { return o.bodies()[0]; }
     float speed() { return glm::length(Heading::flat(b().velocity)); }
 
     Figure::Ball ball()
@@ -105,7 +105,7 @@ struct Try
         {
             const glm::vec3 at(b().position);
             c.update(o, 0, w, normal(at.x, at.z), {}, dt);
-            o.update(dt, [&](float x, float z) { return OrbPhysics::Ground{height(x, z), normal(x, z)}; }, props, {{0, -10000, 0}, .65f, 1.95f});
+            o.update(dt, [&](float x, float z) { return BallPhysics::Ground{height(x, z), normal(x, z)}; }, props);
             const auto now = ball();
             if (!f) f = make_unique<Figure>(frame, shape, now);
             f->update(now, [&](float x, float z) { return height(x, z); }, dt);
@@ -255,14 +255,14 @@ void tryOut(const json& kind, const string& folder)
     const auto places = placesIn(folder + "/models/" + model + ".glb");
     const json &m = kind.at("moves"), &b = kind.at("body");
     moves = {}, shape = {}, frame = {};
-    moves.walks = true, moves.springs = m.contains("springKick"), moves.glides = m.contains("glideSpeed");
-    moves.hopSpeed = m.at("speed"), moves.walkGrip = m.at("grip"), moves.slowing = m.at("slowing"), moves.jumpKick = m.at("jump");
+    moves.springs = m.contains("springKick"), moves.glides = m.contains("glideSpeed");
+    moves.speed = m.at("speed"), moves.walkGrip = m.at("grip"), moves.slowing = m.at("slowing"), moves.jumpKick = m.at("jump");
     if (moves.springs) moves.flipKick = m.at("flipKick"), moves.springKick = m.at("springKick"), moves.springMost = m.at("springMost"), moves.springGain = m.at("springGain"), moves.springTime = m.at("springTime");
     else if (moves.glides) moves.leapKick = m.at("leapKick"), moves.glideFall = m.at("glideFall"), moves.glideSpeed = m.at("glideSpeed"), moves.glideGrip = m.at("glideGrip");
     else moves.rollStart = m.at("rollStart"), moves.rollSpeed = m.at("rollSpeed"), moves.rollPush = m.at("rollPush"), moves.rollSteer = m.at("rollSteer"), moves.rollDownhill = m.at("rollDownhill");
     shape.stride = b.at("stride"), shape.strideGain = b.at("strideGain"), shape.runs = b.at("runs"), shape.lean = b.at("lean"), shape.seated = b.at("seated");
     shape.capHeight = b.value("capHeight", shape.capHeight), shape.capPressed = b.value("capPressed", shape.capPressed);
-    R = moves.springs ? .381f : .4286f; // As orb_fancy.json makes them
+    R = kind.at("radius");
     const int parts = Figure::PART_COUNT - (moves.glides ? 3 : moves.springs ? 8 : 7); // Hair, a cap, or wings and feelers
     int found = 0;
     for (int p = 0; p < Figure::PART_COUNT; p++)

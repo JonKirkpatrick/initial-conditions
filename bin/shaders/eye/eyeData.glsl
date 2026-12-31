@@ -1,13 +1,13 @@
 // ==============================================================================
-// == orbData.glsl ==============================================================
-// == Per-instance orb transform/pose data. Shared by every orb pass: vertex  ===
-// == shaders fill it from instance attributes (orbAttributes.glsl) and pass ===
-// == it flat to the fragment shaders for compound-shape reconstruction. =======
+// == eyeData.glsl ==============================================================
+// == One eye: where it is, where it looks, and how its lids are. Vertex       ==
+// == shaders fill it from instance attributes (eyeAttributes.glsl) and pass   ==
+// == it flat to the fragment shader.                                          ==
 // ==============================================================================
-#ifndef ORB_DATA_GLSL
-#define ORB_DATA_GLSL
+#ifndef EYE_DATA_GLSL
+#define EYE_DATA_GLSL
 
-struct OrbData {
+struct EyeData {
     vec4 centreAndSpeciesIdx;               // xyz = centre,        w = species
     vec4 forwardAndRadius;                  // xyz = forward,       w = radius
     vec4 rightPadded;                       // xyz = right,         w = lower eyelid height
@@ -15,4 +15,4 @@ struct OrbData {
     vec4 gazeDirDilationAndEyelidClosure;   // xy  = gazeDir,       zw = Dilation and Eylid
 };
 
-#endif // ORB_DATA_GLSL
+#endif // EYE_DATA_GLSL

@@ -1,6 +1,6 @@
 /**
  * @file CharacterMoves.cpp
- * @brief Hopping, jumping, rolling and swimming as a character, at several frame rates.
+ * @brief Walking, jumping, rolling and swimming as a character, at several frame rates.
  */
 
 #include "environment/CharacterControl.cpp"
@@ -23,7 +23,7 @@ const glm::vec2 EAST(1, 0), WEST(-1, 0);
 /// A character on a slope that rises to the east, or at sea.
 struct Try
 {
-    OrbPhysics o;
+    BallPhysics o;
     CollisionWorld props;
     CharacterControl c;
     float slope, fps, seaDepth;
@@ -35,8 +35,8 @@ struct Try
         : slope(tan(glm::radians(slopeDegrees))), fps(fps), seaDepth(seaDepth),
           normal(glm::normalize(glm::vec3(-slope, 1, 0)))
     {
-        OrbBody b;
-        b.radius = b.groundRadius = 0.43f;
+        BallBody b;
+        b.radius = 0.43f;
         b.inverseMass = 1 / (0.43f * 0.43f * 3);
         b.position = {10000, 0.44 + seaDepth, 9000};
         o.add(b);
@@ -44,7 +44,7 @@ struct Try
         run(1, {});
     }
 
-    OrbBody& b() { return o.bodies()[0]; }
+    BallBody& b() { return o.bodies()[0]; }
 
     double x() { return b().position.x - 10000; }
 
@@ -55,12 +55,12 @@ struct Try
     void run(float seconds, CharacterControl::Wish w)
     {
         const float dt = 1 / fps;
-        OrbPhysics::Water water{.at = [&](float, float)
-                                { return OrbPhysics::Water::Surface{seaDepth, {0, 1, 0}, {0, 0, 0}}; },
+        BallPhysics::Water water{.at = [&](float, float)
+                                { return BallPhysics::Water::Surface{seaDepth, {0, 1, 0}, {0, 0, 0}}; },
                                 .highest = seaDepth};
         const auto ground = [&](float x, float)
         {
-            return OrbPhysics::Ground{(x - 10000) * slope, normal};
+            return BallPhysics::Ground{(x - 10000) * slope, normal};
         };
         highest = -1e9f;
         fastest = 0;
@@ -69,7 +69,7 @@ struct Try
         {
             c.update(o, 0, w, normal, water.at(0, 0), dt);
             hops += c.hasHopped();
-            o.update(dt, ground, props, {{0, -10000, 0}, .65f, 1.95f}, seaDepth > 0 ? &water : nullptr);
+            o.update(dt, ground, props, seaDepth > 0 ? &water : nullptr);
             highest = max(highest, float(b().position.y - x() * slope) - 0.43f);
             fastest = max(fastest, speed());
         }
@@ -78,7 +78,7 @@ struct Try
 
 int main()
 {
-    float hopping[3], tapped[3], held[3], rolling[3];
+    float walking[3], tapped[3], held[3], rolling[3];
     int n = 0;
     for (float fps : {30.f, 60.f, 144.f})
     {
@@ -89,10 +89,10 @@ int main()
             ck("stands still by itself" + at, t.speed() < .02f && t.up() > .999f && abs(t.x()) < .05);
             const double from = t.x();
             t.run(3, {EAST});
-            hopping[n] = (t.x() - from) / 3;
-            printf("  hops at %.2f m/s, %d hops, %.2f m high\n", hopping[n], t.hops, t.highest);
-            ck("hops about as fast as set" + at, hopping[n] > 4.5f && hopping[n] < 5.8f);
-            ck("in small hops" + at, t.hops >= 5 && t.hops <= 8 && t.highest > .15f && t.highest < .45f);
+            walking[n] = (t.x() - from) / 3;
+            printf("  walks at %.2f m/s, %d jumps, %.2f m high\n", walking[n], t.hops, t.highest);
+            ck("walks as fast as set" + at, walking[n] > 5 && walking[n] < 5.8f);
+            ck("on the ground" + at, t.hops == 0 && t.highest < .1f);
             ck("facing where it goes" + at, glm::dot(Heading::of(t.b().orientation), EAST) > .99f && t.up() > .98f);
             const double stop = t.x();
             t.run(1, {});
@@ -117,21 +117,21 @@ int main()
             t.run(1, {{}, true});
             ck("holding the key does not jump again" + at, t.hops == 0);
             bool always = true;
-            for (float wait = .5f; wait < 1.1f; wait += .07f) // Anywhere in a hop
+            for (float wait = .5f; wait < 1.1f; wait += .07f)
             {
                 Try u(fps);
                 u.run(wait, {EAST});
                 u.run(1, {EAST, true});
                 always &= u.highest > 1.6f && u.highest < 2.5f;
             }
-            ck("jumps at any moment while hopping, but not much higher" + at, always);
+            ck("jumps at any moment while walking, and as high" + at, always);
         }
         {
             Try t(fps);
             t.run(4, {EAST, false, true});
             rolling[n] = t.speed();
             printf("  rolls at %.2f m/s, spins at %.1f rad/s\n", t.speed(), glm::length(t.b().spin));
-            ck("rolls faster than it hops, on the ground" + at, rolling[n] > 9 && rolling[n] < 12 && t.highest < .1f);
+            ck("rolls faster than it walks, on the ground" + at, rolling[n] > 9 && rolling[n] < 12 && t.highest < .1f);
             ck("without slipping" + at, abs(glm::length(t.b().spin) * .43f / t.speed() - 1) < .15f);
             t.run(.2f, {EAST, true, true});
             ck("jumps out of a roll and keeps its speed" + at, t.highest > .6f && t.speed() > 9);
@@ -164,7 +164,7 @@ int main()
             const double from = t.x();
             t.run(4, {EAST});
             printf("  swims at %.2f m/s\n", (t.x() - from) / 4);
-            ck("swims, slower than it hops" + at, (t.x() - from) / 4 > 1.5 && (t.x() - from) / 4 < 3.5);
+            ck("swims, slower than it walks" + at, (t.x() - from) / 4 > 1.5 && (t.x() - from) / 4 < 3.5);
             t.run(1, {{}, true});
             printf("  jumps %.2f m out of the water\n", t.highest + .43f - rest);
             ck("jumps out of the water" + at, t.highest + .43f - rest > .4f);
@@ -216,7 +216,7 @@ int main()
     {
         return abs(v[0] - v[2]) < within * v[1] && abs(v[1] - v[2]) < within * v[1];
     };
-    ck("hops as fast at any frame rate", same(hopping, .08f));
+    ck("walks as fast at any frame rate", same(walking, .08f));
     ck("jumps as high at any frame rate", same(held, .08f));
     ck("rolls as fast at any frame rate", same(rolling, .05f));
     return bad ? 1 : 0;

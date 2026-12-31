@@ -5,7 +5,7 @@
 
 #pragma once
 #include "ecs/ComponentTypes.hpp"
-#include "renderer/OrbInstanceBuffer.h"
+#include "renderer/EyeInstanceBuffer.h"
 
 #include <GL/glew.h>
 #include <glm/glm.hpp>
@@ -13,7 +13,7 @@
 #include <vector>
 
 /**
- * @brief Balls that look about and blink, like those of the orbs.
+ * @brief Balls that look about and blink.
  *
  * Must be created and destroyed while the window's OpenGL context is active.
  */
@@ -52,7 +52,7 @@ private:
     GLuint  m_program;
     GLuint  m_vao = 0, m_vbo = 0, m_ebo = 0;
     GLsizei m_indexCount = 0;
-    std::vector<OrbData>   m_data;
+    std::vector<EyeData>   m_data;
     std::vector<glm::vec3> m_lids; ///< By species.
-    OrbInstanceBuffer      m_instances{ MOST };
+    EyeInstanceBuffer      m_instances{ MOST };
 };

@@ -1,12 +1,12 @@
 /**
- * @file OrbInstanceBuffer.h
- * @brief GPU per-instance vertex buffer layout and streaming manager for ocular orb instances.
+ * @file EyeInstanceBuffer.h
+ * @brief GPU per-instance vertex buffer layout and streaming manager for eyes.
  * 
- * Manages streaming instance data for dynamic eyes/orbs (gaze directions, pupil dilations, eyelid closures,
+ * Manages streaming instance data for moving eyes (gaze directions, pupil dilations, eyelid closures,
  * coordinate orientation basis vectors, and species indexing) passed to procedural eye rendering shaders.
  * 
  * Instances are read as divisor-1 vertex attributes rather than from a shader storage buffer, which
- * keeps the orb instance path within OpenGL 4.1 (the newest version available on macOS).
+ * keeps the eye instance path within OpenGL 4.1 (the newest version available on macOS).
  */
 
 #pragma once
@@ -17,33 +17,33 @@
 #include <glm/glm.hpp>
 
 /**
- * @brief Packed 80-byte ocular orb instance payload, read by shaders as five vec4 attributes.
+ * @brief Packed 80-byte eye payload, read by shaders as five vec4 attributes.
  * 
- * Member order must match the a_orb* attribute locations in shader_locations.json and the
- * OrbData struct in shaders/orb/orbData.glsl.
+ * Member order must match the a_eye* attribute locations in shader_locations.json and the
+ * EyeData struct in shaders/eye/eyeData.glsl.
  */
-struct OrbData {
-    glm::vec4 centreAndSpeciesIdx;             ///< XYZ orb center position + W species index identifier.
-    glm::vec4 forwardAndRadius;                ///< XYZ local forward basis vector + W orb sphere radius.
+struct EyeData {
+    glm::vec4 centreAndSpeciesIdx;             ///< XYZ eye center position + W species index identifier.
+    glm::vec4 forwardAndRadius;                ///< XYZ local forward basis vector + W radius.
     glm::vec4 rightPadded;                     ///< XYZ local right basis vector + W lower eyelid height [0,1].
     glm::vec4 upPadded;                        ///< XYZ local up basis vector + W upper eyelid slant in radians.
     glm::vec4 gazeDirDilationAndEyelidClosure; ///< XY gaze direction offset, Z pupil size, W upper eyelid closure (see CEyes).
 };
-static_assert(sizeof(OrbData) == 80, "OrbData must be exactly 80 bytes");
+static_assert(sizeof(EyeData) == 80, "EyeData must be exactly 80 bytes");
 
 /**
- * @brief Dynamic OpenGL instance buffer with streaming buffer-orphaning strategy for orb render batches.
+ * @brief Dynamic OpenGL instance buffer with streaming buffer-orphaning strategy for eye render batches.
  */
-class OrbInstanceBuffer {
+class EyeInstanceBuffer {
 public:
     static constexpr GLuint kFirstAttribute = 1; ///< First instance attribute location (0 is the cube position).
-    static constexpr GLuint kAttributeCount = sizeof(OrbData) / sizeof(glm::vec4); ///< Number of vec4 attributes per orb.
+    static constexpr GLuint kAttributeCount = sizeof(EyeData) / sizeof(glm::vec4); ///< Number of vec4 attributes per eye.
 
     /**
      * @brief Constructs the instance buffer and pre-allocates fixed GPU capacity.
-     * @param maxCapacity Maximum number of `OrbData` instances allocated on the GPU. Defaults to 256,000.
+     * @param maxCapacity Maximum number of `EyeData` instances allocated on the GPU. Defaults to 256,000.
      */
-    explicit OrbInstanceBuffer(std::size_t maxCapacity = 256000)
+    explicit EyeInstanceBuffer(std::size_t maxCapacity = 256000)
         : m_capacity(maxCapacity) 
     {
         glGenBuffers(1, &m_vbo);
@@ -51,7 +51,7 @@ public:
         
         // Allocate fixed capacity ONCE. Passes nullptr so no CPU data is sent yet.
         glBufferData(GL_ARRAY_BUFFER, 
-                     m_capacity * sizeof(OrbData), 
+                     m_capacity * sizeof(EyeData), 
                      nullptr, 
                      GL_STREAM_DRAW);
                      
@@ -61,27 +61,27 @@ public:
     /**
      * @brief Destructor releasing the OpenGL buffer handle.
      */
-    ~OrbInstanceBuffer() {
+    ~EyeInstanceBuffer() {
         if (m_vbo) {
             glDeleteBuffers(1, &m_vbo);
         }
     }
 
     // Prevent accidental copying
-    OrbInstanceBuffer(const OrbInstanceBuffer&) = delete;
-    OrbInstanceBuffer& operator=(const OrbInstanceBuffer&) = delete;
+    EyeInstanceBuffer(const EyeInstanceBuffer&) = delete;
+    EyeInstanceBuffer& operator=(const EyeInstanceBuffer&) = delete;
 
     /**
-     * @brief Streams new frame orb instance data to the GPU using buffer-orphaning.
+     * @brief Streams new frame eye instance data to the GPU using buffer-orphaning.
      * 
      * Re-allocates backing storage with `nullptr` to orphan the previous buffer 
      * (avoiding GPU synchronization stalls) and writes active slice via `glBufferSubData`.
      * The buffer name is unchanged, so vertex arrays that reference it stay valid.
      * 
-     * @param data Pointer to contiguous array of `OrbData` instances.
+     * @param data Pointer to contiguous array of `EyeData` instances.
      * @param count Number of valid instances to upload.
      */
-    void update(const OrbData* data, std::size_t count) 
+    void update(const EyeData* data, std::size_t count) 
     {
         if (count == 0 || !data) 
         {
@@ -95,12 +95,12 @@ public:
 
         // Orphan only what we're about to write, not the full reserved capacity.
         glBufferData(GL_ARRAY_BUFFER,
-                    m_activeCount * sizeof(OrbData),
+                    m_activeCount * sizeof(EyeData),
                     nullptr,
                     GL_STREAM_DRAW);
 
         glBufferSubData(GL_ARRAY_BUFFER, 0,
-                        m_activeCount * sizeof(OrbData),
+                        m_activeCount * sizeof(EyeData),
                         data);
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -117,17 +117,17 @@ public:
         {
             const GLuint location = kFirstAttribute + i;
             glVertexAttribPointer(location, 4, GL_FLOAT, GL_FALSE,
-                                  sizeof(OrbData),
+                                  sizeof(EyeData),
                                   reinterpret_cast<const void*>(i * sizeof(glm::vec4)));
             glEnableVertexAttribArray(location);
-            glVertexAttribDivisor(location, 1); // Advance once per orb, not once per vertex
+            glVertexAttribDivisor(location, 1); // Advance once per eye, not once per vertex
         }
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     /**
-     * @brief Gets count of active uploaded orb instances in current frame slice.
-     * @return Number of active `OrbData` elements.
+     * @brief Gets count of active uploaded eye instances in current frame slice.
+     * @return Number of active `EyeData` elements.
      */
     int count() const { return static_cast<int>(m_activeCount); }
 
@@ -139,6 +139,6 @@ public:
 
 private:
     GLuint      m_vbo = 0;         ///< OpenGL instance vertex buffer handle.
-    std::size_t m_capacity = 0;    ///< Maximum capacity in `OrbData` element units.
+    std::size_t m_capacity = 0;    ///< Maximum capacity in `EyeData` element units.
     std::size_t m_activeCount = 0; ///< Number of valid elements uploaded for current frame.
 };

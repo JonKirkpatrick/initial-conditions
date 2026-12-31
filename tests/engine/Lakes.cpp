@@ -1,6 +1,6 @@
 /**
  * @file Lakes.cpp
- * @brief Lakes and rivers above the sea in the real game: swimming in Quidi Vidi Lake, orbs and a boat on it, and a river that carries things along.
+ * @brief Lakes and rivers above the sea in the real game: swimming in Quidi Vidi Lake, characters and a boat on it, and a river that carries things along.
  */
 
 #include "Harness.h"
@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         auto& land = *c->m_land;
@@ -67,7 +67,7 @@ int main()
         // As a character
         c->becomeCharacter(0);
         g.run(2); // It has no body before that
-        const auto body = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
+        const auto body = [&]() -> BallBody& { return P.bodies()[E.getBall(c->m_played->m_character).body]; };
         body().position = {lake.x, level + 1, lake.y};
         body().velocity = {};
         c->m_played->m_characterControl.reset({0, -1});

@@ -61,13 +61,11 @@ class EntityManager
     // SoA component storages (fixed-size per-entity arrays)
     soa::ComponentArray<CTransform3D>           m_compTransform;    ///< Storage array for 3D transforms.
     soa::ComponentArray<CPhysics>               m_compPhysics;      ///< Storage array for physics attributes.
-    soa::ComponentArray<CBob>                   m_compBob;          ///< Storage array for legacy bobbing state.
     soa::ComponentArray<CGaitCycle>             m_compGaitCycle;    ///< Storage array for gait presentation state.
-    soa::ComponentArray<CKinematicBob>          m_compKinematicBob; ///< Storage array for kinematic bobbing parameters.
     soa::ComponentArray<CPlayer>                m_compPlayer;       ///< Storage array for local player tags.
     soa::ComponentArray<CCamera>                m_compCamera;       ///< Storage array for camera projections.
     soa::ComponentArray<CInput>                 m_compInput;        ///< Storage array for player input states.
-    soa::ComponentArray<COrb>                   m_compOrb;          ///< Storage array for orb visual properties.
+    soa::ComponentArray<CBall>                   m_compBall;          ///< Storage array for what carries characters.
     soa::ComponentArray<CEyes>                  m_compEyes;         ///< Storage array for eye/gaze animation data.
 
     // The Command Buffers
@@ -238,13 +236,11 @@ public:
         if (!m_soaPool.valid(h)) return;
         if (m_compTransform.has(h)) m_compTransform.remove(h);
         if (m_compPhysics.has(h)) m_compPhysics.remove(h);
-        if (m_compBob.has(h)) m_compBob.remove(h);
         if (m_compGaitCycle.has(h)) m_compGaitCycle.remove(h);
-        if (m_compKinematicBob.has(h)) m_compKinematicBob.remove(h);
         if (m_compPlayer.has(h)) m_compPlayer.remove(h);
         if (m_compCamera.has(h)) m_compCamera.remove(h);
         if (m_compInput.has(h)) m_compInput.remove(h);
-        if (m_compOrb.has(h)) m_compOrb.remove(h);
+        if (m_compBall.has(h)) m_compBall.remove(h);
         if (m_compEyes.has(h)) m_compEyes.remove(h);
         swapRemoveFromTagList(h);
         swapRemoveFromEntityList(h);
@@ -284,20 +280,6 @@ public:
     /** @brief Executes callable `f` for all active physics components. */
     template<typename F> void forEachPhysics(F&& f) { m_compPhysics.each([this,&f](uint32_t entIndex, CPhysics& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
 
-    // Bob
-    /** @brief Attaches a legacy bob component to an entity. */
-    void addBob(SoAEntityHandle h, const CBob& b) { if (!m_soaPool.valid(h)) return; auto v = b; m_compBob.add(h, v); }
-    /** @brief Checks if an entity possesses a legacy bob component. */
-    bool hasBob(SoAEntityHandle h) const { return m_compBob.has(h); }
-    /** @brief Gets mutable legacy bob component reference. */
-    CBob& getBob(SoAEntityHandle h) { return m_compBob.get(h); }
-    /** @brief Gets immutable legacy bob component reference. */
-    const CBob& getBob(SoAEntityHandle h) const { return m_compBob.get(h); }
-    /** @brief Removes legacy bob component from entity. */
-    void removeBob(SoAEntityHandle h) { m_compBob.remove(h); }
-    /** @brief Executes callable `f` for all active legacy bob components. */
-    template<typename F> void forEachBob(F&& f) { m_compBob.each([this,&f](uint32_t entIndex, CBob& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
-
     // Gait Cycle
     /** @brief Attaches a gait cycle component to an entity. */
     void addGaitCycle(SoAEntityHandle h, const CGaitCycle& g) { if (!m_soaPool.valid(h)) return; auto v = g; m_compGaitCycle.add(h, v); }
@@ -312,19 +294,6 @@ public:
     /** @brief Executes callable `f` for all active gait cycle components. */
     template<typename F> void forEachGaitCycle(F&& f) { m_compGaitCycle.each([this,&f](uint32_t entIndex, CGaitCycle& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
 
-    // Kinematic Bob
-    /** @brief Attaches a kinematic bob component to an entity. */
-    void addKinematicBob(SoAEntityHandle h, const CKinematicBob& k) { if (!m_soaPool.valid(h)) return; auto v = k; m_compKinematicBob.add(h, v); }
-    /** @brief Checks if an entity possesses a kinematic bob component. */
-    bool hasKinematicBob(SoAEntityHandle h) const { return m_compKinematicBob.has(h); }
-    /** @brief Gets mutable kinematic bob component reference. */
-    CKinematicBob& getKinematicBob(SoAEntityHandle h) { return m_compKinematicBob.get(h); }
-    /** @brief Gets immutable kinematic bob component reference. */
-    const CKinematicBob& getKinematicBob(SoAEntityHandle h) const { return m_compKinematicBob.get(h); }
-    /** @brief Removes kinematic bob component from entity. */
-    void removeKinematicBob(SoAEntityHandle h) { m_compKinematicBob.remove(h); }
-    /** @brief Executes callable `f` for all active kinematic bob components. */
-    template<typename F> void forEachKinematicBob(F&& f) { m_compKinematicBob.each([this,&f](uint32_t entIndex, CKinematicBob& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
 
     // Player
     /** @brief Attaches a player tag component to an entity. */
@@ -368,38 +337,19 @@ public:
     /** @brief Executes callable `f` for all active input components. */
     template<typename F> void forEachInput(F&& f) { m_compInput.each([this,&f](uint32_t entIndex, CInput& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
 
-    // Orb
-    /** @brief Attaches an orb visual component to an entity. */
-    void addOrb(SoAEntityHandle h, const COrb& o) { if (!m_soaPool.valid(h)) return; auto v = o; m_compOrb.add(h, v); }
-    /** @brief Checks if an entity possesses an orb component. */
-    bool hasOrb(SoAEntityHandle h) const { return m_compOrb.has(h); }
-    /** @brief Gets mutable orb component reference. */
-    COrb& getOrb(SoAEntityHandle h) { return m_compOrb.get(h); }
-    /** @brief Gets immutable orb component reference. */
-    const COrb& getOrb(SoAEntityHandle h) const { return m_compOrb.get(h); }
-    /** @brief Removes orb component from entity. */
-    void removeOrb(SoAEntityHandle h) { m_compOrb.remove(h); }
-    /** @brief Executes callable `f` for all active orb components. */
-    template<typename F> void forEachOrb(F&& f) { m_compOrb.each([this,&f](uint32_t entIndex, COrb& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
-
-    /**
-     * @brief Joins `COrb` and `CTransform3D` components, calling `func` for entities possessing both.
-     * @tparam F Callable taking `(SoAEntityHandle, CTransform3D&, COrb&)`.
-     * @param func User-provided function or lambda.
-     */
-    template<typename F>
-    void forEachOrbWithTransform(F&& func)
-    {
-        m_compOrb.each([&](uint32_t entIndex, COrb& orbData)
-        {
-            SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex);
-            if (m_compTransform.has(h))
-            {
-                CTransform3D& transform = m_compTransform.get(h);
-                func(h, transform, orbData);
-            }
-        });
-    }
+    // Ball
+    /** @brief Attaches the ball that carries a character to an entity. */
+    void addBall(SoAEntityHandle h, const CBall& o) { if (!m_soaPool.valid(h)) return; auto v = o; m_compBall.add(h, v); }
+    /** @brief Checks if an entity possesses a ball component. */
+    bool hasBall(SoAEntityHandle h) const { return m_compBall.has(h); }
+    /** @brief Gets mutable ball component reference. */
+    CBall& getBall(SoAEntityHandle h) { return m_compBall.get(h); }
+    /** @brief Gets immutable ball component reference. */
+    const CBall& getBall(SoAEntityHandle h) const { return m_compBall.get(h); }
+    /** @brief Removes ball component from entity. */
+    void removeBall(SoAEntityHandle h) { m_compBall.remove(h); }
+    /** @brief Executes callable `f` for all active ball components. */
+    template<typename F> void forEachBall(F&& f) { m_compBall.each([this,&f](uint32_t entIndex, CBall& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
 
     // Eyes
     /** @brief Attaches an eye animation component to an entity. */
@@ -414,26 +364,6 @@ public:
     void removeEyes(SoAEntityHandle h) { m_compEyes.remove(h); }
     /** @brief Executes callable `f` for all active eye components. */
     template<typename F> void forEachEyes(F&& f) { m_compEyes.each([this,&f](uint32_t entIndex, CEyes& data){ SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex); f(h, data); }); }
-
-    /**
-     * @brief Complex multi-component join querying entities with `COrb` and `CTransform3D`, plus optional `CEyes`.
-     * @tparam F Callable taking `(SoAEntityHandle, CTransform3D&, COrb&, CEyes*)`.
-     * @param func User-provided function or lambda.
-     */
-    template<typename F>
-    void forEachOrbWithComponents(F&& func)
-    {
-        m_compOrb.each([&](uint32_t entIndex, COrb& orbData)
-        {
-            SoAEntityHandle h = m_soaPool.handleFromIndex(entIndex);
-            if (m_compTransform.has(h))
-            {
-                CTransform3D& transform = m_compTransform.get(h);
-                CEyes*        eyes      = m_compEyes.has(h) ? &m_compEyes.get(h) : nullptr;
-                func(h, transform, orbData, eyes);
-            }
-        });
-    }
 
     /// @}
 

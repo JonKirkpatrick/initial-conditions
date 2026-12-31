@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         g.wait(1);
         const auto start = E.getTransform(c->m_player).pos;
@@ -69,7 +69,7 @@ int main()
             auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_played->m_character).pos; };
             auto place = [&](glm::vec2 way, float away) // Next to it, looking at it
             {
-                auto& b = P.bodies()[E.getOrb(c->m_played->m_character).body];
+                auto& b = P.bodies()[E.getBall(c->m_played->m_character).body];
                 const glm::vec2 at = glm::vec2(w.position().x, w.position().z) - way * away;
                 b.position = {at.x, c->heightAt(at.x, at.y) + b.radius + .05, at.y};
                 b.velocity = {0, 0, 0};
@@ -87,8 +87,8 @@ int main()
             ck("gets in when it is close", c->m_ride->m_riding == Ride::Riding::Entering);
             g.wait(1.6f);
             const auto seat = w.onBody(w.build().seat);
-            const float radius = E.getOrb(c->m_played->m_character).radius;
-            ck("sits in the seat", c->m_ride->m_riding == Ride::Riding::Seated && E.getOrb(c->m_played->m_character).body < 0 &&
+            const float radius = E.getBall(c->m_played->m_character).radius;
+            ck("sits in the seat", c->m_ride->m_riding == Ride::Riding::Seated && E.getBall(c->m_played->m_character).body < 0 &&
                                        std::abs(rider().y - seat.y - radius) < .05f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .1f);
             const auto eye = E.getTransform(c->m_camera).pos;
             ck("the camera is in the cockpit", c->m_ride->m_inCockpit == 1 && (eye - rider()).length() < .7f);
@@ -142,7 +142,7 @@ int main()
             printf("  got out %.2f m from it\n", away);
             ck("stops and gets out beside it", c->m_ride->m_riding == Ride::Riding::No && away > 1.1f && away < 3 &&
                                                    std::abs(out.y - c->heightAt(out.x, out.z) - radius) < .25f);
-            ck("is an orb again", E.getOrb(c->m_played->m_character).body >= 0 && std::abs(int(P.bodies().size()) - int(bodies)) < 12);
+            ck("is on its own feet again", E.getBall(c->m_played->m_character).body >= 0 && std::abs(int(P.bodies().size()) - int(bodies)) < 12);
             ck("the walker stays, and is solid again", w.isResting() && parked.isSolid && solid(w.position() + glm::vec3(0, .7f, 0)));
             printf("  cockpit %.2f, camera %.1f m away\n", c->m_ride->m_inCockpit, (E.getTransform(c->m_camera).pos - out).length());
             ck("the camera is behind the character again", c->m_ride->m_inCockpit == 0 && (E.getTransform(c->m_camera).pos - out).length() > 5);
@@ -159,8 +159,7 @@ int main()
             float nearest = 1e9f;
             c->m_ride->useVehicle();
             c->m_ride->m_ridden = 0, c->m_ride->m_riding = Ride::Riding::Seated;
-            const int body = E.getOrb(c->m_played->m_character).body;
-            if (body >= 0) c->m_orbs->removeOrbBody(body);
+            c->m_characters->leavePhysics(c->m_played->m_character);
             w.m_position = {tree.x, c->heightAt(tree.x, tree.z + 5), tree.z + 5};
             c->m_ride->m_lookingTo = {0, -1};
             in.forward = true;

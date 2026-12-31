@@ -19,12 +19,12 @@ class Renderer2D;
 /**
  * @brief Knows who is chosen, what they all do meanwhile, where the camera stands, and draws the names.
  *
- * The characters themselves are ordinary orbs that belong to the scene, so they stand in the real landscape.
+ * The characters themselves are ordinary ones that belong to the scene, so they stand in the real landscape.
  */
 class CharacterSelect {
 public:
     struct Candidate {
-        int              kind = 0; ///< Index in orb_fancy.json.
+        int              kind = 0; ///< Index in characters.json.
         SoAEntityHandle  entity;
         std::string      name;     ///< As shown, in UTF-8.
         std::string      nickname; ///< Likewise, or empty.

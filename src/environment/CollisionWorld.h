@@ -1,6 +1,6 @@
 /**
  * @file CollisionWorld.h
- * @brief Keeps the player out of props and orbs, and on top of boulders.
+ * @brief Keeps the player out of props, and on top of boulders.
  */
 
 #pragma once
@@ -17,8 +17,7 @@ struct ModelCollider;
 struct ModelInstance;
 
 /**
- * @brief Everything solid. Props stay put and are looked up through a grid; orbs move, so the
- *        few near the player are listed again every frame.
+ * @brief Everything solid. Props stay put and are looked up through a grid.
  */
 class CollisionWorld {
 public:
@@ -27,12 +26,6 @@ public:
         float radius; ///< Metres.
         float feet;   ///< World height of the bottom.
         float head;   ///< World height of the top.
-    };
-
-    /// A sphere or ellipsoid that may move from frame to frame.
-    struct Ellipsoid {
-        glm::vec3 centre;   ///< World position.
-        glm::mat3 semiAxes; ///< Columns point from the centre to the surface, at right angles to each other.
     };
 
     /// How much higher something may be for a body to step onto it, in metres.
@@ -56,9 +49,6 @@ public:
 
     /// How far a sphere overlaps one prop, in metres.
     float overlap(std::uint32_t prop, const glm::vec3& centre, float radius) const;
-
-    void clearMovers() { m_movers.clear(); }
-    void addMover(const Ellipsoid& mover) { m_movers.push_back(mover); }
 
     /**
      * @brief Moves a body from one place towards another, sliding around whatever is in the way.
@@ -159,14 +149,10 @@ private:
     /// How far a circle must move to stop touching a shape, or zero if it is clear.
     static glm::vec2 separation(const Shape& shape, glm::vec2 centre, float radius);
 
-    /// Adds the outline of the part of an ellipsoid between the body's feet and head, if any.
-    static void slice(const Ellipsoid& ellipsoid, const Body& body, std::vector<Shape>& shapes);
-
-    /// Pushes a body out of every upright shape it touches, and every mover. Returns `false` if it does not fit here.
-    bool pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& movers, glm::vec2& velocity) const;
+    /// Pushes a body out of every upright shape it touches, and every slice of a boulder. Returns `false` if it does not fit here.
+    bool pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& slices, glm::vec2& velocity) const;
 
     std::vector<Shape> m_props;
     std::vector<std::uint32_t> m_freeProps; ///< Places in m_props that are empty.
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> m_cells; ///< Prop indices per grid cell.
-    std::vector<Ellipsoid> m_movers;
 };

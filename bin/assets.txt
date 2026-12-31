@@ -110,10 +110,6 @@ GLProgram   CloudShadow     shaders/sky.vert shaders/cloudShadow.frag
 GLProgram   Terrain         shaders/terrain.vert shaders/terrain.frag
 GLProgram   PaperTerrain    shaders/terrain.vert shaders/paperTerrain.frag
 GLProgram   TerrainShadow   shaders/terrainShadow.vert shaders/terrainShadow.frag
-GLProgram   OrbCreature     shaders/orbCreature.vert shaders/orbCreature.frag
-GLProgram   OrbShadow       shaders/orbShadow.vert shaders/orbShadow.frag
-GLProgram   OrbFancy        shaders/orbFancy.vert shaders/orbFancy.frag
-GLProgram   OrbFancyShadow  shaders/orbFancyShadow.vert shaders/orbFancyShadow.frag
 GLProgram   AnimalEye       shaders/animalEye.vert shaders/animalEye.frag
 GLProgram   Mesh            shaders/mesh.vert shaders/mesh.frag
 GLProgram   MeshShadow      shaders/meshShadow.vert shaders/meshShadow.frag

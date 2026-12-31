@@ -14,7 +14,7 @@ int main()
         auto c = g.camp;
         using Riding = Ride::Riding;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto& engine = Assets::Instance().getSound("Engine");
         g.wait(1);
@@ -54,21 +54,15 @@ int main()
 
         const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_played->m_character).pos; };
         const auto above = [&] { return b.position().y - c->heightAt(b.position().x, b.position().z); };
-        const auto clearOrbs = [&]
-        {
-            for (auto& o : P.bodies())
-                if (!c->isDirected(o.owner) && std::hypot(o.position.x - X, o.position.z - Z) < 90) o.position.y = c->heightAt(o.position.x += 200, o.position.z) + o.radius + 1;
-        };
         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
         const auto mouse = [&](float x, float y, int frames) { for (int i = 0; i < frames; i++) in.mouseDelta = {x, y}, g.run(1); in.mouseDelta = {0, 0}; };
 
         for (int kind = 0; kind < 3; kind++)
         {
             b = fresh, parked.isSolid = false;
-            clearOrbs();
             c->becomeCharacter(kind);
             g.wait(.5f);
-            auto& o = P.bodies()[E.getOrb(c->m_played->m_character).body];
+            auto& o = P.bodies()[E.getBall(c->m_played->m_character).body];
             const glm::vec2 beside(b.position().x + 1.9f, b.position().z - 1.2f);
             o.position = {beside.x, c->heightAt(beside.x, beside.y) + o.radius + .05, beside.y};
             o.velocity = {0, 0, 0};
@@ -79,14 +73,13 @@ int main()
             ck("gets in when it is close", c->m_ride->m_riding == Riding::Entering);
             g.wait(1.6f);
             const auto seat = b.onBody(b.build().seat);
-            const float radius = E.getOrb(c->m_played->m_character).radius;
+            const float radius = E.getBall(c->m_played->m_character).radius;
             ck("sits in the seat", c->m_ride->m_riding == Riding::Seated && glm::distance(glm::vec3(rider().x, rider().y, rider().z), seat + b.body().rotation * glm::vec3(0, radius, 0)) < .1f);
             ck("the view has turned to its nose", c->m_ride->m_inCockpit == 1 && glm::dot(c->m_ride->m_lookingTo, b.heading()) > .95f);
             ck("its engine runs", engine.getStatus() == sf::Sound::Status::Playing);
             if (kind == 0) g.snap("biplane_cockpit");
 
             // Off the ground with W alone, and then the mouse flies it
-            clearOrbs();
             c->m_ride->m_lookingTo = b.heading(), c->m_ride->m_lookingUp = 0;
             const glm::vec3 from = b.position();
             in.forward = true;
@@ -156,7 +149,6 @@ int main()
 
             // Back to the same place, to land there
             in.forward = false, in.backward = true;
-            clearOrbs();
             b.m_centre = {X, c->heightAt(X, Z) + 6, Z}, b.m_yaw = 3.14159f, b.m_pitch = 0, b.m_roll = 0, b.m_velocity = {0, 0, 16}, b.m_throttle = .2f;
             c->m_ride->m_lookingTo = {0, 1}, c->m_ride->m_lookingUp = -.2f;
             g.wait(4);
@@ -167,7 +159,7 @@ int main()
             g.wait(.7f);
             const float away = std::hypot(rider().x - b.position().x, rider().z - b.position().z);
             printf("  got out %.2f m from it, %.2f m above the ground\n", away, rider().y - c->heightAt(rider().x, rider().z));
-            ck("gets out beside it", c->m_ride->m_riding == Riding::No && E.getOrb(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
+            ck("gets out beside it", c->m_ride->m_riding == Riding::No && E.getBall(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
                                          std::abs(rider().y - c->heightAt(rider().x, rider().z) - radius) < .5f);
             ck("its engine stops, and it is solid again", engine.getStatus() != sf::Sound::Status::Playing && parked.isSolid && b.isResting());
         }

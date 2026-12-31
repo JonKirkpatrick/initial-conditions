@@ -5,16 +5,16 @@
 #include "environment/CollisionWorld.h"
 #include "environment/Heading.h"
 #include "environment/Land.h"
-#include "scenes/Orbs.h"
+#include "scenes/Characters.h"
 
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 #include <limits>
 
-Ride::Ride(EntityManager& entities, const Land& land, const CollisionWorld& collision, Orbs& orbs, Vehicles& vehicles, PlayedCharacter& played,
+Ride::Ride(EntityManager& entities, const Land& land, const CollisionWorld& collision, Characters& characters, Vehicles& vehicles, PlayedCharacter& played,
            const SoAEntityHandle& player, const SoAEntityHandle& camera)
-    : m_entityManager(entities), m_land(land), m_collision(collision), m_orbs(orbs), m_vehicles(vehicles), m_played(played)
+    : m_entityManager(entities), m_land(land), m_collision(collision), m_characters(characters), m_vehicles(vehicles), m_played(played)
     , m_player(player), m_camera(camera)
 {
 }
@@ -55,8 +55,7 @@ bool Ride::useVehicle()
     m_hopFacing = m_entityManager.getTransform(m_played.character()).orientation();
     m_lookingTo = m_played.m_characterControl.heading(); // A walker turns to the driver, not the other way round
     m_lookingUp = 0.0f;
-    const int body = m_entityManager.getOrb(m_played.character()).body;
-    if (body >= 0) m_orbs.removeOrbBody(body);
+    m_characters.leavePhysics(m_played.character());
     m_entityManager.getTransform(m_played.character()).velocity = { 0.0f, 0.0f, 0.0f };
     return true;
 }
@@ -129,7 +128,7 @@ void Ride::carryRider(float dt)
 {
     const Vehicle& vehicle = m_vehicles.at(m_ridden);
     auto&         t      = m_entityManager.getTransform(m_played.character());
-    const float   radius = m_entityManager.getOrb(m_played.character()).radius;
+    const float   radius = m_entityManager.getBall(m_played.character()).radius;
     const glm::vec3 seat = vehicle.onBody(vehicle.build().seat + glm::vec3(0.0f, radius, 0.0f));
     const glm::quat body = vehicle.body().rotation;
 
@@ -187,7 +186,7 @@ std::optional<Figure::Seat> Ride::seat() const
 glm::vec3 Ride::spotBeside(const Vehicle& vehicle)
 {
     constexpr float AWAY = 0.55f; // Metres from its side to the middle of the character
-    const float     radius = m_entityManager.getOrb(m_played.character()).radius;
+    const float     radius = m_entityManager.getBall(m_played.character()).radius;
     const glm::vec2 ahead  = vehicle.heading(), left(ahead.y, -ahead.x);
     const glm::vec2 reach  = vehicle.build().reach + AWAY;
     const glm::vec3 at     = vehicle.position();
@@ -330,7 +329,7 @@ FollowCamera::Subject Ride::characterSubject()
         // Without the bouncing of a walk
         const Vehicle& vehicle = m_vehicles.at(m_ridden);
         if (m_riding == Riding::Seated || m_riding == Riding::Stopping)
-            subject.position = glm::dvec3(vehicle.position()) + glm::dvec3(0.0, vehicle.build().seat.y + m_entityManager.getOrb(m_played.character()).radius, 0.0);
+            subject.position = glm::dvec3(vehicle.position()) + glm::dvec3(0.0, vehicle.build().seat.y + m_entityManager.getBall(m_played.character()).radius, 0.0);
         subject.velocity  = vehicle.velocity();
         subject.supported = !vehicle.isInAir();
         subject.flying    = glm::smoothstep(0.0f, 1.0f, m_cameraFlying);
@@ -416,7 +415,7 @@ std::optional<glm::vec3> Ride::hiddenDriver() const
     if (m_riding == Riding::No) return std::nullopt;
     const sf::Vector3f& driver = m_entityManager.getTransform(m_played.character()).pos;
     const sf::Vector3f& eye    = m_entityManager.getTransform(m_camera).pos;
-    const float room = m_entityManager.getOrb(m_played.character()).radius * 1.8f;
+    const float room = m_entityManager.getBall(m_played.character()).radius * 1.8f;
     if ((eye - driver).length() >= room) return std::nullopt;
     return toGLMVec3(driver);
 }

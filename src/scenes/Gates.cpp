@@ -1,5 +1,5 @@
 #include "scenes/Gates.h"
-#include "environment/OrbPhysics.h"
+#include "environment/BallPhysics.h"
 
 #include <algorithm>
 #include <cmath>
@@ -81,7 +81,7 @@ void Gates::updateGates(float dt, const std::optional<Passer>& player)
 {
     constexpr float FAR_END_SPEED = 2.5f;        // Metres per second
     constexpr float SPEED_UP_TIME = 0.4f;        // Seconds. It slows down again just as quickly
-    constexpr float LONGEST_STEP  = 1.0f / 30.0f; // A slow frame must not swing a gate past an orb
+    constexpr float LONGEST_STEP  = 1.0f / 30.0f; // A slow frame must not swing a gate past a character
     dt = std::min(dt, LONGEST_STEP);
 
     for (Gate& gate : m_gates)
@@ -99,8 +99,8 @@ void Gates::updateGates(float dt, const std::optional<Passer>& player)
         const float turning = std::copysign(gate.speed, gate.target - gate.angle);
         const bool  arrives = step == left;
 
-        // Orbs resting against it or in its way have to notice
-        m_orbPhysics.disturb(gate.hinge, gate.length);
+        // Whoever rests against it or is in its way has to notice
+        m_ballPhysics.disturb(gate.hinge, gate.length);
 
         const auto playerOverlap = [&]
         {
@@ -110,32 +110,32 @@ void Gates::updateGates(float dt, const std::optional<Passer>& player)
                 most = std::max(most, m_collision.overlap(shape, player->position, player->body));
             return most;
         };
-        const auto orbOverlap = [&](const OrbBody& orb)
+        const auto ballOverlap = [&](const BallBody& ball)
         {
             float most = 0.0f;
             for (const std::uint32_t shape : gate.shapes)
-                most = std::max(most, m_collision.overlap(shape, glm::vec3(orb.position), orb.radius));
+                most = std::max(most, m_collision.overlap(shape, glm::vec3(ball.position), ball.radius));
             return most;
         };
 
         // Only what it runs into counts, not what already overlaps and is on its way out
-        std::vector<std::pair<const OrbBody*, float>> orbs;
-        for (const OrbBody& orb : m_orbPhysics.bodies())
+        std::vector<std::pair<const BallBody*, float>> balls;
+        for (const BallBody& ball : m_ballPhysics.bodies())
         {
-            if (glm::distance(orb.position, glm::dvec3(gate.hinge)) < gate.length + orb.radius)
-                orbs.emplace_back(&orb, orbOverlap(orb));
+            if (glm::distance(ball.position, glm::dvec3(gate.hinge)) < gate.length + ball.radius)
+                balls.emplace_back(&ball, ballOverlap(ball));
         }
         const float playerBefore = playerOverlap();
         turnGate(gate, arrives ? gate.target : before + std::copysign(step, turning), arrives ? 0.0f : turning);
 
         constexpr float TOUCHING = 0.002f; // As in CollisionWorld, or it would nudge the player along
-        constexpr float JAMMED   = 0.12f; // More than an orb that is free to move ever overlaps
+        constexpr float JAMMED   = 0.12f; // More than a character that is free to move ever overlaps
         const float now = playerOverlap();
         const bool blocked = (now > TOUCHING && now > playerBefore)
-            || std::any_of(orbs.begin(), orbs.end(), [&](const auto& orb)
+            || std::any_of(balls.begin(), balls.end(), [&](const auto& ball)
             {
-                const float overlap = orbOverlap(*orb.first);
-                return overlap > JAMMED && overlap > orb.second;
+                const float overlap = ballOverlap(*ball.first);
+                return overlap > JAMMED && overlap > ball.second;
             });
         if (blocked)
         {

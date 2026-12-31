@@ -1,6 +1,6 @@
 /**
  * @file EyeBehaviour.h
- * @brief Moves the eyes of orbs. They blink, look at things, and show moods.
+ * @brief Moves the eyes of animals and characters. They blink, look at things, and show moods.
  */
 
 #pragma once

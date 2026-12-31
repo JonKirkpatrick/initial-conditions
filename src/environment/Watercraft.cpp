@@ -39,7 +39,7 @@ Watercraft::Frame Watercraft::Frame::of(const Model& model)
 Watercraft::Watercraft(const Frame& frame, const glm::vec3& place, glm::vec2 heading, const World& world)
     : Vehicle({ .radius = 0.75f, .height = TOP, .reach = { 0.9f, 1.5f }, .seat = frame.seat,
                 .eyes = { 0.0f, 0.78f, 0.08f }, .lamp = { 0.0f, 0.38f, -1.1f }, .turnsToLook = false,
-                .shovesOrbs = true, .floats = true,
+                .floats = true,
                 .grip = { frame.seat + glm::vec3(0.115f, 0.36f, -0.56f), { 0.0f, 0.2f, -0.8f }, "Yoke" } }),
       m_frame(frame), m_position(place), m_yaw(std::atan2(-heading.x, -heading.y))
 {

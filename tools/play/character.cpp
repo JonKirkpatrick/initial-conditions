@@ -2,7 +2,7 @@
  * @file character.cpp
  * @brief Takes pictures of a character from close by while it moves about and drives, and measures what it costs to draw.
  *
- * Its arguments are the name of the character in orb_fancy.json, and "moves", "drives" or "speed" for only one part.
+ * Its arguments are the name of the character in characters.json, and "moves", "drives" or "speed" for only one part.
  */
 
 #include "Harness.h"
@@ -21,13 +21,11 @@ int main(int count, char** arguments)
     auto c = g.camp;
     auto& E = c->m_entityManager;
     auto& in = E.getInput(c->m_player);
-    auto& P = c->m_orbs->m_orbPhysics;
+    auto& P = c->m_characters->m_physics;
     c->m_weather.changesByItself = false;
     c->m_windSpeed = 3;
     c->m_cloudCover = .2f;
-    int kind = 0;
-    while (Assets::Instance().getOrbFancyName(kind) != name) kind++;
-    c->becomeCharacter(kind);
+    c->becomeCharacter(c->m_figures->find(name).value());
     g.wait(1);
     const auto start = E.getTransform(c->m_player).pos;
 
@@ -51,7 +49,7 @@ int main(int count, char** arguments)
     const auto put = [&](float x, float z, glm::vec2 heading)
     {
         in = CInput();
-        auto& body = P.bodies()[E.getOrb(c->m_played->m_character).body];
+        auto& body = P.bodies()[E.getBall(c->m_played->m_character).body];
         body.position = {x, std::max(c->heightAt(x, z), c->m_seaLevel - .3f) + .5, z};
         body.velocity = body.spin = glm::vec3(0);
         c->m_played->m_characterControl.reset(heading);
@@ -131,7 +129,7 @@ int main(int count, char** arguments)
         }
         else if (c->m_played->m_characterControl.settings.glides)
         {
-            const auto lift = [&](float high) { put(level.x, level.y, {0, -1}); P.bodies()[E.getOrb(c->m_played->m_character).body].position.y += high; };
+            const auto lift = [&](float high) { put(level.x, level.y, {0, -1}); P.bodies()[E.getBall(c->m_played->m_character).body].position.y += high; };
             lift(25);
             in.special = true;
             g.wait(.08f), snap("opens0", 200, 3.6f);
@@ -158,7 +156,7 @@ int main(int count, char** arguments)
         g.wait(.15f);
         float fastest = 0;
         for (int i = 0; i < 4; i++) snap("rolls" + std::to_string(i), 60, 3.6f), g.wait(.1f);
-        for (int i = 0; i < 25; i++) g.wait(.1f), fastest = std::max(fastest, glm::length(P.bodies()[E.getOrb(c->m_played->m_character).body].velocity));
+        for (int i = 0; i < 25; i++) g.wait(.1f), fastest = std::max(fastest, glm::length(P.bodies()[E.getBall(c->m_played->m_character).body].velocity));
         printf("rolls down a slope of %.0f degrees at up to %.1f m/s\n", glm::degrees(std::atan(steepest)), fastest);
         in.special = false;
         g.wait(.12f);
@@ -212,11 +210,8 @@ int main(int count, char** arguments)
         put(level.x, level.y, {0, -1});
         side = 25, away = 3, up = .5f;
         g.wait(1);
-        auto& orb = E.getOrb(c->m_played->m_character);
-        const bool is = orb.isFigure;
-        const auto time = [&](bool figure)
+        const auto time = [&]
         {
-            orb.isFigure = figure;
             g.run(10);
             glFinish();
             sf::Clock clock;
@@ -226,18 +221,12 @@ int main(int count, char** arguments)
         };
         for (const float far : {3.f, 20.f})
         {
-            // In turns, and the middle one of many, as other programs disturb it
             away = far;
-            std::vector<float> figures, orbs;
-            for (int i = 0; i < 15; i++)
-            {
-                const bool first = i % 2;
-                for (const bool figure : {first, !first}) (figure ? figures : orbs).push_back(time(figure && is));
-            }
-            std::ranges::sort(figures), std::ranges::sort(orbs);
-            printf("%.0f m away: %.2f ms a frame (%.2f to %.2f), %.2f as an orb (%.2f to %.2f)\n", far, figures[7], figures[3], figures[11], orbs[7], orbs[3], orbs[11]);
+            std::vector<float> times;
+            for (int i = 0; i < 15; i++) times.push_back(time());
+            std::ranges::sort(times); // The middle one of many, as other programs disturb it
+            printf("%.0f m away: %.2f ms a frame (%.2f to %.2f)\n", far, times[7], times[3], times[11]);
         }
-        orb.isFigure = is;
         const auto alone = [&](const char* what, const std::function<void()>& does)
         {
             glFinish();

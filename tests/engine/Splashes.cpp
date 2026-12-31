@@ -118,36 +118,36 @@ int main(int argc, char** argv)
             cover(.4);
             when(2026, 9, 15, 10);
             shore(63);
-            auto& P = c->m_orbs->m_orbPhysics;
+            auto& P = c->m_characters->m_physics;
             float wind = argc > 2 ? atof(argv[2]) : 2;
             W(wind);
             look(dir(60, -8), 60);
 
+            // As CharacterControl would do it
+            std::vector<std::pair<SoAEntityHandle, CharacterControl>> swimmers;
+            const auto swim = [&](float dt)
+            {
+                for (auto& [e, control] : swimmers)
+                {
+                    const int  i  = E.getBall(e).body;
+                    const auto at = P.bodies()[i].position;
+                    control.update(P, i, {.way = {1, 0}}, {0, 1, 0}, c->seaAt(at.x, at.z), dt);
+                }
+            };
             auto step = [&](float s, auto each)
             {
                 for (int i = 0; i < s * 60; i++)
                 {
                     c->m_waterSurface->update(1 / 60.f, {c->m_windDirection.x, c->m_windDirection.y}, wind,
                                               {cam.pos.x, cam.pos.z});
-                    c->updateOrbPhysics(1 / 60.f);
+                    swim(1 / 60.f);
+                    c->m_characters->update(1 / 60.f, std::nullopt);
                     c->updateSplashes(1 / 60.f);
                     each();
                 }
             };
             auto quiet=[]{};
-            auto body = [&](auto h) -> OrbBody&
-            {
-                return P.bodies()[E.getOrb(h).body];
-            };
-            std::vector<SoAEntityHandle> birds, wasps, walkers;
-            for (auto& b : P.bodies())
-            {
-                auto& o = E.getOrb(b.owner);
-                bool fancy = b.parts != &c->m_orbs->m_orbParts;
-                auto f = fancy ? c->m_orbs->m_orbFancyMovements[o.speciesIdx].flight : OrbFlight::None;
-                auto& v = f == OrbFlight::Glide ? birds : f == OrbFlight::Hover ? wasps : walkers;
-                if (v.size() < 8 && (f != OrbFlight::None || b.groundRadius < 1.2)) v.push_back(b.owner);
-            }
+            std::vector<SoAEntityHandle> walkers;
 
             auto& Sp = *c->m_splashes;
             auto view = [&](const char* n)
@@ -156,23 +156,10 @@ int main(int argc, char** argv)
                 save(px(), n);
             };
             look(dir(75, -16), 45);
-            // everything else out of the way
             step(1, quiet);
             printf("  before: %d rings %d drops\n", Sp.ringCount(), Sp.dropCount());
-            int k = 0;
-            for (auto h : walkers)
-            {
-                auto& b = body(h);
-                b.position = b.previous = {t.pos.x + 15 + k % 2 * 5, sl + 2.5 + k * .35, t.pos.z - 7 + k * 1.7};
-                k++;
-                b.velocity = {0, -3, 0};
-                b.spin = {};
-                b.asleep = false;
-                b.stillTime = 0;
-                b.holdsAttitude = false;
-                b.effort = {};
-                E.getOrb(h).trip = OrbTrip{};
-            }
+            for (int k = 0; k < 8; k++)
+                walkers.push_back(g.ball({t.pos.x + 15 + k % 2 * 5, sl + 2.5 + k * .35, t.pos.z - 7 + k * 1.7}, .43f, {0, -3, 0}));
             int hits = 0, most = 0, mostR = 0;
             auto cnt = [&]
             {
@@ -189,9 +176,10 @@ int main(int argc, char** argv)
             step(.7, cnt);
             view("_after");
             printf("  splashes %d, most drops %d, most rings %d\n", hits, most, mostR);
-            ck("each orb splashes", hits >= (int)walkers.size() && most > 50);
+            ck("everyone splashes", hits >= (int)walkers.size() && most > 50);
             step(1.6, cnt);
             view("_rings");
+            for (const auto h : walkers) swimmers.emplace_back(h, CharacterControl()), swimmers.back().second.reset({1, 0});
             step(10, cnt);
             view("_swim");
             printf("  swimming: %d rings %d drops\n", Sp.ringCount(), Sp.dropCount());

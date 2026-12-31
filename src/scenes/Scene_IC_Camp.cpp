@@ -124,7 +124,6 @@ void Scene_IC_Camp::update()
     updateSeaSounds(dt);
     updateHUDData();
     updateAstronomySystem();
-    m_orbPass->update(m_entityManager, m_entityManager.getTransform(m_player), m_shadowSunDirection);
     
     m_hud->update(m_game.window(), m_hudData);
     if (m_showGUI) {
@@ -175,10 +174,7 @@ void Scene_IC_Camp::updateHeldButtons(float dt)
 void Scene_IC_Camp::playNextCharacter()
 {
     if (!m_played->playsCharacter() || m_ride->isRiding()) return;
-    const auto& kinds = m_orbs->fancyMovements();
-    int next = m_played->kind();
-    do next = (next + 1) % static_cast<int>(kinds.size());
-    while (kinds[next].flight != OrbFlight::None); // Not to be played
+    const int next = (m_played->kind() + 1) % static_cast<int>(m_figures->kinds().size());
 
     // The camera stays where it is
     const FollowCamera kept = m_played->m_followCamera;
@@ -439,27 +435,21 @@ void Scene_IC_Camp::initLevelState()
 
     loadLevel(m_levelPath);
     m_overlay = std::make_unique<Overlay>(Overlay::Parts{
-        .entities = m_entityManager, .player = m_player, .camera = m_camera, .orbs = *m_orbs, .animals = *m_animals, .played = *m_played,
+        .entities = m_entityManager, .player = m_player, .camera = m_camera, .characters = *m_characters, .figures = *m_figures, .animals = *m_animals, .played = *m_played,
         .ambientOcclusion = *m_ambientOcclusion, .seaSounds = *m_seaSounds, .weather = m_weather, .windSpeed = m_windSpeed,
         .windDirection = m_windDirection, .cloudCover = m_cloudCover,
         .date = { .timeOfDay = m_gameTimeOfDay, .year = m_gameYear, .month = m_gameMonth, .day = m_gameDayOfMonth, .latitude = m_latitude, .longitude = m_longitude },
         .sky = m_astroState, .fps = m_fps, .mouse = m_cachedMousePos, .home = m_homeLocation3D,
         .becomeCharacter = [this](int kind) { becomeCharacter(kind); },
         .changeDate      = [this] { updateAstronomySystem(); updateShadowSun(); },
-        .playerFace      = [this] { return playerFace(); },
         .screenToWorld   = [this](sf::Vector2i pixel) { return screenToWorld(pixel); } });
     spawnPlayer();
     spawnCamera();
-    const sf::Vector2i start(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
-    m_orbs->spawnDebugOrbs(12000, start);
-    m_orbs->spawnDebugFancy(m_wanderingFancies, start);
     m_placedProps->loadProps(m_propsPath, m_fencesPath, m_plantKinds);
     placeWaitingProps();
     if (m_startsAsCharacter) becomeCharacter(m_played->kind());
     if (m_select) m_curtain = 1.0f; // Until the land has loaded
     m_entityManager.update();
-    m_orbPass = std::make_unique<OrbPass>();
-    m_orbPass->update(m_entityManager, m_entityManager.getTransform(m_player), m_shadowSunDirection);
 
     m_terrainPass = std::make_unique<TerrainPass>();
     buildHud();
@@ -506,8 +496,6 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         glDeleteVertexArrays(1, &m_fullscreenVAO);
         m_fullscreenVAO = 0;
     }
-
-    m_orbPass.reset();
 
     if (m_blitVAO != 0) {
         glDeleteVertexArrays(1, &m_blitVAO);
@@ -605,12 +593,6 @@ void Scene_IC_Camp::sRender()
     m_terrainPass->render(transform, camData, *m_terrainStreamer, m_seaLevel, m_coverKinds,
                           { .isCursor = m_cursorMode && !isTyping(), .isDrawn = m_overlay->m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
 
-    // --- Orb Creature ---
-    m_orbPass->renderCreatures();
-
-    // --- Orb Fancy ---
-    m_orbPass->renderFancies(m_ride->hiddenDriver());
-
     // --- Props ---
     renderProps();
 
@@ -693,22 +675,13 @@ void Scene_IC_Camp::sMovement(float dt)
         m_onFoot->handlePlayerMovement(looked(m_entityManager.getInput(m_player), dt), dt);
     }
 
-    // 2. Orbs. Those near the player are left to the physics; the rest bob in place
-    m_collision.clearMovers();
-    const auto nearby = m_orbs->bobAndJoin(dt, m_ride->isRiding() ? std::optional(m_played->character()) : std::nullopt);
-
+    // 2. Gates and characters. A driver goes where the vehicle goes
     updateGates(dt);
-    updateOrbPhysics(dt);
+    m_characters->update(dt, m_ride->isRiding() ? std::optional(m_played->character()) : std::nullopt);
     if (m_played->playsCharacter() && !m_ride->isRiding()) m_ride->followCharacter();
     updateSplashes(dt);
-    updateOrbEyes(dt);
+    updateEyes(dt);
 
-    const bool shoves = m_ride->isRiding() && m_ride->vehicle().build().shovesOrbs; // They do not stop it
-    for (const bool fancy : { false, true })
-    {
-        for (const SoAEntityHandle orb : nearby[fancy])
-            if (!m_ride->isRider(orb) && !shoves) m_orbs->addOrbCollider(orb, fancy);
-    }
     m_vehicles->updateVehicles(dt);
     if (m_ride->isRiding() && dt > 0.0f) m_ride->carryRider(dt);
 
@@ -725,8 +698,7 @@ void Scene_IC_Camp::becomeCharacter(int kind)
     if (m_played->playsCharacter()) leaveCharacter();
 
     const CTransform3D    player    = m_entityManager.getTransform(m_player);
-    const SoAEntityHandle character = m_orbs->addCharacter(kind, player.pos, Heading::of(player.orientation()));
-    m_figures->dress(character);
+    const SoAEntityHandle character = m_characters->add(kind, m_figures->kinds().at(kind).radius, player.pos, Heading::of(player.orientation()));
     m_entityManager.getTransform(character).velocity = player.velocity;
     playAs(character, kind);
 }
@@ -734,7 +706,7 @@ void Scene_IC_Camp::becomeCharacter(int kind)
 void Scene_IC_Camp::playAs(SoAEntityHandle character, int kind)
 {
     m_onFoot->giveUp();
-    m_played->playAs(character, kind, m_figures->movesOf(kind));
+    m_played->playAs(character, kind, m_figures->kinds().at(kind).moves);
     m_played->m_followCamera.place(m_ride->characterSubject(), Heading::facing(m_played->m_characterControl.heading()));
 }
 
@@ -742,13 +714,6 @@ void Scene_IC_Camp::leaveCharacter()
 {
     if (!m_played->playsCharacter() || m_ride->isRiding()) return;
     m_played->leaveCharacter();
-}
-
-bool Scene_IC_Camp::isDirected(SoAEntityHandle e) const
-{
-    if (m_played->playsCharacter() && e == m_played->character()) return true;
-    if (!m_select) return false;
-    return std::ranges::any_of(m_select->candidates(), [&](const auto& candidate) { return candidate.entity == e; });
 }
 
 void Scene_IC_Camp::beginSelect()
@@ -784,36 +749,23 @@ void Scene_IC_Camp::beginSelect()
         if (score > best) { best = score; towards = way; }
     }
 
-    // Wandering orbs should not stand in the picture
-    constexpr float ROOM = 9.0f; // Metres
-    std::vector<SoAEntityHandle> inTheWay;
-    for (const char* tag : { "orb", "orbFancy" })
-        for (const SoAEntityHandle e : m_entityManager.getEntities(tag))
-        {
-            const sf::Vector3f& pos = m_entityManager.getTransform(e).pos;
-            if (glm::distance(glm::vec2(pos.x, pos.z), centre + towards * 2.0f) < ROOM) inTheWay.push_back(e);
-        }
-    for (const SoAEntityHandle e : inTheWay) m_orbs->removeCharacter(e);
-
     // The first one in the file goes in the middle, and the others to either side in turn
-    const Assets& assets = Assets::Instance();
+    const std::vector<Figures::Kind>& kinds = m_figures->kinds();
     std::vector<CharacterSelect::Candidate> line;
-    for (int kind = 0; kind < assets.getOrbFancyUBO().count(); ++kind)
+    for (int kind = 0; kind < static_cast<int>(kinds.size()); ++kind)
     {
-        if (assets.getOrbFancyTitle(kind).empty()) continue;
         CharacterSelect::Candidate candidate;
         candidate.kind     = kind;
-        candidate.name     = assets.getOrbFancyTitle(kind);
-        candidate.nickname = assets.getOrbFancyNickname(kind);
-        candidate.control.settings = m_figures->movesOf(kind);
+        candidate.name     = kinds[kind].title;
+        candidate.nickname = kinds[kind].nickname;
+        candidate.control.settings = kinds[kind].moves;
         line.insert(line.size() % 2 == 1 ? line.begin() : line.end(), std::move(candidate));
     }
     m_select->begin(std::move(line), { centre.x, ground, centre.y }, towards);
     for (auto& candidate : m_select->candidates())
     {
         const glm::vec2 spot = candidate.spot;
-        candidate.entity = m_orbs->addCharacter(candidate.kind, { spot.x, heightAt(spot.x, spot.y), spot.y }, towards);
-        m_figures->dress(candidate.entity);
+        candidate.entity = m_characters->add(candidate.kind, kinds[candidate.kind].radius, { spot.x, heightAt(spot.x, spot.y), spot.y }, towards);
     }
     m_entityManager.getTransform(m_player).setOrientation(Heading::facing(-towards));
 }
@@ -832,7 +784,7 @@ void Scene_IC_Camp::updateSelect(float dt)
         // Out of sight, the others leave and the camera goes to its place
         const auto picked = m_select->candidates()[m_select->chosen()];
         for (const auto& candidate : m_select->candidates())
-            if (!(candidate.entity == picked.entity)) m_orbs->removeCharacter(candidate.entity);
+            if (!(candidate.entity == picked.entity)) m_characters->remove(candidate.entity);
         m_select.reset();
 
         playAs(picked.entity, picked.kind);
@@ -845,10 +797,10 @@ void Scene_IC_Camp::updateSelect(float dt)
     auto& candidates = m_select->candidates();
     for (int i = 0; i < static_cast<int>(candidates.size()); ++i)
     {
-        const int body = m_entityManager.getOrb(candidates[i].entity).body;
+        const int body = m_entityManager.getBall(candidates[i].entity).body;
         if (body < 0) continue;
-        const glm::vec3 place = m_orbs->physics().bodies()[body].position;
-        candidates[i].control.update(m_orbs->physics(), body, m_select->wish(i, place), toGLMVec3(normalAt(place.x, place.z)), seaAt(place.x, place.z), dt);
+        const glm::vec3 place = m_characters->physics().bodies()[body].position;
+        candidates[i].control.update(m_characters->physics(), body, m_select->wish(i, place), toGLMVec3(normalAt(place.x, place.z)), seaAt(place.x, place.z), dt);
     }
 }
 
@@ -877,39 +829,10 @@ void Scene_IC_Camp::doSelectAction(const Action& action)
     }
 }
 
-void Scene_IC_Camp::updateOrbPhysics(float dt)
-{
-    m_orbs->updateOrbPhysics(dt, playerAmongOrbs());
-}
-
-OrbPhysics::Player Scene_IC_Camp::playerAmongOrbs()
-{
-    const auto& t      = m_entityManager.getTransform(m_player);
-    const auto& stance = m_entityManager.getPhysics(m_player);
-    OrbPhysics::Player player{
-        .feet    = { t.pos.x, t.pos.y, t.pos.z },
-        .radius  = stance.colliderRadius,
-        .height  = stance.isCrouching ? stance.crouchHeight : stance.standingHeight,
-        .walking = { t.velocity.x, t.velocity.z } };
-    if (m_ride->isRiding())
-    {
-        player.radius = m_ride->vehicle().build().radius;
-        player.height = m_ride->vehicle().build().height;
-    }
-    const bool walks = m_ride->isRiding() && !m_ride->vehicle().build().shovesOrbs;
-    if ((m_played->playsCharacter() && !walks) || m_select)
-    {
-        constexpr double FAR_BELOW = 10000.0; // Metres
-        player.feet.y -= FAR_BELOW;
-        player.walking = glm::vec2(0.0f);
-    }
-    return player;
-}
-
 float Scene_IC_Camp::playerEyeHeight() const
 {
     if (m_ride->isRiding()) return m_ride->vehicle().build().height; // Of the driver
-    if (m_played->playsCharacter()) return Orbs::CHARACTER_HEIGHT * 0.5f;
+    if (m_played->playsCharacter()) return Characters::HEIGHT * 0.5f;
     return m_onFoot->eyeHeight();
 }
 
@@ -967,8 +890,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     std::vector<BridgeLine> bridges;
     std::vector<RibbonLine> ribbons;
     std::vector<Vehicles::VehiclePlacement> vehicles;
-    std::string orbMovementPath;
-    int characterKind = 0;
+    std::string characterName;
     
     while (file >> str)
     {
@@ -1018,10 +940,6 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
             file >> placement.offset.x >> placement.offset.y >> placement.yaw;
             vehicles.push_back(placement);
         }
-        else if (str == "OrbMovement")
-        {
-            file >> orbMovementPath;
-        }
         else if (str == "Camera")
         {
             file >> m_cameraConfig.FOVY
@@ -1043,24 +961,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         }
         else if (str == "Character")
         {
-            std::string name;
-            file >> name;
-            if (name == "choose")
-            {
-                m_select = std::make_unique<CharacterSelect>();
-                continue;
-            }
-            const Assets& assets = Assets::Instance();
-            const int     count  = assets.getOrbFancyUBO().count();
-            int kind = 0;
-            while (kind < count && assets.getOrbFancyName(kind) != name) ++kind;
-            m_startsAsCharacter = kind < count;
-            if (m_startsAsCharacter) characterKind = kind;
-            else std::cerr << filename << ": there is no character called " << name << std::endl;
-        }
-        else if (str == "Fancies")
-        {
-            file >> m_wanderingFancies;
+            file >> characterName;
         }
         else if (str == "Animals")
         {
@@ -1097,19 +998,26 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     m_placedProps = std::make_unique<PlacedProps>(*m_land, m_collision, std::move(bridges));
     m_minimap->setRoads(ribbons);
     m_ribbons = std::make_unique<Ribbons>(*m_land, m_collision, std::move(ribbons));
-    m_orbs = std::make_unique<Orbs>(m_entityManager, *m_land, m_collision, m_player, orbMovementPath,
-                                    [this](SoAEntityHandle e) { return isDirected(e); });
+    m_characters = std::make_unique<Characters>(m_entityManager, *m_land, m_collision);
     m_animals = std::make_unique<Animals>(*m_land, m_collision);
-    m_figures = std::make_unique<Figures>(m_entityManager, *m_land, *m_orbs);
+    m_figures = std::make_unique<Figures>(m_entityManager, *m_land, *m_characters);
+    int characterKind = 0;
+    if (characterName == "choose") m_select = std::make_unique<CharacterSelect>();
+    else if (const auto kind = m_figures->find(characterName))
+    {
+        characterKind       = *kind;
+        m_startsAsCharacter = true;
+    }
+    else if (!characterName.empty()) std::cerr << filename << ": there is no character called " << characterName << std::endl;
     if (!m_critterSettings.empty()) m_studio = std::make_unique<CritterStudio>(*m_animals, m_critterSettings);
-    m_played = std::make_unique<PlayedCharacter>(m_entityManager, *m_land, m_collision, *m_orbs, m_player, m_camera, characterKind);
+    m_played = std::make_unique<PlayedCharacter>(m_entityManager, *m_land, m_collision, *m_characters, m_player, m_camera, characterKind);
     m_onFoot = std::make_unique<OnFoot>(m_entityManager, *m_land, m_collision, *m_splashes, *m_seaSounds, m_player, m_camera, m_playerConfig);
-    m_gates = std::make_unique<Gates>(*m_placedProps, m_collision, m_orbs->physics());
+    m_gates = std::make_unique<Gates>(*m_placedProps, m_collision, m_characters->physics());
     m_vehicles = std::make_unique<Vehicles>(
         Vehicles::Surroundings{ .entities = m_entityManager, .player = m_player, .camera = m_camera, .land = *m_land, .collision = m_collision,
-                                .orbPhysics = m_orbs->physics(), .splashes = *m_splashes, .seaSounds = *m_seaSounds },
+                                .splashes = *m_splashes, .seaSounds = *m_seaSounds },
         std::move(vehicles), [this] { return m_ride->driver(); });
-    m_ride = std::make_unique<Ride>(m_entityManager, *m_land, m_collision, *m_orbs, *m_vehicles, *m_played, m_player, m_camera);
+    m_ride = std::make_unique<Ride>(m_entityManager, *m_land, m_collision, *m_characters, *m_vehicles, *m_played, m_player, m_camera);
 
     std::srand(std::time(0));
     m_homeLocationXZ = WCH::hexToWorld(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
@@ -1196,7 +1104,7 @@ void Scene_IC_Camp::updateGates(float dt)
         .head   = player.pos.y + (rides ? m_ride->vehicle().build().height : stance.isCrouching ? stance.crouchHeight : stance.standingHeight) };
 
     std::optional<Gates::Passer> passer;
-    if (!m_played->playsCharacter() || rides) passer = { { player.pos.x, player.pos.z }, body }; // Otherwise it counts as an orb
+    if (!m_played->playsCharacter() || rides) passer = { { player.pos.x, player.pos.z }, body }; // Otherwise it is a character
     m_gates->updateGates(dt, passer);
 }
 
@@ -1395,8 +1303,6 @@ void Scene_IC_Camp::drawShadowCasters(int cascade)
     const glm::mat4& lightViewProj = m_shadowMaps->lightViewProj(cascade);
     const glm::vec3 cameraPos = toGLMVec3(m_entityManager.getTransform(m_camera).pos);
 
-    m_orbPass->drawShadows(cascade, lightViewProj);
-
     // --- PROP SHADOWS ---
     Uniforms::useProgram(m_meshShadowProgram);
     glUniformMatrix4fv(Uniforms::ShadowPass::LightViewProj,
@@ -1523,7 +1429,7 @@ void Scene_IC_Camp::blitToScreen(GLuint tex)
 }
 
 // =========================================================================
-// Orb Updates
+// Splashes, Sounds, Animals and Characters
 // =========================================================================
 
 void Scene_IC_Camp::updateSplashes(float dt)
@@ -1540,7 +1446,7 @@ void Scene_IC_Camp::updateSplashes(float dt)
     if (m_entityManager.getPhysics(m_player).waterDepth > 0.1f)
     {
         constexpr float SPACING = 0.8f, WIDTH = 0.35f; // Metres
-        const OrbPhysics::Water::Surface sea = seaAt(player.pos.x, player.pos.z);
+        const BallPhysics::Water::Surface sea = seaAt(player.pos.x, player.pos.z);
         const float speed = glm::length(toGLMVec3(player.velocity) - sea.velocity);
         m_playerStirred += speed * dt;
         const bool isDeep = sea.height - (player.pos.y + playerEyeHeight()) > 0.4f;
@@ -1551,20 +1457,20 @@ void Scene_IC_Camp::updateSplashes(float dt)
         }
     }
 
-    for (const OrbPhysics::Splash& splash : m_orbs->physics().splashes())
+    for (const BallPhysics::Splash& splash : m_characters->physics().splashes())
     {
         if (!isNear(splash.place)) continue;
         m_splashes->splash(splash.place, splash.radius, splash.speed);
         m_seaSounds->splash(splash.place, splash.radius, splash.speed);
     }
 
-    for (OrbBody& body : m_orbs->physics().bodies())
+    for (BallBody& body : m_characters->physics().bodies())
     {
         // One ring for every bit of the way
-        if (body.stirred < 0.2f + 0.9f * body.groundRadius) continue;
+        if (body.stirred < 0.2f + 0.9f * body.radius) continue;
         body.stirred = 0.0f;
         if (!body.asleep && body.submerged > 0.0f && isNear(body.position))
-            m_splashes->stir(body.position, body.groundRadius, body.stirring);
+            m_splashes->stir(body.position, body.radius, body.stirring);
     }
 }
 
@@ -1622,20 +1528,14 @@ void Scene_IC_Camp::updateStudio()
     m_game.setMouseCaptured(true);
 }
 
-void Scene_IC_Camp::updateOrbEyes(float dt)
+void Scene_IC_Camp::updateEyes(float dt)
 {
     const float daylight = this->daylight();
 
-    constexpr float WALKING_SPEED = 0.5f;
-    const sf::Vector3f& velocity = m_entityManager.getTransform(m_player).velocity;
-
-    Orbs::EyesView view{
-        .playerFace  = playerFace(),
-        .playerWalks = std::hypot(velocity.x, velocity.z) > WALKING_SPEED,
-        .daylight    = daylight,
-        .character   = std::nullopt,
-        .face        = [&](SoAEntityHandle character) { return m_figures->face(character); },
-        .direct      = [&](const OrbBody& body, CEyes& eyes)
+    const Characters::EyesView view{
+        .daylight = daylight,
+        .face     = [&](SoAEntityHandle character) { return m_figures->face(character); },
+        .direct   = [&](const BallBody& body, CEyes& eyes)
         {
             if (m_select)
             {
@@ -1649,7 +1549,7 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
                 const bool isPicked = m_select->isConfirmed() && index == m_select->chosen();
                 EyeBehaviour::setMood(eyes, isPicked ? EyeMood::Happy : EyeMood::Calm);
             }
-            else
+            else if (m_played->playsCharacter() && body.owner == m_played->character())
             {
                 const auto& t = m_entityManager.getTransform(body.owner);
                 // Eyes on the way ahead, and wide open when it falls a long way
@@ -1661,26 +1561,16 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
                 EyeBehaviour::setMood(eyes, body.velocity.y < -FALLING ? EyeMood::Scared : EyeMood::Calm);
             }
         } };
-    if (m_played->playsCharacter())
-    {
-        const sf::Vector3f& at = m_entityManager.getTransform(m_played->character()).pos;
-        view.character = glm::dvec3(at.x, at.y, at.z);
-    }
-    m_orbs->updateOrbEyes(dt, view);
+    m_characters->updateEyes(dt, view);
 
     if (m_ride->isRiding())
     {
-        // The driver has no body among the orbs
-        const auto& t    = m_entityManager.getTransform(m_played->character());
-        const auto& orb  = m_entityManager.getOrb(m_played->character());
-        auto&       eyes = m_entityManager.getEyes(m_played->character());
-        const glm::vec4& eye    = Assets::Instance().getOrbFancyShape(orb.speciesIdx).eyeCentreAndSpecies;
-        const glm::vec3  centre = toGLMVec3(t.pos);
-        const glm::quat  orientation = t.orientation();
+        // The driver takes no part in the physics
+        const glm::vec3 centre = toGLMVec3(m_entityManager.getTransform(m_played->character()).pos);
+        CEyes&          eyes   = m_entityManager.getEyes(m_played->character());
         EyeBehaviour::lookAt(eyes, centre + glm::vec3(m_ride->lookingTo().x, std::tan(m_ride->lookingUp()), m_ride->lookingTo().y) * 10.0f);
         EyeBehaviour::setMood(eyes, m_ride->vehicle().isInAir() ? EyeMood::Happy : EyeMood::Calm);
-        const Figure::Joint face = m_figures->face(m_played->character()).value_or(Figure::Joint{ centre + orientation * glm::vec3(0.0f, eye.z, -eye.x) * orb.radius, orientation });
-        m_orbs->m_eyeBehaviour.update(eyes, face.position, face.rotation, daylight, dt);
+        if (const auto face = m_figures->face(m_played->character())) m_characters->m_eyeBehaviour.update(eyes, face->position, face->rotation, daylight, dt);
     }
 }
 

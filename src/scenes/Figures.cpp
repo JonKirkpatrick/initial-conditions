@@ -3,7 +3,7 @@
 #include "core/ToGlm.h"
 #include "ecs/EntityManager.hpp"
 #include "environment/Land.h"
-#include "scenes/Orbs.h"
+#include "scenes/Characters.h"
 
 #include <algorithm>
 #include <fstream>
@@ -16,8 +16,8 @@ constexpr float SIMPLER = 32.0f, SEEN = 1000.0f; // Metres beyond which the simp
 
 } // namespace
 
-Figures::Figures(EntityManager& entities, const Land& land, Orbs& orbs, const std::string& path)
-    : m_entityManager(entities), m_land(land), m_orbs(orbs)
+Figures::Figures(EntityManager& entities, const Land& land, Characters& characters, const std::string& path)
+    : m_entityManager(entities), m_land(land), m_characters(characters)
 {
     load(path);
 }
@@ -33,32 +33,34 @@ try
         std::cerr << "Could not open " << path << std::endl;
         return;
     }
-    const Assets& assets = Assets::Instance();
+    Assets& assets = Assets::Instance();
     for (const nlohmann::json& entry : nlohmann::json::parse(file))
     {
         Kind kind;
-        kind.name  = entry.at("name");
+        kind.name     = entry.at("name");
+        kind.title    = entry.at("title");
+        kind.nickname = entry.value("nickname", "");
+        kind.radius   = entry.value("radius", kind.radius);
         kind.model = assets.getModel(entry.at("model").get<std::string>());
-        for (int i = 0; i < assets.getOrbFancyUBO().count(); ++i)
-            if (assets.getOrbFancyName(i) == kind.name) kind.character = i;
-        if (kind.model == nullptr || kind.character < 0)
+        if (kind.model == nullptr)
         {
-            std::cerr << path << ": there is no model or character for " << kind.name << std::endl;
+            std::cerr << path << ": there is no model for " << kind.name << std::endl;
             continue;
         }
 
         const nlohmann::json& eye = entry.at("eye");
-        kind.eyes.species = assets.getSpeciesId("Fancy" + kind.name);
+        SpeciesData look{ .irisColourAndRadius = { 0.0f, 0.0f, 1.0f, 0.123f }, .scleraColour = { 1.0f, 1.0f, 1.0f, 0.0f }, .tapetumColourAndPresence = glm::vec4(1.0f) };
+        for (int i = 0; i < 3; ++i) look.tapetumColourAndPresence[i] = eye.at("shine").at(i);
+        kind.eyes.species = assets.learnEyes("Character " + kind.name, look); // An animal may have the same name
         kind.eyes.radius  = eye.value("radius", kind.eyes.radius);
         kind.eyes.outward = eye.value("outward", kind.eyes.outward);
         for (int i = 0; i < 3; ++i) kind.eyes.lids[i] = eye.at("lids").at(i);
 
         const nlohmann::json moves = entry.value("moves", nlohmann::json::object()), body = entry.value("body", nlohmann::json::object());
         CharacterControl::Settings& m = kind.moves;
-        m.walks   = true;
         m.springs = moves.contains("springKick");
         m.glides  = moves.contains("glideSpeed");
-        for (const auto& [name, value] : { std::pair("speed", &m.hopSpeed), std::pair("grip", &m.walkGrip), std::pair("slowing", &m.slowing),
+        for (const auto& [name, value] : { std::pair("speed", &m.speed), std::pair("grip", &m.walkGrip), std::pair("slowing", &m.slowing),
                                            std::pair("jump", &m.jumpKick), std::pair("airGrip", &m.airGrip), std::pair("swim", &m.swimSpeed), std::pair("runFaster", &m.runFaster), std::pair("crouched", &m.crouched),
                                            std::pair("dive", &m.diveSpeed),
                                            std::pair("rollStart", &m.rollStart), std::pair("rollSpeed", &m.rollSpeed), std::pair("rollPush", &m.rollPush),
@@ -90,22 +92,11 @@ catch (const nlohmann::json::exception& e)
     std::cerr << path << " can't be read: " << e.what() << std::endl;
 }
 
-const Figures::Kind* Figures::kindOf(int character) const
+std::optional<int> Figures::find(const std::string& name) const
 {
-    const auto kind = std::ranges::find(m_kinds, character, &Kind::character);
-    return kind != m_kinds.end() ? &*kind : nullptr;
-}
-
-CharacterControl::Settings Figures::movesOf(int character) const
-{
-    const Kind* kind = kindOf(character);
-    return kind != nullptr ? kind->moves : CharacterControl::Settings{};
-}
-
-void Figures::dress(SoAEntityHandle character) const
-{
-    COrb& orb = m_entityManager.getOrb(character);
-    orb.isFigure = kindOf(orb.speciesIdx) != nullptr;
+    const auto kind = std::ranges::find(m_kinds, name, &Kind::name);
+    if (kind == m_kinds.end()) return std::nullopt;
+    return static_cast<int>(kind - m_kinds.begin());
 }
 
 const Figure* Figures::of(SoAEntityHandle character) const
@@ -131,22 +122,21 @@ void Figures::update(float dt, const std::vector<Member>& members, const glm::ve
 
     for (const Member& member : members)
     {
-        const COrb& orb = m_entityManager.getOrb(member.entity);
-        if (!orb.isFigure) continue;
+        const CBall& carrier = m_entityManager.getBall(member.entity);
         const CTransform3D& t = m_entityManager.getTransform(member.entity);
         const CharacterControl& control = *member.control;
 
-        Figure::Ball ball{ .centre = toGLMVec3(t.pos), .radius = orb.radius, .attitude = t.orientation(), .heading = control.heading(),
+        Figure::Ball ball{ .centre = toGLMVec3(t.pos), .radius = carrier.radius, .attitude = t.orientation(), .heading = control.heading(),
                            .onGround = !member.seat && control.isOnGround(), .rolls = control.isRolling(), .swims = control.isSwimming(),
                            .dives = control.isDiving(), .crouches = control.isCrouching(),
                            .onCap = control.isOnCap(), .glides = control.isGliding(), .pressed = control.isPressed(), .seat = member.seat };
-        if (orb.body >= 0) ball.velocity = m_orbs.physics().bodies()[orb.body].velocity;
+        if (carrier.body >= 0) ball.velocity = m_characters.physics().bodies()[carrier.body].velocity;
 
         auto body = std::ranges::find_if(m_bodies, [&](const Body& other) { return other.entity == member.entity; });
         if (body == m_bodies.end())
         {
-            const Kind* kind = kindOf(orb.speciesIdx);
-            m_bodies.push_back({ member.entity, static_cast<int>(kind - m_kinds.data()), Figure(kind->frame, kind->body, ball) });
+            const Kind& kind = m_kinds.at(carrier.kind);
+            m_bodies.push_back({ member.entity, carrier.kind, Figure(kind.frame, kind.body, ball) });
             body = m_bodies.end() - 1;
         }
         body->figure.update(ball, [&](float x, float z) { return m_land.floorAt(x, ball.centre.y, z); }, dt);

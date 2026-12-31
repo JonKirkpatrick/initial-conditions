@@ -41,8 +41,8 @@ website/        Docusaurus documentation site
 |---|---|---|
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
 | `src/scenes` | `Ribbons` | The map's roads, with their bridges |
-| | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
-| | `Figures` | The characters with arms and legs: their bodies, and drawing them |
+| | `Characters` | The characters: making them, their physics and eyes |
+| | `Figures` | What kinds of characters there are, their bodies, and drawing them |
 | | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
@@ -50,7 +50,7 @@ website/        Docusaurus documentation site
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
-| `src/renderer` | `TerrainPass`, `OceanPass` (with lakes and rivers), `SkyPass`, `OrbPass`, `WildPlants` | Drawing one thing each |
+| `src/renderer` | `TerrainPass`, `OceanPass` (with lakes and rivers), `SkyPass`, `EyePass`, `WildPlants` | Drawing one thing each |
 | | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
 | | `Minimap` | The map in the corner, and its lit frame |
 
@@ -91,7 +91,7 @@ These are the controls the game comes with. To change them, open `Options` in th
 
 Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. If the game comes with other buttons later on, a saved file follows, except for what the player changed: that is what `LAYOUT` in `src/core/Bindings.cpp` is for. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
 
-A new game starts by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/orb_fancy.json`, such as `Character Yaro`, the game starts as that one straight away.
+A new game starts by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/characters.json`, such as `Character Yaro`, the game starts as that one straight away.
 
 You play as one of the characters, seen from behind. V switches to walking on foot in first person, and back.
 
@@ -371,7 +371,7 @@ Those need no file of their own: they are part of [the roads](#roads).
 
 ## Animals
 
-`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears, wolves, moose, caribou, foxes, sandhill cranes, bald eagles and Atlantic puffins. Pumas, bobcats, coyotes, skunks, porcupines, elk, crows, Canada geese and ruffed grouse are ready too, but no level has them yet: they are for places beyond Newfoundland. The birds fly away instead, and land somewhere safe; eagles also circle overhead now and then. The F12 window can drop more ahead of you, in the Orb Physics tab.
+`Animals Deer 8` in a level puts eight deer around the start, in groups. They stand, graze and wander, watch whoever comes near, and run from anyone too close. There are hares, deer, bison, bears, wolves, moose, caribou, foxes, sandhill cranes, bald eagles and Atlantic puffins. Pumas, bobcats, coyotes, skunks, porcupines, elk, crows, Canada geese and ruffed grouse are ready too, but no level has them yet: they are for places beyond Newfoundland. The birds fly away instead, and land somewhere safe; eagles also circle overhead now and then. The F12 window can drop more ahead of you, in the Animals tab.
 
 `bin/animals.json` says what each kind is like, in metres and seconds:
 
@@ -383,9 +383,9 @@ Those need no file of their own: they are part of [the roads](#roads).
 | `flight` | Only for birds: `speed`, how fast it `climbs` and how high it `cruises`; the time and strength of a wing beat, and how often it `glides`; the seconds it `stays` on the ground and `soars` in `circles`; whether it `tucks` in its feet; and how its closed wings sit |
 | `group`, `from`, `to` | How many keep together, and how far from the start they live |
 
-What an animal wants is in `src/environment/Animal.cpp`. `Hare.cpp` hops, and `Quadruped.cpp` walks and gallops, and `Bird.cpp` walks and flies; all plant their feet in the world and bend the legs to suit. The models are made of parts that each turn about their own origin, with empties for the right `eye`, `toe` and `paw`. They come from `animals.py`, `quadrupeds.py` and `birds.py` in `tools/blender`. The parts whose names start with `mid_` are for the distance. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes, which make the same faces as those of the orbs.
+What an animal wants is in `src/environment/Animal.cpp`. `Hare.cpp` hops, and `Quadruped.cpp` walks and gallops, and `Bird.cpp` walks and flies; all plant their feet in the world and bend the legs to suit. The models are made of parts that each turn about their own origin, with empties for the right `eye`, `toe` and `paw`. They come from `animals.py`, `quadrupeds.py` and `birds.py` in `tools/blender`. The parts whose names start with `mid_` are for the distance. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes.
 
-To add another four-legged animal or bird, model it in `quadrupeds.py` or `birds.py`, name the model in `bin/assets.txt`, and add it to `species.json` and `animals.json`. Only the first seven in `species.json`, which are also orbs, need textures.
+To add another four-legged animal or bird, model it in `quadrupeds.py` or `birds.py`, name the model in `bin/assets.txt`, and add it to `species.json` and `animals.json`.
 
 ## Making critters
 
@@ -402,51 +402,28 @@ How it works: `CritterStudio` starts `tools/critters/maker.py` in the background
 
 `bin/critter_maker.json` sets the `command` for the agent if it isn't found by itself, its `model` (empty for your usual one), how many `rounds` it gets, how many of those only to `polish` what works already, and after how many `minutes` it stops. The line `Critters ./critter_maker.json` in a level lets players make critters there. `Facing 203` turns the start, in degrees clockwise from north.
 
-## Characters with arms and legs
+## Characters
 
-Yarō, Tomosuke and Ojō are models with arms and legs. `bin/characters.json` lists them, by their names in `bin/orb_fancy.json`:
+Yarō, Tomosuke and Ojō are models with arms and legs. `bin/characters.json` lists them, in the order in which one switches between them:
 
 | Setting | Meaning |
 | --- | --- |
+| `name`, `title`, `nickname` | The name for levels and code, and the names the game shows |
+| `radius` | Of the ball that carries it, in metres |
 | `model` | Its name in `bin/assets.txt` |
-| `eye` | `radius` in metres, how far each looks `outward` in radians, and the colour of the `lids` |
+| `eye` | `radius` in metres, how far each looks `outward` in radians, the colour of the `lids`, and how it `shine`s when a light falls on it in the dark |
 | `moves` | `speed` of its run, its `grip` when it starts and turns, its `slowing` after a roll, the speed of its `jump`, and how it rolls: `rollStart` is the least it sets off with, `rollSpeed` and `rollPush` are for level ground, `rollSteer` is how well it steers, and `rollDownhill` how much a hill pulls on top of its weight. One with a springy cap has these instead: `flipKick` gets it over onto the cap, `springKick` and `springMost` are the least and the most speed it springs up with, `springGain` is how much faster that is than it came down, and `springTime` how long the cap is pressed together. One with wings has `leapKick`, the speed it leaves the ground with to glide, `glideFall`, the speed it comes down at, `glideSpeed` over the ground, and `glideGrip`, how quickly it changes that |
 | `body` | How it takes its steps: the length of a `stride`, how much that grows with speed, from which speed it `runs`, how far it leans, and how high it sits. `capHeight` and `capPressed` are the height of a cap, and the share of it that is left when it lands on that |
 
-To the physics a character stays a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, bounces, glides, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
+To the physics in `src/environment/BallPhysics.cpp` a character is a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, bounces, glides, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
 
 The model comes from `tools/blender/characters.py`. Each part turns about its own origin, as those of the animals do, and has a simpler `mid_` version for the distance. In a vehicle the hands hold what `grip` in its `Vehicle::Build` says.
 
-## Tuning how orbs move
+## Eyes
 
-Orbs near the player wander about by bouncing, and roll down slopes on their way. Birds and wasps fly, and land to rest. `bin/orb_movement.json` sets how, under the names used in `species.json` and `orb_fancy.json`:
+Animals and characters blink, and their pupils widen as it gets dark. `EyeBehaviour` can also point their eyes at a place in the world and give them a mood: calm, scared, surprised, angry, sad, happy, suspicious or sleepy. An animal is scared when it flees, surprised when it notices someone, and sleepy at night. A character looks where it goes, and is scared when it falls a long way.
 
-| Setting | Meaning |
-| --- | --- |
-| `strength` | Speed of the push-off, in metres per second |
-| `angle` | Degrees above the ground that it pushes off at |
-| `rate` | Most bounces per second; it always has to land first |
-| `rollSlope` | Rolls down slopes steeper than this many degrees; 90 for never |
-| `roam` | Furthest it wanders at a time, in metres |
-| `rest` | Average seconds between wanders |
-
-Anything with a `flight` setting flies instead. It uses `roam` for each leg of a flight, and `rest`, along with:
-
-| Setting | Meaning |
-| --- | --- |
-| `flight` | `"glide"` always moves forward and banks to turn; `"hover"` moves any way it likes, or not at all |
-| `speed` | Usual speed, in metres per second |
-| `height` | Usual height above the ground, in metres |
-| `bank` | Furthest it leans, in degrees; gliders turn tighter the higher this is |
-| `swoop` | How far a glider dives on the way, in metres |
-
-The values are for an orb of 1 m radius, except for `height` and `swoop`. Smaller ones move shorter and quicker to match. To try out changes, press F12 and use "Reload movement settings" in the Orb Physics tab.
-
-## Orb eyes
-
-Orbs blink, and their pupils widen as it gets dark. `EyeBehaviour` can also point their eyes at a place in the world and give them a mood: calm, scared, surprised, angry, sad, happy, suspicious or sleepy. `EyeReactions` decides when: orbs look where they are about to jump or fly, glance at the player walking by, get scared when shoved, tossed or hit, and rest with sleepy eyes at night. Shoving one again and again makes it angry, and standing in front of it for long makes it suspicious. Something landing nearby surprises it. Orbs that were called are happy to arrive, and sad if you then leave. A resting orb turns round when its eyes cannot reach what it looks at.
-
-To try out moods, press F12 and open the Eyes tab. Using it stops the reactions until "React by themselves" is ticked again. Its sliders change the chosen look for as long as the game runs; the lasting values are at the top of the `EyeBehaviour` constructor in `src/environment/EyeBehaviour.cpp`.
+To change how a mood of the characters looks, press F12 and open the Eyes tab. Its sliders count for as long as the game runs; the lasting values, for animals too, are at the top of the `EyeBehaviour` constructor in `src/environment/EyeBehaviour.cpp`.
 
 ## Documentation
 

@@ -1,12 +1,9 @@
 // ==============================================================================
-// == orbEyelids.glsl ===========================================================
-// == Where the eyelids cover an eye. Shared by orbCreature.frag and           ==
-// == orbFancy.frag so that every character makes the same faces.              ==
-// ==                                                                          ==
-// == Requires orb/orbData.glsl.                                               ==
+// == eyelids.glsl ==============================================================
+// == Where the eyelids cover an eye. Requires eye/eyeData.glsl.               ==
 // ==============================================================================
-#ifndef ORB_EYELIDS_GLSL
-#define ORB_EYELIDS_GLSL
+#ifndef EYELIDS_GLSL
+#define EYELIDS_GLSL
 
 struct Eyelids {
     float cover;    // 0 = bare eye, 1 = lid
@@ -15,12 +12,12 @@ struct Eyelids {
 };
 
 // Position on the unit eye: outward = away from the other eye, up = the character's up
-Eyelids eyelidsAt(float outward, float up, OrbData orb)
+Eyelids eyelidsAt(float outward, float up, EyeData eye)
 {
     const float LIP = 0.03;
-    float closure = orb.gazeDirDilationAndEyelidClosure.w;
-    float raise   = orb.rightPadded.w;
-    float slant   = orb.upPadded.w;
+    float closure = eye.gazeDirDilationAndEyelidClosure.w;
+    float raise   = eye.rightPadded.w;
+    float slant   = eye.upPadded.w;
 
     // The upper lid comes down over the eye like a visor, higher on one side if slanted
     float upperEdge = mix(0.6, -1.0, closure);
@@ -38,4 +35,4 @@ Eyelids eyelidsAt(float outward, float up, OrbData orb)
     return lids;
 }
 
-#endif // ORB_EYELIDS_GLSL
+#endif // EYELIDS_GLSL

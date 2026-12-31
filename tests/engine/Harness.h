@@ -108,6 +108,17 @@ struct TestGame : GameEngine
         while (clock.getElapsedTime().asSeconds() < seconds) run(1);
     }
 
+    /** @brief Drops a ball that nobody steers, such as another player's character, with its centre at a place. */
+    SoAEntityHandle ball(const glm::dvec3& centre, float radius = 0.43f, const glm::vec3& velocity = glm::vec3(0.0f))
+    {
+        const auto e = camp->m_characters->add(0, radius, sf::Vector3f(0, 0, 0), {0, -1});
+        camp->m_characters->joinPhysics(e);
+        BallBody& body = camp->m_characters->m_physics.bodies()[camp->m_entityManager.getBall(e).body];
+        body.position = body.previous = centre;
+        body.velocity = velocity;
+        return e;
+    }
+
     void snap(const std::string& name)
     {
         shot = name;

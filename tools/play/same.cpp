@@ -3,7 +3,7 @@
  * @brief Plays the same frames every time, to show whether a change to the code changed the game.
  *
  * It takes a little of everything: walking, swimming, diving, a gate, a character, the four vehicles,
- * day and night. play.py runs its parts side by side: foot, orbs, land, sea and sky. Pictures and
+ * day and night. play.py runs its parts side by side: foot, characters, land, sea and sky. Pictures and
  * files of numbers go to a folder, which tools/compare.py compares with another one. It plays a private copy of Scene_IC_Camp.cpp that
  * play.py patches: each frame takes 1/60 s, and sameSettle() waits for whatever other threads do.
  */
@@ -62,7 +62,7 @@ int main(int count, char** arguments)
     glDisable(GL_MULTISAMPLE); // With it, the graphics card draws the sea a little differently each time, even the same frame
     auto  c  = g.camp;
     auto& E  = c->m_entityManager;
-    auto& P  = c->m_orbs->m_orbPhysics;
+    auto& P  = c->m_characters->m_physics;
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
     using Riding = Ride::Riding;
@@ -88,17 +88,16 @@ int main(int count, char** arguments)
         unsigned long long sum = 1469598103934665603ull;
         for (auto& b : P.bodies())
         {
-            const auto& orb = E.getOrb(b.owner);
             const auto& eyes = E.getEyes(b.owner);
             const double values[] = {b.position.x, b.position.y, b.position.z, b.velocity.x, b.velocity.y, b.velocity.z, b.spin.x, b.spin.y, b.spin.z,
-                                     double(orb.trip.mood), double(eyes.mood), eyes.gazeDirection.x, eyes.gazeDirection.y, eyes.eyelidClosure, eyes.pupilDilation};
+                                     double(eyes.mood), eyes.gazeDirection.x, eyes.gazeDirection.y, eyes.eyelidClosure, eyes.pupilDilation};
             for (const unsigned char* byte = (const unsigned char*)values; byte < (const unsigned char*)(values + std::size(values)); ++byte) sum = (sum ^ *byte) * 1099511628211ull;
             if (!all) continue;
-            fprintf(numbers, "%d orb %u", frame, unsigned(b.owner.index));
+            fprintf(numbers, "%d ball %u", frame, unsigned(b.owner.index));
             for (double value : values) fprintf(numbers, " %.9g", value);
             fprintf(numbers, "\n");
         }
-        fprintf(numbers, "%d %zu orbs %016llx, wind %.9g %.9g %.9g clouds %.9g hour %.12g diving %.9g riding %d\n", frame, P.bodies().size(), sum,
+        fprintf(numbers, "%d %zu balls %016llx, wind %.9g %.9g %.9g clouds %.9g hour %.12g diving %.9g riding %d\n", frame, P.bodies().size(), sum,
                 c->m_windDirection.x, c->m_windDirection.y, c->m_windSpeed, c->m_cloudCover, double(c->m_gameTimeOfDay), c->m_onFoot->m_diveFactor, int(c->m_ride->m_riding));
         for (auto& gate : c->m_gates->m_gates) fprintf(numbers, "%d gate %.9g\n", frame, gate.angle);
     };
@@ -117,7 +116,7 @@ int main(int count, char** arguments)
         writeThem(true);
         fflush(numbers);
         const vec3 at(me.pos.x, me.pos.y, me.pos.z);
-        printf("%-22s at %.0f %.1f %.0f, %zu orbs, riding %d\n", name.c_str(), at.x, at.y, at.z, P.bodies().size(), int(c->m_ride->m_riding));
+        printf("%-22s at %.0f %.1f %.0f, %zu balls, riding %d\n", name.c_str(), at.x, at.y, at.z, P.bodies().size(), int(c->m_ride->m_riding));
         fflush(stdout);
     };
 
@@ -210,13 +209,15 @@ int main(int count, char** arguments)
         // ---- Gate, fences ----
         go({10435.2f, 9711}, {1, 0}), press(InputAction::Interact), play(.5f), snap("10_gate_closing"), play(2);
         press(InputAction::Interact), play(2), in.forward = true, play(1.5f), snap("11_through_gate");
-        go({10435.2f, 9711}, {1, 0}), c->m_orbs->dropOrbs(40), play(1.5f); // Orbs in its way
+        go({10435.2f, 9711}, {1, 0}), play(1.5f);
+        SoAEntityHandle inTheWay;
         for (int i = 0; i < 3; ++i)
         {
-            auto& orb = P.bodies().back();
-            orb.position = orb.previous = {10437.2, c->heightAt(10437.2f, 9711) + orb.groundRadius + .02, 9711};
-            orb.velocity = {}, orb.asleep = false;
-            press(InputAction::Interact), play(.4f), snap("11_gate_and_orb_" + std::to_string(i)), play(1.5f);
+            if (i == 0) inTheWay = g.ball({}); // Somebody in its way
+            auto& ball = P.bodies()[E.getBall(inTheWay).body];
+            ball.position = ball.previous = {10437.2, c->heightAt(10437.2f, 9711) + ball.radius + .02, 9711};
+            ball.velocity = {}, ball.asleep = false;
+            press(InputAction::Interact), play(.4f), snap("11_gate_and_ball_" + std::to_string(i)), play(1.5f);
         }
 
         // ---- Cursor ----
@@ -231,17 +232,12 @@ int main(int count, char** arguments)
         in.forward = true, play(12), snap("14_swimming");
         in.crouch = true, play(4), snap("15_diving"), mouse(0, -8, 1), snap("16_looking_up");
         in = CInput(), look(out, -.15f), in.jump = true, play(4), snap("17_coming_up");
-        in = CInput(), c->m_orbs->dropOrbs(60), play(3), snap("18_orbs_in_water");
-
+        in = CInput();
+        for (int i = 0; i < 12; ++i) g.ball({me.pos.x + i % 4 * 2 - 3, sea + 4, me.pos.z + i / 4 * 2 - 3});
+        play(3), snap("18_balls_in_water");
     }
-    if (part == "orbs")
+    if (part == "characters")
     {
-        // ---- Orbs ----
-        go(field, {0, -1}), c->m_orbs->dropOrbs(150), play(2), snap("19_dropped");
-        c->m_orbs->callOrbs(100), play(4), snap("20_called");
-        P.toss({me.pos.x, me.pos.y, me.pos.z}, 60, 10), play(1), snap("21_tossed"), play(6), snap("22_settled");
-        go({11874 + 150, 8309 - 40}, {-1, .2f}), play(3), snap("23_fancies");
-
         // ---- Character ----
         for (int kind = 0; kind < 3; ++kind)
         {
@@ -276,8 +272,8 @@ int main(int count, char** arguments)
         {
             if (c->m_ride->m_riding != Riding::No) break;
             const vec2 ahead = vehicle().heading(), beside = at() + vec2(-ahead.y, ahead.x) * side * (vehicle().build().reach.x + .7f);
-            auto& body = P.bodies()[E.getOrb(c->m_played->m_character).body];
-            body.position = body.previous = {beside.x, std::max(c->heightAt(beside.x, beside.y), sea - .4f) + body.groundRadius + .02, beside.y};
+            auto& body = P.bodies()[E.getBall(c->m_played->m_character).body];
+            body.position = body.previous = {beside.x, std::max(c->heightAt(beside.x, beside.y), sea - .4f) + body.radius + .02, beside.y};
             body.velocity = {};
             c->m_played->m_characterControl.reset(glm::normalize(at() - beside));
             play(.3f), press(InputAction::Interact);
@@ -310,7 +306,7 @@ int main(int count, char** arguments)
         play(3), in.right = true, mouse(5, 1, 1.5f), in.right = false, snap(n + "_driving");
         press(InputAction::SwitchView), play(2), in.left = true, play(1), snap(n + "_behind"), in.left = false;
         if (std::string(kind) == "Watercraft") in.crouch = true, play(4), snap(n + "_under"), in.crouch = false, in.jump = true, play(4), snap(n + "_up");
-        else c->m_orbs->dropOrbs(40), play(3), snap(n + "_shoving");
+        else play(3), snap(n + "_further");
         in = CInput(), press(InputAction::Interact), play(5), snap(n + "_left");
     }
 

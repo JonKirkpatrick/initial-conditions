@@ -27,7 +27,7 @@ float seaDepth(vec2 xz)
     return u_seaLevel - (worldXZToGridUV(xz, gridUV) ? terrainHeight(gridUV) : NO_DATA_HEIGHT);
 }
 
-// Must match WaterSurface::surfaceAt, which orbs float on.
+// Must match WaterSurface::surfaceAt, which characters float on.
 // Share of their height that waves keep
 const float FULL_WAVES = 4.3; // Metres of water from which they keep all of it
 
@@ -39,7 +39,7 @@ float shoreShelter(float depth)
 // ================== WAVES THAT RUN UP THE SHORE ==================
 // Near land, the long waves hand over to these. They follow the distance to the shore, so their
 // crests lie along it, and they slow down and bunch up as it gets shallow. Must match
-// WaterSurface.cpp, which orbs float on
+// WaterSurface.cpp, which characters float on
 
 uniform sampler2D u_shoreMap;  // xy = rise of the distance to the shore, z = that distance, w = exposure
 uniform vec3      u_shoreArea; // xy = where the map starts, z = share of it per metre

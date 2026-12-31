@@ -72,8 +72,7 @@ def level(name):
     leave_out = "Character|Animals|Walker|Buggy|Watercraft|Biplane" if name == "photos" else "Character"
     text = re.sub(rf"^(?:{leave_out}) .*\n?", "", text, flags=re.M)
     text = re.sub(r"^DateTimePlace .*", "DateTimePlace 2026 8 4 15", text, flags=re.M)
-    more = "Fancies 1000\n" if name == "same" else ""
-    return text.rstrip("\n") + "\nWeather fixed\n" + more
+    return text.rstrip("\n") + "\nWeather fixed\n"
 
 
 def main():
@@ -104,7 +103,7 @@ def main():
     if not tests.build([*tests.CXX, *made, *objects, *tests.LDFLAGS, "-o", OUT / name]):
         sys.exit("It did not link")
     if name == "same":  # Every folder it is given is another run
-        folders, parts = arguments or ["same"], ["foot", "orbs", "land", "sea", "sky"]
+        folders, parts = arguments or ["same"], ["foot", "characters", "land", "sea", "sky"]
         for folder in folders:
             shutil.rmtree(OUT / "pictures" / folder, ignore_errors=True)
             (OUT / "pictures" / folder).mkdir(parents=True)

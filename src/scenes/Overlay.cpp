@@ -8,7 +8,8 @@
 #include "environment/Weather.h"
 #include "renderer/AmbientOcclusion.h"
 #include "scenes/Animals.h"
-#include "scenes/Orbs.h"
+#include "scenes/Characters.h"
+#include "scenes/Figures.h"
 #include "scenes/PlayedCharacter.h"
 #include "thirdparty/imgui/imgui.h"
 
@@ -79,24 +80,20 @@ void Overlay::draw()
         if (ImGui::BeginTabItem("Character"))
         {
             ImGui::TextUnformatted("V switches between the character and walking on foot");
-            const int kinds = Assets::Instance().getOrbFancyUBO().count();
-            for (int kind = 0; kind < kinds; ++kind)
+            const std::vector<Figures::Kind>& kinds = m_parts.figures.kinds();
+            for (int kind = 0; kind < static_cast<int>(kinds.size()); ++kind)
             {
-                if (m_parts.orbs.fancyMovements()[kind].flight != OrbFlight::None) continue; // Not to be played
                 if (kind > 0) ImGui::SameLine();
-                if (ImGui::Button(Assets::Instance().getOrbFancyName(kind).c_str())) m_parts.becomeCharacter(kind);
+                if (ImGui::Button(kinds[kind].name.c_str())) m_parts.becomeCharacter(kind);
             }
 
-            // Changes last until the game is closed; the defaults are in CharacterControl.h
+            // Changes last until the game is closed; the defaults are in bin/characters.json
             CharacterControl::Settings& feel = m_parts.played.m_characterControl.settings;
-            ImGui::SliderFloat("Hop Speed", &feel.hopSpeed, 1.0f, 12.0f, "%.1f m/s");
+            ImGui::SliderFloat("Speed", &feel.speed, 1.0f, 12.0f, "%.1f m/s");
             ImGui::SliderFloat("Running", &feel.runFaster, 1.0f, 2.5f, "x %.2f");
             ImGui::SliderFloat("Crouching", &feel.crouched, 0.1f, 1.0f, "x %.2f");
-            ImGui::SliderFloat("Hop Kick", &feel.hopKick, 0.5f, 6.0f, "%.1f m/s");
             ImGui::SliderFloat("Jump Kick", &feel.jumpKick, 2.0f, 12.0f, "%.1f m/s");
             ImGui::SliderFloat("Steering in the Air", &feel.airGrip, 0.0f, 40.0f, "%.0f m/s2");
-            ImGui::SliderFloat("Roll Speed", &feel.rollSpeed, 2.0f, 25.0f, "%.1f m/s");
-            ImGui::SliderFloat("Roll Push", &feel.rollPush, 1.0f, 25.0f, "%.0f m/s2");
             if (feel.springs)
             {
                 ImGui::SliderFloat("Spring off the Cap", &feel.springKick, 2.0f, 15.0f, "%.1f m/s");
@@ -110,11 +107,12 @@ void Overlay::draw()
                 ImGui::SliderFloat("Gliding Speed", &feel.glideSpeed, 2.0f, 25.0f, "%.1f m/s");
                 ImGui::SliderFloat("Steering on Wings", &feel.glideGrip, 1.0f, 30.0f, "%.0f m/s2");
             }
-            if (feel.walks)
+            ImGui::SliderFloat("Grip on the Ground", &feel.walkGrip, 5.0f, 80.0f, "%.0f m/s2");
+            ImGui::SliderFloat("Slowing when Too Fast", &feel.slowing, 2.0f, 40.0f, "%.0f m/s2");
+            if (feel.rolls())
             {
-                // The defaults of these are in bin/characters.json
-                ImGui::SliderFloat("Grip on the Ground", &feel.walkGrip, 5.0f, 80.0f, "%.0f m/s2");
-                ImGui::SliderFloat("Slowing after a Roll", &feel.slowing, 2.0f, 40.0f, "%.0f m/s2");
+                ImGui::SliderFloat("Roll Speed", &feel.rollSpeed, 2.0f, 25.0f, "%.1f m/s");
+                ImGui::SliderFloat("Roll Push", &feel.rollPush, 1.0f, 25.0f, "%.0f m/s2");
                 ImGui::SliderFloat("Steering in a Roll", &feel.rollSteer, 0.0f, 25.0f, "%.0f m/s2");
                 ImGui::SliderFloat("Pull of a Hill", &feel.rollDownhill, 0.0f, 3.0f, "x %.1f");
             }
@@ -147,23 +145,9 @@ void Overlay::draw()
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Orb Physics"))
+        if (ImGui::BeginTabItem("Animals"))
         {
-            ImGui::Text("Orbs taking part: %d", static_cast<int>(m_parts.orbs.physics().bodies().size()));
-            ImGui::Text("Awake: %d, contacts: %d", m_parts.orbs.physics().awakeCount(), m_parts.orbs.physics().contactCount());
-            ImGui::Text("Time per frame: %.2f ms", m_parts.orbs.physicsMs());
-            ImGui::SliderFloat("Bounciness", &m_parts.orbs.physics().settings.bounciness, 0.0f, 0.95f);
-            ImGui::SliderFloat("Grip", &m_parts.orbs.physics().settings.grip, 0.0f, 1.5f);
-            ImGui::SliderFloat("Rolling drag", &m_parts.orbs.physics().settings.rollDrag, 0.0f, 0.5f);
-            if (ImGui::Button("Toss orbs within 60 m"))
-            {
-                const sf::Vector3f& pos = m_parts.entities.getTransform(m_parts.player).pos;
-                m_parts.orbs.physics().toss({ pos.x, pos.y, pos.z }, 60.0f, 10.0f);
-            }
-            if (ImGui::Button("Drop 200 orbs ahead")) m_parts.orbs.dropOrbs(200);
-
-            ImGui::Separator();
-            ImGui::Text("Animals ahead");
+            ImGui::TextUnformatted("Animals ahead");
             ImGui::SliderInt("How many", &m_animalsToDrop, 1, 300);
             constexpr int IN_A_ROW = 5;
             int button = 0;
@@ -173,60 +157,20 @@ void Overlay::draw()
                 const auto& t = m_parts.entities.getTransform(m_parts.player);
                 if (ImGui::Button(kind.name.c_str())) m_parts.animals.drop(kind.name, m_animalsToDrop, { t.pos.x, t.pos.z }, Heading::of(t.orientation()));
             }
-
-            ImGui::Separator();
-            int bouncing = 0, rolling = 0, flying = 0, swimming = 0;
-            for (const OrbBody& body : m_parts.orbs.physics().bodies())
-            {
-                const OrbMood mood = m_parts.entities.getOrb(body.owner).trip.mood;
-                bouncing += mood == OrbMood::Bouncing;
-                rolling  += mood == OrbMood::Rolling;
-                flying   += mood == OrbMood::Flying || mood == OrbMood::Landing;
-                swimming += mood == OrbMood::Swimming;
-            }
-            ImGui::Text("On their way: %d bouncing, %d rolling, %d flying, %d swimming", bouncing, rolling, flying, swimming);
-            if (ImGui::Button("Call orbs within 100 m")) m_parts.orbs.callOrbs(100.0f);
-            if (ImGui::Button("Reload movement settings")) m_parts.orbs.loadOrbMovement();
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Eyes"))
         {
-            constexpr float DISTANCE = 100.0f;
-            if (ImGui::Checkbox("React by themselves", &m_parts.orbs.m_orbsReact)) m_parts.orbs.m_orbsWatchPlayer = false;
-            ImGui::TextDisabled("Anything below turns that off");
-
-            if (ImGui::Checkbox("Orbs within 100 m watch me", &m_parts.orbs.m_orbsWatchPlayer))
-            {
-                m_parts.orbs.m_orbsReact = false;
-                m_parts.orbs.forEachEyesWithin(2.0f * Orbs::ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
-            }
-            if (ImGui::Button("Look at where I am standing"))
-            {
-                m_parts.orbs.m_orbsReact = m_parts.orbs.m_orbsWatchPlayer = false;
-                m_parts.orbs.forEachEyesWithin(DISTANCE, [face = m_parts.playerFace()](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAt(eyes, face); });
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Look ahead"))
-            {
-                m_parts.orbs.m_orbsReact = m_parts.orbs.m_orbsWatchPlayer = false;
-                m_parts.orbs.forEachEyesWithin(2.0f * Orbs::ORB_PHYSICS_RANGE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::lookAhead(eyes); });
-            }
-
-            ImGui::Separator();
             static int mood = 0;
-            for (int i = 0; i < static_cast<int>(m_parts.orbs.m_eyeBehaviour.expressions.size()); ++i)
+            for (int i = 0; i < static_cast<int>(m_parts.characters.m_eyeBehaviour.expressions.size()); ++i)
             {
                 if (i % 4 != 0) ImGui::SameLine();
-                if (ImGui::RadioButton(m_parts.orbs.m_eyeBehaviour.expressions[i].name, &mood, i))
-                {
-                    m_parts.orbs.m_orbsReact = false;
-                    m_parts.orbs.forEachEyesWithin(DISTANCE, [](const OrbBody&, CEyes& eyes) { EyeBehaviour::setMood(eyes, static_cast<EyeMood>(mood)); });
-                }
+                ImGui::RadioButton(m_parts.characters.m_eyeBehaviour.expressions[i].name, &mood, i);
             }
 
             // Changes last until the game is closed; the defaults are in EyeBehaviour.cpp
-            EyeExpression& expression = m_parts.orbs.m_eyeBehaviour.expressions[mood];
+            EyeExpression& expression = m_parts.characters.m_eyeBehaviour.expressions[mood];
             ImGui::SliderFloat("Upper lid", &expression.upperLid, -0.25f, 1.0f);
             ImGui::SliderFloat("Lower lid", &expression.lowerLid, 0.0f, 1.0f);
             ImGui::SliderFloat("Slant (degrees)", &expression.slant, -45.0f, 45.0f);

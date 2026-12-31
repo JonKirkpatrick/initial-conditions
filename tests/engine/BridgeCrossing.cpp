@@ -2,7 +2,7 @@
  * @file BridgeCrossing.cpp
  * @brief Over and under the bridges of tests/bridges.json, which cross a corner of the harbour: on foot, rolling, driving, sailing and flying.
  *
- * The first argument is the part to run: walk with the number of a character, player, orbs, drive or under.
+ * The first argument is the part to run: walk with the number of a character, player, balls, drive or under.
  */
 
 #include "Harness.h"
@@ -17,7 +17,7 @@ int main(int, char** arguments)
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         c->m_windSpeed = 4;
@@ -33,13 +33,8 @@ int main(int, char** arguments)
         const auto spot = [&](const Bridge& b, float along, float across = 0) { return b.m_from + b.m_way * along + b.m_side * across; };
         const auto deck = [&](const Bridge& b, float along) { return b.heightBeside(spot(b, along)); };
         const auto wait = [&](float seconds, auto&& each) { for (sf::Clock k; k.getElapsedTime().asSeconds() < seconds;) g.run(1), each(); };
-        const auto clearOrbs = [&]
-        {
-            for (auto& o : P.bodies())
-                if (!c->isDirected(o.owner) && glm::distance(glm::vec2(o.position.x, o.position.z), spot(c->m_land->m_bridges[0], 80)) < 200) o.position.x += 400, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
-        };
         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
-        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
+        const auto self = [&]() -> BallBody& { return P.bodies()[E.getBall(c->m_played->m_character).body]; };
         const auto putSelf = [&](const Bridge& b, float along, float across, glm::vec2 heading)
         {
             const glm::vec2 at = spot(b, along, across);
@@ -78,7 +73,6 @@ int main(int, char** arguments)
             const int  kind = std::atoi(arguments[2]) % 3;
             const bool rolls = std::atoi(arguments[2]) == 3, bounces = kind == 1;
             {
-                clearOrbs();
                 c->becomeCharacter(kind);
                 g.wait(.3f);
                 putSelf(A, -8, 0, A.m_way);
@@ -99,7 +93,7 @@ int main(int, char** arguments)
                         lowest = std::min(lowest, above), highest = std::max(highest, above), aside = std::max(aside, std::abs(at.y));
                         const auto eye = camera();
                         if (auto d = A.deckAt({eye.x, eye.z})) cameraLow = std::min(cameraLow, eye.y - d->height);
-                        jolt = std::max(jolt, std::abs(eye.y - last.y) / std::max(c->m_orbs->m_orbPhysics.STEP, 1 / 60.f));
+                        jolt = std::max(jolt, std::abs(eye.y - last.y) / std::max(c->m_characters->m_physics.STEP, 1 / 60.f));
                         if (at.x > 20 && !shot_ && kind == 0 && !rolls) g.snap("bridge_walking"), shot_ = true;
                     }
                     last = camera();
@@ -160,49 +154,35 @@ int main(int, char** arguments)
             printf("  from below their head gets to %.2f m under the deck\n", deck(A, 22) - head);
             ck("nobody jumps up through the deck", head < deck(A, 22) - .9f);
         }
-        if (part == "orbs")
+        if (part == "balls")
         {
             const glm::vec2 view = spot(A, 44);
             player.pos = {view.x, deck(A, 44), view.y};
             g.wait(2);
             std::vector<SoAEntityHandle> on, under;
-            std::vector<int> bodies;
-            for (int i = 0; i < (int)P.bodies().size(); i++) if (P.bodies()[i].radius < .8f && P.bodies()[i].radius > .15f) bodies.push_back(i);
-            ck("there are orbs to try", bodies.size() > 24);
-            for (int i = 0; i < 24 && i < (int)bodies.size(); i++)
+            for (int i = 0; i < 24; i++)
             {
-                auto& o = P.bodies()[bodies[i]];
                 const bool top = i < 12;
                 const float along = 12 + (i % 12) * 5.5f;
                 const glm::vec2 at = spot(A, along, top ? (i % 3 - 1) * .8f : 0);
-                o.position = {at.x, top ? deck(A, along) + 6 : deck(A, along) - Bridge::THICKNESS - o.radius - .6f, at.y}, o.previous = o.position;
-                o.velocity = {0, top ? 0.f : 9.f, 0};
-                o.asleep = false, o.holdsAttitude = false;
-                E.getOrb(o.owner).trip = {};
-                (top ? on : under).push_back(o.owner);
+                (top ? on : under).push_back(g.ball({at.x, top ? deck(A, along) + 6 : deck(A, along) - Bridge::THICKNESS - .43f - .6f, at.y}, .43f, {0, top ? 0.f : 9.f, 0}));
             }
             int fell = 0, through = 0;
             wait(2.5f, [&]
             {
                 for (const auto e : under)
-                    if (const int i = E.getOrb(e).body; i >= 0)
+                    if (const int i = E.getBall(e).body; i >= 0)
                         if (const auto d = A.deckAt({(float)P.bodies()[i].position.x, (float)P.bodies()[i].position.z})) through += P.bodies()[i].position.y > d->height;
                 for (const auto e : on)
-                    if (const int i = E.getOrb(e).body; i >= 0)
+                    if (const int i = E.getBall(e).body; i >= 0)
                         if (const auto d = A.deckAt({(float)P.bodies()[i].position.x, (float)P.bodies()[i].position.z})) fell += P.bodies()[i].position.y < d->height - .1f;
             });
-            g.snap("bridge_orbs");
-            ck("orbs dropped on the deck do not fall through", fell == 0);
-            ck("orbs thrown up from below do not get through", through == 0);
-            g.wait(12);
-            int stay = 0;
-            for (const auto e : on) { const auto& p = E.getTransform(e).pos; stay += p.y > c->m_seaLevel + 1; }
-            printf("  %d of %d are still above the water after a while\n", stay, (int)on.size());
-            ck("and find their way without leaping into the sea", stay >= 10);
+            g.snap("bridge_balls");
+            ck("characters dropped on the deck do not fall through", fell == 0);
+            ck("characters thrown up from below do not get through", through == 0);
         }
         if (part == "drive" || part == "under")
         {
-            clearOrbs();
             for (const char* kind : {"Buggy", "Walker", "Watercraft", "Biplane"})
             {
                 const bool isUnder = std::string(kind) == "Watercraft" || std::string(kind) == "Biplane";
@@ -234,8 +214,7 @@ int main(int, char** arguments)
                 // Sits down in it without the walk there
 
                 {
-                    const int body = E.getOrb(c->m_played->m_character).body;
-                    if (body >= 0) c->m_orbs->removeOrbBody(body);
+                    c->m_characters->leavePhysics(c->m_played->m_character);
                     c->m_ride->m_ridden = which, c->m_ride->m_riding = Riding::Seated, c->m_ride->m_lookingTo = v.heading(), c->m_ride->m_lookingUp = 0;
                 }
                 if (!isUnder)
@@ -286,8 +265,8 @@ int main(int, char** arguments)
                     c->m_ride->m_riding = Riding::Seated;
                     g.act(InputAction::Interact), in.interact = false;
                     g.wait(3);
-                    ck("one can get out on the bridge", c->m_ride->m_riding == Riding::No && E.getOrb(c->m_played->m_character).body >= 0);
-                    if (E.getOrb(c->m_played->m_character).body >= 0)
+                    ck("one can get out on the bridge", c->m_ride->m_riding == Riding::No && E.getBall(c->m_played->m_character).body >= 0);
+                    if (E.getBall(c->m_played->m_character).body >= 0)
                     {
                         const auto& o = self();
                         const float above = float(o.position.y) - o.radius - deck(b, b.locate({(float)o.position.x, (float)o.position.z}).x);

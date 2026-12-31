@@ -89,13 +89,6 @@ Components are plain data structures (PODs) satisfying standard C++ default cons
 * **`CGaitCycle`**: View presentation state tracking step cycle phase (`accumulator`), stride rate, vertical bob amplitude, and lateral sway amplitude for camera motion and footstep audio triggers.
 
 
-* **`CKinematicBob`**: Phase accumulator used directly by non-player entities (e.g., floating collectibles) to drive physical visual vertical oscillations.
-
-
-* **`CBob`**: Legacy bobbing component preserved for backward compatibility.
-
-
-
 ### Camera & Input
 
 * **`CCamera`**: Perspective matrix configuration storing vertical FOV (radians), aspect ratio, near/far plane limits, and pixel viewport dimensions.
@@ -110,7 +103,7 @@ Components are plain data structures (PODs) satisfying standard C++ default cons
 
 ### Visual Appearance & Animation
 
-* **`COrb`**: Interactive spherical mesh properties including radius, custom orientation basis vectors, and visual species texture palette index (`speciesIdx`).
+* **`CBall`**: The ball that carries a character: its radius, which kind of character it is (`kind`), and its index in the physics (`body`).
 
 
 * **`CEyes`**: Procedural animation state tracking 2D local gaze offset vectors, pupil dilation ($[0.0, 1.0]$), and eyelid closure ratios ($[0.0, 1.0]$).
@@ -134,21 +127,13 @@ To avoid invalidating iteration loops during system updates, mutations are defer
 
 
 
-### Optimized Joint Iteration (Joins)
+### Iterating over Components
 
-Instead of searching all active entities for component matches, `EntityManager` provides specialized join functions that iterate directly over dense component arrays:
+Instead of searching all active entities, `EntityManager` goes straight through the dense array of a component:
 
 ```cpp
-// Iterating over entities possessing both COrb and CTransform3D
-entityManager.forEachOrbWithTransform([](SoAEntityHandle h, CTransform3D& transform, COrb& orb) {
-    transform.pos += transform.velocity * deltaTime;
-});
-
-// Joins querying COrb, CTransform3D, and optional CEyes components
-entityManager.forEachOrbWithComponents([](SoAEntityHandle h, CTransform3D& transform, COrb& orb, CEyes* eyes) {
-    if (eyes) {
-        eyes->pupilDilation = std::sin(time) * 0.5f + 0.5f;
-    }
+entityManager.forEachEyes([](SoAEntityHandle h, CEyes& eyes) {
+    eyes.pupilDilation = std::sin(time) * 0.5f + 0.5f;
 });
 
 ```
@@ -162,8 +147,7 @@ entityManager.forEachOrbWithComponents([](SoAEntityHandle h, CTransform3D& trans
 | **`CTransform3D`** | `m_compTransform` | Physics, Rendering, Scene Graphs | Quaternion orientation; lazy vector sync dirty flag. |
 | **`CPhysics`** | `m_compPhysics`<br> | Collision, Locomotion, Kinematic Solvers | Friction, stance heights, and velocity states. |
 | **`CGaitCycle`** | `m_compGaitCycle`<br> | Camera Bob, Footstep Audio | View bobbing ccumulator & stride phase limits.|
-| **`CKinematicBob`** | `m_compKinematicBob`<br> | Visual Oscillators, Collectibles | Parametric vertical positioning phase.|
 | **`CCamera`** | `m_compCamera`<br> | Viewport Projection, Visibility Culling | Perspective FOV and viewport dimensions. |
 | **`CInput`** | `m_compInput`<br> | Input Dispatcher, Player Movement | Hardware state accumulator & mouse deltas. |
-| **`COrb`** | `m_compOrb`<br> | Mesh Rendering, Visual Customization | Radius, custom basis vectors, and texture index. |
+| **`CBall`** | `m_compBall`<br> | Characters, Physics | Radius, kind, and index in the physics. |
 | **`CEyes`** | `m_compEyes`<br> | Procedural Eye Shader/Animation | Normalized gaze vectors, dilation, and eyelid parameters.

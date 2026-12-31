@@ -24,7 +24,7 @@ void approach(T& value, const T& target, float rate, float dt)
 /// Gaze towards a direction in the character's own axes. A length of 1 is as far as the eyes turn.
 glm::vec2 gazeTowards(const glm::vec3& direction)
 {
-    constexpr float FURTHEST = 0.57735027f; // Tangent of 30 degrees. Must match maxGazeSpread in the orb shaders
+    constexpr float FURTHEST = 0.57735027f; // Tangent of 30 degrees. Must match maxGazeSpread in animalEye.frag
     const glm::vec2 sideways(direction.x, direction.y);
     const float     ahead = -direction.z * FURTHEST;
     const float     length = glm::length(sideways);

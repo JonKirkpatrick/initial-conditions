@@ -347,16 +347,6 @@ namespace ShadowPass {
     UNIFORM_LOCATION(ShadowPass, LightViewProj);
 }
 
-namespace OrbCreature {
-    UNIFORM_LOCATION(OrbCreature, DiffuseTex);
-    UNIFORM_LOCATION(OrbCreature, NormalTex);
-}
-
-namespace OrbFancy {
-    UNIFORM_LOCATION(OrbFancy, Textures);
-    UNIFORM_LOCATION(OrbFancy, Hidden);
-}
-
 namespace AnimalEye {
     UNIFORM_LOCATION(AnimalEye, LidColours);
 }

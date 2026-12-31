@@ -28,7 +28,7 @@ class WildPlants {
 public:
     static constexpr float TREE_SIGHT  = 3000.0f; ///< Metres from the camera to the last trees.
     static constexpr float PLANT_SIGHT = 140.0f;  ///< And to the last of the smaller plants.
-    static constexpr float SOLID_RANGE = 1100.0f; ///< Metres from the player within which trunks are solid. More than orbs need to bounce.
+    static constexpr float SOLID_RANGE = 1100.0f; ///< Metres from the player within which trunks are solid. Far more than anyone can cover before it is looked at again.
 
     /**
      * @param modelOf Gives the model with a name, or nullptr if there is none.

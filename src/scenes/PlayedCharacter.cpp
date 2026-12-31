@@ -6,16 +6,16 @@
 #include "environment/CollisionWorld.h"
 #include "environment/Heading.h"
 #include "environment/Land.h"
-#include "scenes/Orbs.h"
+#include "scenes/Characters.h"
 
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-PlayedCharacter::PlayedCharacter(EntityManager& entities, const Land& land, const CollisionWorld& collision, Orbs& orbs,
+PlayedCharacter::PlayedCharacter(EntityManager& entities, const Land& land, const CollisionWorld& collision, Characters& characters,
                                  const SoAEntityHandle& player, const SoAEntityHandle& camera, int kind)
-    : m_entityManager(entities), m_land(land), m_collision(collision), m_orbs(orbs), m_player(player), m_camera(camera)
+    : m_entityManager(entities), m_land(land), m_collision(collision), m_characters(characters), m_player(player), m_camera(camera)
     , m_characterKind(kind)
 {
 }
@@ -40,12 +40,12 @@ void PlayedCharacter::leaveCharacter()
     player.pos.y = std::max(player.pos.y, m_land.floorAt(player.pos.x, player.pos.y, player.pos.z));
     m_playsCharacter = false;
 
-    m_orbs.removeCharacter(m_character);
+    m_characters.remove(m_character);
 }
 
 void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
 {
-    const int index = m_entityManager.getOrb(m_character).body;
+    const int index = m_entityManager.getBall(m_character).body;
     if (index < 0) return; // Its terrain has not loaded yet
 
     // Either the player looks round it, and it goes where they push. Or the same as on foot: the mouse turns the character, and the keys move it ahead, back or to either side
@@ -57,11 +57,11 @@ void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
     glm::vec2 way = ahead * course.y + right * course.x;
     if (glm::length(way) > 1.0f) way = glm::normalize(way);
 
-    const glm::dvec3 place = m_orbs.physics().bodies()[index].position;
+    const glm::dvec3 place = m_characters.physics().bodies()[index].position;
     const float x = static_cast<float>(place.x), z = static_cast<float>(place.z);
     const CharacterControl::Wish wish{ .way = way, .jump = input.jump, .roll = input.special, .facing = orbits ? glm::vec2(0.0f) : ahead,
                                        .run = input.runs(), .crouch = input.crouch };
-    m_characterControl.update(m_orbs.physics(), index, wish, m_land.floorNormalAt(x, static_cast<float>(place.y), z), m_land.seaAt(x, z), dt);
+    m_characterControl.update(m_characters.physics(), index, wish, m_land.floorNormalAt(x, static_cast<float>(place.y), z), m_land.seaAt(x, z), dt);
 
     // It takes a while, so that a short leap does not bother the camera
     constexpr float SOARING = 0.8f; // Per second
@@ -91,13 +91,13 @@ void PlayedCharacter::hearSteps(const std::vector<Figure::Step>& steps) const
 
 void PlayedCharacter::followCharacter()
 {
-    const auto& orb  = m_entityManager.getOrb(m_character);
+    const auto& ball  = m_entityManager.getBall(m_character);
     const auto& body = m_entityManager.getTransform(m_character);
     auto&       t    = m_entityManager.getTransform(m_player);
-    t.pos = body.pos - sf::Vector3f(0.0f, orb.radius, 0.0f);
-    if (orb.body >= 0)
+    t.pos = body.pos - sf::Vector3f(0.0f, ball.radius, 0.0f);
+    if (ball.body >= 0)
     {
-        const glm::vec3& velocity = m_orbs.physics().bodies()[orb.body].velocity;
+        const glm::vec3& velocity = m_characters.physics().bodies()[ball.body].velocity;
         t.velocity = { velocity.x, velocity.y, velocity.z };
     }
     t.setOrientation(Heading::facing(m_characterControl.heading()));
@@ -106,13 +106,13 @@ void PlayedCharacter::followCharacter()
 FollowCamera::Subject PlayedCharacter::characterSubject() const
 {
     const sf::Vector3f& place = m_entityManager.getTransform(m_character).pos;
-    const int           index = m_entityManager.getOrb(m_character).body;
+    const int           index = m_entityManager.getBall(m_character).body;
 
     FollowCamera::Subject subject{ .position = { place.x, place.y, place.z }, .velocity = glm::vec3(0.0f) };
     subject.heading = m_characterControl.heading();
     if (index >= 0)
     {
-        const OrbBody& body = m_orbs.physics().bodies()[index];
+        const BallBody& body = m_characters.physics().bodies()[index];
         subject.velocity  = body.velocity;
         subject.supported = body.supported || m_characterControl.isSwimming();
         constexpr float SLOW = 5.0f; // Metres per second
@@ -173,7 +173,7 @@ void PlayedCharacter::updateFollowCamera(float dt, const FollowCamera::Subject& 
 glm::vec3 PlayedCharacter::lampPlace() const
 {
     constexpr float ABOVE = 0.1f; // Metres
-    return toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, Orbs::CHARACTER_HEIGHT + ABOVE, 0.0f);
+    return toGLMVec3(m_entityManager.getTransform(m_player).pos) + glm::vec3(0.0f, Characters::HEIGHT + ABOVE, 0.0f);
 }
 
 glm::vec3 PlayedCharacter::lampBeam() const

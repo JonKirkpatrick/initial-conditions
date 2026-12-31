@@ -26,14 +26,8 @@ RUN = OUT / "run"
 TIMEOUT = 240  # Seconds for each run
 
 # Name, and the arguments of each run
-MOVEMENT = str(ROOT / "bin" / "orb_movement.json")
 RULES = {
-    "OrbCollisions": [[]],
     "Boulders": [[]],
-    "PinnedAtFence": [[]],
-    "OrbRighting": [[]],
-    "OrbBouncing": [[MOVEMENT]],
-    "OrbFlight": [[MOVEMENT]],
     "WeatherRules": [[]],
     "CharacterMoves": [[]],
     "FigureMoves": [[str(ROOT / "bin")]],
@@ -50,19 +44,14 @@ RULES = {
     "EdgesOfProps": [[]],
     "RibbonShape": [[]],
 }
-TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp OrbPhysics.cpp", "WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
+TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
           "PlantRules": "Plants.cpp Cover.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
-          "RibbonShape": "RoadRibbon.cpp"}  # The others are about OrbPhysics.cpp
+          "RibbonShape": "RoadRibbon.cpp"}  # The others are about BallPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
-    "OrbMoods": [[]],
-    "OrbReactions": [[]],
-    "OrbsRoaming": [[]],
-    "OrbPushing": [[]],
     "Animals": [[]],
-    "OrbsFlying": [[]],
     "Fences": [["0"], ["1"]],
     "Gates": [[]],
     "ShadowSun": [[]],
@@ -73,8 +62,6 @@ ENGINE = {
     "OnBoulders": [["scattered"], ["jumping"], ["Buggy"], ["Walker"]],
     "Swimming": [["w3", "3"], ["w10", "10"]],
     "Splashes": [["w4", "4"]],
-    "OrbsFloating": [["w2", "2"], ["w9", "9"]],
-    "OrbsAtSea": [["w6", "6"]],
     "ShoreWaves": [["w3", "3"], ["w10", "10"]],
     "Lakes": [[]],
     "SeaSounds": [["w3", "3"]],
@@ -95,10 +82,10 @@ ENGINE = {
     "MakeCritter": [[str(ROOT)]],
     "Map": [[]],
     "NewGame": [[]],
-    "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["orbs"], ["drive"], ["under"]],
-    "RoadCrossing": [["walk"], ["over"], ["under"], ["orbs"]],
+    "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["balls"], ["drive"], ["under"]],
+    "RoadCrossing": [["walk"], ["over"], ["under"], ["balls"]],
 }
-SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use
+SANITIZED = ["Boulders", "CharacterMoves"]  # Also run with checks for bad memory use
 
 CXX = shlex.split(os.environ.get("CXX", "g++"))
 CXX_FLAGS = shlex.split(os.environ.get("CXX_FLAGS", ""))
@@ -189,7 +176,7 @@ def main():
     jobs = []
     for name in rules:
         source = [f"tests/rules/{name}.cpp"]
-        source += ["src/environment/" + f for f in TESTED.get(name, "OrbPhysics.cpp").split()]
+        source += ["src/environment/" + f for f in TESTED.get(name, "BallPhysics.cpp").split()]
         jobs.append([*CXX, "-O2", *flags, *source, *LDFLAGS, "-o", OUT / name])
         if name in SANITIZED:
             jobs.append([*CXX, "-O1", *flags, "-fsanitize=address,undefined", *source, *LDFLAGS, "-o",

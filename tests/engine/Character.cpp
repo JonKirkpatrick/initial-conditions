@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto pos = [&]() -> sf::Vector3f
         {
@@ -23,9 +23,9 @@ int main()
         {
             return E.getTransform(c->m_camera).pos;
         };
-        auto body = [&]() -> OrbBody&
+        auto body = [&]() -> BallBody&
         {
-            return P.bodies()[E.getOrb(c->m_played->m_character).body];
+            return P.bodies()[E.getBall(c->m_played->m_character).body];
         };
         auto still = [&]
         {
@@ -40,17 +40,16 @@ int main()
         ck("plays with the camera far behind",
            c->m_played->m_followCamera.style == 0 && c->m_played->m_followCamera.styles[0].distance == 20);
         c->m_played->m_followCamera.style = 1; // Closer by, for the checks and the pictures
-        const std::size_t fancies = E.getEntities("orbFancy").size();
         ck("starts on foot without a character in the level", !c->m_played->m_playsCharacter);
         const auto start = pos();
         for (int kind = 0; kind < 3; kind++)
         {
             c->becomeCharacter(kind);
             g.wait(1.5f);
-            const auto& orb = E.getOrb(c->m_played->m_character);
-            printf("  %s: radius %.2f m\n", Assets::Instance().getOrbFancyName(kind).c_str(), orb.radius);
+            const auto& ball = E.getBall(c->m_played->m_character);
+            printf("  %s: radius %.2f m\n", c->m_figures->kinds()[kind].name.c_str(), ball.radius);
             ck("becomes a character of a sensible size",
-               orb.speciesIdx == kind && orb.radius > .33f && orb.radius < .5f && orb.body >= 0);
+               ball.kind == kind && ball.radius > .33f && ball.radius < .5f && ball.body >= 0);
             ck("which stands where the player was", std::hypot(pos().x - start.x, pos().z - start.z) < 1.f &&
                                                         std::abs(pos().y - c->heightAt(pos().x, pos().z)) < .15f);
             g.snap("character" + std::to_string(kind));
@@ -59,12 +58,12 @@ int main()
         g.wait(.5f);
         int played = 0;
         for (auto& b : P.bodies()) played += b.owner == c->m_played->m_character;
-        ck("there is only one of them", played == 1 && E.getEntities("orbFancy").size() == fancies + 1);
+        ck("there is only one of them", played == 1 && E.getEntities("character").size() == 1);
         for (int i = 0; i < 6; i++) g.act(InputAction::SwitchView), g.run(2);
         bool owned = true;
         for (int i = 0; i < int(P.bodies().size()); i++)
-            owned &= E.hasOrb(P.bodies()[i].owner) && E.getOrb(P.bodies()[i].owner).body == i;
-        ck("every orb still knows its body after switching back and forth", owned && c->m_played->m_playsCharacter);
+            owned &= E.hasBall(P.bodies()[i].owner) && E.getBall(P.bodies()[i].owner).body == i;
+        ck("the character still knows its body after switching back and forth", owned && c->m_played->m_playsCharacter);
 
         // An open, level place without company
         float X = 0, Z = 0;
@@ -407,7 +406,7 @@ int main()
         put(X, Z, 0);
         g.act(InputAction::SwitchView);
         g.wait(1);
-        ck("V goes back to walking", !c->m_played->m_playsCharacter && E.getEntities("orbFancy").size() == fancies &&
+        ck("V goes back to walking", !c->m_played->m_playsCharacter && E.getEntities("character").empty() &&
                                          std::abs(cam().y - c->heightAt(pos().x, pos().z) - 1.72f) < .3f);
         in.forward = true;
         const auto walk = pos();

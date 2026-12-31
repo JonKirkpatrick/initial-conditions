@@ -16,11 +16,11 @@
 class CollisionWorld;
 class EntityManager;
 class Land;
-class Orbs;
+class Characters;
 struct CInput;
 
 /**
- * @brief One of the orb fancies, in the hands of a player.
+ * @brief One of the characters, in the hands of a player.
  *
  * While they play as it, the player entity goes wherever the character does. It knows nothing about vehicles.
  * Everything it is made from must outlive it.
@@ -28,8 +28,8 @@ struct CInput;
 class PlayedCharacter
 {
 public:
-    /** @param kind Which one they get first, as its index in orb_fancy.json. */
-    PlayedCharacter(EntityManager& entities, const Land& land, const CollisionWorld& collision, Orbs& orbs,
+    /** @param kind Which one they get first, as its index in characters.json. */
+    PlayedCharacter(EntityManager& entities, const Land& land, const CollisionWorld& collision, Characters& characters,
                     const SoAEntityHandle& player, const SoAEntityHandle& camera, int kind);
 
     PlayedCharacter(const PlayedCharacter&) = delete;
@@ -84,12 +84,12 @@ private:
     EntityManager&         m_entityManager;
     const Land&            m_land;
     const CollisionWorld&  m_collision;
-    Orbs&                  m_orbs;
+    Characters&                  m_characters;
     const SoAEntityHandle& m_player;
     const SoAEntityHandle& m_camera;
 
-    bool             m_playsCharacter = false; ///< Third person, as one of the orb fancies. Otherwise first person, on foot.
-    int              m_characterKind  = 0;     ///< Which one, as its index in orb_fancy.json.
+    bool             m_playsCharacter = false; ///< Third person, as one of the characters. Otherwise first person, on foot.
+    int              m_characterKind  = 0;     ///< Which one, as its index in characters.json.
     SoAEntityHandle  m_character;              ///< Only while m_playsCharacter.
     bool             m_hopsLeft = false;          ///< Which of the two footstep sounds the last hop made.
     float            m_soaring   = 0.0f;          ///< 0 to 1: how much the camera looks along its flight, on wings.

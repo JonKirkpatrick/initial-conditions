@@ -52,7 +52,7 @@ Ask before changing any of these.
 ### The game
 - The three playable characters are **Tomosuke** ("Tomo", the mushroom), **Yarō** (with the mohawk) and **Ojō** (the beetle). The game shows only these names, spelled with the ō.
 - Nothing may assume that there is only one of them in the world: the others may appear as friends, or as other players.
-- Cranes and eagles live among the animals. The wasps, and the birds that are orbs, stay out of the world until the game needs them. The wasps will be the enemy.
+- Cranes and eagles live among the animals. The game has no enemy for now.
 - Characters are about 1 m tall.
 - Plants and trees should give the impression of the real ones; they needn't be accurate. Trees come in all ages, with a few giants, and nothing should look planted in rows.
 - The bridge is modelled on the Eric Harvie Bridge in Calgary. Keep it recognisable: four leaning concrete legs, a round blue handrail, blue cable drums.

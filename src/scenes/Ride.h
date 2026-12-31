@@ -19,7 +19,7 @@
 class CollisionWorld;
 class EntityManager;
 class Land;
-class Orbs;
+class Characters;
 
 /**
  * @brief Gets a played character in and out of vehicles, looks around from there, flies by hand, and shows the cockpit.
@@ -32,7 +32,7 @@ public:
     /** @brief How far the character is with getting in or out. */
     enum class Riding { No, Entering, Seated, Stopping, Leaving };
 
-    Ride(EntityManager& entities, const Land& land, const CollisionWorld& collision, Orbs& orbs, Vehicles& vehicles, PlayedCharacter& played,
+    Ride(EntityManager& entities, const Land& land, const CollisionWorld& collision, Characters& characters, Vehicles& vehicles, PlayedCharacter& played,
          const SoAEntityHandle& player, const SoAEntityHandle& camera);
 
     Ride(const Ride&) = delete;
@@ -72,11 +72,8 @@ public:
     /** @brief The aeroplane the player sits in, or nullptr. */
     const Vehicle* flownVehicle() const;
 
-    /// Whether an orb sits in a vehicle, or is on its way in or out.
     /// Where the character sits, and what it holds, unless it is on its own feet.
     std::optional<Figure::Seat> seat() const;
-
-    bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_played.character(); }
 
     bool           isRiding() const { return m_riding != Riding::No; } ///< Also on its way in or out.
     bool           isSeated() const { return m_riding == Riding::Seated || m_riding == Riding::Stopping; }
@@ -101,7 +98,7 @@ private:
     EntityManager&         m_entityManager;
     const Land&            m_land;
     const CollisionWorld&  m_collision;
-    Orbs&                  m_orbs;
+    Characters&                  m_characters;
     Vehicles&              m_vehicles;
     PlayedCharacter&       m_played;
     const SoAEntityHandle& m_player;

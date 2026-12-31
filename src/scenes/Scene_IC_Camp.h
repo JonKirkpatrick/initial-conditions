@@ -15,7 +15,7 @@
 #include "environment/Astro.hpp"
 #include "environment/CollisionWorld.h"
 #include "environment/Land.h"
-#include "environment/OrbPhysics.h"
+#include "environment/BallPhysics.h"
 #include "environment/Plants.h"
 #include "environment/Topography.h"
 #include "environment/Weather.h"
@@ -25,7 +25,6 @@
 #include "renderer/LightingPass.h"
 #include "renderer/Minimap.h"
 #include "renderer/OceanPass.h"
-#include "renderer/OrbPass.h"
 #include "renderer/ShadowMaps.h"
 #include "renderer/SkyPass.h"
 #include "renderer/Splashes.h"
@@ -38,7 +37,7 @@
 #include "scenes/CritterStudio.h"
 #include "scenes/Gates.h"
 #include "scenes/OnFoot.h"
-#include "scenes/Orbs.h"
+#include "scenes/Characters.h"
 #include "scenes/Overlay.h"
 #include "scenes/PlacedProps.h"
 #include "scenes/Ribbons.h"
@@ -162,7 +161,7 @@ protected:
     // =========================================================================
 
     std::unique_ptr<SeaSounds>    m_seaSounds;                          ///< Surf, splashes and swimming.
-    std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where orbs hit or stir the sea.
+    std::unique_ptr<Splashes>     m_splashes;                           ///< Rings and drops where something hits or stirs the sea.
     std::unique_ptr<WaterSurface> m_waterSurface;                       ///< Ripples of the sea, and the sky it reflects.
 
     std::unique_ptr<TerrainPass>  m_terrainPass;
@@ -210,13 +209,7 @@ protected:
     float               m_sunIntensity          = 1.0f;  ///< Sun lighting intensity multiplier.
 
     // =========================================================================
-    // Rendering — Orbs
-    // =========================================================================
-
-    std::unique_ptr<OrbPass> m_orbPass;
-
-    // =========================================================================
-    // Props, Plants, Orbs and the Land They Stand On
+    // Props, Plants, Characters and the Land They Stand On
     // =========================================================================
 
     PlantKinds             m_plantKinds; ///< By the names of their models.
@@ -231,14 +224,14 @@ protected:
     std::unique_ptr<PlacedProps> m_placedProps;
     std::unique_ptr<Ribbons>     m_ribbons;
     std::unique_ptr<Gates>       m_gates;
-    std::unique_ptr<Orbs>        m_orbs;
+    std::unique_ptr<Characters>  m_characters;
     std::unique_ptr<Animals>     m_animals;
-    std::unique_ptr<Figures>     m_figures;   ///< Bodies of the characters that have arms and legs.
+    std::unique_ptr<Figures>     m_figures;   ///< Bodies of the characters.
     std::string                  m_critterSettings; ///< Named by the level if the player can make critters there, or empty.
     std::unique_ptr<CritterStudio> m_studio;
     std::vector<std::pair<std::string, int>> m_animalsAround; ///< Kinds and how many of each live around the start, from the level.
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
-    CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
+    CollisionWorld         m_collision;  ///< Shapes of every placed prop.
 
     // =========================================================================
     // Rendering — HUD
@@ -250,8 +243,6 @@ protected:
     // =========================================================================
     // Playable Character
     // =========================================================================
-
-    int              m_wanderingFancies = 0;     ///< Number of orb fancies that roam the land, from the level.
 
     std::unique_ptr<PlayedCharacter> m_played;
     float            m_startFacing = 0.0f;        ///< Degrees clockwise from north, from the level.
@@ -307,9 +298,6 @@ protected:
 
     /** @brief Hands a character over to the player, with the camera behind it. */
     void playAs(SoAEntityHandle character, int kind);
-
-    /** @brief Whether an orb is moved by a player or by the character selection, rather than by itself. */
-    bool isDirected(SoAEntityHandle e) const;
 
     /** @brief Lines the characters up to choose from, once the land has loaded. */
     void beginSelect();
@@ -381,10 +369,7 @@ protected:
     /** @brief Points the shadows away from where the sun is now. Otherwise they follow once a minute. */
     void updateShadowSun();
 
-    /** @brief Runs the orb physics and moves the orbs to match. */
-    void updateOrbPhysics(float dt);
-
-    /** @brief Leaves rings and drops where orbs near the camera hit the sea or move through it. */
+    /** @brief Leaves rings and drops where characters near the camera hit the sea or move through it. */
     void updateSplashes(float dt);
 
     /** @brief Metres from the player's feet up to their eyes. */
@@ -411,13 +396,13 @@ protected:
     /** @brief Where to look to meet the player's eyes. */
     glm::vec3 playerFace();
 
-    /** @brief Moves the eyes of the orbs near enough for it to show. */
-    void updateOrbEyes(float dt);
+    /** @brief Moves the eyes of the characters. */
+    void updateEyes(float dt);
 
     /** @brief Moves the animals, once the camera is where it will be for this frame. */
     void updateAnimals(float dt);
 
-    /** @brief Poses the characters that have arms and legs, the way they are moved. */
+    /** @brief Poses the characters, the way they are moved. */
     void updateFigures(float dt);
 
     /** @brief Brings in critters that are ready, and draws the panel to describe one. */
@@ -446,9 +431,6 @@ protected:
 
     /** @brief How far the view turns in this frame to the right and down, in pixels of the mouse. */
     sf::Vector2f looked(const CInput& input, float dt, bool flies = false) const;
-
-    /** @brief The player as the orbs feel them. Out of reach while there is a character to bump into instead. */
-    OrbPhysics::Player playerAmongOrbs();
 
     /** @brief The boats that the sea has to stay out of. */
     OceanPass::Cabins nearestCabins() const;
@@ -487,7 +469,7 @@ protected:
     float heightAt(float x, float z) const { return m_land->heightAt(x, z); }
     sf::Vector3f normalAt(float x, float z) const { return m_land->normalAt(x, z); }
     float floorAt(float x, float from, float z) const { return m_land->floorAt(x, from, z); }
-    OrbPhysics::Water::Surface seaAt(float x, float z) const { return m_land->seaAt(x, z); }
+    BallPhysics::Water::Surface seaAt(float x, float z) const { return m_land->seaAt(x, z); }
 
     // =========================================================================
     // Coordinate and Color Utilities

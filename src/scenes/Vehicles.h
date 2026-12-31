@@ -24,7 +24,6 @@
 class CollisionWorld;
 class EntityManager;
 class Land;
-class OrbPhysics;
 class SeaSounds;
 class Splashes;
 
@@ -72,7 +71,6 @@ public:
         const SoAEntityHandle& camera; ///< Splashes far away from it are left out.
         const Land&            land;
         CollisionWorld&        collision;
-        OrbPhysics&            orbPhysics;
         Splashes&              splashes;
         SeaSounds&             seaSounds;
     };
@@ -108,8 +106,6 @@ public:
     const std::vector<ParkedVehicle>& all() const { return m_vehicles; }
 
 private:
-    /// Knocks away the orbs that a vehicle runs into. The heavy ones also stop the vehicle.
-    void shoveOrbs(Vehicle& vehicle);
 
     /// Plays the engine of the ridden vehicle, if it has one.
     void hearEngine(const Vehicle& vehicle, bool isIn);
@@ -122,7 +118,6 @@ private:
     const SoAEntityHandle& m_camera;
     const Land&            m_land;
     CollisionWorld&        m_collision;
-    OrbPhysics&            m_orbPhysics;
     Splashes&              m_splashes;
     SeaSounds&             m_seaSounds;
     std::function<std::optional<Driver>()> m_driver;

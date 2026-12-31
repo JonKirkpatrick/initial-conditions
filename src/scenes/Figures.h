@@ -19,12 +19,12 @@
 
 class EntityManager;
 class Land;
-class Orbs;
+class Characters;
 
 /**
  * @brief Gives characters a body that moves the way they do, and draws it. bin/characters.json says what kinds there are.
  *
- * The characters themselves stay entities that belong to Orbs, and there can be any number of each kind.
+ * The characters themselves are entities that belong to Characters, and there can be any number of each kind.
  * Must be created and destroyed while the window's OpenGL context is active.
  */
 class Figures
@@ -34,7 +34,9 @@ public:
     struct Kind
     {
         std::string  name;
-        int          character = -1; ///< Its index in orb_fancy.json, where it has its names and the colours of its eyes.
+        std::string  title;          ///< The name to show, in UTF-8.
+        std::string  nickname;       ///< Likewise, or empty.
+        float        radius = 0.43f; ///< Metres, of the ball that carries it.
         const Model* model = nullptr;
         CharacterControl::Settings moves;
         Figure::Settings           body;
@@ -54,22 +56,21 @@ public:
         std::optional<Figure::Seat> seat;
     };
 
-    /** @param entities,land,orbs All of them must outlive it. */
-    Figures(EntityManager& entities, const Land& land, Orbs& orbs, const std::string& path = "./characters.json");
+    /** @param entities,land,characters All of them must outlive it. */
+    Figures(EntityManager& entities, const Land& land, Characters& characters, const std::string& path = "./characters.json");
     ~Figures();
 
     Figures(const Figures&) = delete;
     Figures& operator=(const Figures&) = delete;
 
-    /** @brief How a kind gets about, by its index in orb_fancy.json. The usual way of an orb if it has no arms and legs. */
-    CharacterControl::Settings movesOf(int character) const;
+    const std::vector<Kind>& kinds() const { return m_kinds; } ///< In the order of the file.
 
-    /** @brief Has to be told about every new character. One that has arms and legs is no longer drawn as an orb. */
-    void dress(SoAEntityHandle character) const;
+    /** @brief The index of a kind, by its name in the file. */
+    std::optional<int> find(const std::string& name) const;
 
     /**
      * @brief Poses everyone, and gets them ready for drawing.
-     * @param members All there are. Those without arms and legs are left alone.
+     * @param members All there are.
      * @param inside Whose eyes the camera looks through, if anyone's.
      */
     void update(float dt, const std::vector<Member>& members, const glm::vec3& camera, const std::optional<SoAEntityHandle>& inside);
@@ -95,13 +96,12 @@ private:
     };
 
     void load(const std::string& path);
-    const Kind* kindOf(int character) const;
     void collect(const std::optional<SoAEntityHandle>& inside);
     static void drawHerd(const ModelHerd& herd, const std::vector<float>& distances, float reach);
 
     EntityManager&    m_entityManager;
     const Land&       m_land;
-    Orbs&             m_orbs;
+    Characters&             m_characters;
     std::vector<Kind> m_kinds;
     std::vector<Body> m_bodies;
     int               m_insideKind = -1; ///< Of the one whose eyes the camera looks through.

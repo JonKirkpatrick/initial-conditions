@@ -37,7 +37,7 @@ int main()
             ImGui::ActivateItemByID(ImHashStr(label, 0, bar->VisibleTabId));
             g.run(3);
         };
-        for (const char* name : {"Debug", "Character", "SSAO Debug", "Orb Physics", "Eyes", "Weather", "Entity Manager", "Time and Date"})
+        for (const char* name : {"Debug", "Character", "SSAO Debug", "Animals", "Eyes", "Weather", "Entity Manager", "Time and Date"})
         {
             open(name);
             ImGuiTabItem* shown = ImGui::TabBarFindTabByID(bar, bar->VisibleTabId);
@@ -89,16 +89,12 @@ int main()
         g.snap("overlay_ambient_occlusion");
         click("Show SSAO Blur");
 
-        open("Orb Physics");
-        const size_t before = c->m_orbs->m_orbPhysics.bodies().size();
-        click("Drop 200 orbs ahead");
+        open("Animals");
+        const auto hares = [&] { return std::ranges::count_if(c->m_animals->m_residents, [&](const auto& one) { return c->m_animals->kinds()[one.kind].name == "Hare"; }); };
+        const auto before = hares();
+        click("Hare");
         g.wait(.5f);
-        ck("drops orbs", c->m_orbs->m_orbPhysics.bodies().size() >= before + 190);
-
-        open("Eyes");
-        const bool reacted = c->m_orbs->m_orbsReact;
-        click("React by themselves");
-        ck("the orbs stop reacting", reacted && !c->m_orbs->m_orbsReact);
+        ck("drops animals", hares() == before + c->m_overlay->m_animalsToDrop);
 
         open("Weather");
         click("Gale");
@@ -107,7 +103,7 @@ int main()
         open("Character");
         click("Ojo");
         g.wait(.5f);
-        ck("becomes a character", c->m_played->m_playsCharacter && Assets::Instance().getOrbFancyName(c->m_played->m_characterKind) == "Ojo");
+        ck("becomes a character", c->m_played->m_playsCharacter && c->m_figures->kinds()[c->m_played->m_characterKind].name == "Ojo");
         g.act(InputAction::SwitchView);
         g.act(InputAction::ShowGui);
         g.run(3);

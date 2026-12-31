@@ -242,63 +242,6 @@ float CollisionWorld::overlap(std::uint32_t prop, sf::Vector2f position, const B
     return glm::length(separation(shape, point, body.radius));
 }
 
-void CollisionWorld::slice(const Ellipsoid& e, const Body& body, std::vector<Shape>& shapes)
-{
-    // Surface points are centre + semiAxes * u for unit vectors u; their height is centre.y + dot(row, u)
-    const glm::vec3 row(e.semiAxes[0].y, e.semiAxes[1].y, e.semiAxes[2].y);
-    const float halfHeight = glm::length(row);
-    if (e.centre.y + halfHeight <= body.feet || e.centre.y - halfHeight >= body.head) return;
-
-    // Heights within the ellipsoid that the body also covers, relative to the centre
-    const float low  = std::max(body.feet - e.centre.y, -halfHeight);
-    const float high = std::min(body.head - e.centre.y,  halfHeight);
-
-    Shape shape;
-    shape.bottom = body.feet;
-    shape.top    = body.head;
-
-    const glm::vec3 lengths(glm::length(e.semiAxes[0]), glm::length(e.semiAxes[1]), glm::length(e.semiAxes[2]));
-    const float radius = lengths.x;
-    if (glm::all(glm::lessThan(glm::abs(lengths - radius), glm::vec3(radius * 0.001f))))
-    {
-        // A sphere is widest at the height nearest its centre
-        const float height = glm::clamp(0.0f, low, high);
-        shape.outline = { { e.centre.x, e.centre.z } };
-        shape.margin  = std::sqrt(std::max(radius * radius - height * height, 0.0f));
-        shapes.push_back(std::move(shape));
-        return;
-    }
-
-    // Otherwise find the furthest point of the slice in each of a ring of directions
-    constexpr int   DIRECTIONS  = 48;
-    constexpr float MIN_SPACING = 0.0005f;
-    for (int i = 0; i < DIRECTIONS; ++i)
-    {
-        const float angle = glm::two_pi<float>() * static_cast<float>(i) / DIRECTIONS;
-        const glm::vec3 towards = glm::transpose(e.semiAxes) * glm::vec3(std::cos(angle), 0.0f, std::sin(angle));
-
-        glm::vec3 u = glm::normalize(towards);
-        const float height = glm::dot(row, u);
-        if (height < low || height > high)
-        {
-            // That point is above the head or below the feet, so take the best one on the cut itself
-            const glm::vec3 vertical = row / halfHeight;
-            const float     along    = glm::clamp(height, low, high) / halfHeight;
-            const glm::vec3 level    = towards - vertical * glm::dot(towards, vertical);
-            const float     length   = glm::length(level);
-            u = vertical * along;
-            if (length > 0.0f) u += level * (std::sqrt(std::max(1.0f - along * along, 0.0f)) / length);
-        }
-
-        const glm::vec3 p = e.centre + e.semiAxes * u;
-        const glm::vec2 corner(p.x, p.z);
-        const auto apart = [&](glm::vec2 other) { return glm::distance(corner, other) > MIN_SPACING; };
-        if (shape.outline.empty() || (apart(shape.outline.back()) && apart(shape.outline.front())))
-            shape.outline.push_back(corner);
-    }
-    shapes.push_back(std::move(shape));
-}
-
 template <typename Visit>
 void CollisionWorld::forEachCell(glm::vec2 min, glm::vec2 max, Visit&& visit)
 {
@@ -400,7 +343,7 @@ void CollisionWorld::moveProp(std::uint32_t prop, const ModelCollider& shape, co
     forEachCellOf(m_props[prop], [&](std::uint64_t cell) { m_cells[cell].push_back(prop); });
 }
 
-bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& movers,
+bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::vector<Shape>& slices,
                              glm::vec2& velocity) const
 {
     // Leaving one shape can mean entering its neighbour, so repeat until nothing moves
@@ -412,7 +355,7 @@ bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::v
         bool moved = false;
         const auto leave = [&](const Shape& shape)
         {
-            if (!shape.sides.empty()) return; // Its slice is among the movers
+            if (!shape.sides.empty()) return; // Its slice is among the slices
             const float rise = shape.riseAt(position);
             if (body.feet >= shape.top + rise || body.head <= shape.bottom + rise) return;
 
@@ -432,7 +375,7 @@ bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::v
             if (it == m_cells.end()) return;
             for (const std::uint32_t index : it->second) leave(m_props[index]);
         });
-        for (const Shape& mover : movers) leave(mover);
+        for (const Shape& slice : slices) leave(slice);
 
         if (!moved) return true;
     }
@@ -442,12 +385,9 @@ bool CollisionWorld::pushOut(glm::vec2& position, const Body& body, const std::v
 sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt, const Body& body,
                                    glm::vec3& velocity) const
 {
-    if (m_props.empty() && m_movers.empty()) return to;
+    if (m_props.empty()) return to;
 
-    std::vector<Shape> movers;
-    for (const Ellipsoid& mover : m_movers) slice(mover, body, movers);
-    const auto orbs = static_cast<std::ptrdiff_t>(movers.size()); // Boulders come after them
-
+    std::vector<Shape> slices;
     std::vector<std::uint32_t> seen; // Large ones are listed in several cells
     const glm::vec2 start(from.x, from.y), goal(to.x, to.y);
     constexpr float ASIDE = 1.0f; // Metres that sliding may lead away from the straight way
@@ -459,7 +399,7 @@ sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt,
         {
             if (m_props[index].sides.empty() || std::ranges::find(seen, index) != seen.end()) continue;
             seen.push_back(index);
-            slice(m_props[index], body, movers);
+            slice(m_props[index], body, slices);
         }
     });
 
@@ -471,21 +411,7 @@ sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt,
     // Something may have moved into the body, or the body may have dropped onto something
     constexpr float EASE_SPEED = 4.0f; // Metres per second
     glm::vec2 clear = position, ignored(0.0f);
-    bool fits = pushOut(clear, body, movers, ignored);
-    if (orbs > 0 && (!fits || glm::distance(clear, position) > EASE_SPEED * dt))
-    {
-        // An orb presses on it, perhaps against a fence. Orbs give way, but what stays put must still hold
-        if (fits)
-        {
-            const glm::vec2 outward = glm::normalize(clear - position);
-            move         -= outward * std::min(glm::dot(move, outward), 0.0f);
-            flatVelocity -= outward * std::min(glm::dot(flatVelocity, outward), 0.0f);
-            move         += outward * (EASE_SPEED * dt);
-        }
-        movers.erase(movers.begin(), movers.begin() + orbs);
-        clear = position;
-        fits  = pushOut(clear, body, movers, ignored);
-    }
+    bool fits = pushOut(clear, body, slices, ignored);
     if (!fits) return to; // Wedged: walk out freely, or it could never leave
 
     const glm::vec2 out      = clear - position;
@@ -508,7 +434,7 @@ sf::Vector2f CollisionWorld::slide(sf::Vector2f from, sf::Vector2f to, float dt,
         for (int i = 0; i < steps; ++i)
         {
             glm::vec2 next = position + step;
-            if (!pushOut(next, body, movers, flatVelocity))
+            if (!pushOut(next, body, slices, flatVelocity))
             {
                 // Too tight a gap to stand in, so stop short of it
                 flatVelocity = glm::vec2(0.0f);

@@ -6,7 +6,6 @@
 #include "environment/CollisionWorld.h"
 #include "environment/Heading.h"
 #include "environment/Land.h"
-#include "environment/OrbPhysics.h"
 #include "renderer/Splashes.h"
 
 #include <algorithm>
@@ -18,7 +17,7 @@
 
 Vehicles::Vehicles(const Surroundings& surroundings, std::vector<VehiclePlacement> waiting, std::function<std::optional<Driver>()> driver)
     : m_entityManager(surroundings.entities), m_player(surroundings.player), m_camera(surroundings.camera), m_land(surroundings.land)
-    , m_collision(surroundings.collision), m_orbPhysics(surroundings.orbPhysics), m_splashes(surroundings.splashes)
+    , m_collision(surroundings.collision), m_splashes(surroundings.splashes)
     , m_seaSounds(surroundings.seaSounds), m_driver(std::move(driver)), m_waitingVehicles(std::move(waiting))
 {
 }
@@ -160,7 +159,6 @@ void Vehicles::updateVehicles(float dt)
             const float     over = at.y + build.height + ROOM - m_land.ceilingAt(at);
             if (over > 0.0f && at.y - over > m_land.heightAt(at.x, at.z))
                 vehicle.bump({ 0.0f, -over, 0.0f }, { 0.0f, -std::max(vehicle.velocity().y, 0.0f) * (1.0f + BOUNCE), 0.0f });
-            if (build.shovesOrbs && (isRidden || !vehicle.isAfloat())) shoveOrbs(vehicle);
             if (isRidden) driver->moved(vehicle, Heading::angleTo(before, vehicle.heading()), dt);
         }
         if (isRidden) hearEngine(vehicle, driver->isIn);
@@ -187,66 +185,6 @@ bool Vehicles::isHighUp(const Vehicle& vehicle) const
     constexpr float HIGH = 2.5f; // Metres
     const glm::vec3 at = vehicle.position();
     return vehicle.isInAir() && at.y > std::max(m_land.floorAt(at.x, at.y, at.z), m_land.stillWaterAt(at.x, at.z)) + HIGH;
-}
-
-void Vehicles::shoveOrbs(Vehicle& vehicle)
-{
-    const glm::vec2 speed = Heading::flat(vehicle.velocity());
-    const glm::vec2 ahead = vehicle.heading(), right(-ahead.y, ahead.x);
-    const glm::vec3 at    = vehicle.position();
-    const auto&     build = vehicle.build();
-    constexpr float WEIGHT = 1.6f; // As that of an orb, which is its radius squared
-
-    for (int i = 0; i < static_cast<int>(m_orbPhysics.bodies().size()); ++i)
-    {
-        OrbBody& orb = m_orbPhysics.bodies()[i];
-        const glm::vec3 offset(orb.position - glm::dvec3(at));
-        const float     radius = orb.radius;
-        if (std::abs(offset.x) > radius + 2.0f || std::abs(offset.z) > radius + 2.0f
-            || offset.y < -radius || offset.y > build.height + radius) continue;
-
-        // From the nearest point of the box around it
-        const glm::vec3 local(glm::dot(Heading::flat(offset), right), offset.y, glm::dot(Heading::flat(offset), ahead));
-        const glm::vec3 nearest(std::clamp(local.x, -build.reach.x, build.reach.x), std::clamp(local.y, 0.2f, build.height * 0.7f),
-                                std::clamp(local.z, -build.reach.y, build.reach.y));
-        glm::vec3 out = local - nearest;
-        float distance = glm::length(out);
-        if (distance >= radius) continue;
-        if (distance > 0.001f) out /= distance;
-        else
-        {
-            // Its middle is inside: out by the nearer side
-            const float side = build.reach.x - std::abs(local.x), end = build.reach.y - std::abs(local.z);
-            out      = side < end ? glm::vec3(std::copysign(1.0f, local.x), 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, std::copysign(1.0f, local.z));
-            distance = -std::min(side, end);
-        }
-        out.y = std::max(out.y, 0.0f); // Never into the ground
-        const glm::vec2 level  = right * out.x + ahead * out.z;
-        const glm::vec3 normal = glm::normalize(glm::vec3(level.x, out.y, level.y) + glm::vec3(0.0f, 1.0e-4f, 0.0f));
-
-        const float share = orb.inverseMass / (orb.inverseMass + 1.0f / WEIGHT); // Of the light one
-        const float depth = radius - distance;
-        constexpr float SLACK = 0.02f, AT_ONCE = 0.25f; // Metres
-        const float     leave = std::clamp(depth - SLACK, 0.0f, AT_ONCE);
-        orb.position += glm::dvec3(normal * (leave * share));
-
-        const float into = glm::dot(glm::vec3(speed.x, 0.0f, speed.y) - orb.velocity, normal);
-        glm::vec3   change(0.0f);
-        if (into > 0.0f)
-        {
-            constexpr float BOUNCE = 0.35f, LIFT = 0.25f, NOTICED = 1.0f; // Metres per second
-            const float blow = (1.0f + BOUNCE) * into;
-            m_orbPhysics.pushOff(i, normal * (blow * share) + glm::vec3(0.0f, LIFT * blow * share, 0.0f));
-            change = -normal * (blow * (1.0f - share));
-            if (into > NOTICED)
-            {
-                orb.startled = orb.shoved = true;
-                orb.startledFrom = glm::dvec3(at);
-            }
-        }
-        const glm::vec3 back = -normal * (leave * (1.0f - share));
-        if (into > 0.0f || leave > 0.0f) vehicle.bump({ back.x, 0.0f, back.z }, { change.x, 0.0f, change.z });
-    }
 }
 
 void Vehicles::hearEngine(const Vehicle& vehicle, bool isIn)

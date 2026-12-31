@@ -116,37 +116,6 @@
         { "cppNamespace": "ShadowPass", "cppSymbol": "LightViewProj", "glsl": "u_lightViewProj", "location": 0 }
       ]
     },
-    "OrbCreature": {
-      "shaders": {
-        "vertex": "shaders/orbCreature.vert",
-        "fragment": "shaders/orbCreature.frag"
-      },
-      "attributes": [
-        { "glsl": "a_cubePos", "location": 0 }
-      ],
-      "outputs": [
-        { "glsl": "outAlbedo",  "location": 0 },
-        { "glsl": "outNormal",  "location": 1 },
-        { "glsl": "outIndices", "location": 2 },
-        { "glsl": "outRetro",   "location": 3 }
-      ],
-      "uniforms": [
-        { "cppNamespace": "OrbCreature", "cppSymbol": "DiffuseTex", "glsl": "u_charDiffuseTex", "location": 0 },
-        { "cppNamespace": "OrbCreature", "cppSymbol": "NormalTex",  "glsl": "u_charNormalTex",  "location": 1 }
-      ]
-    },
-    "OrbShadow": {
-      "shaders": {
-        "vertex": "shaders/orbShadow.vert",
-        "fragment": "shaders/orbShadow.frag"
-      },
-      "attributes": [
-        { "glsl": "a_cubePos", "location": 0 }
-      ],
-      "uniforms": [
-        { "cppNamespace": "ShadowPass", "cppSymbol": "LightViewProj", "glsl": "u_lightViewProj", "location": 0 }
-      ]
-    },
     "Lighting": {
       "shaders": {
         "vertex": "shaders/lighting.vert",

@@ -126,7 +126,7 @@ int main(int argc, char** argv)
 
     if (only.empty() || only == "crowd")
     {
-        // A crowd, all of it in view. With and without them in turn, as the clouds and the orbs change all the time
+        // A crowd, all of it in view. With and without them in turn, as the clouds change all the time
         const auto view = [&] { put(9900, 9300, 90, -.1f); };
         view();
         g.wait(2);

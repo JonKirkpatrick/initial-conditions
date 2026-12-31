@@ -15,7 +15,8 @@
 class AmbientOcclusion;
 class Animals;
 class EntityManager;
-class Orbs;
+class Characters;
+class Figures;
 class PlayedCharacter;
 class SeaSounds;
 class Weather;
@@ -44,7 +45,8 @@ public:
         EntityManager&         entities;
         const SoAEntityHandle& player;
         const SoAEntityHandle& camera;
-        Orbs&                  orbs;
+        Characters&            characters;
+        const Figures&         figures;
         Animals&               animals;
         PlayedCharacter&       played;
         AmbientOcclusion&      ambientOcclusion;
@@ -61,7 +63,6 @@ public:
 
         std::function<void(int kind)>                   becomeCharacter;
         std::function<void()>                           changeDate; ///< Called once the date or the place is another.
-        std::function<glm::vec3()>                      playerFace;
         std::function<sf::Vector3f(sf::Vector2i pixel)> screenToWorld;
     };
 

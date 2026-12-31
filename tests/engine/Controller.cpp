@@ -25,11 +25,11 @@ int main(int, char** arguments)
         g.m_readPad = [&] { return pad; };
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         const auto tap = [&](PadButton button) { pad.set(button, true), g.run(2), pad.set(button, false), g.run(2); };
-        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
+        const auto self = [&]() -> BallBody& { return P.bodies()[E.getBall(c->m_played->m_character).body]; };
         const auto flat = [](auto v) { return glm::vec2(v.x, v.z); };
 
         if (part == "menus")
@@ -49,7 +49,7 @@ int main(int, char** arguments)
                 std::ifstream from("open_world.txt");
                 std::ofstream to("choose_with_pad.txt");
                 for (std::string line; std::getline(from, line);)
-                    if (!line.starts_with("Fancies")) to << line << "\n";
+                    to << line << "\n";
                 to << "Character choose\n";
             }
             g.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(g, "choose_with_pad.txt"), false, true);
@@ -96,7 +96,7 @@ int main(int, char** arguments)
             pad.set(PadButton::X, true);
             pace({0, -1}, 0);
             printf("  goes %.1f, gently %.1f, back %.1f, runs %.1f m\n", full, gentle, back, ran);
-            ck("the stick hops ahead", full > 2);
+            ck("the stick walks ahead", full > 2);
             ck("a gentle push goes slower", gentle > .2f && gentle < .7f * full);
             ck("and back", back < -1.5f);
             ck("the trigger runs", hopped && upright && ran > 1.25f * full);
@@ -121,7 +121,7 @@ int main(int, char** arguments)
             PadState push, corner;
             push.right = {1, 0}, corner.left = {.7071f, -.7071f};
             const auto stepped = sideways(push);
-            ck("the right stick hops to the side without turning", stepped.x > 2 && std::abs(stepped.y) < .05f);
+            ck("the right stick steps to the side without turning", stepped.x > 2 && std::abs(stepped.y) < .05f);
             pad = corner, g.run(3);
             ck("in a corner it goes all the way ahead, and turns", in.stick.y > .99f && in.stick.x == 0 && in.look.x > 1);
             pad = {}, g.wait(.8f);
@@ -170,8 +170,6 @@ int main(int, char** arguments)
             ck("and then no more", !c->m_photos.m_shows);
 
             g.wait(.5f);
-            for (auto& o : c->m_orbs->m_orbPhysics.bodies()) // None to bump into
-                if (!c->isDirected(o.owner) && glm::distance(o.position, self().position) < 12) o.position.x += 60, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
             pad.set(PadButton::A, true);
             float highest = 0;
             const double low = self().position.y;
@@ -247,8 +245,6 @@ int main(int, char** arguments)
             for (const char* kind : kinds)
             {
                 const std::string name = kind;
-                for (auto& o : P.bodies())
-                    if (!c->isDirected(o.owner) && glm::distance(flat(o.position), at) < 90) o.position.x += 200, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
                 if (name == "Watercraft")
                 {
                     at = start + glm::vec2(1440, -1410); // A shore
@@ -268,7 +264,7 @@ int main(int, char** arguments)
                 if (name == "Watercraft")
                 {
                     // Sits down without wading there
-                    c->m_orbs->removeOrbBody(E.getOrb(c->m_played->m_character).body);
+                    c->m_characters->leavePhysics(c->m_played->m_character);
                     c->m_ride->m_ridden = (int)c->m_vehicles->m_vehicles.size() - 1, c->m_ride->m_riding = Riding::Seated;
                     c->m_ride->m_lookingTo = v.heading(), c->m_ride->m_lookingUp = 0;
                 }

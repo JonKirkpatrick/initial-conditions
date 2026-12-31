@@ -26,8 +26,6 @@ int main(int argc, char** argv)
         wait(1);
         t.pos.y = c->heightAt(t.pos.x, t.pos.z);
         t.setRotation(0, 0, 0);
-        ck("settings per species", c->m_orbs->m_orbMovements.size() == 7 && c->m_orbs->m_orbFancyMovements.size() == 5 &&
-                                       c->m_orbs->m_orbMovements[4].strength == 6.5f && c->m_orbs->m_orbFancyMovements[1].angle == 60);
 
         auto look = [&](double px, double pz, double tx, double tz, float up, float ty, const char* n)
         {
@@ -129,32 +127,21 @@ int main(int argc, char** argv)
             printf("  of %d walks at the fence %d lead out, %d not through the gate\n", tries, out, wrong);
             ck("only the gate lets the player out", wrong == 0 && tries > 15);
         }
-        // orbs against the sloping side of the paddock
+        // Characters against the sloping side of the paddock
         {
+            std::vector<SoAEntityHandle> balls;
+            for (int k = 0; k < 6; k++)
+            {
+                const double z = 9708 - k * 4;
+                balls.push_back(g.ball({10348, c->heightAt(10348, z) + .43, z}, .43f, {-4, 0, 0}));
+            }
             int thru = 0;
-            std::vector<int> ids;
-            for (int i = 0; i < (int)c->m_orbs->m_orbPhysics.bodies().size() && ids.size() < 6; i++)
-            {
-                auto& b = c->m_orbs->m_orbPhysics.bodies()[i];
-                if (E.getTag(b.owner) == "orb" && b.radius < .7 && b.radius > .3) ids.push_back(i);
-            }
-            int k = 0;
-            for (int i : ids)
-            {
-                auto& b = c->m_orbs->m_orbPhysics.bodies()[i];
-                double z = 9708 - k++ * 4;
-                c->m_orbs->m_orbPhysics.pushOff(i, {0, 0, 0});
-                b.position = b.previous = {10348, c->heightAt(10348, z) + b.radius, z};
-                b.holdsAttitude = false;
-                b.velocity = {-4, 0, 0};
-            }
             for (int f = 0; f < 120; f++)
             {
-                c->updateOrbPhysics(1 / 60.f);
-                for (int i : ids)
-                    if (c->m_orbs->m_orbPhysics.bodies()[i].position.x < 10346) thru++;
+                c->m_characters->update(1 / 60.f, std::nullopt);
+                for (const auto e : balls) thru += E.getTransform(e).pos.x < 10346;
             }
-            ck("orbs bounce off a sloping fence", ids.size() == 6 && thru == 0);
+            ck("characters bounce off a sloping fence", thru == 0);
         }
         c.reset();
         ck("no OpenGL errors on any frame", glErrs == 0);

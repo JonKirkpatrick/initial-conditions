@@ -13,7 +13,7 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         c->m_windSpeed = 4;
@@ -60,18 +60,12 @@ int main()
         const auto rider = [&]() -> sf::Vector3f { return E.getTransform(c->m_played->m_character).pos; };
         const auto isUnder = [&] { return c->isCameraUnderwater(); };
 
-        const auto clearOrbs = [&]
-        {
-            for (auto& o : P.bodies())
-                if (!c->isDirected(o.owner) && glm::distance(glm::vec2(o.position.x, o.position.z), at()) < 40) o.position.x -= 200, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
-        };
         for (int kind = 0; kind < 3; kind++)
         {
-            clearOrbs();
             c->becomeCharacter(kind);
             g.wait(.5f);
             const glm::vec2 beside = at() + Heading::rotated(b.heading(), -1.5708f) * 1.9f;
-            auto& o = P.bodies()[E.getOrb(c->m_played->m_character).body];
+            auto& o = P.bodies()[E.getBall(c->m_played->m_character).body];
             o.position = {beside.x, std::max(c->heightAt(beside.x, beside.y), c->m_seaLevel - .4f) + o.radius, beside.y};
             o.velocity = {0, 0, 0};
             c->m_played->m_characterControl.reset(glm::normalize(at() - beside));
@@ -83,7 +77,7 @@ int main()
             ck("the canopy opens first", b.opening() > .5f);
             g.wait(2);
             const auto seat = b.onBody(b.build().seat);
-            const float radius = E.getOrb(c->m_played->m_character).radius;
+            const float radius = E.getBall(c->m_played->m_character).radius;
             ck("sits in the seat with the canopy closed", c->m_ride->m_riding == Ride::Riding::Seated && b.opening() == 0 &&
                                                               std::abs(rider().y - seat.y - radius) < .1f && std::hypot(rider().x - seat.x, rider().z - seat.z) < .2f);
             ck("its engine runs", engine.getStatus() == sf::Sound::Status::Playing);
@@ -93,7 +87,6 @@ int main()
             // Out to sea. The heading is set, as steering is up to the rules test
             b.m_yaw = std::atan2(-out.x, -out.y);
             c->m_ride->m_lookingTo = out;
-            clearOrbs();
             const glm::vec2 from = at();
             in.forward = true;
             float fastest = 0;
@@ -158,7 +151,7 @@ int main()
             const auto place = rider();
             const float away = std::hypot(place.x - at().x, place.z - at().y);
             printf("  got out %.2f m from it, %.2f m above the sea\n", away, place.y - c->m_seaLevel);
-            ck("gets out into the water beside it", c->m_ride->m_riding == Ride::Riding::No && E.getOrb(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
+            ck("gets out into the water beside it", c->m_ride->m_riding == Ride::Riding::No && E.getBall(c->m_played->m_character).body >= 0 && away > 1 && away < 4.5f &&
                                                         std::abs(place.y - c->m_seaLevel) < 1.6f);
             ck("its engine stops", engine.getStatus() != sf::Sound::Status::Playing);
             ck("the boat floats on, and is solid again", parked.isSolid && std::abs(b.depth()) < .4f);

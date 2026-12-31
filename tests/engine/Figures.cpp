@@ -1,6 +1,6 @@
 /**
  * @file Figures.cpp
- * @brief Characters with arms and legs in the real game: moving, rolling, driving, and being drawn instead of an orb.
+ * @brief Characters with arms and legs in the real game: moving, rolling, driving, and being drawn.
  */
 
 #include "Harness.h"
@@ -13,24 +13,19 @@ int main()
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         const auto who = [&] { return c->m_played->m_character; };
-        const auto body = [&]() -> OrbBody& { return P.bodies()[E.getOrb(who()).body]; };
+        const auto body = [&]() -> BallBody& { return P.bodies()[E.getBall(who()).body]; };
         const auto figure = [&] { return c->m_figures->of(who()); };
         const auto speed = [&] { return std::hypot(body().velocity.x, body().velocity.z); };
         c->m_weather.changesByItself = false;
         g.wait(1);
 
         const auto home = E.getTransform(c->m_player).pos;
-        c->becomeCharacter(3); // A bird
-        g.wait(.3f);
-        ck("one without arms and legs is an orb", !E.getOrb(who()).isFigure && !figure() && !c->m_played->m_characterControl.settings.walks);
-        ck("and has no eyes of its own", c->m_figures->m_eyes.count() == 0);
-
         c->becomeCharacter(0);
         g.wait(1);
-        ck("Yaro has arms and legs", E.getOrb(who()).isFigure && figure() && c->m_played->m_characterControl.settings.walks);
+        ck("Yaro has arms and legs", figure() && c->m_played->m_characterControl.settings.rolls());
         ck("there is only one body", c->m_figures->m_bodies.size() == 1);
         ck("with two eyes", c->m_figures->m_eyes.count() == 2);
         const auto soleHeight = [&]
@@ -52,7 +47,7 @@ int main()
             steps += int(figure()->steps().size()), hops += c->m_played->m_characterControl.hasHopped();
             quickest = std::max(quickest, speed());
             const auto p = E.getTransform(who()).pos;
-            bob = std::max(bob, std::abs(p.y - E.getOrb(who()).radius - c->m_land->floorAt(p.x, p.y, p.z)));
+            bob = std::max(bob, std::abs(p.y - E.getBall(who()).radius - c->m_land->floorAt(p.x, p.y, p.z)));
         }
         printf("  %.1f m/s, %d steps, %d hops, %.2f m off the ground\n", quickest, steps, hops, bob);
         ck("it runs", quickest > 4.5f && quickest < 7);

@@ -2,11 +2,9 @@ Terrain ./stjohns_manifest.json
 Props ./props.json
 Plants ./plants.json
 Fences ./fences.json
-OrbMovement ./orb_movement.json
 Camera 45.0 1.0 5000.0
 Player 6.0 18.0 1.72 0.20 6948 2127
 DateTimePlace 2026 8 4 7.25
 CloudCover 0.4
-Fancies 12000
 
 Weather fixed

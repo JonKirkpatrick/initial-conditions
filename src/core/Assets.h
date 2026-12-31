@@ -6,7 +6,6 @@
 #include <SFML/OpenGL.hpp>
 #include "audio/AudioManager.h"
 #include "renderer/SpeciesUBO.h"
-#include "renderer/OrbFancyUBO.h"
 #include "renderer/MaterialTable.h"
 #include "renderer/Model.h"
            
@@ -41,15 +40,6 @@ struct RowConfigData {
 struct SpriteSheetDescriptor {
     std::string textureName;                 ///< Identifier of the underlying texture asset.
     std::vector<RowConfigData> rowConfigs;   ///< Configuration entries for each animation row.
-};
-
-/**
- * @brief Pair of texture paths representing diffuse and normal maps for species assets.
- */
-struct SpeciesTexturePaths
-{
-    std::string diffuse; ///< File path to the diffuse texture map.
-    std::string normal;  ///< File path to the normal texture map.
 };
 
 /**
@@ -107,7 +97,6 @@ class Assets
     std::map<std::string, std::unique_ptr<sf::Music>>   m_musicMap;            ///< Map of streaming music tracks.
     std::map<std::string, std::unique_ptr<sf::Shader>>  m_shaderMap;           ///< Map of SFML high-level shaders.
     std::map<std::string, GLuint>                       m_glProgramMap;        ///< Map of compiled OpenGL program object handles.
-    std::vector<SpeciesTexturePaths>                    m_speciesTexturePaths; ///< File path registry for species texture arrays.
     std::vector<TerrainTexturePaths>                    m_terrainTexturePaths; ///< File path registry for terrain texture arrays.
     GLuint                                              m_terrainDiffuseArray = 0; ///< GL handle for terrain diffuse 2D texture array.
     GLuint                                              m_terrainNormalArray = 0;  ///< GL handle for terrain normal 2D texture array.
@@ -116,24 +105,12 @@ class Assets
     std::vector<MaterialData>                           m_materials;           ///< CPU copy of the material table.
     std::map<std::string, int>                          m_materialIdMap;       ///< Maps material names to table indices.
     std::map<std::string, std::unique_ptr<Model>>       m_modelMap;            ///< Map of loaded models.
-    GLuint                                              m_speciesDiffuseArray = 0; ///< GL handle for species diffuse 2D texture array.
-    GLuint                                              m_speciesNormalArray = 0;  ///< GL handle for species normal 2D texture array.
     std::map<std::string, int>                          m_speciesIdMap;        ///< Maps species string identifiers to numeric IDs.
     std::vector<SpeciesData>                            m_speciesRegistry;     ///< Master array of defined species data.
-    OrbFancyUBO                                         m_orbFancyUBO;         ///< Uniform Buffer Object for orb fancy characters.
-    GLuint                                              m_orbFancyTextures = 0; ///< GL handle for the orb fancy 2D texture array (diffuse and normal maps).
-    std::vector<OrbFancyShape>                          m_orbFancyShapes;      ///< CPU copy of the orb fancy table, for collisions.
-    std::vector<std::string>                            m_orbFancyNames;       ///< Name per character.
-    std::vector<std::string>                            m_orbFancyTitles;      ///< Name to show, in UTF-8. Empty if it cannot be played.
-    std::vector<std::string>                            m_orbFancyNicknames;   ///< Likewise, and empty if it has none.
-    std::vector<float>                                  m_orbFancyHover;       ///< Extra height above ground per character, in orb radii.
 
     void addTexture(const std::string& textureName, const std::string& path, bool smooth = false);
     void addHeightArray(const std::string& heightArrayName, const std::string& path);
-    void buildSpeciesTextureArrays();
     void buildTerrainTextureArrays();
-    void buildOrbFancyTextureArray(const std::vector<std::string>& paths);
-    void releaseSpeciesTextures();
     void releaseTerrainTextures();
     void addFont(const std::string& fontName, const std::string& path);
     void addSound(const std::string& soundName, const std::string& path);
@@ -207,22 +184,13 @@ public:
     void loadFromSpeciesJSON(const std::string& path);
 
     /**
-     * @brief Loads the orb fancy characters: shapes, colours, textures and eyes.
-     * 
-     * Each character's eyes become an extra species entry, so call this after
-     * loadFromSpeciesJSON() and before finalizeSpeciesBuffer().
-     * @param path Path to orb fancy JSON file.
-     */
-    void loadFromOrbFancyJSON(const std::string& path);
-
-    /**
      * @brief Parses and registers material definitions from a JSON configuration file.
      * @param path Path to material JSON file.
      */
     void loadFromMaterialJSON(const std::string& path);
 
     /**
-     * @brief Flushes pending species registrations into GPU UBO structures and builds texture arrays.
+     * @brief Flushes pending species registrations into GPU UBO structures.
      */
     void finalizeSpeciesBuffer();
 
@@ -312,6 +280,9 @@ public:
      */
     bool learnCritter(const std::string& name, const std::string& path, const SpeciesData& eye);
 
+    /** @brief Makes the look of a pair of eyes known, or replaces it. Returns its id, or -1 if there is no room. */
+    int learnEyes(const std::string& name, const SpeciesData& eye);
+
     /** @brief Eyes from an entry of species.json. Throws what nlohmann::json throws if something is missing. */
     static SpeciesData readSpecies(const nlohmann::json& entry);
 
@@ -324,30 +295,6 @@ public:
 
     /// @name GPU Buffer & Array Handles
     /// @{
-
-    /**
-     * @brief Gets the OpenGL texture handle for the species diffuse 2D texture array.
-     * @return `GLuint` handle to `GL_TEXTURE_2D_ARRAY`.
-     */
-    GLuint getSpeciesDiffuseArray() const { return m_speciesDiffuseArray; }
-
-    /**
-     * @brief Gets the OpenGL texture handle for the species normal 2D texture array.
-     * @return `GLuint` handle to `GL_TEXTURE_2D_ARRAY`.
-     */
-    GLuint getSpeciesNormalArray()  const { return m_speciesNormalArray;  } 
-
-    /** @brief Gets the OpenGL texture array holding the orb fancy diffuse and normal maps. */
-    GLuint getOrbFancyTextures() const { return m_orbFancyTextures; }
-
-    /** @brief Accesses the table of orb fancy characters. */
-    const OrbFancyUBO& getOrbFancyUBO() const { return m_orbFancyUBO; }
-
-    /** @brief Gets the shape of a character, in units of its orb radius. */
-    const OrbFancyShape& getOrbFancyShape(int character) const { return m_orbFancyShapes.at(character); }
-
-    /** @brief Gets how far above the ground a character floats, in orb radii. */
-    float getOrbFancyHover(int character) const { return m_orbFancyHover.at(character); }
 
     /**
      * @brief Gets the OpenGL texture handle for the terrain diffuse 2D texture array.
@@ -373,18 +320,6 @@ public:
      * @return Integer ID corresponding to the species.
      */
     int getSpeciesId(const std::string& speciesName) const;
-
-    /** @brief Gets the name of a species as given in species.json, or an empty string. */
-    std::string getSpeciesName(int speciesId) const;
-
-    /** @brief Gets the name of an orb fancy character as given in orb_fancy.json. */
-    const std::string& getOrbFancyName(int character) const { return m_orbFancyNames.at(character); }
-
-    /** @brief Returns the name to show for a character in UTF-8, or nothing if it cannot be played. */
-    const std::string& getOrbFancyTitle(int character) const { return m_orbFancyTitles.at(character); }
-
-    /** @brief Returns the nickname to show for a character in UTF-8, or nothing. */
-    const std::string& getOrbFancyNickname(int character) const { return m_orbFancyNicknames.at(character); }
 
     /**
      * @brief Accesses the species UBO wrapper.

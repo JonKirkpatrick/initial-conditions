@@ -88,7 +88,6 @@ public:
         glm::vec3 eyes;             ///< Where the camera goes.
         glm::vec3 lamp;
         bool      turnsToLook;      ///< Goes where the driver looks. Otherwise it is steered, and they can look around.
-        bool      shovesOrbs;       ///< Too fast to be stopped by them.
         bool      floats = false;   ///< A boat, with a cabin that keeps the sea out. It never quite lies still.
         bool      flies  = false;   ///< Climbs and dives to where the driver looks.
         float     door   = 0.0f;    ///< Metres behind its middle where one gets out to the side.

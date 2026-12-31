@@ -26,7 +26,7 @@ int main(int n, char** a)
     TestGame g;
     auto c = g.camp;
     auto& E = c->m_entityManager;
-    auto& P = c->m_orbs->m_orbPhysics;
+    auto& P = c->m_characters->m_physics;
     auto& in = E.getInput(c->m_player);
     auto& me = E.getTransform(c->m_player);
     c->m_weather.changesByItself = false;
@@ -96,15 +96,15 @@ int main(int n, char** a)
         if (c->m_land->m_bridges.empty()) c->m_placedProps->addBridge({{11693.6f, 8062.8f}, {11612.3f, 8029.1f}, 3.2f});
         return c->m_land->m_bridges.at(0);
     };
-    auto self = [&]() -> OrbBody& {
-        return P.bodies()[E.getOrb(c->m_played->m_character).body];
+    auto self = [&]() -> BallBody& {
+        return P.bodies()[E.getBall(c->m_played->m_character).body];
     };
     auto become = [&](int kind, vec2 p, vec2 facing, float up = 0) {
         c->becomeCharacter(kind);
         g.run(2);
         auto& b = self();
         float y = std::max(c->floorAt(p.x, 1e4f, p.y), sea - .3f);
-        b.position = b.previous = glm::dvec3(p.x, y + b.groundRadius + .02 + up, p.y);
+        b.position = b.previous = glm::dvec3(p.x, y + b.radius + .02 + up, p.y);
         b.velocity = {};
         c->m_played->m_characterControl.reset(glm::normalize(facing));
         g.wait(.7f);
@@ -113,58 +113,13 @@ int main(int n, char** a)
         auto p = E.getTransform(c->m_played->m_character).pos;
         return vec3(p.x, p.y, p.z);
     };
-    auto fancy = [&](int kind, vec2 p, float r, vec2 facing, EyeMood mood = EyeMood::Happy) {
-        const float hover = Assets::Instance().getOrbFancyHover(kind) * r;
-        CTransform3D t(sf::Vector3f(p.x, H(p.x, p.y) + r + hover, p.y));
-        t.setOrientation(Heading::facing(glm::normalize(facing)));
-        CEyes e;
-        e.mood = mood;
-        c->m_entityManager.queueSpawn("orbFancy", [=](SoAEntityHandle o, EntityManager& em) { em.addTransform(o, t); em.addOrb(o, COrb(r)); em.addBob(o, CBob(.3f, .03f, 0)); em.addEyes(o, e); em.getOrb(o).speciesIdx = kind; em.getOrb(o).hover = hover; });
-    };
-    auto animal = [&](int species, vec2 p, float r, vec2 facing, EyeMood mood = EyeMood::Calm) {
-        CTransform3D t(sf::Vector3f(p.x, c->floorAt(p.x, 1e4f, p.y) + r, p.y));
-        t.setOrientation(Heading::facing(glm::normalize(facing)));
-        CEyes e;
-        e.mood = mood;
-        e.feeling = mood;
-        e.feelingTime = 30;
-        e.moodTime = 30;
-        c->m_entityManager.queueSpawn("orb", [=](SoAEntityHandle o, EntityManager& em) { em.addTransform(o, t); em.addOrb(o, COrb(r)); em.addBob(o, CBob(.3f, .03f, 0)); em.addEyes(o, e); em.getOrb(o).speciesIdx = species; });
-    };
-    // Everyone near a place looks at a point and faces it
-    auto pose = [&](vec2 near, float within, std::function<vec3()> target, EyeMood mood) {
-        for (const char* tag : {"orb", "orbFancy"}) for (auto e : E.getEntities(tag)) {
-            auto p = E.getTransform(e).pos;
-            if (glm::distance(vec2(p.x, p.z), near) > within) continue;
-            auto& y = E.getEyes(e);
-            y.feeling = mood;
-            y.feelingTime = 9;
-            y.feelingFrom = target();
-            y.lookTarget = target();
-            y.nextBlink = 5;
-            y.blinkTime = 0;
-            int i = E.getOrb(e).body;
-            if (i >= 0) {
-                auto t = target();
-                P.holdAttitude(i, Heading::facing(glm::normalize(vec2(t.x, t.z) - vec2(p.x, p.z))), true);
-            }
-        }
-    };
-    auto clearOrbs = [&](vec2 at, float r) {
-        for (const char* tag : {"orb", "orbFancy"}) for (auto e : E.getEntities(tag)) {
-            auto p = E.getTransform(e).pos;
-            if (glm::distance(vec2(p.x, p.z), at) < r && !(c->m_played->m_playsCharacter && e == c->m_played->m_character)) c->m_entityManager.destroyEntity(e);
-        }
-        g.run(3);
-    };
     auto ride = [&](const char* kind, vec2 p, vec2 heading, int who) -> Vehicle& {
         if (!c->m_vehicles->addVehicle(kind, p, heading)) {
             bool ok = c->m_vehicles->addVehicle(kind, {11896, 8325}, heading);
             printf("no room for %s, elsewhere %d\n", kind, ok);
         }
         c->becomeCharacter(who);
-        int b = E.getOrb(c->m_played->m_character).body;
-        if (b >= 0) c->m_orbs->removeOrbBody(b);
+        c->m_characters->leavePhysics(c->m_played->m_character);
         c->m_ride->m_ridden = int(c->m_vehicles->m_vehicles.size()) - 1;
         c->m_ride->m_riding = Ride::Riding::Seated;
         c->m_ride->m_lookingTo = heading;

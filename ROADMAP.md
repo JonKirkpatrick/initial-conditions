@@ -8,7 +8,7 @@ The world is there: real land, weather, sky, sea, and plants and boulders that p
 
 ## Working on several things at once
 
-The camp scene used to hold nearly everything. Now props, light, sky, orbs, vehicles and more are classes of their own, listed in [README.md](README.md#the-parts-of-the-camp), so several things can be worked on at once, each on its own branch.
+The camp scene used to hold nearly everything. Now props, light, sky, characters, vehicles and more are classes of their own, listed in [README.md](README.md#the-parts-of-the-camp), so several things can be worked on at once, each on its own branch.
 
 ### What suits a cloud machine
 
@@ -31,7 +31,7 @@ These belong together, and are **on hold** until the props are far enough along:
 - **Eco-simulation.** The animals live in the background on a hex grid, each species with its own behaviour, and the animals one meets act out what it decides. Grazers live off the land: grass, nuts and berries.
 - **Seasons.** Leaves turn and fall, and berries come and go. `trees.py -- seasons` in `tools/blender` draws a first idea.
 - **Droppings.** The player collects what animals leave behind, as money and as ammunition. Each species' has properties of its own.
-- **The wasps.** They spread a disease among the animals, and the walker's guns are for them.
+- **An enemy, perhaps.** There is none for now, so the walker's guns have nothing to do yet.
 - **Friends.** The characters that were not chosen appear in the world.
 
 A trial of the first one, without graphics, is in `tools/ecosim`, also set aside. [Its notebook](tools/ecosim/EXPERIMENTS.md#where-this-stands) says what works, what has been tried and what to ask next.

@@ -1,8 +1,8 @@
 /**
  * @file RoadCrossing.cpp
- * @brief The map's roads, where one passes over another: on foot and driving, over and under it, and with orbs on it.
+ * @brief The map's roads, where one passes over another: on foot and driving, over and under it, and with characters on it.
  *
- * The first argument is the part to run: walk, over, under or orbs.
+ * The first argument is the part to run: walk, over, under or balls.
  */
 
 #include "Harness.h"
@@ -52,7 +52,7 @@ int main(int, char** arguments)
         TestGame g;
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
         auto& player = E.getTransform(c->m_player);
         const auto& R = c->m_land->ribbons();
@@ -100,10 +100,8 @@ int main(int, char** arguments)
         ck("things are put down on a road that lies on the land", std::abs(c->m_land->groundAt(below.x, below.z) - below.y) < .1f && below.y > c->heightAt(below.x, below.z) + .2f);
 
         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
-        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
+        const auto self = [&]() -> BallBody& { return P.bodies()[E.getBall(c->m_played->m_character).body]; };
         const auto topBelow = [&](const glm::vec3& p) { const auto top = R.topAt(flat(p), p.y + 1.5f); return top ? top->height : -1e6f; };
-        for (auto& o : P.bodies()) // Out of the way
-            if (!c->isDirected(o.owner) && glm::distance(glm::vec2(o.position.x, o.position.z), flat(middle)) < 150) o.position.x += 400, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
 
         if (part == "walk")
         {
@@ -167,7 +165,7 @@ int main(int, char** arguments)
                                        .sea = [&](float x, float z) { const auto s = c->seaAt(x, z); return Vehicle::Sea{s.height, s.velocity}; }};
             c->becomeCharacter(0);
             g.wait(.3f);
-            if (const int body = E.getOrb(c->m_played->m_character).body; body >= 0) c->m_orbs->removeOrbBody(body);
+            c->m_characters->leavePhysics(c->m_played->m_character);
             v = Buggy(v.m_frame, start, path.way(1), world);
             parked.isSolid = false;
             for (const auto id : parked.shapes) c->m_collision.m_props[id].bottom = c->m_collision.m_props[id].top = -9999; // Where it was parked
@@ -195,31 +193,25 @@ int main(int, char** arguments)
             ck("on its top, without a jolt", lowest > -.3f && highest < .4f && jolt < .8f);
             ck("with room below the other, if it passes one", part == "over" || (room > .5f && room < 20));
         }
-        if (part == "orbs")
+        if (part == "balls")
         {
             std::vector<SoAEntityHandle> on;
-            for (int i = 0; i < (int)P.bodies().size() && on.size() < 12; i++)
+            for (int i = 0; i < 12; i++)
             {
-                auto& o = P.bodies()[i];
-                if (o.radius > .8f || o.radius < .15f || c->isDirected(o.owner)) continue;
-                const glm::vec3 at = over.spot(half - 6 + on.size());
-                o.position = {at.x, at.y + 5, at.z}, o.previous = o.position, o.velocity = {0, 0, 0};
-                o.asleep = false, o.holdsAttitude = false;
-                E.getOrb(o.owner).trip = {};
-                on.push_back(o.owner);
+                const glm::vec3 at = over.spot(half - 6 + i);
+                on.push_back(g.ball({at.x, at.y + 5, at.z}));
             }
-            ck("there are orbs to try", on.size() == 12);
             int fell = 0, touched = 0;
             for (sf::Clock k; k.getElapsedTime().asSeconds() < 3;)
             {
                 player.pos = {middle.x, middle.y + 2, middle.z}, player.velocity = {};
                 g.run(1);
                 for (const auto e : on)
-                    if (const int i = E.getOrb(e).body; i >= 0)
+                    if (const int i = E.getBall(e).body; i >= 0)
                         if (const glm::vec3 at(P.bodies()[i].position); glm::distance(flat(at), flat(middle)) < 9)
                             fell += at.y < middle.y - 1.5f, touched += at.y < middle.y + 1.5f;
             }
-            ck("orbs dropped on the road stay on it", fell == 0 && touched > 0);
+            ck("characters dropped on the road stay on it", fell == 0 && touched > 0);
         }
         ck("no OpenGL errors", glErrs == 0);
     }

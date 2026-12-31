@@ -103,7 +103,7 @@ float Land::cameraFloorAt(float x, float z, const glm::vec3& subject) const
     return floor;
 }
 
-OrbPhysics::Water::Surface Land::seaAt(float x, float z) const
+BallPhysics::Water::Surface Land::seaAt(float x, float z) const
 {
     if (const auto inland = inlandAt(x, z))
     {

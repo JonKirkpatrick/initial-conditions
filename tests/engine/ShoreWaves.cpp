@@ -198,7 +198,7 @@ int main(int argc, char** argv)
             {
                 ws.update(dt, {c->m_windDirection.x, c->m_windDirection.y}, wind, {cam.pos.x, cam.pos.z});
             };
-            // 1. drawn sea against the one that orbs float on
+            // 1. drawn sea against the one that characters float on
             {
                 glEnable(GL_DEPTH_TEST);
                 double worst = 0, sum = 0;

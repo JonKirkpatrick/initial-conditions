@@ -10,7 +10,7 @@ using namespace Heading;
 namespace {
 
 constexpr float FORGIVING = 0.12f; // Seconds that a jump may be asked for too early, or come too late
-constexpr float LEAVING   = 0.1f;  // Seconds it takes a kick to lift the orb off the ground
+constexpr float LEAVING   = 0.1f;  // Seconds it takes a kick to lift the ball off the ground
 
 /// Moves a value towards another by no more than a given distance.
 glm::vec2 towards(glm::vec2 from, glm::vec2 to, float most)
@@ -21,7 +21,7 @@ glm::vec2 towards(glm::vec2 from, glm::vec2 to, float most)
 }
 
 /// Changes speed over the ground only.
-void setPace(OrbPhysics& physics, int index, glm::vec2 pace)
+void setPace(BallPhysics& physics, int index, glm::vec2 pace)
 {
     const glm::vec3& now = physics.bodies()[index].velocity;
     physics.pushOff(index, { pace.x - now.x, 0.0f, pace.y - now.z });
@@ -37,19 +37,18 @@ void CharacterControl::reset(glm::vec2 heading)
     m_heading = heading;
 }
 
-void CharacterControl::jump(OrbPhysics& physics, int index, float upwards)
+void CharacterControl::jump(BallPhysics& physics, int index, float upwards)
 {
     physics.pushOff(index, { 0.0f, upwards - physics.bodies()[index].velocity.y, 0.0f });
     m_sincePush  = 0.0f;
     m_sinceAsked = LONG_AGO;
     m_isJumping  = m_hasHopped = true;
-    m_isHopping  = false;
 }
 
-void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground,
-                              const OrbPhysics::Water::Surface& water, float dt)
+void CharacterControl::update(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground,
+                              const BallPhysics::Water::Surface& water, float dt)
 {
-    OrbBody& body = physics.bodies()[index];
+    BallBody& body = physics.bodies()[index];
 
     m_hasHopped   = false;
     m_sincePush  += dt;
@@ -71,7 +70,7 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     else if (wish.way != glm::vec2(0.0f)) m_heading = glm::normalize(wish.way);
 
     // Even a short press gives it one bounce
-    const bool rolls = wish.roll && !m_isSwimming && !settings.springs && !settings.glides;
+    const bool rolls = wish.roll && !m_isSwimming && settings.rolls();
     if (m_isSwimming) m_isOnCap = m_isPressed = false;
     else if (settings.springs && !m_isOnCap && wish.roll && !m_rollWasHeld) flip(physics, index);
     else if (m_isOnCap && m_hasSprung && !m_isPressed && !wish.roll) m_isOnCap = false;
@@ -94,7 +93,7 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
         m_startsRoll = true;
     }
     m_isRolling = rolls;
-    m_isCrouching = wish.crouch && !m_isSwimming && !rolls && !m_isOnCap && (isOnGround() || m_isHopping);
+    m_isCrouching = wish.crouch && !m_isSwimming && !rolls && !m_isOnCap && isOnGround();
     m_pace = m_isCrouching ? settings.crouched : wish.run ? settings.runFaster : 1.0f;
 
     if (!rolls)
@@ -109,20 +108,12 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     else
     {
         m_afloat = 0.0f;
-        if (settings.walks)
-        {
-            if (m_isGliding)    glide(physics, index, wish, dt);
-            else if (rolls)     tumble(physics, index, wish, ground, dt);
-            else if (m_isOnCap) spring(physics, index, wish, ground, dt);
-            else                walk(physics, index, wish, ground, dt);
-        }
-        else if (rolls) roll(physics, index, wish, dt);
-        else            hop(physics, index, wish, ground, dt);
+        if (m_isGliding)    glide(physics, index, wish, dt);
+        else if (rolls)     roll(physics, index, wish, ground, dt);
+        else if (m_isOnCap) spring(physics, index, wish, ground, dt);
+        else                walk(physics, index, wish, ground, dt);
 
-        // Hopping counts as walking, so there is no need to wait for the next landing
-        constexpr float LONGEST_HOP = 0.6f; // Seconds. After that it is falling
-        const bool canJump = m_sinceGround < (m_isHopping ? LONGEST_HOP : FORGIVING);
-        if (m_sinceAsked < FORGIVING && canJump && !m_isJumping && !m_isOnCap) jump(physics, index, settings.jumpKick);
+        if (m_sinceAsked < FORGIVING && m_sinceGround < FORGIVING && !m_isJumping && !m_isOnCap) jump(physics, index, settings.jumpKick);
     }
 
     // Letting go of the key early makes for a lower jump
@@ -134,57 +125,26 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     }
 }
 
-void CharacterControl::hop(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
-{
-    const OrbBody&  body   = physics.bodies()[index];
-    const glm::vec2 pace   = flat(body.velocity);
-    const bool      goes   = wish.way != glm::vec2(0.0f);
-    const bool      stands = m_sinceGround == 0.0f && m_sincePush > LEAVING;
-    physics.holdAttitude(index, facing(m_heading), true);
-
-    if (!stands)
-    {
-        steerInAir(physics, index, wish, dt);
-        return;
-    }
-    if (!goes)
-    {
-        constexpr float BRAKING = 12.0f; // Per second
-        setPace(physics, index, pace * std::exp(-BRAKING * dt));
-        return;
-    }
-
-    // Along the slope, and slower where it is steep or the water deep
-    const float climb = -glm::dot(flat(ground), wish.way) / std::max(ground.y, 0.2f); // Metres up per metre ahead
-    const float speed = std::max(speedUp(body, climb), 0.85f * glm::dot(pace, wish.way));
-
-    const float     upwards = settings.hopKick + speed * (climb > 0.0f ? climb : 0.5f * climb);
-    const glm::vec2 ahead   = wish.way * speed;
-    physics.pushOff(index, glm::vec3(ahead.x, upwards, ahead.y) - body.velocity);
-    m_sincePush = 0.0f;
-    m_hasHopped = m_isHopping = true;
-}
-
-void CharacterControl::steerInAir(OrbPhysics& physics, int index, const Wish& wish, float dt)
+void CharacterControl::steerInAir(BallPhysics& physics, int index, const Wish& wish, float dt)
 {
     // Faster than it goes by itself, as after a roll, it only loses that speed bit by bit
     constexpr float LETTING_GO = 0.4f; // Share of the grip without a key held
     const glm::vec2 pace    = flat(physics.bodies()[index].velocity);
-    const float     fastest = std::max(settings.hopSpeed * m_pace, glm::length(pace) - 0.3f * settings.airGrip * dt);
+    const float     fastest = std::max(settings.speed * m_pace, glm::length(pace) - 0.3f * settings.airGrip * dt);
     const bool      goes    = wish.way != glm::vec2(0.0f);
     setPace(physics, index, towards(pace, wish.way * fastest, settings.airGrip * (goes ? 1.0f : LETTING_GO) * dt));
 }
 
-float CharacterControl::speedUp(const OrbBody& body, float climb) const
+float CharacterControl::speedUp(const BallBody& body, float climb) const
 {
-    const float speed = settings.hopSpeed * m_pace * glm::mix(1.0f, 0.45f, glm::clamp(body.submerged / 0.4f, 0.0f, 1.0f));
+    const float speed = settings.speed * m_pace * glm::mix(1.0f, 0.45f, glm::clamp(body.submerged / 0.4f, 0.0f, 1.0f));
     return climb > 0.0f ? speed * glm::mix(1.0f / (1.0f + 0.5f * climb), 0.0f, glm::smoothstep(1.0f, 1.8f, climb)) : speed;
 }
 
-void CharacterControl::walk(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
+void CharacterControl::walk(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
 {
     physics.holdAttitude(index, facing(m_heading), true);
-    OrbBody& body = physics.bodies()[index];
+    BallBody& body = physics.bodies()[index];
     body.strides  = false;
     if (!isOnGround())
     {
@@ -207,7 +167,7 @@ void CharacterControl::walk(OrbPhysics& physics, int index, const Wish& wish, co
     }
 
     body.strides = true;
-    const bool      isFast = now > settings.hopSpeed * m_pace * 1.1f;
+    const bool      isFast = now > settings.speed * m_pace * 1.1f;
     const glm::vec2 next   = towards(pace, wanted, (isFast ? settings.slowing : settings.walkGrip) * dt);
     if (m_sinceGround > 0.0f)
     {
@@ -217,10 +177,10 @@ void CharacterControl::walk(OrbPhysics& physics, int index, const Wish& wish, co
     // Along the slope, and lightly straight onto it, so that it does not take off at every bump
     constexpr float ONTO = 0.4f; // Metres per second
     const float rise = -glm::dot(flat(ground), next) / std::max(ground.y, 0.35f);
-    physics.pushOff(index, glm::vec3(next.x, std::min(rise, settings.hopSpeed * std::max(m_pace, 1.0f)), next.y) - ground * ONTO - body.velocity);
+    physics.pushOff(index, glm::vec3(next.x, std::min(rise, settings.speed * std::max(m_pace, 1.0f)), next.y) - ground * ONTO - body.velocity);
 }
 
-void CharacterControl::tumble(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
+void CharacterControl::roll(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
 {
     glm::vec2  pace     = flat(physics.bodies()[index].velocity);
     const bool grounded = m_sinceGround < FORGIVING;
@@ -247,7 +207,7 @@ void CharacterControl::tumble(OrbPhysics& physics, int index, const Wish& wish, 
     setPace(physics, index, pace);
 }
 
-void CharacterControl::flip(OrbPhysics& physics, int index)
+void CharacterControl::flip(BallPhysics& physics, int index)
 {
     m_isOnCap   = true;
     m_hasSprung = m_isPressed = m_isJumping = false;
@@ -257,11 +217,11 @@ void CharacterControl::flip(OrbPhysics& physics, int index)
     m_sincePush = 0.0f;
 }
 
-void CharacterControl::spring(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
+void CharacterControl::spring(BallPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
 {
     constexpr float LEAVING = 0.1f, TURNING_OVER = 0.3f; // Seconds
     physics.holdAttitude(index, facing(m_heading), true); // Only Figure turns it upside down
-    OrbBody& body = physics.bodies()[index];
+    BallBody& body = physics.bodies()[index];
     m_sinceFlip  += dt;
     if (!m_isPressed && (!body.supported || m_sincePush < LEAVING))
     {
@@ -299,10 +259,10 @@ void CharacterControl::spring(OrbPhysics& physics, int index, const Wish& wish, 
     m_sincePush  = 0.0f;
 }
 
-void CharacterControl::glide(OrbPhysics& physics, int index, const Wish& wish, float dt)
+void CharacterControl::glide(BallPhysics& physics, int index, const Wish& wish, float dt)
 {
     physics.holdAttitude(index, facing(m_heading), true);
-    OrbBody& body = physics.bodies()[index];
+    BallBody& body = physics.bodies()[index];
     body.strides  = false;
     m_isJumping   = m_isJumping && body.velocity.y > 0.0f;
 
@@ -317,24 +277,10 @@ void CharacterControl::glide(OrbPhysics& physics, int index, const Wish& wish, f
     setPace(physics, index, towards(flat(body.velocity), wish.way * settings.glideSpeed * hurry, settings.glideGrip * (goes ? 1.0f : SETTLING) * dt));
 }
 
-void CharacterControl::roll(OrbPhysics& physics, int index, const Wish& wish, float dt)
+void CharacterControl::swim(BallPhysics& physics, int index, const Wish& wish,
+                            const BallPhysics::Water::Surface& water, float dt)
 {
-    if (wish.way == glm::vec2(0.0f)) return;
-
-    // Already faster than it could get by itself: steer, but do not slow down
-    const glm::vec2 pace   = flat(physics.bodies()[index].velocity);
-    const float     onward = glm::dot(pace, glm::normalize(wish.way));
-    const glm::vec2 wanted = wish.way * std::max(settings.rollSpeed, onward);
-
-    constexpr float IN_THE_AIR = 0.3f; // Share of the push
-    const bool grounded = m_sinceGround < FORGIVING;
-    setPace(physics, index, towards(pace, wanted, settings.rollPush * (grounded ? 1.0f : IN_THE_AIR) * dt));
-}
-
-void CharacterControl::swim(OrbPhysics& physics, int index, const Wish& wish,
-                            const OrbPhysics::Water::Surface& water, float dt)
-{
-    const OrbBody& body = physics.bodies()[index];
+    const BallBody& body = physics.bodies()[index];
     const bool     goes = wish.way != glm::vec2(0.0f);
     m_afloat = goes ? m_afloat + dt : 0.0f;
 
@@ -357,7 +303,7 @@ void CharacterControl::swim(OrbPhysics& physics, int index, const Wish& wish,
     if (m_sinceAsked < FORGIVING && m_sincePush > REST) jump(physics, index, settings.jumpKick * KICK);
 }
 
-void CharacterControl::dive(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt)
+void CharacterControl::dive(BallPhysics& physics, int index, const Wish& wish, const BallPhysics::Water::Surface& water, float dt)
 {
     m_afloat    += dt;
     m_isJumping  = false;
@@ -365,7 +311,7 @@ void CharacterControl::dive(OrbPhysics& physics, int index, const Wish& wish, co
     physics.holdAttitude(index, facing(m_heading));
 
     // It neither sinks nor floats by itself, whatever the water does
-    const OrbBody& body = physics.bodies()[index];
+    const BallBody& body = physics.bodies()[index];
     physics.setEffort(index, (glm::vec3(0.0f, 1.0f, 0.0f) - water.normal * (body.submerged / physics.settings.density)) * physics.settings.gravity);
 
     constexpr float FASTER = 1.6f, STRENGTH = 45.0f; // Times, metres per second, per second. The water holds it back

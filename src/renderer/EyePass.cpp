@@ -57,7 +57,7 @@ void EyePass::add(const Pair& pair, const glm::vec3& middle, float apart, const 
     {
         const glm::quat faces  = head * glm::angleAxis(-side * pair.outward, glm::vec3(0.0f, 1.0f, 0.0f));
         const glm::vec3 centre = middle + head * glm::vec3(side * apart, 0.0f, 0.0f);
-        m_data.push_back(OrbData{
+        m_data.push_back(EyeData{
             .centreAndSpeciesIdx = { centre, static_cast<float>(pair.species) },
             .forwardAndRadius    = { faces * glm::vec3(0.0f, 0.0f, -1.0f), side * pair.radius },
             .rightPadded         = { faces * glm::vec3(1.0f, 0.0f, 0.0f), eyes.lowerLid },

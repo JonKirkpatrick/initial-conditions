@@ -171,28 +171,6 @@ struct CPhysics
 };
 
 /**
- * @brief Legacy bobbing component.
- * @deprecated Scheduled for removal/refactoring into `CGaitCycle` and `CKinematicBob`.
- */
-struct CBob
-{
-    float accumulator = 0.0f;   ///< Cycle phase phase in normalized range \f$[0.0, 1.0)\f$.
-    float rate        = 1.0f;   ///< Frequency in cycles per second.
-    float magnitude   = 6.0f;   ///< Vertical bob displacement height.
-    float lateralMag  = 5.0f;   ///< Horizontal/side-to-side sway displacement width.
-
-    CBob() = default;
-
-    /**
-     * @param r Base cycles per second.
-     * @param mag Vertical bob amplitude.
-     * @param lat Side-to-side sway amplitude.
-     */
-    CBob(float r, float mag, float lat = 5.0f)
-        : rate(r), magnitude(mag), lateralMag(lat) {}
-};
-
-/**
  * @brief Presentation and gait-event state tracker for player footstep audio and camera bobbing.
  * 
  * Drives visual view movement and footfall sound triggers without directly altering physical position.
@@ -217,27 +195,6 @@ struct CGaitCycle
      */
     CGaitCycle(float phase, float prevPhase, float rate, float vertMag, float latMag)
         : accumulator(phase), lastPhase(prevPhase), strideRate(rate), bobMagnitude(vertMag), lateralMagnitude(latMag) {}
-};
-
-/**
- * @brief Kinematic bobbing component for non-player entities (e.g., hover orbs, collectibles).
- * 
- * Unlike `CGaitCycle`, this phase accumulator is directly consumed by spatial movement systems 
- * to alter physical entity position.
- */
-struct CKinematicBob
-{
-    float accumulator = 0.0f;   ///< Motion phase normalized range \f$[0.0, 1.0)\f$.
-    float rate        = 1.0f;   ///< Oscillation rate in cycles per second.
-    float amplitude   = 6.0f;   ///< Peak vertical displacement distance.
-
-    CKinematicBob() = default;
-
-    /**
-     * @param r Oscillation rate in Hz.
-     * @param mag Peak displacement magnitude.
-     */
-    CKinematicBob(float r, float mag) : rate(r), amplitude(mag) {}
 };
 
 /// @}
@@ -330,73 +287,14 @@ struct CInput
 /// @name Visual & Entity Customization Components
 /// @{
 
-/** @brief What an orb is up to. */
-enum class OrbMood { Resting, Bouncing, Rolling, Flying, Landing, Swimming };
-
 /**
- * @brief An orb's journey to a goal. Belongs to OrbBehaviour.
+ * @brief What carries a character.
  */
-struct OrbTrip
+struct CBall
 {
-    OrbMood   mood = OrbMood::Resting;
-    float     restTime = -1.0f;         ///< Seconds until it wanders off, or negative if not decided yet.
-    glm::vec2 goal{ 0.0f };             ///< World X and Z.
-    std::optional<glm::vec3> aim;       ///< Where in the world its next bounce or its flight should end.
-    bool      called = false;           ///< On its way to the player, who asked for it.
-    float     arrivalDistance = 1.0f;   ///< Close enough to the goal, in metres.
-    float     closest = std::numeric_limits<float>::max(); ///< Nearest it has been to the goal.
-    float     stuckTime = 0.0f;         ///< Seconds since it last got nearer.
-    float     sincePush = 1000.0f;      ///< Seconds since it last pushed off.
-    glm::vec2 pushedFrom{ 0.0f };
-    float     expectedHop = 0.0f;       ///< Length of the bounce under way, or 0 if there is nothing to check.
-    float     detour = 0.0f;            ///< Radians to turn away from the goal, to get around something.
-    float     detourSide = 0.0f;        ///< Side it goes around things, 1 or -1, or 0 until it meets one.
-    int       detourHops = 0;           ///< Bounces left before it heads for the goal again.
-    float     looseTime = 0.0f;         ///< Seconds it has tumbled out of control.
-    float     brakeTime = 0.0f;         ///< Seconds left in which spinning is no reason to let go.
-
-    float     wetTime = 0.0f;           ///< Seconds afloat, or while swimming, seconds aground.
-    bool      ashore = false;           ///< On its way out of the water.
-    bool      knowsShore = false;       ///< Swims to its goal. Otherwise it just drifts.
-
-    // For flyers, whose trips have several legs
-    int       legs = 0;                 ///< Legs left after this one. The last ends in a landing.
-    float     legLength = 1.0f;         ///< Metres.
-    float     legTime = 0.0f;           ///< Seconds since this leg began.
-    float     legHeight = 1.0f;         ///< Share of the usual height to fly at.
-    bool      swoops = false;           ///< Dives along this leg.
-    float     pause = -1.0f;            ///< Seconds left to hang in the air, or negative if not decided yet.
-    glm::vec2 look{ 0.0f };             ///< Direction a hovering orb turns to.
-    glm::vec2 looking{ 0.0f };          ///< Direction it has turned to so far, or zero if it has yet to start.
-    float     lookTime = 0.0f;          ///< Seconds until it looks elsewhere.
-};
-
-/**
- * @brief Properties and orientation basis for interactive orb entities.
- */
-struct COrb
-{
-    float radius        = 50.0f; ///< Collision and bounding radius of the orb mesh.
-
-    sf::Vector3f forward = { 0.0f, 0.0f, 1.0f }; ///< Explicit forward orientation vector.
-    sf::Vector3f right   = { 1.0f, 0.0f, 0.0f }; ///< Explicit right orientation vector.
-    sf::Vector3f up      = { 0.0f, 1.0f, 0.0f }; ///< Explicit up orientation vector.
-
-    int          speciesIdx     = 6;     ///< Visual texture/species palette index, or character index for an orb fancy.
-    float        hover          = 0.0f;  ///< Extra height above the ground for flyers, while too far away for OrbPhysics.
-    int          body           = -1;    ///< Index in OrbPhysics, or -1 while too far away to take part.
-    float        getUpDelay     = -1.0f; ///< Seconds until a fallen orb gets up, or negative if it has not fallen.
-    std::optional<glm::vec2> faceTowards; ///< World X and Z to turn to while resting.
-    bool         turning        = false; ///< Busy doing so.
-    OrbTrip      trip;                   ///< Where it is going, and how.
-    bool         isFigure       = false; ///< Has arms and legs, so that Figures draws it instead of OrbPass.
-
-    COrb() = default;
-
-    /**
-     * @param r Mesh bounding radius.
-     */
-    COrb(float r) : radius(r) {}
+    float radius = 0.43f; ///< Metres.
+    int   kind   = 0;     ///< Which character, as its index in characters.json.
+    int   body   = -1;    ///< Index in BallPhysics, or -1 while it takes no part.
 };
 
 /// What the eyes show. The looks are in EyeBehaviour::expressions, in the same order.
@@ -424,19 +322,6 @@ struct CEyes
     float        nextBlink      = -1.0f;          ///< Seconds until the next blink, or negative before the first update.
     float        blinkTime      = 0.0f;           ///< Seconds into a blink.
 
-    // For EyeReactions
-    EyeMood      feeling        = EyeMood::Calm;  ///< Stirred up by something that happened.
-    float        feelingTime    = 0.0f;           ///< Seconds until it gets over that.
-    std::optional<glm::vec3> feelingFrom;         ///< Where that happened, or empty if it was the player's doing.
-    float        annoyance      = 0.0f;           ///< Roughly how many times the player shoved it lately.
-    float        sinceShove     = 1000.0f;        ///< Seconds since the last one.
-    float        sinceSurprise  = 1000.0f;        ///< Seconds.
-    float        staredAt       = 0.0f;           ///< Seconds the player has stood in front of it.
-    float        fondness       = 0.0f;           ///< Seconds in which it would miss the player, after being called.
-    float        glanceTime     = 0.0f;           ///< Seconds left of a look at the player.
-    float        glanceWait     = 1.0f;           ///< Seconds until the next one.
-    float        bedtime        = -1.0f;          ///< Daylight below which it gets sleepy, or negative if not decided yet.
-
     CEyes() = default;
 };
 
@@ -445,11 +330,9 @@ struct CEyes
 // Type safety checks ensuring all components satisfy default constructibility guarantees for ECS registry storage.
 static_assert(std::is_default_constructible_v<CTransform3D>);
 static_assert(std::is_default_constructible_v<CPhysics>);
-static_assert(std::is_default_constructible_v<CBob>);
 static_assert(std::is_default_constructible_v<CGaitCycle>);
-static_assert(std::is_default_constructible_v<CKinematicBob>);
 static_assert(std::is_default_constructible_v<CPlayer>);
 static_assert(std::is_default_constructible_v<CCamera>);
 static_assert(std::is_default_constructible_v<CInput>);
-static_assert(std::is_default_constructible_v<COrb>);
+static_assert(std::is_default_constructible_v<CBall>);
 static_assert(std::is_default_constructible_v<CEyes>);

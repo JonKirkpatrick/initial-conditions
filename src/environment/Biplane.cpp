@@ -47,7 +47,7 @@ Biplane::Frame Biplane::Frame::of(const Model& model)
 
 Biplane::Biplane(const Frame& frame, const glm::vec3& place, glm::vec2 heading, const World& world)
     : Vehicle({ .radius = 0.8f, .height = 2.1f, .reach = { 0.75f, 1.9f }, .seat = frame.seat,
-                .eyes = { 0.0f, 1.80f, 0.10f }, .lamp = { 0.0f, 0.75f, -1.9f }, .turnsToLook = true, .shovesOrbs = true,
+                .eyes = { 0.0f, 1.80f, 0.10f }, .lamp = { 0.0f, 0.75f, -1.9f }, .turnsToLook = true,
                 .flies = true, .door = 1.15f,
                 .grip = { frame.seat + glm::vec3(0.030f, 0.40f, -0.545f), { 0.0f, 0.1f, -0.8f }, "Stick" } }),
       m_frame(frame)

@@ -19,25 +19,19 @@ int main(int, char** arguments)
         g.m_readPad = [&] { return pad; };
         auto c = g.camp;
         auto& E = c->m_entityManager;
-        auto& P = c->m_orbs->m_orbPhysics;
+        auto& P = c->m_characters->m_physics;
         auto& in = E.getInput(c->m_player);
-        const auto self = [&]() -> OrbBody& { return P.bodies()[E.getOrb(c->m_played->m_character).body]; };
+        const auto self = [&]() -> BallBody& { return P.bodies()[E.getBall(c->m_played->m_character).body]; };
         const auto& control = c->m_played->m_characterControl;
         auto& camera = c->m_played->m_followCamera;
         const auto tap = [&](PadButton button) { pad.set(button, true), g.run(2), pad.set(button, false), g.run(2); };
         const auto speed = [&] { return std::hypot(self().velocity.x, self().velocity.z); };
-        const auto clear = [&] // Nobody to bump into
-        {
-            for (auto& o : P.bodies())
-                if (!c->isDirected(o.owner) && glm::distance(o.position, self().position) < 40) o.position.x += 200, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
-        };
         c->m_weather.changesByItself = false;
         c->becomeCharacter(0);
         g.wait(1);
 
         if (part == "land")
         {
-            clear();
             g.snap("orbit_start"), g.run(3);
             const float usualDrift = std::exchange(camera.drift, 0.f); // Later
             // The camera goes round, and the character does not
@@ -71,7 +65,6 @@ int main(int, char** arguments)
                 if (way.angle == 1.571f) g.snap("orbit_right");
                 pad.left = {}, g.wait(.4f);
             }
-            clear();
 
             // Running
             pad.left = {0, -1}, g.wait(.8f);
@@ -116,7 +109,6 @@ int main(int, char** arguments)
             ck("pressing the right stick goes behind the character", before > .4f && std::abs(Heading::angleTo(control.heading(), camera.ahead())) < .03f);
 
             // By itself
-            clear();
             camera.drift = usualDrift;
             pad.right = {1, 0}, g.wait(.5f), pad = {}, g.wait(1.5f);
             seen = camera.ahead();
@@ -207,7 +199,6 @@ int main(int, char** arguments)
             c->becomeCharacter(0), g.wait(1);
             self().position = {at.x, c->m_seaLevel + .5, at.z}, self().velocity = {0, 0, 0};
             g.wait(3);
-            clear();
             const auto depth = [&] { return c->m_land->seaAt(float(self().position.x), float(self().position.z)).height - float(self().position.y); };
             ck("swims", control.isSwimming() && !control.isDiving());
             pad.left = {0, -1}, g.wait(1.5f);

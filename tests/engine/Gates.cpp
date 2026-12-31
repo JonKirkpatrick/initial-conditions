@@ -1,6 +1,6 @@
 /**
  * @file Gates.cpp
- * @brief Opening and shutting gates, with players and orbs in the way.
+ * @brief Opening and shutting gates, with players and characters in the way.
  */
 
 #include "Harness.h"
@@ -30,8 +30,6 @@ int main()
         wait(1);
         t.pos.y = c->heightAt(t.pos.x, t.pos.z);
         t.setRotation(0, 0, 0);
-        ck("settings per species", c->m_orbs->m_orbMovements.size() == 7 && c->m_orbs->m_orbFancyMovements.size() == 5 &&
-                                       c->m_orbs->m_orbMovements[4].strength == 6.5f && c->m_orbs->m_orbFancyMovements[1].angle == 60);
 
         auto look = [&](double px, double pz, double tx, double tz, float up, float ty, const char* n)
         {
@@ -82,15 +80,11 @@ int main()
             {
                 return mid + d * along + back * b;
             };
-            // clear orbs out of the way
-            auto& B = c->m_orbs->m_orbPhysics.bodies();
+            auto& B = c->m_characters->m_physics.bodies();
             auto clear = [&]
             {
-                for (auto& b : B)
-                    if (glm::distance(glm::vec2(b.position.x, b.position.z), mid) < 12)
-                        b.position.y += 300, b.previous = b.position;
+                while (!B.empty()) c->m_characters->remove(B.back().owner);
             };
-            clear();
             auto time = [&]
             {
                 int f = 0;
@@ -171,21 +165,14 @@ int main()
             printf("  with the player in the gateway waits at %.0f degrees, player moved %.2f m, then shuts to %.0f\n",
                    stuck, moved, G.angle);
             ck("waits for the player, then shuts", std::abs(stuck) > 5 && moved < .05 && G.angle == 0);
-            // orbs in the way
-            int id = -1;
-            for (float want : {.5f, 1.4f})
+            // Someone in the way
+            const int id = 0;
+            for (float want : {.43f, 1.4f})
             {
                 if (want > 1 && !R) continue;
-                float best = 9;
-                for (int i = 0; i < (int)B.size(); i++)
-                    if (E.getTag(B[i].owner) == "orb" && std::abs(B[i].radius - want) < best)
-                        best = std::abs(B[i].radius - want), id = i;
                 auto o = h + directionOf(G.closedYaw - 40) * G.length * .75f;
-                double rad = B[id].radius;
-                c->m_orbs->m_orbPhysics.releaseAttitude(id);
-                B[id].position = B[id].previous = {o.x, c->heightAt(o.x, o.y) + rad, o.y};
-                B[id].velocity = {};
-                B[id].spin = {};
+                double rad = want;
+                g.ball({o.x, c->heightAt(o.x, o.y) + rad, o.y}, want);
                 B[id].asleep = true;
                 G.target = 90;
                 int thru = 0;
@@ -202,19 +189,20 @@ int main()
                     fast = std::max(fast, glm::length(B[id].velocity));
                 }
                 auto o2 = glm::vec2(B[id].position.x, B[id].position.z);
-                printf("  sleeping orb of %.2f m pushed %.1f m, top speed %.1f, deepest overlap %.3f, gate at %.0f\n",
+                printf("  sleeping ball of %.2f m pushed %.1f m, top speed %.1f, deepest overlap %.3f, gate at %.0f\n",
                        rad, glm::distance(o, o2), fast, deepest, G.angle);
-                ck("gate pushes an orb aside", thru == 0 && glm::distance(o, o2) > .3 && deepest < .15 && fast < 9);
+                ck("gate pushes someone aside", thru == 0 && glm::distance(o, o2) > .3 && deepest < .15 && fast < 9);
                 G.target = 0;
                 clear();
                 time();
             }
-            // orb wedged in the gateway: held against the latch post
+            // Someone wedged in the gateway: held against the latch post
             G.target = 90;
             time();
             {
                 auto o = at(R ? 1.55f : .3f, 0);
-                double rad = B[id].radius;
+                double rad = .43;
+                g.ball({o.x, c->heightAt(o.x, o.y) + rad, o.y});
                 for (int f = 0; f < 300; f++)
                 {
                     if (!f) G.target = 0;
@@ -225,8 +213,8 @@ int main()
                 float held = G.angle;
                 clear();
                 time();
-                printf("  orb held in the gateway stops it at %.0f, then it shuts to %.0f\n", held, G.angle);
-                ck("waits for a stuck orb, then shuts", held > 1 && G.angle == 0);
+                printf("  ball held in the gateway stops it at %.0f, then it shuts to %.0f\n", held, G.angle);
+                ck("waits for whoever is stuck, then shuts", held > 1 && G.angle == 0);
             }
             // half way, change of mind
             p = at(0, -2.2f);

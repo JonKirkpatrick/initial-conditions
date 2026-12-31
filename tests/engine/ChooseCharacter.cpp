@@ -12,12 +12,12 @@ const sf::Vector2u testWindow{1280, 720};
 int main()
 {
     {
-        // As in bin/open_world.txt: choosing, and nobody else around
+        // As in bin/open_world.txt: choosing
         {
             std::ifstream from("open_world.txt");
             std::ofstream to("choose_world.txt");
             for (std::string line; std::getline(from, line);)
-                if (!line.starts_with("Fancies")) to << line << "\n";
+                to << line << "\n";
             to << "Character choose\n";
         }
         TestGame g;
@@ -42,7 +42,7 @@ int main()
         ck("three to choose from", all.size() == 3);
         ck("by their names", all[0].name == "Tomosuke" && all[0].nickname == "Tomo" && all[1].name == "Yarō" &&
                                  all[2].name == "Ojō" && all[2].nickname.empty());
-        ck("and nobody else of their kind", c->m_entityManager.getEntities("orbFancy").size() == 3);
+        ck("and nobody else of their kind", c->m_entityManager.getEntities("character").size() == 3);
         ck("Yaro first", c->m_select->chosen() == 1);
         const auto pos = [&](int i)
         {
@@ -114,18 +114,18 @@ int main()
         const auto place = pos(2);
         g.wait(3);
         ck("the game starts as that one", !c->m_select && c->m_played->m_playsCharacter && c->m_played->m_character == picked &&
-                                              Assets::Instance().getOrbFancyName(c->m_played->m_characterKind) == "Ojo");
+                                              c->m_figures->kinds()[c->m_played->m_characterKind].name == "Ojo");
         const auto now = c->m_entityManager.getTransform(c->m_player).pos;
         ck("from where it stood", std::hypot(now.x - place.x, now.z - place.z) < 1);
         ck("alone, in full sight, with the mouse to turn it",
-           c->m_entityManager.getEntities("orbFancy").size() == 1 && c->m_curtain == 0 && g.isMouseCaptured());
+           c->m_entityManager.getEntities("character").size() == 1 && c->m_curtain == 0 && g.isMouseCaptured());
         bool owned = true;
-        for (int i = 0; i < int(c->m_orbs->m_orbPhysics.bodies().size()); i++)
+        for (int i = 0; i < int(c->m_characters->m_physics.bodies().size()); i++)
         {
-            const auto owner = c->m_orbs->m_orbPhysics.bodies()[i].owner;
-            owned &= c->m_entityManager.hasOrb(owner) && c->m_entityManager.getOrb(owner).body == i;
+            const auto owner = c->m_characters->m_physics.bodies()[i].owner;
+            owned &= c->m_entityManager.hasBall(owner) && c->m_entityManager.getBall(owner).body == i;
         }
-        ck("every orb knows its body", owned);
+        ck("everyone knows its body", owned);
         g.snap("chosen");
         c->m_entityManager.getInput(c->m_player).forward = true;
         g.wait(1.5f);
@@ -134,7 +134,7 @@ int main()
         c->m_entityManager.getInput(c->m_player).forward = false;
         pressed(InputAction::SwitchView);
         g.wait(.5f);
-        ck("V still switches to walking", !c->m_played->m_playsCharacter && c->m_entityManager.getEntities("orbFancy").empty());
+        ck("V still switches to walking", !c->m_played->m_playsCharacter && c->m_entityManager.getEntities("character").empty());
 
         // At night, and with Enter
         newGame(23.5f);
@@ -144,7 +144,7 @@ int main()
         pressed(InputAction::Play);
         g.wait(2);
         ck("Enter starts with Yaro",
-           c->m_played->m_playsCharacter && Assets::Instance().getOrbFancyName(c->m_played->m_characterKind) == "Yaro");
+           c->m_played->m_playsCharacter && c->m_figures->kinds()[c->m_played->m_characterKind].name == "Yaro");
         ck("no OpenGL errors", glErrs == 0);
     }
     return failures ? 1 : 0;
