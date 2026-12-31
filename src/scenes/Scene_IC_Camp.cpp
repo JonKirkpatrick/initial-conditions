@@ -120,6 +120,7 @@ void Scene_IC_Camp::update()
     updateCamera(dt);
     updateStudio();
     updateAnimals(dt);
+    updateFigures(dt);
     updateSeaSounds(dt);
     updateHUDData();
     updateAstronomySystem();
@@ -451,6 +452,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
 
     m_placedProps.reset();
     m_ribbons.reset();
+    m_figures.reset();
     m_animals.reset();
     m_wildPlants.reset();
     m_terrainPass.reset();
@@ -680,6 +682,7 @@ void Scene_IC_Camp::becomeCharacter(int kind)
 
     const CTransform3D    player    = m_entityManager.getTransform(m_player);
     const SoAEntityHandle character = m_orbs->addCharacter(kind, player.pos, Heading::of(player.orientation()));
+    m_figures->dress(character);
     m_entityManager.getTransform(character).velocity = player.velocity;
     playAs(character, kind);
 }
@@ -687,7 +690,7 @@ void Scene_IC_Camp::becomeCharacter(int kind)
 void Scene_IC_Camp::playAs(SoAEntityHandle character, int kind)
 {
     m_onFoot->giveUp();
-    m_played->playAs(character, kind);
+    m_played->playAs(character, kind, m_figures->movesOf(kind));
     m_played->m_followCamera.place(m_ride->characterSubject(), Heading::facing(m_played->m_characterControl.heading()));
 }
 
@@ -758,6 +761,7 @@ void Scene_IC_Camp::beginSelect()
         candidate.kind     = kind;
         candidate.name     = assets.getOrbFancyTitle(kind);
         candidate.nickname = assets.getOrbFancyNickname(kind);
+        candidate.control.settings = m_figures->movesOf(kind);
         line.insert(line.size() % 2 == 1 ? line.begin() : line.end(), std::move(candidate));
     }
     m_select->begin(std::move(line), { centre.x, ground, centre.y }, towards);
@@ -765,6 +769,7 @@ void Scene_IC_Camp::beginSelect()
     {
         const glm::vec2 spot = candidate.spot;
         candidate.entity = m_orbs->addCharacter(candidate.kind, { spot.x, heightAt(spot.x, spot.y), spot.y }, towards);
+        m_figures->dress(candidate.entity);
     }
     m_entityManager.getTransform(m_player).setOrientation(Heading::facing(-towards));
 }
@@ -1051,6 +1056,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     m_orbs = std::make_unique<Orbs>(m_entityManager, *m_land, m_collision, m_player, orbMovementPath,
                                     [this](SoAEntityHandle e) { return isDirected(e); });
     m_animals = std::make_unique<Animals>(*m_land, m_collision);
+    m_figures = std::make_unique<Figures>(m_entityManager, *m_land, *m_orbs);
     if (!m_critterSettings.empty()) m_studio = std::make_unique<CritterStudio>(*m_animals, m_critterSettings);
     m_played = std::make_unique<PlayedCharacter>(m_entityManager, *m_land, m_collision, *m_orbs, m_player, m_camera, characterKind);
     m_onFoot = std::make_unique<OnFoot>(m_entityManager, *m_land, m_collision, *m_splashes, *m_seaSounds, m_player, m_camera, m_playerConfig);
@@ -1363,6 +1369,7 @@ void Scene_IC_Camp::drawShadowCasters(int cascade)
     }
     m_vehicles->draw();
     constexpr float ANIMAL_SHADOW = 20.0f; // Metres. A low sun may cut them short
+    m_figures->drawShadows(ShadowMaps::CASCADE_ENDS[cascade] + ANIMAL_SHADOW);
     m_animals->draw(std::min(ShadowMaps::CASCADE_ENDS[cascade] + ANIMAL_SHADOW, Animals::SEEN));
 }
 
@@ -1412,6 +1419,7 @@ void Scene_IC_Camp::renderProps()
     if (m_wildPlants) m_wildPlants->draw({ viewProj, toGLMVec3(camera.pos) });
     m_vehicles->draw();
     m_animals->draw();
+    m_figures->draw();
 
     if (m_overlay->m_drawCollision)
     {
@@ -1423,6 +1431,7 @@ void Scene_IC_Camp::renderProps()
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
     m_animals->drawEyes();
+    m_figures->drawEyes();
     Uniforms::useProgram(0);
 }
 
@@ -1542,6 +1551,18 @@ void Scene_IC_Camp::updateAnimals(float dt)
                             .camera = toGLMVec3(m_entityManager.getTransform(m_camera).pos), .daylight = daylight() });
 }
 
+void Scene_IC_Camp::updateFigures(float dt)
+{
+    std::vector<Figures::Member> members;
+    if (m_select)
+        for (const auto& candidate : m_select->candidates()) members.push_back({ candidate.entity, &candidate.control, std::nullopt });
+    else if (m_played->playsCharacter()) members.push_back({ m_played->character(), &m_played->m_characterControl, m_ride->seat() });
+
+    const auto inside = m_ride->hiddenDriver() ? std::optional(m_played->character()) : std::nullopt;
+    m_figures->update(dt, members, toGLMVec3(m_entityManager.getTransform(m_camera).pos), inside);
+    if (const Figure* played = m_played->playsCharacter() ? m_figures->of(m_played->character()) : nullptr) m_played->hearSteps(played->steps());
+}
+
 bool Scene_IC_Camp::isTyping() const { return m_studio && m_studio->isOpen(); }
 
 void Scene_IC_Camp::updateStudio()
@@ -1569,6 +1590,7 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
         .playerWalks = std::hypot(velocity.x, velocity.z) > WALKING_SPEED,
         .daylight    = daylight,
         .character   = std::nullopt,
+        .face        = [&](SoAEntityHandle character) { return m_figures->face(character); },
         .direct      = [&](const OrbBody& body, CEyes& eyes)
         {
             if (m_select)
@@ -1613,7 +1635,8 @@ void Scene_IC_Camp::updateOrbEyes(float dt)
         const glm::quat  orientation = t.orientation();
         EyeBehaviour::lookAt(eyes, centre + glm::vec3(m_ride->lookingTo().x, std::tan(m_ride->lookingUp()), m_ride->lookingTo().y) * 10.0f);
         EyeBehaviour::setMood(eyes, m_ride->vehicle().isInAir() ? EyeMood::Happy : EyeMood::Calm);
-        m_orbs->m_eyeBehaviour.update(eyes, centre + orientation * glm::vec3(0.0f, eye.z, -eye.x) * orb.radius, orientation, daylight, dt);
+        const Figure::Joint face = m_figures->face(m_played->character()).value_or(Figure::Joint{ centre + orientation * glm::vec3(0.0f, eye.z, -eye.x) * orb.radius, orientation });
+        m_orbs->m_eyeBehaviour.update(eyes, face.position, face.rotation, daylight, dt);
     }
 }
 

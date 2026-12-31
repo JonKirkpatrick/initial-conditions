@@ -115,7 +115,7 @@ int main(int, char** arguments)
     const auto player = c->m_entityManager.getTransform(c->m_player);
     const auto distance = [&](const Animals::Resident& r) { return glm::distance(Heading::flat(r.animal->position()), {player.pos.x, player.pos.z}); };
     ck("close by", distance(c->m_animals->all()[0]) < 12);
-    ck("with eyes", c->m_animals->m_eyeInstances.count() == 2);
+    ck("with eyes", c->m_animals->m_eyes.count() == 2);
     g.snap("critter_there");
 
     // Keeping it, and changing it

@@ -73,6 +73,9 @@ public:
     const Vehicle* flownVehicle() const;
 
     /// Whether an orb sits in a vehicle, or is on its way in or out.
+    /// Where the character sits, and what it holds, unless it is on its own feet.
+    std::optional<Figure::Seat> seat() const;
+
     bool isRider(SoAEntityHandle e) const { return m_riding != Riding::No && e == m_played.character(); }
 
     bool           isRiding() const { return m_riding != Riding::No; } ///< Also on its way in or out.

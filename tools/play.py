@@ -3,6 +3,7 @@
 
     make play NAME=views                          pictures and speed at a few places
     make play NAME=photos ARGS="01 13" SIZE=4K    staged pictures; without ARGS, all of them
+    make play NAME=character ARGS=Yaro            what one character looks like as it moves and drives, and what it costs
     make play NAME=same ARGS=before                 the same frames every time, for tools/compare.py
 
 They use the real level, bin/open_world.txt, and the helpers of tests/engine/Harness.h. Pictures go
@@ -62,7 +63,7 @@ def same_scene():
     return path
 
 
-SCENES = {"photos": photo_scene, "same": same_scene}
+SCENES = {"photos": photo_scene, "character": photo_scene, "same": same_scene}
 
 
 def level(name):

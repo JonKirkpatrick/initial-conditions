@@ -47,7 +47,8 @@ Walker::Frame Walker::Frame::of(const Model& model)
 
 Walker::Walker(const Frame& frame, const glm::vec3& place, glm::vec2 heading, const World& world)
     : Vehicle({ .radius = RADIUS, .height = HEIGHT, .reach = { 0.9f, 0.9f }, .seat = frame.seat, .eyes = { 0.0f, 1.64f, 0.22f },
-                .lamp = { 0.0f, 1.12f, -1.0f }, .turnsToLook = true, .shovesOrbs = false }),
+                .lamp = { 0.0f, 1.12f, -1.0f }, .turnsToLook = true, .shovesOrbs = false,
+                .grip = { frame.seat + glm::vec3(0.33f, 0.44f, -0.36f), { 0.1f, -0.35f, -0.9f }, "" } }),
       m_frame(frame), m_position(place), m_yaw(std::atan2(-heading.x, -heading.y))
 {
     m_position.y = world.height(place.x, place.z);

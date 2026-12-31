@@ -107,7 +107,7 @@ int main()
     int watching = 0;
     for (auto& r : H.all()) watching += r.animal->doing() == Animal::Doing::Watching && r.eyes.mood == EyeMood::Surprised;
     ck("they watch the player", watching == 3);
-    ck("two eyes each", H.m_eyeInstances.count() == 6);
+    ck("two eyes each", H.m_eyes.count() == 6);
     g.snap("animals_watching");
     p.pos.x += ahead.x * 4;
     p.pos.z += ahead.y * 4;
@@ -172,7 +172,7 @@ int main()
         for (auto& r : H.all()) r.animal->habits.scares = 0;
         g.wait(1);
         g.snap("animals_night_" + kind.name);
-        ck((kind.name + " can be brought in").c_str(), H.all().size() == 2 && H.m_eyeInstances.count() == 4);
+        ck((kind.name + " can be brought in").c_str(), H.all().size() == 2 && H.m_eyes.count() == 4);
     }
 
     // A crowd, and nobody
@@ -180,7 +180,7 @@ int main()
     g.run(10);
     H.all().clear();
     g.run(3);
-    ck("they can all go again", std::ranges::all_of(H.kinds(), [](const auto& k) { return k.distances.empty(); }) && H.m_eyeInstances.count() == 0);
+    ck("they can all go again", std::ranges::all_of(H.kinds(), [](const auto& k) { return k.distances.empty(); }) && H.m_eyes.count() == 0);
     ck("no OpenGL errors", glErrs == 0);
     return failures != 0;
 }

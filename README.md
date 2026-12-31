@@ -42,6 +42,7 @@ website/        Docusaurus documentation site
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
 | `src/scenes` | `Ribbons` | The map's roads, with their bridges |
 | | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
+| | `Figures` | The characters with arms and legs: their bodies, and drawing them |
 | | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
@@ -98,11 +99,11 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | --- | --- |
 | Mouse left / right | Turn. The camera comes round behind you in its own time |
 | Mouse up / down | Sink the camera lower behind you / raise it to look down on you |
-| W / S | Hop forward / backward |
-| A / D | Hop to the left / right |
+| W / S | Run forward / backward. Ojō and Tomosuke hop |
+| A / D | The same to the left / right |
 | Mouse wheel | Move the camera closer or further away |
 | Space | Jump. Hold it to jump higher |
-| Left Shift | Roll, or swim faster |
+| Left Shift | Roll, or swim faster. Down a hill Yarō gets very quick, and can hardly steer |
 | E | Open or close the gate in front of you, or climb into the walker, the buggy, the watercraft or the biplane |
 
 | Key | In the walker |
@@ -391,6 +392,21 @@ This needs four things on your computer, and the panel says which are missing:
 How it works: `CritterStudio` starts `tools/critters/maker.py` in the background and reads its progress. The maker gives your words to the agent, along with a guide to the style of the game and two examples. The agent has no tools: it can't read files or run anything, only answer with a recipe, which is numbers and names. `critter.py` checks it, has Blender build it, and lets it walk, climb and flee by the same rules as the animals of the game. What is wrong goes back to the agent, and so do pictures, until it is right.
 
 `bin/critter_maker.json` sets the `command` for the agent if it isn't found by itself, its `model` (empty for your usual one), how many `rounds` it gets, how many of those only to `polish` what works already, and after how many `minutes` it stops. The line `Critters ./critter_maker.json` in a level lets players make critters there. `Facing 203` turns the start, in degrees clockwise from north.
+
+## Characters with arms and legs
+
+Yarō is a model with arms and legs. The other two are still orbs. `bin/characters.json` lists the ones that have a model, by their names in `bin/orb_fancy.json`:
+
+| Setting | Meaning |
+| --- | --- |
+| `model` | Its name in `bin/assets.txt` |
+| `eye` | `radius` in metres, how far each looks `outward` in radians, and the colour of the `lids` |
+| `moves` | `speed` of its run, its `grip` when it starts and turns, its `slowing` after a roll, the speed of its `jump`, and how it rolls: `rollStart` is the least it sets off with, `rollSpeed` and `rollPush` are for level ground, `rollSteer` is how well it steers, and `rollDownhill` how much a hill pulls on top of its weight |
+| `body` | How it takes its steps: the length of a `stride`, how much that grows with speed, from which speed it `runs`, how far it leans, and how high it sits |
+
+To the physics a character stays a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
+
+The model comes from `tools/blender/characters.py`. Each part turns about its own origin, as those of the animals do, and has a simpler `mid_` version for the distance. In a vehicle the hands hold what `grip` in its `Vehicle::Build` says.
 
 ## Tuning how orbs move
 

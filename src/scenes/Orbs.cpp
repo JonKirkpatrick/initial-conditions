@@ -647,6 +647,11 @@ void Orbs::updateOrbEyes(float dt, const EyesView& view)
             if (m_orbsReact) m_eyeReactions.update(eyes, orb, body, world, dt);
             OrbBehaviour::followEyes(orb, body, eyes, dt);
         }
+        if (const auto face = orb.isFigure ? view.face(body.owner) : std::nullopt)
+        {
+            m_eyeBehaviour.update(eyes, face->position, face->rotation, view.daylight, dt);
+            return;
+        }
         const glm::quat orientation = t.orientation();
         m_eyeBehaviour.update(eyes, toGLMVec3(t.pos) + orientation * between * orb.radius, orientation, view.daylight, dt);
     });

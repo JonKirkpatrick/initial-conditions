@@ -66,7 +66,11 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     else if (wish.way != glm::vec2(0.0f)) m_heading = glm::normalize(wish.way);
 
     const bool rolls = wish.roll && !m_isSwimming;
-    if (rolls && !m_isRolling) physics.tuck(index);
+    if (rolls && !m_isRolling)
+    {
+        physics.tuck(index);
+        m_startsRoll = true;
+    }
     m_isRolling = rolls;
 
     if (!rolls)
@@ -80,8 +84,13 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     else
     {
         m_afloat = 0.0f;
-        if (rolls) roll(physics, index, wish, dt);
-        else       hop(physics, index, wish, ground, dt);
+        if (settings.walks)
+        {
+            if (rolls) tumble(physics, index, wish, ground, dt);
+            else       walk(physics, index, wish, ground, dt);
+        }
+        else if (rolls) roll(physics, index, wish, dt);
+        else            hop(physics, index, wish, ground, dt);
 
         // Hopping counts as walking, so there is no need to wait for the next landing
         constexpr float LONGEST_HOP = 0.6f; // Seconds. After that it is falling
@@ -108,10 +117,7 @@ void CharacterControl::hop(OrbPhysics& physics, int index, const Wish& wish, con
 
     if (!stands)
     {
-        // Faster than it hops by itself, as after a roll, it only loses that speed bit by bit
-        constexpr float LETTING_GO = 0.4f; // Share of the grip without a key held
-        const float fastest = std::max(settings.hopSpeed, glm::length(pace) - 0.3f * settings.airGrip * dt);
-        setPace(physics, index, towards(pace, wish.way * fastest, settings.airGrip * (goes ? 1.0f : LETTING_GO) * dt));
+        steerInAir(physics, index, wish, dt);
         return;
     }
     if (!goes)
@@ -123,15 +129,95 @@ void CharacterControl::hop(OrbPhysics& physics, int index, const Wish& wish, con
 
     // Along the slope, and slower where it is steep or the water deep
     const float climb = -glm::dot(flat(ground), wish.way) / std::max(ground.y, 0.2f); // Metres up per metre ahead
-    float speed = settings.hopSpeed * glm::mix(1.0f, 0.45f, glm::clamp(body.submerged / 0.4f, 0.0f, 1.0f));
-    if (climb > 0.0f) speed *= glm::mix(1.0f / (1.0f + 0.5f * climb), 0.0f, glm::smoothstep(1.0f, 1.8f, climb));
-    speed = std::max(speed, 0.85f * glm::dot(pace, wish.way));
+    const float speed = std::max(speedUp(body, climb), 0.85f * glm::dot(pace, wish.way));
 
     const float     upwards = settings.hopKick + speed * (climb > 0.0f ? climb : 0.5f * climb);
     const glm::vec2 ahead   = wish.way * speed;
     physics.pushOff(index, glm::vec3(ahead.x, upwards, ahead.y) - body.velocity);
     m_sincePush = 0.0f;
     m_hasHopped = m_isHopping = true;
+}
+
+void CharacterControl::steerInAir(OrbPhysics& physics, int index, const Wish& wish, float dt)
+{
+    // Faster than it goes by itself, as after a roll, it only loses that speed bit by bit
+    constexpr float LETTING_GO = 0.4f; // Share of the grip without a key held
+    const glm::vec2 pace    = flat(physics.bodies()[index].velocity);
+    const float     fastest = std::max(settings.hopSpeed, glm::length(pace) - 0.3f * settings.airGrip * dt);
+    const bool      goes    = wish.way != glm::vec2(0.0f);
+    setPace(physics, index, towards(pace, wish.way * fastest, settings.airGrip * (goes ? 1.0f : LETTING_GO) * dt));
+}
+
+float CharacterControl::speedUp(const OrbBody& body, float climb) const
+{
+    const float speed = settings.hopSpeed * glm::mix(1.0f, 0.45f, glm::clamp(body.submerged / 0.4f, 0.0f, 1.0f));
+    return climb > 0.0f ? speed * glm::mix(1.0f / (1.0f + 0.5f * climb), 0.0f, glm::smoothstep(1.0f, 1.8f, climb)) : speed;
+}
+
+void CharacterControl::walk(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
+{
+    physics.holdAttitude(index, facing(m_heading), true);
+    OrbBody& body = physics.bodies()[index];
+    body.strides  = false;
+    if (!isOnGround())
+    {
+        steerInAir(physics, index, wish, dt);
+        return;
+    }
+
+    const glm::vec2 pace  = flat(body.velocity);
+    const float     now   = glm::length(pace);
+    const bool      goes  = wish.way != glm::vec2(0.0f);
+    const float     climb = goes ? -glm::dot(flat(ground), glm::normalize(wish.way)) / std::max(ground.y, 0.2f) : 0.0f; // Metres up per metre ahead
+    const glm::vec2 wanted = goes ? wish.way * speedUp(body, climb) : glm::vec2(0.0f);
+
+    constexpr float STANDING = 0.4f; // Metres per second. Below that it stands on the ground, which holds it
+    if (!goes && now < STANDING)
+    {
+        constexpr float BRAKING = 12.0f; // Per second
+        setPace(physics, index, pace * std::exp(-BRAKING * dt));
+        return;
+    }
+
+    body.strides = true;
+    const bool      isFast = now > settings.hopSpeed * 1.1f;
+    const glm::vec2 next   = towards(pace, wanted, (isFast ? settings.slowing : settings.walkGrip) * dt);
+    if (m_sinceGround > 0.0f)
+    {
+        setPace(physics, index, next);
+        return;
+    }
+    // Along the slope, and lightly straight onto it, so that it does not take off at every bump
+    constexpr float ONTO = 0.4f; // Metres per second
+    const float rise = -glm::dot(flat(ground), next) / std::max(ground.y, 0.35f);
+    physics.pushOff(index, glm::vec3(next.x, std::min(rise, settings.hopSpeed), next.y) - ground * ONTO - body.velocity);
+}
+
+void CharacterControl::tumble(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
+{
+    glm::vec2  pace     = flat(physics.bodies()[index].velocity);
+    const bool grounded = m_sinceGround < FORGIVING;
+    if (!grounded) return;
+
+    const glm::vec2 course = glm::length(pace) > 1.0f ? glm::normalize(pace) : m_heading;
+    if (m_startsRoll)
+    {
+        m_startsRoll = false;
+        const glm::vec2 way = wish.way != glm::vec2(0.0f) ? glm::normalize(wish.way) : course;
+        if (glm::dot(pace, way) < settings.rollStart) pace = way * settings.rollStart;
+    }
+
+    constexpr float WEIGHT = 9.81f;
+    pace += flat(ground) * (ground.y * WEIGHT * settings.rollDownhill * dt);
+    if (wish.way != glm::vec2(0.0f))
+    {
+        // It can lean to either side. On the flat it keeps itself going, but no faster than that
+        const glm::vec2 aside = wish.way - course * glm::dot(wish.way, course);
+        pace += aside * (settings.rollSteer * dt);
+        const float onward = glm::dot(pace, wish.way);
+        if (onward < settings.rollSpeed) pace += wish.way * std::min(settings.rollPush * dt, settings.rollSpeed - onward);
+    }
+    setPace(physics, index, pace);
 }
 
 void CharacterControl::roll(OrbPhysics& physics, int index, const Wish& wish, float dt)

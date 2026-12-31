@@ -10,10 +10,9 @@
 #include "environment/EyeBehaviour.h"
 #include "environment/Hare.h"
 #include "environment/Quadruped.h"
+#include "renderer/EyePass.h"
 #include "renderer/Model.h"
-#include "renderer/OrbInstanceBuffer.h"
 
-#include <GL/glew.h>
 #include <glm/glm.hpp>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
@@ -126,8 +125,6 @@ public:
     const std::vector<Kind>&     kinds() const { return m_kinds; }
 
 private:
-    static constexpr std::size_t MOST_EYES = 2048;
-
     /** @brief Animals that keep together, and still need a place. */
     struct Waiting { int kind; int count; glm::vec2 centre; int tries; };
 
@@ -140,7 +137,6 @@ private:
     glm::vec2 aroundOthers(const Animal& animal, glm::vec2 from, glm::vec2 to) const;
     void updateEyes(Resident& resident, const View& view, float dt);
     void collectForDrawing();
-    void buildEyeball();
 
     const Land&           m_land;
     const CollisionWorld& m_collision;
@@ -151,10 +147,5 @@ private:
     std::vector<const Animal*> m_big; ///< Those that others walk around.
     EyeBehaviour          m_eyeBehaviour;
     std::vector<ModelInstance> m_places;
-
-    GLuint  m_eyeProgram;
-    GLuint  m_eyeVAO = 0, m_eyeVBO = 0, m_eyeEBO = 0;
-    GLsizei m_eyeIndexCount = 0;
-    std::vector<OrbData> m_eyeData;
-    OrbInstanceBuffer    m_eyeInstances{ MOST_EYES };
+    EyePass                    m_eyes;
 };

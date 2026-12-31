@@ -44,6 +44,7 @@ struct OrbBody {
     float stillTime    = 0.0f; ///< Seconds spent resting.
     bool  holdsAttitude = false; ///< Keeps itself at an attitude, and awake. Otherwise it rolls freely.
     bool  softLanding = false; ///< Lands without bouncing back up.
+    bool  strides = false;   ///< Feet carry it, so nothing fixed holds it back by rubbing along it.
     bool  tucked      = false; ///< Rolls on purpose, so with much less drag.
     bool  supported   = false; ///< Rests on or just hit something below it.
     bool  asleep    = false;   ///< Resting, so skipped until something disturbs it.

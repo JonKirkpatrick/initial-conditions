@@ -132,6 +132,7 @@ void OrbPass::streamOrbInstances(const EntityManager& entities, const CTransform
         for (int i = 0; i < numOrbs; ++i)
         {
             const auto& orb = orbEntities[i];
+            if (entities.getOrb(orb).isFigure) continue;
             const auto& t = entities.getTransform(orb);
 
             const float distSquared = (t.pos - sphereCenter).lengthSquared();

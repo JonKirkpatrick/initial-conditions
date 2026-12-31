@@ -20,7 +20,7 @@ PlayedCharacter::PlayedCharacter(EntityManager& entities, const Land& land, cons
 {
 }
 
-void PlayedCharacter::playAs(SoAEntityHandle character, int kind)
+void PlayedCharacter::playAs(SoAEntityHandle character, int kind, const CharacterControl::Settings& moves)
 {
     m_character      = character;
     m_characterKind  = kind;
@@ -28,6 +28,7 @@ void PlayedCharacter::playAs(SoAEntityHandle character, int kind)
 
     const glm::quat orientation = m_entityManager.getTransform(character).orientation();
     const glm::vec2 ahead       = Heading::of(orientation);
+    m_characterControl.settings = moves;
     m_characterControl.reset(ahead);
     m_lampYaw   = std::atan2(-ahead.x, -ahead.y);
     m_lampSlope = 0.0f;
@@ -65,6 +66,13 @@ void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
         m_hopsLeft = !m_hopsLeft;
         AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(m_hopsLeft ? "FootLeft" : "FootRight"), VOLUME);
     }
+}
+
+void PlayedCharacter::hearSteps(const std::vector<Figure::Step>& steps) const
+{
+    constexpr float VOLUME = 16.0f; // Of the hardest
+    for (const Figure::Step& step : steps)
+        AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(step.isLeft ? "FootLeft" : "FootRight"), VOLUME * step.force);
 }
 
 void PlayedCharacter::followCharacter()

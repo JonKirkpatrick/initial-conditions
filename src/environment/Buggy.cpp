@@ -51,7 +51,8 @@ Buggy::Frame Buggy::Frame::of(const Model& model)
 
 Buggy::Buggy(const Frame& frame, const glm::vec3& place, glm::vec2 heading, const World& world)
     : Vehicle({ .radius = 0.8f, .height = 1.4f, .reach = { 0.95f, 1.35f }, .seat = frame.seat,
-                .eyes = { 0.0f, 1.13f, 0.2f }, .lamp = { 0.0f, 0.72f, -1.2f }, .turnsToLook = false, .shovesOrbs = true }),
+                .eyes = { 0.0f, 1.13f, 0.2f }, .lamp = { 0.0f, 0.72f, -1.2f }, .turnsToLook = false, .shovesOrbs = true,
+                .grip = { frame.seat + glm::vec3(0.115f, 0.44f, -0.50f), { 0.0f, 0.55f, -0.55f }, "SteeringWheel" } }),
       m_frame(frame)
 {
     // Flat on the slope, and then its springs settle

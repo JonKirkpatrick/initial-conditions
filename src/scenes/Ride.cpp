@@ -166,6 +166,24 @@ void Ride::carryRider(float dt)
     followCharacter();
 }
 
+std::optional<Figure::Seat> Ride::seat() const
+{
+    if (m_riding == Riding::No) return std::nullopt;
+    const Vehicle&       vehicle = m_vehicles.at(m_ridden);
+    const Vehicle::Grip& grip    = vehicle.build().grip;
+    const Vehicle::PlacedPart part = vehicle.part(grip.part);
+
+    Figure::Seat seat{ .place = vehicle.onBody(vehicle.build().seat), .grips = {}, .ways = {},
+                       .in = isSeated() ? 1.0f : m_riding == Riding::Entering ? m_hopped : 1.0f - m_hopped };
+    for (int i = 0; i < 2; ++i)
+    {
+        const glm::vec3 side(i == 0 ? 1.0f : -1.0f, 1.0f, 1.0f);
+        seat.grips[i] = part.joint.position + part.joint.rotation * (grip.place * side - part.pivot);
+        seat.ways[i]  = part.joint.rotation * (grip.way * side);
+    }
+    return seat;
+}
+
 glm::vec3 Ride::spotBeside(const Vehicle& vehicle)
 {
     constexpr float AWAY = 0.55f; // Metres from its side to the middle of the character

@@ -32,6 +32,7 @@
 #include "renderer/WaterSurface.h"
 #include "renderer/WildPlants.h"
 #include "scenes/Animals.h"
+#include "scenes/Figures.h"
 #include "scenes/CharacterSelect.h"
 #include "scenes/CritterStudio.h"
 #include "scenes/Gates.h"
@@ -231,6 +232,7 @@ protected:
     std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Orbs>        m_orbs;
     std::unique_ptr<Animals>     m_animals;
+    std::unique_ptr<Figures>     m_figures;   ///< Bodies of the characters that have arms and legs.
     std::string                  m_critterSettings; ///< Named by the level if the player can make critters there, or empty.
     std::unique_ptr<CritterStudio> m_studio;
     std::vector<std::pair<std::string, int>> m_animalsAround; ///< Kinds and how many of each live around the start, from the level.
@@ -412,6 +414,9 @@ protected:
 
     /** @brief Moves the animals, once the camera is where it will be for this frame. */
     void updateAnimals(float dt);
+
+    /** @brief Poses the characters that have arms and legs, the way they are moved. */
+    void updateFigures(float dt);
 
     /** @brief Brings in critters that are ready, and draws the panel to describe one. */
     void updateStudio();

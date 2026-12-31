@@ -7,6 +7,7 @@
 
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/CharacterControl.h"
+#include "environment/Figure.h"
 #include "renderer/Camera.h"
 #include "renderer/FollowCamera.h"
 
@@ -34,8 +35,11 @@ public:
     PlayedCharacter(const PlayedCharacter&) = delete;
     PlayedCharacter& operator=(const PlayedCharacter&) = delete;
 
-    /** @brief Hands a character over to the player. The camera still has to be placed. */
-    void playAs(SoAEntityHandle character, int kind);
+    /**
+     * @brief Hands a character over to the player. The camera still has to be placed.
+     * @param moves How it gets about.
+     */
+    void playAs(SoAEntityHandle character, int kind, const CharacterControl::Settings& moves);
 
     /** @brief Takes the character away and leaves the player standing there. */
     void leaveCharacter();
@@ -45,6 +49,9 @@ public:
      * @param turn Radians clockwise that the mouse turns it.
      */
     void steerCharacter(const CInput& input, float turn, float dt);
+
+    /** @brief Plays the sounds of its feet, if it has any. */
+    void hearSteps(const std::vector<Figure::Step>& steps) const;
 
     /** @brief Moves the player entity to where the physics left the character. */
     void followCharacter();

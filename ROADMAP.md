@@ -36,6 +36,10 @@ These belong together, and are **on hold** until the props are far enough along:
 
 A trial of the first one, without graphics, is in `tools/ecosim`, also set aside. [Its notebook](tools/ecosim/EXPERIMENTS.md#where-this-stands) says what works, what has been tried and what to ask next.
 
+## Characters
+
+- Ojō and Tomosuke with arms and legs, as Yarō has. Ojō opens her wings like a beetle, to fall slowly and glide far. Tomosuke has a springy cap.
+
 ## World and props
 
 - More props: the current focus.

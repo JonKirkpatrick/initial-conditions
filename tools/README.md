@@ -82,6 +82,7 @@ These programs play the real game in a hidden window, like the engine tests.
 make play NAME=views                          # pictures at a few places, and how long a frame takes there
 make play NAME=animals                        # every kind of animal, and what a crowd costs. ARGS=Deer for one kind
 make play NAME=critter ARGS="'a grumpy badger' '+longer legs'"   # wishes in the critter scene, with the real agent
+make play NAME=character ARGS=Yaro            # a character close by as it moves and drives, and what it costs. ARGS="Yaro drives" for one part
 make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
 make play NAME=same ARGS=before               # the same frames every time, in a folder called before
 ```

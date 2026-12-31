@@ -110,6 +110,7 @@ void OrbPhysics::releaseAttitude(int index)
     m_bodies[index].holdsAttitude = false;
     m_bodies[index].softLanding   = false;
     m_bodies[index].tucked        = false;
+    m_bodies[index].strides       = false;
     m_bodies[index].turning = m_bodies[index].effort = glm::vec3(0.0f);
 }
 
@@ -167,7 +168,7 @@ void OrbPhysics::toss(const glm::dvec3& centre, float distance, float speed)
         body.velocity  = { std::cos(a) * s * 0.5f, s, std::sin(a) * s * 0.5f };
         wake(body);
         startle(body, centre);
-        body.holdsAttitude = body.softLanding = body.tucked = false;
+        body.holdsAttitude = body.softLanding = body.tucked = body.strides = false;
         body.turning = body.effort = glm::vec3(0.0f);
     }
 }
@@ -527,7 +528,7 @@ void OrbPhysics::solveVelocities()
             c.impulse = total;
             a.velocity += push * massA;
             if (b) b->velocity -= push * massB;
-            if (c.pushing || c.slippery) continue; // Hands slip, so that the orb can roll
+            if (c.pushing || c.slippery || (!b && a.strides)) continue; // Hands slip, so that the orb can roll
 
             // Friction works on the surfaces where they touch, so it turns sliding into rolling
             glm::vec3 slip = relativeVelocity(c) - glm::cross(a.spin, c.normal) * c.armA;

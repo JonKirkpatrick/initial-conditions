@@ -1,6 +1,6 @@
 /**
  * @file CharacterControl.h
- * @brief Turns what a player wants into the hops, jumps and rolls of an orb.
+ * @brief Turns what a player wants into the hops or steps, jumps and rolls of a character.
  */
 
 #pragma once
@@ -9,7 +9,8 @@
 /**
  * @brief Steers one orb of the simulation, in place of OrbBehaviour.
  *
- * It hops where it is told to go, and tucks itself in to roll, just like orbs do by themselves.
+ * It hops where it is told to go, and tucks itself in to roll, just like orbs do by themselves. One with legs walks instead,
+ * and a hill does the work when it rolls.
  * Holds nothing but the state of its own orb, so there can be any number of them.
  */
 class CharacterControl {
@@ -31,6 +32,14 @@ public:
         float rollSpeed = 11.0f; ///< On the flat. Downhill there is no limit.
         float rollPush  = 9.0f;  ///< Gain in speed per second.
         float swimSpeed = 2.4f;
+
+        // Of one with legs
+        bool  walks       = false;
+        float walkGrip    = 38.0f; ///< Change of speed on the ground, per second.
+        float slowing     = 13.0f; ///< The same while it goes faster than it can walk, as after a roll.
+        float rollStart   = 5.0f;  ///< Speed it throws itself into a roll with.
+        float rollSteer   = 6.0f;  ///< Change of speed to either side in a roll, per second. It hardly has a say.
+        float rollDownhill = 0.6f; ///< How much more than its weight a hill pulls it down.
     };
 
     /**
@@ -46,13 +55,18 @@ public:
     bool isRolling()  const { return m_isRolling; }
     bool isSwimming() const { return m_isSwimming; }
     bool hasHopped()  const { return m_hasHopped; } ///< During the last update(). Jumps count as well.
+    bool isOnGround() const { return m_sinceGround < 0.1f && m_sincePush > 0.1f; } ///< Or left it only just now, without a jump.
     glm::vec2 heading() const { return m_heading; } ///< Where it faces, as world X and Z.
 
     Settings settings;
 
 private:
     void hop(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
+    void walk(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
     void roll(OrbPhysics& physics, int index, const Wish& wish, float dt);
+    void tumble(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
+    void steerInAir(OrbPhysics& physics, int index, const Wish& wish, float dt);
+    float speedUp(const OrbBody& body, float climb) const; ///< How fast it goes there, for metres up per metre ahead.
     void swim(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt);
     void jump(OrbPhysics& physics, int index, float upwards);
 
@@ -62,6 +76,7 @@ private:
     bool  m_isRolling   = false;
     bool  m_isSwimming  = false;
     bool  m_isHopping   = false;    ///< In the air because of a hop, so it may still jump.
+    bool  m_startsRoll  = false;    ///< Still has to throw itself into it.
     bool  m_isJumping   = false;    ///< On its way up, and the key is still down.
     bool  m_hasHopped   = false;
     bool  m_jumpWasHeld = false;

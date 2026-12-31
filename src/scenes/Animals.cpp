@@ -3,7 +3,6 @@
 #include "environment/CollisionWorld.h"
 #include "environment/Heading.h"
 #include "environment/Land.h"
-#include "renderer/ShaderLocations.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,18 +21,12 @@ constexpr int   MOST_SPECIES = 128; // As in animalEye.frag
 } // namespace
 
 Animals::Animals(const Land& land, const CollisionWorld& collision, const std::string& path)
-    : m_land(land), m_collision(collision), m_eyeProgram(Assets::Instance().getGLProgram("AnimalEye"))
+    : m_land(land), m_collision(collision)
 {
     load(path);
-    buildEyeball();
 }
 
-Animals::~Animals()
-{
-    glDeleteVertexArrays(1, &m_eyeVAO);
-    glDeleteBuffers(1, &m_eyeVBO);
-    glDeleteBuffers(1, &m_eyeEBO);
-}
+Animals::~Animals() = default;
 
 void Animals::load(const std::string& path)
 {
@@ -160,40 +153,6 @@ int Animals::kindCalled(std::string_view name) const
     if (kind != m_kinds.end()) return static_cast<int>(kind - m_kinds.begin());
     std::cerr << "There is no animal called " << name << std::endl;
     return -1;
-}
-
-void Animals::buildEyeball()
-{
-    constexpr int ROUND = 20, DOWN = 12;
-    std::vector<glm::vec3>    points;
-    std::vector<unsigned int> indices;
-    for (int row = 0; row <= DOWN; ++row)
-    {
-        const float slope = glm::pi<float>() * static_cast<float>(row) / DOWN;
-        for (int i = 0; i <= ROUND; ++i)
-        {
-            const float around = glm::two_pi<float>() * static_cast<float>(i) / ROUND;
-            points.emplace_back(std::sin(slope) * std::cos(around), std::sin(slope) * std::sin(around), std::cos(slope));
-            if (row == DOWN || i == ROUND) continue;
-            const unsigned int a = row * (ROUND + 1) + i, b = a + ROUND + 1;
-            indices.insert(indices.end(), { a, b, a + 1, a + 1, b, b + 1 });
-        }
-    }
-    m_eyeIndexCount = static_cast<GLsizei>(indices.size());
-
-    glGenVertexArrays(1, &m_eyeVAO);
-    glGenBuffers(1, &m_eyeVBO);
-    glGenBuffers(1, &m_eyeEBO);
-    glBindVertexArray(m_eyeVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, m_eyeVBO);
-    glBufferData(GL_ARRAY_BUFFER, points.size() * sizeof(glm::vec3), points.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
-    glEnableVertexAttribArray(0);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_eyeEBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
-    m_eyeInstances.attachToBoundVertexArray();
-    glBindVertexArray(0);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 // -------------------------------------------------------------------------
@@ -421,7 +380,7 @@ void Animals::updateEyes(Resident& resident, const View& view, float dt)
 
 void Animals::collectForDrawing()
 {
-    m_eyeData.clear();
+    m_eyes.clear();
     std::vector<const Resident*> seen;
     for (std::size_t index = 0; index < m_kinds.size(); ++index)
     {
@@ -448,22 +407,12 @@ void Animals::collectForDrawing()
 
         for (const Resident* resident : seen)
         {
-            if (resident->distance > EYES_SEEN || m_eyeData.size() + 2 > MOST_EYES) break;
-            const CEyes& eyes = resident->eyes;
-            for (const float side : { -1.0f, 1.0f })
-            {
-                const glm::quat faces  = resident->animal->head().rotation * glm::angleAxis(-side * kind.eyeOutward, glm::vec3(0.0f, 1.0f, 0.0f));
-                const glm::vec3 centre = resident->animal->onHead({ side * kind.eye.x, kind.eye.y, kind.eye.z });
-                m_eyeData.push_back(OrbData{
-                    .centreAndSpeciesIdx = { centre, static_cast<float>(kind.species) },
-                    .forwardAndRadius    = { faces * glm::vec3(0.0f, 0.0f, -1.0f), side * kind.eyeRadius },
-                    .rightPadded         = { faces * glm::vec3(1.0f, 0.0f, 0.0f), eyes.lowerLid },
-                    .upPadded            = { faces * glm::vec3(0.0f, 1.0f, 0.0f), eyes.lidSlant },
-                    .gazeDirDilationAndEyelidClosure = { eyes.gazeDirection.x, eyes.gazeDirection.y, eyes.pupilDilation, eyes.eyelidClosure } });
-            }
+            if (resident->distance > EYES_SEEN) break;
+            m_eyes.add({ kind.species, kind.lids, kind.eyeRadius, kind.eyeOutward }, resident->animal->onHead({ 0.0f, kind.eye.y, kind.eye.z }), kind.eye.x,
+                       resident->animal->head().rotation, resident->eyes);
         }
     }
-    m_eyeInstances.update(m_eyeData.data(), m_eyeData.size());
+    m_eyes.upload();
 }
 
 void Animals::draw(float reach) const
@@ -478,15 +427,4 @@ void Animals::draw(float reach) const
     }
 }
 
-void Animals::drawEyes() const
-{
-    if (m_eyeInstances.count() == 0) return;
-    std::array<glm::vec3, MOST_SPECIES> lids{};
-    for (const Kind& kind : m_kinds) lids[kind.species] = kind.lids;
-    Uniforms::useProgram(m_eyeProgram);
-    glUniform3fv(Uniforms::AnimalEye::LidColours, MOST_SPECIES, &lids[0].x);
-    Assets::Instance().getSpeciesUBO().bind();
-    glBindVertexArray(m_eyeVAO);
-    glDrawElementsInstanced(GL_TRIANGLES, m_eyeIndexCount, GL_UNSIGNED_INT, nullptr, m_eyeInstances.count());
-    glBindVertexArray(0);
-}
+void Animals::drawEyes() const { m_eyes.draw(); }

@@ -73,6 +73,7 @@ Model       Moose               models/moose.glb
 Model       Caribou             models/caribou.glb
 Model       Fox                 models/fox.glb
 Model       Puffin              models/puffin.glb
+Model       Yaro                models/yaro.glb
 Model       Puma                models/puma.glb
 Model       Bobcat              models/bobcat.glb
 Model       Coyote              models/coyote.glb

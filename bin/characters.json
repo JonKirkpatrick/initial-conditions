@@ -1,0 +1,9 @@
+[
+    {
+        "name": "Yaro", "model": "Yaro",
+        "eye": { "radius": 0.0734, "outward": 0.10, "lids": [0.961, 0.761, 0.169] },
+        "moves": { "speed": 5.5, "grip": 38, "slowing": 13, "jump": 6.2,
+                   "rollStart": 5.5, "rollSpeed": 6.5, "rollPush": 4, "rollSteer": 6, "rollDownhill": 0.6 },
+        "body": { "stride": 0.42, "strideGain": 0.20, "runs": 3.6, "lean": 0.28, "rollRadius": 0.36, "seated": 0.537 }
+    }
+]

@@ -382,6 +382,7 @@ struct COrb
     std::optional<glm::vec2> faceTowards; ///< World X and Z to turn to while resting.
     bool         turning        = false; ///< Busy doing so.
     OrbTrip      trip;                   ///< Where it is going, and how.
+    bool         isFigure       = false; ///< Has arms and legs, so that Figures draws it instead of OrbPass.
 
     COrb() = default;
 

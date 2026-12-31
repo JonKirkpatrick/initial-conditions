@@ -72,6 +72,13 @@ public:
         bool      isSplash; ///< With drops. Otherwise it only leaves a ring.
     };
 
+    /// Where the right hand of the driver holds on. The left one does the same on the other side.
+    struct Grip {
+        glm::vec3        place{ 0.0f };             ///< In the model.
+        glm::vec3        way{ 0.0f, 0.0f, -1.0f };  ///< Where the hand points.
+        std::string_view part;                      ///< The object of the model that it holds, if that moves.
+    };
+
     /// What does not change about it. Places are given in the model, which faces -Z.
     struct Build {
         float     radius;           ///< Metres of room it needs around its centre, or around either end if it is long.
@@ -85,6 +92,7 @@ public:
         bool      floats = false;   ///< A boat, with a cabin that keeps the sea out. It never quite lies still.
         bool      flies  = false;   ///< Climbs and dives to where the driver looks.
         float     door   = 0.0f;    ///< Metres behind its middle where one gets out to the side.
+        Grip      grip{};
     };
 
     /// How its engine sounds.

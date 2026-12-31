@@ -95,6 +95,14 @@ void Overlay::draw()
             ImGui::SliderFloat("Steering in the Air", &feel.airGrip, 0.0f, 40.0f, "%.0f m/s2");
             ImGui::SliderFloat("Roll Speed", &feel.rollSpeed, 2.0f, 25.0f, "%.1f m/s");
             ImGui::SliderFloat("Roll Push", &feel.rollPush, 1.0f, 25.0f, "%.0f m/s2");
+            if (feel.walks)
+            {
+                // The defaults of these are in bin/characters.json
+                ImGui::SliderFloat("Grip on the Ground", &feel.walkGrip, 5.0f, 80.0f, "%.0f m/s2");
+                ImGui::SliderFloat("Slowing after a Roll", &feel.slowing, 2.0f, 40.0f, "%.0f m/s2");
+                ImGui::SliderFloat("Steering in a Roll", &feel.rollSteer, 0.0f, 25.0f, "%.0f m/s2");
+                ImGui::SliderFloat("Pull of a Hill", &feel.rollDownhill, 0.0f, 3.0f, "x %.1f");
+            }
             ImGui::SliderFloat("Swim Speed", &feel.swimSpeed, 0.5f, 8.0f, "%.1f m/s");
 
             ImGui::SeparatorText("Camera");

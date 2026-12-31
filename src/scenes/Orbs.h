@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ecs/EntityManager.hpp"
+#include "environment/Animal.h"
 #include "environment/EyeBehaviour.h"
 #include "environment/EyeReactions.h"
 #include "environment/OrbBehaviour.h"
@@ -102,6 +103,7 @@ public:
         bool      playerWalks;
         float     daylight;    ///< 0 at night, 1 in full daylight.
         std::optional<glm::dvec3> character; ///< Centre of the one the player plays as.
+        std::function<std::optional<Animal::Joint>(SoAEntityHandle)> face; ///< Between the eyes of one with a head of its own, and which way that is turned.
         std::function<void(const OrbBody&, CEyes&)> direct; ///< Says where an orb looks that someone else moves.
     };
 
