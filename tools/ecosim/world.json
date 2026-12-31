@@ -1,0 +1,29 @@
+{
+    "laws": { "sun": 200, "catches": 300, "hides": 200, "hunts": 500, "leaves": 500, "strays": 0, "small": 80, "places": 900, "diets": 200, "gut": 1, "soil": 0, "yields": 1000, "alone": 300, "withers": 2400, "seeds": 0, "coats": 0, "land": 64 },
+    "critters": [
+        {
+            "name": "Emberling", "count": 120,
+            "body":  { "red": 45, "green": 30, "blue": 20, "size": 35, "speed": 55, "tall": 60, "pointed": 5, "square": 0 },
+            "gut":   { "fibre": 0, "sugar": 80, "meat": 10, "shell": 0, "poison": 10 },
+            "eats":  { "all": [ { "trait": "red", "over": 50 }, { "trait": "size", "under": { "mine": 100 } } ] },
+            "fears": { "all": [ { "trait": "size", "over": { "mine": 150 } }, { "trait": "speed", "over": 50 } ] },
+            "likes": { "trait": "warm", "over": 40 }
+        },
+        {
+            "name": "Cornerjaw", "count": 120,
+            "body":  { "red": 30, "green": 30, "blue": 45, "size": 25, "speed": 25, "tall": 15, "pointed": 10, "square": 10 },
+            "gut":   { "fibre": 0, "sugar": 0, "meat": 10, "shell": 80, "poison": 10 },
+            "eats":  { "all": [ { "trait": "square", "over": 60 }, { "trait": "size", "under": { "mine": 100 } } ] },
+            "fears": { "all": [ { "trait": "loud", "over": 45 }, { "not": { "trait": "square", "over": 60 } } ] },
+            "likes": { "all": [ { "trait": "square", "over": 60 }, { "now": "dark", "over": 50 } ] }
+        },
+        {
+            "name": "Longfright", "count": 250,
+            "body":  { "red": 60, "green": 35, "blue": 25, "size": 25, "speed": 45, "tall": 45, "pointed": 5, "square": 0 },
+            "gut":   { "fibre": 80, "sugar": 10, "meat": 0, "shell": 0, "poison": 10 },
+            "eats":  { "all": [ { "trait": "green", "over": 50 }, { "trait": "speed", "under": 10 } ] },
+            "fears": { "trait": "tall", "over": { "mine": 130 } },
+            "likes": { "trait": "wet", "over": 60 }
+        }
+    ]
+}

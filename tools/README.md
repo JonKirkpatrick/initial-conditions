@@ -47,6 +47,33 @@ python3 tools/critters/test.py                                       # whether t
 
 `GUIDE.md` is what the agent gets to read. `trial/` has the recipes of a first trial, in which ten agents made one each. What the last agent was told and answered is in `build/critters/agent.log`.
 
+## A trial ecosystem: `ecosim/`
+
+Critters on a hex grid that live by rules such as "eats anything red that is smaller than me". Nothing of it is in the game. There is nothing to look at, only numbers.
+
+```sh
+python3 tools/ecosim/run.py check   # energy, repeatability, and rules that are wrong
+python3 tools/ecosim/run.py red     # does something that eats red make its prey less red?
+python3 tools/ecosim/run.py long    # who is left after a hundred years
+python3 tools/ecosim/run.py free    # what happens when eating everything costs nothing
+python3 tools/ecosim/run.py gut     # does a gut of five substances keep several kinds alive? About 15 minutes
+python3 tools/ecosim/run.py hide    # the same, where hiding does not pay
+python3 tools/ecosim/run.py berries # berries that need somebody to carry their seeds
+python3 tools/ecosim/run.py coats   # berries that may change how much they need them, and a larger land. Over an hour
+python3 tools/ecosim/run.py tune '{"sun": [150, 200]}' 60 --shuffled   # tries laws on the tuning seeds
+```
+
+- **Rules** (`Rule.h`) compare what can be measured: red, green, blue, bright, size, speed, warm, wet, loud, pointed, square and tall, and whether it is dark or cold or the critter is hungry. They are joined with all, any and not. A rule is data: it can be read, said in words, mutated and crossed, and always stays valid.
+- **`world.json`** has the critters, each with a body and what it eats, fears and likes, and the laws of the world.
+- **A gut** gets out of food what it is made for: fibre, sugar, meat, shell, and how much poison it can clear. It has room for 100 in all, and half the room for something gives a quarter of the food. What is no good fills the stomach until it has passed. What a critter goes for is its diet; what it gets out of it is its gut. `"gut": 0` in the laws leaves it out.
+- **Seeds** of berries travel in whatever ate them, and grow where that critter finds room. `"withers"` is how old bushes get, and `"alone"` how rarely they spread without help.
+- **Minerals** come back only with what dies and what is left, if `"soil"` is 1.
+- **Nobody scores the critters.** Those that find food, get away and find a mate have young, with a mix of both parents and small changes.
+- **Energy** comes only from the sun, or with newcomers, and leaves only as heat. The program stops if that doesn't come out exactly.
+- **Everything is a whole number**, so one seed always gives the same history, whatever compiled it.
+
+**What came out of it** and where to go on is in [ecosim/EXPERIMENTS.md](ecosim/EXPERIMENTS.md), a notebook of every experiment with its question, its result and its mistakes. `ecosim/records` has a small table for each. Add to both whenever there is a new experiment.
+
 ## Pictures and speed: `play/`
 
 These programs play the real game in a hidden window, like the engine tests.

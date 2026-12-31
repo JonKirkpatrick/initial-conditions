@@ -1,0 +1,193 @@
+version,seed,year,line,count,generation,redRule,terms,breadth,hunger,age,eaten,frost,red,green,blue,size,speed,tall,pointed,square
+eating everything costs,301,0,Emberling,120,0,1000,200,1000,0,0,0,0,446,303,197,350,547,600,49,13
+eating everything costs,301,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,297,300,448,253,258,141,98,96
+eating everything costs,301,0,Longfright,250,0,0,200,1187,0,0,0,0,600,353,250,250,452,448,47,12
+eating everything costs,301,0,berries,1116,0,0,0,3000,0,0,0,0,599,452,199,0,0,0,50,0
+eating everything costs,301,10,Emberling,61,16,967,222,2278,3,6,29,0,407,325,182,382,537,580,44,27
+eating everything costs,301,10,Cornerjaw,1706,21,48,306,2626,161,253,2612,300,312,307,454,210,288,275,57,97
+eating everything costs,301,10,Longfright,9,18,0,188,1839,1,1,19,1,412,361,250,102,479,552,92,6
+eating everything costs,301,10,berries,4004,0,0,0,716,0,0,0,0,599,453,200,0,0,0,52,0
+eating everything costs,301,20,Emberling,254,34,881,244,2104,17,21,230,15,440,277,179,301,607,584,25,46
+eating everything costs,301,20,Cornerjaw,1463,44,444,311,1991,104,98,3478,136,449,355,504,240,348,343,49,82
+eating everything costs,301,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,301,20,berries,4037,0,0,0,713,0,0,0,0,599,454,201,0,0,0,51,0
+eating everything costs,302,0,Emberling,120,0,1000,200,1000,0,0,0,0,449,302,203,344,546,598,50,10
+eating everything costs,302,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,293,297,451,254,252,152,95,103
+eating everything costs,302,0,Longfright,250,0,0,200,1062,0,0,0,0,600,349,252,249,449,450,49,13
+eating everything costs,302,0,berries,1526,0,0,0,3000,0,0,0,0,599,450,199,0,0,0,50,0
+eating everything costs,302,10,Emberling,433,19,757,247,2447,30,55,627,39,398,301,199,243,584,593,54,22
+eating everything costs,302,10,Cornerjaw,1088,23,13,209,2100,475,67,2566,400,310,307,439,132,305,135,75,85
+eating everything costs,302,10,Longfright,641,18,20,202,1651,448,119,797,302,382,335,224,161,538,567,61,24
+eating everything costs,302,10,berries,4033,0,0,0,710,0,0,0,0,600,450,201,0,0,0,52,0
+eating everything costs,302,20,Emberling,465,43,913,283,2236,155,24,1049,84,352,295,261,120,749,534,42,35
+eating everything costs,302,20,Cornerjaw,160,47,12,237,1378,86,20,1094,71,349,288,320,104,468,182,45,80
+eating everything costs,302,20,Longfright,1253,41,82,232,2640,809,99,4278,463,352,293,262,89,699,578,43,39
+eating everything costs,302,20,berries,4036,0,0,0,713,0,0,0,0,599,450,201,0,0,0,52,0
+eating everything costs,303,0,Emberling,120,0,1000,200,1000,0,0,0,0,449,297,202,351,551,600,51,14
+eating everything costs,303,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,294,297,446,250,251,155,102,100
+eating everything costs,303,0,Longfright,250,0,0,200,1250,0,0,0,0,599,351,255,249,454,448,50,14
+eating everything costs,303,0,berries,1144,0,0,0,3000,0,0,0,0,599,452,199,0,0,0,50,0
+eating everything costs,303,10,Emberling,565,17,847,228,2588,47,170,280,74,396,287,222,277,581,573,56,25
+eating everything costs,303,10,Cornerjaw,750,23,74,194,1696,200,48,2541,229,281,300,431,133,297,238,61,91
+eating everything costs,303,10,Longfright,724,20,6,224,1856,321,121,903,278,403,321,195,166,413,522,18,13
+eating everything costs,303,10,berries,4028,0,0,0,715,0,0,0,0,596,453,200,0,0,0,51,0
+eating everything costs,303,20,Emberling,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,303,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,303,20,Longfright,2019,45,22,235,2344,2885,150,10044,1120,372,327,161,60,550,584,0,0
+eating everything costs,303,20,berries,4033,0,0,0,718,0,0,0,0,596,453,199,0,0,0,51,0
+eating everything costs,304,0,Emberling,120,0,1000,200,1000,0,0,0,0,445,305,199,352,556,605,50,10
+eating everything costs,304,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,295,296,455,247,250,152,105,103
+eating everything costs,304,0,Longfright,250,0,0,200,1062,0,0,0,0,600,347,250,251,448,448,51,14
+eating everything costs,304,0,berries,1209,0,0,0,3000,0,0,0,0,599,447,201,0,0,0,50,0
+eating everything costs,304,10,Emberling,356,18,808,304,2084,59,147,414,50,401,351,182,331,567,601,51,15
+eating everything costs,304,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,304,10,Longfright,1538,24,207,210,2391,3121,139,4569,1017,394,365,178,63,465,528,43,22
+eating everything costs,304,10,berries,4020,0,0,0,715,0,0,0,0,595,449,199,0,0,0,52,0
+eating everything costs,304,20,Emberling,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,304,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,304,20,Longfright,2100,50,142,248,2165,2733,113,11526,1131,486,330,158,60,581,550,47,0
+eating everything costs,304,20,berries,4028,0,0,0,715,0,0,0,0,596,449,199,0,0,0,52,0
+eating everything costs,305,0,Emberling,120,0,1000,200,1000,0,0,0,0,447,302,199,350,549,599,53,13
+eating everything costs,305,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,302,304,446,254,250,149,102,102
+eating everything costs,305,0,Longfright,250,0,0,200,1062,0,0,0,0,599,348,251,249,451,445,51,10
+eating everything costs,305,0,berries,1164,0,0,0,3000,0,0,0,0,600,450,199,0,0,0,50,0
+eating everything costs,305,10,Emberling,1,12,1000,200,1862,0,1,0,0,427,298,207,315,621,578,102,0
+eating everything costs,305,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,305,10,Longfright,2129,23,71,182,2258,3610,168,9219,1224,401,291,234,62,549,502,29,0
+eating everything costs,305,10,berries,4032,0,0,0,712,0,0,0,0,600,454,201,0,0,0,50,0
+eating everything costs,305,20,Emberling,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,305,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,305,20,Longfright,1978,52,430,192,2100,2430,62,12601,1127,383,259,1,60,902,473,0,0
+eating everything costs,305,20,berries,4032,0,0,0,711,0,0,0,0,600,454,201,0,0,0,50,0
+eating everything costs,306,0,Emberling,120,0,1000,200,1000,0,0,0,0,448,298,200,353,550,602,51,11
+eating everything costs,306,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,303,300,447,248,252,149,100,96
+eating everything costs,306,0,Longfright,250,0,0,200,1125,0,0,0,0,600,349,250,246,450,450,49,12
+eating everything costs,306,0,berries,1139,0,0,0,3000,0,0,0,0,600,449,199,0,0,0,48,0
+eating everything costs,306,10,Emberling,201,15,925,206,2580,13,65,101,9,403,314,195,295,558,578,28,31
+eating everything costs,306,10,Cornerjaw,1619,24,173,219,1795,222,106,4669,275,349,301,433,161,320,102,68,91
+eating everything costs,306,10,Longfright,313,19,111,245,1671,31,46,573,89,424,374,282,202,398,523,59,29
+eating everything costs,306,10,berries,4024,0,0,0,716,0,0,0,0,601,453,199,0,0,0,49,0
+eating everything costs,306,20,Emberling,496,35,883,196,2266,74,92,506,67,400,296,182,247,810,564,38,29
+eating everything costs,306,20,Cornerjaw,1212,50,357,247,1699,97,45,2821,66,407,304,294,246,537,68,54,46
+eating everything costs,306,20,Longfright,33,38,0,296,1052,5,6,165,9,397,422,254,246,482,579,29,32
+eating everything costs,306,20,berries,4026,0,0,0,713,0,0,0,0,601,453,199,0,0,0,49,0
+eating everything costs,307,0,Emberling,120,0,1000,200,1000,0,0,0,0,451,304,205,350,550,593,53,13
+eating everything costs,307,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,300,300,448,251,251,154,99,99
+eating everything costs,307,0,Longfright,250,0,0,200,1000,0,0,0,0,604,351,252,246,451,452,50,13
+eating everything costs,307,0,berries,924,0,0,0,3000,0,0,0,0,598,449,199,0,0,0,49,0
+eating everything costs,307,10,Emberling,813,17,485,270,2532,59,125,634,39,426,300,207,257,589,582,62,35
+eating everything costs,307,10,Cornerjaw,530,26,145,189,1645,144,26,2439,137,338,228,392,130,334,130,78,118
+eating everything costs,307,10,Longfright,528,20,66,169,1465,133,44,1133,217,403,411,231,152,440,521,44,5
+eating everything costs,307,10,berries,4014,0,0,0,715,0,0,0,0,599,451,196,0,0,0,50,0
+eating everything costs,307,20,Emberling,113,38,194,253,1466,10,35,325,8,395,306,171,195,701,585,49,0
+eating everything costs,307,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,307,20,Longfright,1776,46,170,138,2494,2801,127,8922,959,398,318,169,60,596,587,44,0
+eating everything costs,307,20,berries,4029,0,0,0,711,0,0,0,0,599,451,195,0,0,0,50,0
+eating everything costs,308,0,Emberling,120,0,1000,200,1000,0,0,0,0,448,299,200,349,547,603,52,16
+eating everything costs,308,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,304,295,447,255,249,148,94,103
+eating everything costs,308,0,Longfright,250,0,0,200,1187,0,0,0,0,598,349,252,250,449,451,48,15
+eating everything costs,308,0,berries,1205,0,0,0,3000,0,0,0,0,600,452,199,0,0,0,49,0
+eating everything costs,308,10,Emberling,193,16,896,178,2407,22,70,298,18,429,287,206,272,555,617,47,30
+eating everything costs,308,10,Cornerjaw,684,23,20,246,1726,359,49,2690,219,349,300,438,135,326,169,51,101
+eating everything costs,308,10,Longfright,1142,22,115,220,2635,1322,87,2480,511,428,304,228,75,545,585,30,27
+eating everything costs,308,10,berries,4034,0,0,0,711,0,0,0,0,599,458,200,0,0,0,50,0
+eating everything costs,308,20,Emberling,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,308,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything costs,308,20,Longfright,1899,50,358,219,2142,2977,135,10513,1117,523,262,265,60,767,664,0,0
+eating everything costs,308,20,berries,4034,0,0,0,711,0,0,0,0,599,458,200,0,0,0,50,0
+eating everything is free,301,0,Emberling,120,0,1000,200,1000,0,0,0,0,446,303,197,350,547,600,49,13
+eating everything is free,301,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,297,300,448,253,258,141,98,96
+eating everything is free,301,0,Longfright,250,0,0,200,1187,0,0,0,0,600,353,250,250,452,448,47,12
+eating everything is free,301,0,berries,1116,0,0,0,3000,0,0,0,0,599,452,199,0,0,0,50,0
+eating everything is free,301,10,Emberling,892,27,237,209,3800,39,0,2550,9,393,285,203,607,616,595,43,40
+eating everything is free,301,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,301,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,301,10,berries,4026,0,0,0,711,0,0,0,0,596,453,200,0,0,0,52,0
+eating everything is free,301,20,Emberling,618,55,273,289,3534,27,2,1328,5,362,329,170,947,743,608,50,61
+eating everything is free,301,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,301,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,301,20,berries,4037,0,0,0,710,0,0,0,0,596,454,199,0,0,0,52,0
+eating everything is free,302,0,Emberling,120,0,1000,200,1000,0,0,0,0,449,302,203,344,546,598,50,10
+eating everything is free,302,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,293,297,451,254,252,152,95,103
+eating everything is free,302,0,Longfright,250,0,0,200,1062,0,0,0,0,600,349,252,249,449,450,49,13
+eating everything is free,302,0,berries,1526,0,0,0,3000,0,0,0,0,599,450,199,0,0,0,50,0
+eating everything is free,302,10,Emberling,930,27,335,215,3722,42,5,2396,16,364,303,202,623,651,608,58,50
+eating everything is free,302,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,302,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,302,10,berries,4032,0,0,0,713,0,0,0,0,598,451,199,0,0,0,51,0
+eating everything is free,302,20,Emberling,676,54,162,251,3562,19,2,1284,4,279,304,255,963,747,630,57,49
+eating everything is free,302,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,302,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,302,20,berries,4036,0,0,0,706,0,0,0,0,598,452,201,0,0,0,51,0
+eating everything is free,303,0,Emberling,120,0,1000,200,1000,0,0,0,0,449,297,202,351,551,600,51,14
+eating everything is free,303,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,294,297,446,250,251,155,102,100
+eating everything is free,303,0,Longfright,250,0,0,200,1250,0,0,0,0,599,351,255,249,454,448,50,14
+eating everything is free,303,0,berries,1144,0,0,0,3000,0,0,0,0,599,452,199,0,0,0,50,0
+eating everything is free,303,10,Emberling,922,27,332,250,3515,41,3,2306,24,413,300,233,611,673,592,77,27
+eating everything is free,303,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,303,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,303,10,berries,4023,0,0,0,713,0,0,0,0,598,454,201,0,0,0,52,0
+eating everything is free,303,20,Emberling,638,55,244,247,3234,20,1,1276,6,391,331,284,929,817,586,77,22
+eating everything is free,303,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,303,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,303,20,berries,4033,0,0,0,705,0,0,0,0,600,457,202,0,0,0,52,0
+eating everything is free,304,0,Emberling,120,0,1000,200,1000,0,0,0,0,445,305,199,352,556,605,50,10
+eating everything is free,304,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,295,296,455,247,250,152,105,103
+eating everything is free,304,0,Longfright,250,0,0,200,1062,0,0,0,0,600,347,250,251,448,448,51,14
+eating everything is free,304,0,berries,1209,0,0,0,3000,0,0,0,0,599,447,201,0,0,0,50,0
+eating everything is free,304,10,Emberling,852,27,359,188,3616,38,2,2480,17,363,326,181,626,592,638,83,31
+eating everything is free,304,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,304,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,304,10,berries,4012,0,0,0,711,0,0,0,0,602,449,198,0,0,0,50,0
+eating everything is free,304,20,Emberling,649,56,346,228,2488,53,0,839,26,372,341,197,999,664,699,112,65
+eating everything is free,304,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,304,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,304,20,berries,4028,0,0,0,792,0,0,0,0,600,452,198,0,0,0,49,0
+eating everything is free,305,0,Emberling,120,0,1000,200,1000,0,0,0,0,447,302,199,350,549,599,53,13
+eating everything is free,305,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,302,304,446,254,250,149,102,102
+eating everything is free,305,0,Longfright,250,0,0,200,1062,0,0,0,0,599,348,251,249,451,445,51,10
+eating everything is free,305,0,berries,1164,0,0,0,3000,0,0,0,0,600,450,199,0,0,0,50,0
+eating everything is free,305,10,Emberling,950,27,296,195,3597,61,9,2404,34,340,290,204,618,601,576,48,33
+eating everything is free,305,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,305,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,305,10,berries,4021,0,0,0,714,0,0,0,0,599,454,202,0,0,0,52,0
+eating everything is free,305,20,Emberling,886,54,83,364,2939,77,1,599,20,321,339,154,1000,612,589,69,26
+eating everything is free,305,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,305,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,305,20,berries,4032,0,0,0,714,0,0,0,0,599,455,201,0,0,0,51,0
+eating everything is free,306,0,Emberling,120,0,1000,200,1000,0,0,0,0,448,298,200,353,550,602,51,11
+eating everything is free,306,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,303,300,447,248,252,149,100,96
+eating everything is free,306,0,Longfright,250,0,0,200,1125,0,0,0,0,600,349,250,246,450,450,49,12
+eating everything is free,306,0,berries,1139,0,0,0,3000,0,0,0,0,600,449,199,0,0,0,48,0
+eating everything is free,306,10,Emberling,936,27,382,185,3649,39,4,2677,8,356,296,198,590,591,613,41,43
+eating everything is free,306,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,306,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,306,10,berries,4017,0,0,0,710,0,0,0,0,601,452,199,0,0,0,50,0
+eating everything is free,306,20,Emberling,660,54,219,245,3138,23,0,1440,5,333,371,220,919,693,608,40,51
+eating everything is free,306,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,306,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,306,20,berries,4026,0,0,0,709,0,0,0,0,601,454,199,0,0,0,50,0
+eating everything is free,307,0,Emberling,120,0,1000,200,1000,0,0,0,0,451,304,205,350,550,593,53,13
+eating everything is free,307,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,300,300,448,251,251,154,99,99
+eating everything is free,307,0,Longfright,250,0,0,200,1000,0,0,0,0,604,351,252,246,451,452,50,13
+eating everything is free,307,0,berries,924,0,0,0,3000,0,0,0,0,598,449,199,0,0,0,49,0
+eating everything is free,307,10,Emberling,878,29,194,185,3898,40,2,2520,11,405,329,198,606,600,591,60,39
+eating everything is free,307,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,307,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,307,10,berries,4001,0,0,0,711,0,0,0,0,599,453,197,0,0,0,53,0
+eating everything is free,307,20,Emberling,767,57,95,295,3346,50,0,825,16,356,344,206,999,639,595,72,45
+eating everything is free,307,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,307,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,307,20,berries,4027,0,0,0,701,0,0,0,0,600,455,198,0,0,0,53,0
+eating everything is free,308,0,Emberling,120,0,1000,200,1000,0,0,0,0,448,299,200,349,547,603,52,16
+eating everything is free,308,0,Cornerjaw,120,0,0,200,1000,0,0,0,0,304,295,447,255,249,148,94,103
+eating everything is free,308,0,Longfright,250,0,0,200,1187,0,0,0,0,598,349,252,250,449,451,48,15
+eating everything is free,308,0,berries,1205,0,0,0,3000,0,0,0,0,600,452,199,0,0,0,49,0
+eating everything is free,308,10,Emberling,911,28,215,215,3454,59,3,2411,24,380,263,188,588,595,590,152,45
+eating everything is free,308,10,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,308,10,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,308,10,berries,4023,0,0,0,713,0,0,0,0,600,454,198,0,0,0,52,0
+eating everything is free,308,20,Emberling,663,55,98,203,3743,25,0,1348,9,367,297,253,914,618,576,248,77
+eating everything is free,308,20,Cornerjaw,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,308,20,Longfright,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+eating everything is free,308,20,berries,4032,0,0,0,707,0,0,0,0,600,455,198,0,0,0,52,0

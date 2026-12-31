@@ -34,6 +34,8 @@ These belong together, and are **on hold** until the props are far enough along:
 - **The wasps.** They spread a disease among the animals, and the walker's guns are for them.
 - **Friends.** The characters that were not chosen appear in the world.
 
+A trial of the first one, without graphics, is in `tools/ecosim`, also set aside. [Its notebook](tools/ecosim/EXPERIMENTS.md#where-this-stands) says what works, what has been tried and what to ask next.
+
 ## World and props
 
 - More props: the current focus.
