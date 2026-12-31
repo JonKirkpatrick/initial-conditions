@@ -121,7 +121,6 @@ protected:
     // Terrain
     // =========================================================================
 
-    float               m_topdownMaxHeight                          = 1.f;       ///< Elevation scale normalization maximum.
     sf::Vector2f        m_topdownWorldMin{0.f, 0.f};                 ///< Minimum top-down world boundary corner.
     sf::Vector2f        m_topdownWorldSize{1.f, 1.f};                ///< Size dimensions of top-down world area.
 
@@ -192,6 +191,8 @@ protected:
     std::unique_ptr<LightingPass> m_lightingPass;
     std::unique_ptr<SkyPass>      m_skyPass;
     std::unique_ptr<Minimap>      m_minimap;
+    bool                          m_isMapLarge = false;
+    glm::vec2                     m_mapAhead{ 0.0f, -1.0f }; ///< The way that is up on the map: where the player looks.
 
     // =========================================================================
     // Rendering — Shadow Map
@@ -432,6 +433,9 @@ protected:
 
     /** @brief Evaluates environmental conditions to determine if player headlights should activate automatically. */
     bool shouldHeadlightsBeOn() const;
+
+    /** @brief Whether it is dark enough for the headlamp to come on by itself, and for the colours of the night on the map. */
+    bool isDark() const;
 
     // =========================================================================
     // Render Passes

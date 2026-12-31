@@ -137,6 +137,10 @@ int main(int, char** arguments)
             const auto light = c->m_headlightState;
             tap(PadButton::PadRight);
             ck("and works the headlamp", c->m_headlightState != light);
+            tap(PadButton::LeftClick);
+            ck("pressing the left stick makes the map large", c->m_isMapLarge);
+            tap(PadButton::LeftClick);
+            ck("and small again", !c->m_isMapLarge);
 
             // A photo, with the numbers of the frame it shows
             std::filesystem::remove_all("photos");

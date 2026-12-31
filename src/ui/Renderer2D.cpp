@@ -217,23 +217,8 @@ void Renderer2D::draw(const sf::Text& text)
     flush();
 }
 
-void Renderer2D::drawRenderedTexture(const sf::CircleShape& circle, GLuint texture, sf::Vector2u textureSize)
+void Renderer2D::drawRenderedTexture(GLuint texture, const sf::FloatRect& place)
 {
     useTexture(texture);
-    const sf::Transform& transform = circle.getTransform();
-    const float diameter = circle.getRadius() * 2.f;
-    const sf::Vector2f size(textureSize);
-
-    const auto add = [&](sf::Vector2f point) {
-        const sf::Vector2f texel(point.x / diameter * size.x, (1.f - point.y / diameter) * size.y);
-        m_vertices.push_back({transform.transformPoint(point), texel, circle.getFillColor()});
-    };
-
-    const size_t count = circle.getPointCount();
-    for (size_t i = 0; i < count; ++i)
-    {
-        add({circle.getRadius(), circle.getRadius()});
-        add(circle.getPoint(i));
-        add(circle.getPoint((i + 1) % count));
-    }
+    addQuad(sf::Transform::Identity, place, { { 0.f, place.size.y }, { place.size.x, -place.size.y } }, sf::Color::White);
 }

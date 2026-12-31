@@ -52,12 +52,11 @@ public:
     void draw(const sf::Text& text);
 
     /**
-     * @brief Fills a circle with a texture that was rendered by OpenGL (bottom row first).
-     * @param circle Supplies the radius, point count, fill colour and transform.
+     * @brief Draws a texture that was rendered by OpenGL (bottom row first).
      * @param texture OpenGL texture name.
-     * @param textureSize Texture dimensions in pixels.
+     * @param place Where it goes, in pixels of the target. As large as the texture.
      */
-    void drawRenderedTexture(const sf::CircleShape& circle, GLuint texture, sf::Vector2u textureSize);
+    void drawRenderedTexture(GLuint texture, const sf::FloatRect& place);
 
 private:
 

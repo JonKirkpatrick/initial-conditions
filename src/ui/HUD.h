@@ -2,36 +2,29 @@
  * @file HUD.h
  * @brief Heads-Up Display (HUD) data container and rendering manager.
  * 
- * Defines data structures and UI visual layer components including compass indicators,
- * heading tapes, minimap overlays, headlight state widgets, and on-screen touch/mouse joysticks.
+ * Shows the map in its lit frame, with the direction on it, and an on-screen joystick.
  */
 
 #pragma once
 
 #include <SFML/Graphics.hpp>
-#include <vector>
 #include <string>
-#include <array>
-#include <memory>
+#include <utility>
 #include "core/Assets.h"
 #include "ui/Renderer2D.h"
 #include "ui/Theme.h"
+
+class Minimap;
 
 /**
  * @brief Telemetry and state snapshot passed from the scene/engine to feed HUD displays.
  */
 struct HUD_Data
 {
-    sf::Vector3f position;           ///< 3D world position of player entity.
     sf::Vector2i mousePos;           ///< Current screen-space pixel coordinates of mouse/touch pointer.
     bool leftMousePressed;          ///< State flag for primary mouse button or active touch press.
-    float cameraYaw;                 ///< Current camera orientation yaw angle (in degrees or radians).
-    sf::Vector2f homeLocation;       ///< 2D world coordinates of home/origin marker location.
-    float relativeHomeAngle;         ///< Bearing angle from current player position pointing toward home.
-    int headlightState = 0;          ///< Current headlight mode integer index (e.g., off, low, high beam).
-    bool headlightEnabled = false;   ///< Toggle flag indicating if player lights are actively turned on.
-    GLuint minimapTex = 0;           ///< OpenGL texture holding the rendered minimap, or 0 if unavailable.
-    unsigned int minimapTexSize = 0; ///< Width and height of the minimap texture in pixels.
+    float heading = 0.f;             ///< Degrees clockwise from north.
+    const Minimap* map = nullptr;    ///< The map to show, or nullptr for none.
 };
 
 /**
@@ -75,56 +68,14 @@ private:
      */
     void init(const sf::Vector2u& windowSize);
 
-    /**
-     * @brief Renders top-screen directional tape scrolling with player yaw.
-     * @param renderer 2D renderer to draw with.
-     * @param yaw Active camera view orientation angle in degrees.
-     */
-    void drawHeadingTape(Renderer2D& renderer, float yaw);
+    /** @brief The name of a direction, such as "NE", and its whole degrees from 0 to 359. */
+    static std::pair<std::string, int> direction(float degrees);
 
-    /**
-     * @brief Renders circular map view centered around player coordinates.
-     * @param renderer 2D renderer to draw with.
-     * @param targetSize Size of the framebuffer in pixels.
-     */
-    void drawMiniMap(Renderer2D& renderer, sf::Vector2u targetSize);
+    /** @brief Draws the map in the corner, and the direction on it. */
+    void drawMap(Renderer2D& renderer, sf::Vector2u targetSize) const;
 
-    /**
-     * @brief Renders headlamp activation icon and current lighting mode state.
-     * @param renderer 2D renderer to draw with.
-     */
-    void drawHeadlightWidget(Renderer2D& renderer);
-
-    /**
-     * @brief Renders rotating compass rose and bezel housing.
-     * @param renderer 2D renderer to draw with.
-     * @param yawDeg Camera view direction in degrees.
-     */
-    void drawCompass(Renderer2D& renderer, float yawDeg);
-
-    /** @brief Refreshes headlight sprite sub-rect region or color state based on `m_headlightState`. */
-    void updateHeadlightIcon();
-
-    sf::RectangleShape m_tapeBg;            ///< Background backdrop ribbon for heading tape.
-    float m_yawDeg = 0.0f;                   ///< Cached yaw orientation angle in degrees.
-    int m_headlightState = 0;                ///< Cached light mode index.
-    bool m_headlightEnabled = false;         ///< Cached headlight state flag.
-    GLuint m_minimapTex = 0;                 ///< OpenGL texture holding the rendered minimap.
-    unsigned int m_minimapTexSize = 0;       ///< Width and height of the minimap texture in pixels.
-    sf::Vector3f m_playerWorldPos{0.f, 0.f, 0.f}; ///< Cached 3D world position of local player.
-    sf::Vector2f m_homeWorldPos{0.f, 0.f};   ///< Cached 2D world position of home objective marker.
-
-    // Compass layers
-    std::unique_ptr<sf::Sprite> m_compassDisc;  ///< Rotating internal disc carrying directional markings.
-    std::unique_ptr<sf::Sprite> m_compassTape;  ///< Dynamic sliding tape texture overlay.
-    std::unique_ptr<sf::Sprite> m_compassBezel; ///< Static outer framing ring for compass housing.
-    float m_compassScale = 1.0f;                 ///< Scaling multiplier applied to compass visual components.
-
-    // Mini Map Layers
-    std::unique_ptr<sf::Sprite> m_minimapRing;  ///< Outer border mask/bezel framing the circular minimap.
-
-    // Headlamp Widget
-    std::unique_ptr<sf::Sprite> m_headlightIcon;///< Visual icon displaying active light mode status.
+    float          m_heading = 0.f;   ///< Degrees clockwise from north.
+    const Minimap* m_map = nullptr;
 
     // Virtual Joystick Controls
     sf::CircleShape m_joystickBase;          ///< Base circular perimeter shape for virtual analog stick.

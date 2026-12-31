@@ -89,6 +89,7 @@ ENGINE = {
     "Controller": [["menus"], ["moving"], ["driving"], ["flying"]],
     "Options": [["rules"], ["menu"], ["feel"]],
     "Overlay": [[]],
+    "Map": [[]],
     "NewGame": [[]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
     "RoadCrossing": [["walk"], ["over"], ["under"], ["orbs"]],

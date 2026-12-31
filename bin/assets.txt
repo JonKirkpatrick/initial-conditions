@@ -1,10 +1,3 @@
-Texture     CompassBezel    images/gui_elements/Compass_Bezel_QHD.png
-Texture     CompassDisc     images/gui_elements/Compass_Disc_QHD.png
-Texture     CompassTape     images/gui_elements/Compass_Tape_QHD.png
-Texture     MapRing         images/gui_elements/Map_Ring_QHD.png
-Texture     HLOff           images/gui_elements/HL_Off.png
-Texture     HLOn            images/gui_elements/HL_On.png
-Texture     HLAuto          images/gui_elements/HL_Auto.png
 Texture     Moon            images/skymap/Moon_Cropped.png
 
 Music       MusicTitle      music/title_menu.mp3
@@ -104,7 +97,9 @@ Model       MaryBrownsCentre    models/mary_browns_centre.glb
 
 GLProgram   Blit            shaders/blit.vert shaders/blit.frag
 GLProgram   UI              shaders/ui.vert shaders/ui.frag
-GLProgram   MiniMap         shaders/minimap_topo.vert shaders/minimap_topo.frag
+GLProgram   MiniMap         shaders/minimap.vert shaders/minimap.frag
+GLProgram   MiniMapRoad     shaders/minimapRoad.vert shaders/minimapRoad.frag
+GLProgram   MiniMapScreen   shaders/minimap.vert shaders/minimapScreen.frag
 GLProgram   Sky             shaders/sky.vert shaders/sky.frag
 GLProgram   Clouds          shaders/sky.vert shaders/clouds.frag
 GLProgram   SkyMap          shaders/sky.vert shaders/skyMap.frag

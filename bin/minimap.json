@@ -1,0 +1,22 @@
+{
+    "metresPerPixel": 5,
+    "small": [300, 210],
+    "large": [760, 540],
+
+    "day": {
+        "unknown": "#e9e7de", "woods": "#c3dcb4", "scrub": "#d3e0bd", "heath": "#dfd8bd", "marsh": "#c0dacb",
+        "grass": "#d3e8bd", "field": "#ebe3ba", "rock": "#d6d3cd", "sand": "#f3e8bf", "town": "#e6dad3",
+        "works": "#d9d4e2", "park": "#b5dfa6", "ice": "#f2f8fc",
+        "water": "#9ccbea",
+        "border": "#b3aea6", "path": "#a98a68", "street": "#ffffff", "main": "#ffd873", "highway": "#f6a04d",
+        "text": "#22262b", "label": "#ffffff", "player": "#1d6fe0", "home": "#d6336c"
+    },
+    "night": {
+        "unknown": "#1f242b", "woods": "#1a3029", "scrub": "#202f2a", "heath": "#2b2c2a", "marsh": "#1a3135",
+        "grass": "#20342a", "field": "#302f28", "rock": "#2b2f35", "sand": "#36332a", "town": "#2b2a33",
+        "works": "#28283a", "park": "#1b382a", "ice": "#36424d",
+        "water": "#0d2140",
+        "border": "#12151a", "path": "#6b5a46", "street": "#626c7a", "main": "#a88a45", "highway": "#bd7532",
+        "text": "#e6ebf0", "label": "#10141a", "player": "#5aa9ff", "home": "#ff6b9a"
+    }
+}

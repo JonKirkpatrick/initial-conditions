@@ -12,9 +12,15 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <string>
+#include <string_view>
 
 /// The numbers in the tiles. Must match landfall/cover.py.
 enum class Cover : std::uint8_t { Unknown, Woods, Scrub, Heath, Marsh, Grass, Field, Rock, Sand, Town, Works, Park, Ice, Count };
+
+/// What files call them, in the same order.
+inline constexpr std::array<std::string_view, static_cast<std::size_t>(Cover::Count)> COVER_NAMES{
+    "unknown", "woods", "scrub", "heath", "marsh", "grass", "field", "rock", "sand", "town", "works", "park", "ice"
+};
 
 /// What one kind of cover does to the land.
 struct CoverKind

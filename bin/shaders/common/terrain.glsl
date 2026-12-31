@@ -2,7 +2,6 @@
 #define COMMON_TERRAIN_GLSL
 
 // Shared Uniforms
-uniform float          u_heightMax;
 uniform vec2           u_terrainGridWorldOrigin;
 uniform float          u_terrainTileWorldSize;
 uniform sampler2DArray u_terrainHeightArray;

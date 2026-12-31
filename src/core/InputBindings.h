@@ -54,6 +54,9 @@ namespace InputAction
     /** @brief Action to toggle player/entity headlight state (`"TOGGLE_HEADLIGHT"`). */
     inline constexpr std::string_view ToggleHeadlight   = "TOGGLE_HEADLIGHT";
 
+    /** @brief Action to switch between the small and the large map (`"TOGGLE_MAP"`). */
+    inline constexpr std::string_view ToggleMap         = "TOGGLE_MAP";
+
     /** 
      * @brief Action to toggle between mouse captured (camera look mode) and free cursor mode (`"TOGGLE_CURSOR"`).
      */

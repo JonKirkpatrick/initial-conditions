@@ -11,7 +11,7 @@ This is a work in progress. The renderer targets OpenGL 4.1, the newest version 
 - **Real elevation data.** The tiles show the St. John's area, from the Copernicus elevation model, with a bed for the sea, lakes and rivers.
 - **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
 - **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`, along with how cloudy it is at first). The wind and the clouds then change by themselves every few minutes, and the waves and the surf with them. `Weather fixed` in the same file stops that, and the Weather tab of the F12 overlay can call up any kind.
-- **UI and audio.** Dear ImGui overlays, a compass HUD, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place.
+- **UI and audio.** Dear ImGui overlays, a map like the screen in a car, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place.
 
 ## Layout
 
@@ -50,7 +50,7 @@ website/        Docusaurus documentation site
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
 | `src/renderer` | `TerrainPass`, `OceanPass` (with lakes and rivers), `SkyPass`, `OrbPass`, `WildPlants` | Drawing one thing each |
 | | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
-| | `Minimap` | The round map in the corner |
+| | `Minimap` | The map in the corner, and its lit frame |
 
 ## Building
 
@@ -157,7 +157,8 @@ It lands on any fairly level ground: S to slow down, and then look down a little
 | Key | Always |
 | --- | --- |
 | V | Switch between the character and walking on foot (not in a vehicle) |
-| H | Toggle headlight |
+| H | Headlamp: on, automatic or off. The frame of the map shows which |
+| M | Large or small map |
 | F | Toggle mouse look |
 | F12 | Toggle the ImGui overlay |
 | P | Pause, and open the options |
@@ -178,7 +179,8 @@ An Xbox controller works as well, by Bluetooth, and on Linux by cable too. It ca
 | X | Gates, and climbing in | Gates, and climbing out |
 | Y | Switch between the character and walking on foot | Look from the cockpit or from behind |
 | Cross up / down | Move the camera closer or further away | The same |
-| Cross right | Toggle headlight | The same |
+| Cross right | Headlamp: on, automatic or off | The same |
+| Press left stick | Large or small map | The same |
 | Cross left | Take a photo | The same |
 | View | Pause, and open the options | The same |
 | Menu | To the menu, and from there back to the game | The same |
@@ -205,11 +207,15 @@ In the menu and while choosing a character, the left stick or the cross moves, a
 
 On macOS the controller is read through Apple's GameController framework. One that it does not know is read through SFML instead, which leaves out the triggers. RB and LB do the same outside the biplane, as long as they are not used for something else. If `bin/controls.json` was saved on a Mac before the triggers worked there, the rudder may have no button: `Reset the controls` in the options gives it LB and RB.
 
+## The map
+
+The map in the corner is flat, with what lies ahead at the top. `src/renderer/Minimap.cpp` draws it: the land in the colours of what covers it, from the `cover_` tiles, and the roads from their ribbons, by their width. `bin/minimap.json` holds its two sizes, its scale, and its colours by day and by night. Sizes are for a screen 1080 pixels high, and grow with it. The night's colours come when it is dark enough for the headlamp to switch itself on, whatever the headlamp is set to.
+
 ## Terrain tiles
 
 The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
 
-The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. The roads one sees and drives on are ribbons, which the manifest lists: see [Roads](#roads). They hide what the tiles show, which is a metre narrower on each side. The minimap goes by the tiles, and plants by both.
+The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. The roads one sees and drives on are ribbons, which the manifest lists: see [Roads](#roads). They hide what the tiles show, which is a metre narrower on each side. Plants go by both.
 
 The `water_` tiles hold the height of lakes and rivers, a little further than their banks, so that the shore is wherever the land comes through. `InlandPatches` draws them, with the same shader as the sea. Lakes lie flat, and rivers run down along their slope at up to 2.5 m/s and carry whatever floats in them. `Land::stillWaterAt` gives the height of whichever water there is at a place, so everything that swims, floats, drinks or keeps its feet dry should ask that, and not take the sea's.
 

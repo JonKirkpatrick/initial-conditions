@@ -6,14 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <set>
 #include <stdexcept>
-#include <string_view>
 
 namespace {
-
-/// In the order of Cover.
-constexpr std::array<std::string_view, static_cast<std::size_t>(Cover::Count)> NAMES{
-    "unknown", "woods", "scrub", "heath", "marsh", "grass", "field", "rock", "sand", "town", "works", "park", "ice"
-};
 
 CoverKind readKind(const nlohmann::json& entry)
 {
@@ -64,9 +58,9 @@ CoverKinds loadCoverKinds(const std::string& path)
     {
         try
         {
-            const auto known = std::ranges::find(NAMES, name);
-            if (known == NAMES.end()) throw std::runtime_error("there is no such cover");
-            kinds[known - NAMES.begin()] = readKind(entry);
+            const auto known = std::ranges::find(COVER_NAMES, name);
+            if (known == COVER_NAMES.end()) throw std::runtime_error("there is no such cover");
+            kinds[known - COVER_NAMES.begin()] = readKind(entry);
         }
         catch (const std::exception& e)
         {

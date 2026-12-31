@@ -298,7 +298,6 @@ namespace GBuffer {
 }
 
 namespace SharedTerrain {
-    UNIFORM_LOCATION(SharedTerrain, HeightMax);
     UNIFORM_LOCATION(SharedTerrain, TerrainGridWorldOrigin);
     UNIFORM_LOCATION(SharedTerrain, TerrainTileWorldSize);
     UNIFORM_LOCATION(SharedTerrain, TerrainHeightArray);
@@ -317,9 +316,18 @@ namespace UI {
 }
 
 namespace MiniMap {
-    UNIFORM_LOCATION(MiniMap, PlayerXZ);
-    UNIFORM_LOCATION(MiniMap, WorldRadius);
+    UNIFORM_LOCATION(MiniMap, Place);
+    UNIFORM_LOCATION(MiniMap, Ahead);
+    UNIFORM_LOCATION(MiniMap, Anchor);
+    UNIFORM_LOCATION(MiniMap, Size);
+    UNIFORM_LOCATION(MiniMap, Scale);
     UNIFORM_LOCATION(MiniMap, SeaLevel);
+    UNIFORM_LOCATION(MiniMap, Water);
+    UNIFORM_LOCATION(MiniMap, Least);
+    UNIFORM_LOCATION(MiniMap, Border);
+    UNIFORM_LOCATION(MiniMap, Colour);
+    UNIFORM_LOCATION(MiniMap, Frame);
+    UNIFORM_LOCATION(MiniMap, Glow);
 }
 
 namespace Terrain {

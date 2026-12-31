@@ -8,15 +8,11 @@ const int COVERS = 13; // Must match Cover in Cover.h
 uniform vec4 u_coverLooks[COVERS]; // rgb = tint of the grass, a = share of gravel. See bin/cover.json
 
 // -----------------------------------------------------------------------------
-// What covers the land does to its colours. The edges waver, since nobody maps them to the metre.
+// The looks of what covers the land at a place.
 // Its tiles stay in one layer, see getOrUploadRoadArrayTexture in TerrainStreamer.h.
 // -----------------------------------------------------------------------------
-vec4 coverLooks(vec2 worldXZ)
+vec4 coverLooksAt(vec2 p)
 {
-    vec2 p = worldXZ;
-    p += 5.0 * vec2(sin(p.y * 0.083 + 1.7 * sin(p.x * 0.031)), sin(p.x * 0.077 + 1.9 * sin(p.y * 0.037)));
-    p += 1.6 * vec2(sin(p.y * 0.41 + p.x * 0.13), sin(p.x * 0.37 - p.y * 0.17));
-
     vec2 gridUV;
     if (!worldXZToGridUV(p, gridUV)) return u_coverLooks[0];
     int layer; vec2 texUV;
@@ -34,6 +30,15 @@ vec4 coverLooks(vec2 worldXZ)
     #define LOOKS(X, Y) u_coverLooks[min(int(texelFetch(u_terrainCoverArray, ivec3(first + ivec2(X, Y), place), 0).r), COVERS - 1)]
     return mix(mix(LOOKS(0, 0), LOOKS(1, 0), t.x), mix(LOOKS(0, 1), LOOKS(1, 1), t.x), t.y);
     #undef LOOKS
+}
+
+// The same with edges that waver, since nobody maps them to the metre.
+vec4 coverLooks(vec2 worldXZ)
+{
+    vec2 p = worldXZ;
+    p += 5.0 * vec2(sin(p.y * 0.083 + 1.7 * sin(p.x * 0.031)), sin(p.x * 0.077 + 1.9 * sin(p.y * 0.037)));
+    p += 1.6 * vec2(sin(p.y * 0.41 + p.x * 0.13), sin(p.x * 0.37 - p.y * 0.17));
+    return coverLooksAt(p);
 }
 
 #endif // COMMON_COVER_GLSL

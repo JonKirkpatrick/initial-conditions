@@ -279,6 +279,7 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::CameraCloser)  { m_played->m_followCamera.zoom(1.0f); }
         else if (action.name() == InputAction::CameraFurther) { m_played->m_followCamera.zoom(-1.0f); }
         else if (action.name() == InputAction::ShowGui)      { m_showGUI = !m_showGUI; }
+        else if (action.name() == InputAction::ToggleMap)     { m_isMapLarge = !m_isMapLarge; }
         else if (action.name() == InputAction::ToggleHeadlight) {
             if (m_headlightState == HeadlightState::Off) {
                 m_headlightState = HeadlightState::On;
@@ -352,7 +353,6 @@ Topography::TerrainContext Scene_IC_Camp::getTerrainContext() const
 
 void Scene_IC_Camp::initSceneConfiguration() 
 {
-    m_topdownMaxHeight = 1000.f;
     m_topdownWorldMin   = { 0.f, 0.f };
     m_topdownWorldSize  = { Topography::BASE_SIZE, Topography::BASE_SIZE };
     m_gridColour        = Theme::color("tarmac");
@@ -380,7 +380,7 @@ void Scene_IC_Camp::initGraphicsPipelines()
 
 void Scene_IC_Camp::initLevelState() 
 {
-    m_minimap = std::make_unique<Minimap>();
+    m_minimap = std::make_unique<Minimap>(loadMapLook("./minimap.json"));
 
     loadLevel(m_levelPath);
     m_overlay = std::make_unique<Overlay>(Overlay::Parts{
@@ -1027,6 +1027,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     
     m_land = std::make_unique<Land>(getTerrainContext(), *m_terrainStreamer, m_collision, *m_waterSurface, m_seaLevel);
     m_placedProps = std::make_unique<PlacedProps>(*m_land, m_collision, std::move(bridges));
+    m_minimap->setRoads(ribbons);
     m_ribbons = std::make_unique<Ribbons>(*m_land, m_collision, std::move(ribbons));
     m_orbs = std::make_unique<Orbs>(m_entityManager, *m_land, m_collision, m_player, orbMovementPath,
                                     [this](SoAEntityHandle e) { return isDirected(e); });
@@ -1212,26 +1213,21 @@ void Scene_IC_Camp::updateCamera(float dt)
 
 void Scene_IC_Camp::updateHUDData()
 {
-    auto& playerTransform = m_entityManager.getTransform(m_player);
-    sf::Vector3f currentLocation = playerTransform.pos;
-    sf::Vector3f forward = forwardFromTransform(playerTransform);
-    forward.y = 0.f;
-    forward = Camera::normalize(forward);
+    const CTransform3D& player = m_entityManager.getTransform(m_player);
+    const sf::Vector3f  forward = forwardFromTransform(player);
+    const glm::vec2     flat(forward.x, forward.z);
+    if (glm::length(flat) > 1.0e-3f) m_mapAhead = glm::normalize(flat); // Straight up or down it stays
 
-    float currentHeading = Astro::toDeg(-std::atan2(forward.x, forward.z));
+    constexpr float AUTOMATIC = 0.42f; // How bright the frame is then
+    const float lamp = m_headlightState == HeadlightState::On ? 1.0f : m_headlightState == HeadlightState::Auto ? AUTOMATIC : 0.0f;
+    m_minimap->render({ .place = { player.pos.x, player.pos.z }, .ahead = m_mapAhead, .home = { m_homeLocationXZ.x, m_homeLocationXZ.y },
+                        .seaLevel = m_seaLevel, .lamp = lamp, .isDark = isDark(), .isLarge = m_isMapLarge },
+                      m_lastFrameTime, m_game.window().getSize(), *m_terrainStreamer, m_game.renderer2D(), m_fullscreenVAO);
 
-    m_minimap->render(m_entityManager.getTransform(m_player).pos, m_homeLocationXZ, m_seaLevel, m_topdownMaxHeight,
-                      *m_terrainStreamer, m_game.renderer2D(), m_fullscreenVAO);
-
-    m_hudData.position = currentLocation;
     m_hudData.mousePos = m_cachedMousePos;
     m_hudData.leftMousePressed = m_leftMousePressed;
-    m_hudData.homeLocation = sf::Vector2f(m_homeLocationXZ.x, m_homeLocationXZ.y);
-    m_hudData.cameraYaw = currentHeading;
-    m_hudData.headlightState = static_cast<int>(m_headlightState);
-    m_hudData.headlightEnabled = shouldHeadlightsBeOn();
-    m_hudData.minimapTex = m_minimap->texture();
-    m_hudData.minimapTexSize = m_minimap->size();
+    m_hudData.heading = glm::degrees(std::atan2(m_mapAhead.x, -m_mapAhead.y));
+    m_hudData.map = m_minimap.get();
 }
 
 void Scene_IC_Camp::buildHud()
@@ -1315,8 +1311,13 @@ bool Scene_IC_Camp::shouldHeadlightsBeOn() const
         return true;
     case HeadlightState::Auto:
     default:
-        return m_astroState.sunDirection.y < 0.12f || m_sunIntensity < 0.5f || m_astroState.eclipse.daylight < 0.3f;
+        return isDark();
     }
+}
+
+bool Scene_IC_Camp::isDark() const
+{
+    return m_astroState.sunDirection.y < 0.12f || m_sunIntensity < 0.5f || m_astroState.eclipse.daylight < 0.3f;
 }
 
 void Scene_IC_Camp::drawShadowCasters(int cascade)

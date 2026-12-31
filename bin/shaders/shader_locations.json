@@ -23,7 +23,6 @@
         { "cppNamespace": "GBuffer",        "cppSymbol": "GRetroTex",               "glsl": "u_gRetro" },
         { "cppNamespace": "GBuffer",        "cppSymbol": "GDepthTex",               "glsl": "u_gDepth" },
 
-        { "cppNamespace": "SharedTerrain",  "cppSymbol": "HeightMax",               "glsl": "u_heightMax" },
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainGridWorldOrigin",  "glsl": "u_terrainGridWorldOrigin" },
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainTileWorldSize",    "glsl": "u_terrainTileWorldSize" },
         { "cppNamespace": "SharedTerrain",  "cppSymbol": "TerrainHeightArray",      "glsl": "u_terrainHeightArray" },
@@ -50,9 +49,38 @@
         ],
         "MiniMap": 
         [
-            { "cppNamespace":   "MiniMap",      "cppSymbol": "PlayerXZ",            "glsl": "u_playerXZ" },
-            { "cppNamespace":   "MiniMap",      "cppSymbol": "WorldRadius",         "glsl": "u_worldRadius" },
-            { "cppNamespace":   "MiniMap",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" }
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Place", "glsl": "u_mapPlace" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Ahead", "glsl": "u_mapAhead" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Anchor", "glsl": "u_mapAnchor" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Size", "glsl": "u_mapSize" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Scale", "glsl": "u_mapScale" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "SeaLevel", "glsl": "u_seaLevel" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Water", "glsl": "u_mapWater" },
+            { "cppNamespace":   "Terrain", "cppSymbol": "TerrainCoverArray", "glsl": "u_terrainCoverArray" },
+            { "cppNamespace":   "Terrain", "cppSymbol": "CoverLooks", "glsl": "u_coverLooks" }
+        ],
+        "MiniMapRoad": 
+        [
+            { "glsl":           "a_place", "location": 0 },
+            { "glsl":           "a_aside", "location": 1 },
+            { "glsl":           "a_half",  "location": 2 },
+
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Place", "glsl": "u_mapPlace" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Ahead", "glsl": "u_mapAhead" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Anchor", "glsl": "u_mapAnchor" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Size", "glsl": "u_mapSize" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Scale", "glsl": "u_mapScale" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Least", "glsl": "u_mapLeast" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Border", "glsl": "u_mapBorder" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Colour", "glsl": "u_mapColour" }
+        ],
+        "MiniMapScreen": 
+        [
+            { "cppNamespace":   "Blit", "cppSymbol": "InputTex", "glsl": "u_tex" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Size", "glsl": "u_mapSize" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Frame", "glsl": "u_mapFrame" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Glow", "glsl": "u_mapGlow" },
+            { "cppNamespace":   "MiniMap", "cppSymbol": "Colour", "glsl": "u_mapColour" }
         ],
         "Terrain": 
         [
