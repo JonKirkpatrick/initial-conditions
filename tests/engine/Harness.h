@@ -88,7 +88,8 @@ struct TestGame : GameEngine
         m_window.setVerticalSyncEnabled(false);
         m_bindings.feel.orbits = false; // Most tests turn the character, and then go ahead. Orbiting.cpp has the other way
         run();
-        act(InputAction::Play);
+        act(InputAction::Play); // New Game
+        act(InputAction::Play); // And the first location: St. John's
         run(10);
         camp = std::dynamic_pointer_cast<Scene_IC_Camp>(currentScene());
         camp->m_gameTimeOfDay = 12;

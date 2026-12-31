@@ -51,6 +51,9 @@ namespace InputAction
     /** @brief Action to go back to the game in progress (`"RESUME"`). */
     inline constexpr std::string_view Resume            = "RESUME";
 
+    /** @brief One step back in a menu. Unlike Quit, it never leaves the game. */
+    inline constexpr std::string_view Back              = "BACK";
+
     /** @brief Action to toggle player/entity headlight state (`"TOGGLE_HEADLIGHT"`). */
     inline constexpr std::string_view ToggleHeadlight   = "TOGGLE_HEADLIGHT";
 

@@ -45,13 +45,15 @@ RULES = {
     "RibbonShape": [[]],
     "CampfireRules": [[str(ROOT / "bin")]],
     "FireflyRules": [[str(ROOT / "bin")]],
+    "LocationRules": [[]],
 }
 TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
           "PlantRules": "Plants.cpp Cover.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
           "RibbonShape": "RoadRibbon.cpp",
-          "CampfireRules": "Campfire.cpp", "FireflyRules": "Fireflies.cpp"}  # The others are about BallPhysics.cpp
+          "CampfireRules": "Campfire.cpp", "FireflyRules": "Fireflies.cpp",
+          "LocationRules": "Locations.cpp WorldMap.cpp ../core/WorldCoordinates.cpp"}  # The others are about BallPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "Animals": [[]],
@@ -86,6 +88,7 @@ ENGINE = {
     "MakeCritter": [[str(ROOT)]],
     "Map": [[]],
     "NewGame": [[]],
+    "NewLocation": [[str(ROOT)]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["balls"], ["drive"], ["under"]],
     "RoadCrossing": [["walk"], ["over"], ["under"], ["balls"]],
 }
@@ -130,7 +133,7 @@ def prepare_run_folder():
     RUN.mkdir(parents=True)
     (OUT / "pictures").mkdir(exist_ok=True)
     for item in (ROOT / "bin").iterdir():
-        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json", "critters"):
+        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json", "critters", "locations"):
             (RUN / item.name).symlink_to(item)
     shutil.copy(ROOT / "tests" / "open_world.txt", RUN)
     shutil.copy(ROOT / "tests" / "bridges.json", RUN)  # Over water, wherever those of the game are

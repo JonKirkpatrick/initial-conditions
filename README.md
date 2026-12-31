@@ -48,6 +48,7 @@ website/        Docusaurus documentation site
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
+| | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
@@ -93,7 +94,7 @@ These are the controls the game comes with. To change them, open `Options` in th
 
 Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. If the game comes with other buttons later on, a saved file follows, except for what the player changed: that is what `LAYOUT` in `src/core/Bindings.cpp` is for. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
 
-A new game starts by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/characters.json`, such as `Character Yaro`, the game starts as that one straight away.
+`New Game` lists the [locations](#locations) to start in. There it begins by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/characters.json`, such as `Character Yaro`, the game starts as that one straight away.
 
 You play as one of the characters, seen from behind. V switches to walking on foot in first person, and back.
 
@@ -245,6 +246,25 @@ The `cover_` tiles say what covers the land: woods, marshes, fields, towns and s
 Where OpenStreetMap knows nothing, which is most of the land south of the town, the cover is `unknown`, and the seed alone decides where woods are.
 
 `terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
+
+### Locations
+
+**New Game** lists the places a game can start in. St. John's comes with the game. **Add a Location** in the menu makes more: it shows a map of the world, where you draw a region, name it and build it. Landfall does the building in the background, and downloads what it needs. You can play meanwhile, but leaving the game stops it. On a controller the left stick moves the map, the triggers zoom, A puts a region in the middle, the cross changes its size, and X builds it.
+
+This needs Landfall in the folder that `bin/landfall.json` names, next to this repository unless you change it, and [uv](https://docs.astral.sh/uv/) to run it.
+
+Everything about new locations is in `bin/locations`, which Git ignores:
+
+| Where | What |
+|---|---|
+| `manifest.json` | The list. An entry whose files are gone is left out |
+| `<name>.txt` | The level, like `bin/open_world.txt`. Change it as you like: another start, other animals, a `Props` file |
+| `tiles/<name>/` | What Landfall made |
+| `regions/`, `cache/` | What it was asked for, and what it downloaded. The cache can be deleted at any time |
+
+To remove a location, delete its level, its tiles and its entry. `bin/locations.json` lists those that come with the game, and `bin/new_location.txt` is the pattern for new levels.
+
+`src/environment/Locations.cpp` keeps the list and finds a place to start: gentle, dry ground off the roads and by the water, near the middle of the region. Every location has the plants and animals of Newfoundland for now, and no props.
 
 ### Roads
 

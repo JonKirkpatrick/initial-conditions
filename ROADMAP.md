@@ -39,6 +39,7 @@ A trial of the first one, without graphics, is in `tools/ecosim`, also set aside
 ## World and props
 
 - More props: the current focus.
+- Plants, animals and landmarks of their own for other locations. All of them have Newfoundland's for now.
 - Critters that players make: birds and other animals without four legs, props and plants made the same way, bringing kept ones into the main world, and agents other than Claude Code.
 - Campfires that the player can light and put out, with shadows of props and plants, and mirrored in the water. One that always burns is by the start.
 - Trees and props that fade when they come between the camera and the character.

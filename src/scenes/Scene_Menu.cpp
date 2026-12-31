@@ -1,6 +1,7 @@
 #include <GL/glew.h>
 #include "scenes/Scene_Menu.h"
 #include "scenes/Scene_IC_Camp.h"
+#include "scenes/Scene_NewLocation.h"
 #include "core/Assets.h"
 #include "core/GameEngine.h"
 #include "ecs/ComponentTypes.hpp"
@@ -8,8 +9,17 @@
 #include "core/InputBindings.h"
 #include <SFML/Graphics.hpp>
 #include "ui/Theme.h"
+#include <algorithm>
 #include <cmath>
            
+namespace {
+
+constexpr float FIRST_ROW = 325.f, ROW = 72.f; // Pixels
+
+sf::String inFull(const std::string& words) { return sf::String::fromUtf8(words.begin(), words.end()); }
+
+} // namespace
+
 Scene_Menu::Scene_Menu(GameEngine& gameEngine)
     : Scene(gameEngine)
 {
@@ -33,15 +43,77 @@ void Scene_Menu::init()
     registerAction(PadButton::StickDown, InputAction::Down);
     registerAction(PadButton::A,         InputAction::Play);
     registerAction(PadButton::Menu,      InputAction::Resume);
+    registerAction(PadButton::B,         InputAction::Back);
 
     m_title = "NOM-NOM-CO";
-    m_menuStrings.push_back("New Game");
-    m_menuStrings.push_back("Resume Game");
-    m_menuStrings.push_back("Make a Critter");
-    m_menuStrings.push_back("Options");
+    showMain();
 
     m_menuBackground.loadFromFile("images/IC_Title.png");
     m_menuBackground.setSmooth(true);
+}
+
+void Scene_Menu::showMain()
+{
+    m_isChoosingLocation = false;
+    m_items = {
+        { "New Game",       [this] { showLocations(); } },
+        { "Resume Game",    [this] { m_game.changeScene("CAMP", nullptr, false, false); } },
+        { "Add a Location", [this] { openMap(); } },
+        { "Make a Critter", [this] { startGame("critter_world.txt"); } },
+        { "Options",        [this] { m_game.openOptions(); } },
+    };
+    select(0);
+}
+
+void Scene_Menu::showLocations()
+{
+    m_isChoosingLocation = true;
+    m_locations.load();
+    m_items.clear();
+    for (const Location& location : m_locations.all())
+        m_items.push_back({ location.title, [this, level = location.level] { startGame(level); } });
+    m_items.push_back({ "Back", [this] { showMain(); } });
+
+    // The one that was played last
+    const auto last = std::ranges::find(m_locations.all(), m_lastLevel, &Location::level);
+    select(last == m_locations.all().end() ? 0 : static_cast<size_t>(last - m_locations.all().begin()));
+}
+
+void Scene_Menu::startGame(const std::string& level)
+{
+    if (m_isChoosingLocation) m_lastLevel = level;
+    // Replace any game already in progress, otherwise the new scene is discarded
+    m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, level), false, true);
+}
+
+void Scene_Menu::openMap()
+{
+    // Only once: afterwards it is still where the player left it
+    if (!m_map) m_map = std::make_shared<Scene_NewLocation>(m_game, m_builder);
+    m_game.changeScene("NEW_LOCATION", m_map);
+}
+
+void Scene_Menu::select(size_t index)
+{
+    m_selectedMenuIndex = index;
+    m_hoveredMenuIndex.reset();
+    m_hoverStartTime.reset();
+    m_firstShown = 0;
+    keepInSight();
+}
+
+size_t Scene_Menu::rowsShown() const
+{
+    constexpr float BELOW = 90.f; // Pixels kept free at the bottom
+    const float room = static_cast<float>(m_game.window().getSize().y) - FIRST_ROW - BELOW;
+    return std::max<size_t>(static_cast<size_t>(std::max(room / ROW, 0.f)), 3);
+}
+
+void Scene_Menu::keepInSight()
+{
+    const size_t shown = rowsShown();
+    if (m_selectedMenuIndex < m_firstShown) m_firstShown = m_selectedMenuIndex;
+    if (m_selectedMenuIndex >= m_firstShown + shown) m_firstShown = m_selectedMenuIndex + 1 - shown;
 }
 
 std::optional<size_t> Scene_Menu::hitTestMenuIndex(const sf::Vector2i& mousePosition) const
@@ -53,13 +125,13 @@ std::optional<size_t> Scene_Menu::hitTestMenuIndex(const sf::Vector2i& mousePosi
     sf::Text menuText(Assets::Instance().getFont("Good"));
     menuText.setCharacterSize(48);
 
-    for (size_t i = 0; i < m_menuStrings.size(); i++)
+    for (size_t i = m_firstShown; i < std::min(m_items.size(), m_firstShown + rowsShown()); i++)
     {
-        menuText.setString(m_menuStrings[i]);
+        menuText.setString(inFull(m_items[i].label));
         float textWidth = menuText.getGlobalBounds().size.x;
         float textHeight = menuText.getGlobalBounds().size.y;
         float x = m_game.window().getSize().x / 2.f - textWidth / 2.f;
-        float y = 325.f + i * 72.f + 16.f;
+        float y = FIRST_ROW + (i - m_firstShown) * ROW + 16.f;
 
         sf::FloatRect hitRect({x, y}, {textWidth, textHeight});
         if (hitRect.contains(mappedMouse))
@@ -73,22 +145,8 @@ std::optional<size_t> Scene_Menu::hitTestMenuIndex(const sf::Vector2i& mousePosi
 
 void Scene_Menu::activateSelectedMenuItem()
 {
-    switch (m_selectedMenuIndex)
-    {
-        case 0:
-            // Replace any game already in progress, otherwise the new scene is discarded
-            m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, "open_world.txt"), false, true);
-            break;
-        case 1:
-            m_game.changeScene("CAMP", nullptr, false, false);
-            break;
-        case 2:
-            m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, "critter_world.txt"), false, true);
-            break;
-        case 3:
-            m_game.openOptions();
-            break;
-    }
+    const auto pick = m_items[m_selectedMenuIndex].pick; // It may change the list
+    pick();
 }
 
 void Scene_Menu::onExit()
@@ -101,54 +159,39 @@ void Scene_Menu::onEnter()
 {
     auto& track = Assets::Instance().getMusic("MusicTitle");
     AudioManager::Instance().music.playExclusive(track);
+    showMain();
 }
            
 void Scene_Menu::update()
 {
     m_entityManager.update();
+
+    // A location that is made meanwhile joins the list as soon as it is there
+    const bool wasBusy = m_builder->isBusy();
+    m_builder->update();
+    if (wasBusy && !m_builder->isBusy() && m_isChoosingLocation)
+    {
+        const size_t selected = m_selectedMenuIndex;
+        showLocations();
+        select(std::min(selected, m_items.size() - 1));
+    }
 }
 
 void Scene_Menu::sDoAction(const Action& action)
 {
-    const std::vector<bool> isEnabled = {
-        true,               // 0: New Game
-        true,               // 1: Load Game
-        true,               // 2: Make a Critter
-        true                // 3: Options
-    };
-    const size_t numItems = m_menuStrings.size();
+    const size_t numItems = m_items.size();
 
     if (action.type() == "START")
     {
         if (action.name() == InputAction::Up)
         {
-            size_t nextIndex = m_selectedMenuIndex;
-            
-            for (size_t i = 1; i <= numItems; ++i)
-            {
-                nextIndex = (m_selectedMenuIndex + numItems - i) % numItems;
-
-                if (isEnabled[nextIndex])
-                {
-                    m_selectedMenuIndex = nextIndex;
-                    break;
-                }
-            }
+            m_selectedMenuIndex = (m_selectedMenuIndex + numItems - 1) % numItems;
+            keepInSight();
         }
         else if (action.name() == InputAction::Down)
         {
-            size_t nextIndex = m_selectedMenuIndex;
-            
-            for (size_t i = 1; i <= numItems; ++i)
-            {
-                nextIndex = (m_selectedMenuIndex + i) % numItems;
-
-                if (isEnabled[nextIndex])
-                {
-                    m_selectedMenuIndex = nextIndex;
-                    break;
-                }
-            }
+            m_selectedMenuIndex = (m_selectedMenuIndex + 1) % numItems;
+            keepInSight();
         }
         else if (action.name() == InputAction::Play)
         {
@@ -160,7 +203,18 @@ void Scene_Menu::sDoAction(const Action& action)
         }
         else if (action.name() == InputAction::Quit)
         {
-            onEnd();
+            if (m_isChoosingLocation) showMain();
+            else onEnd();
+        }
+        else if (action.name() == InputAction::Back)
+        {
+            if (m_isChoosingLocation) showMain();
+        }
+        else if (action.name() == InputAction::MouseWheelScroll)
+        {
+            const size_t last = numItems - std::min(numItems, rowsShown());
+            if (action.scrollDelta() > 0.f && m_firstShown > 0) m_firstShown--;
+            if (action.scrollDelta() < 0.f && m_firstShown < last) m_firstShown++;
         }
         else if (action.name() == InputAction::LeftClick)
         {
@@ -226,11 +280,6 @@ void Scene_Menu::sRender()
     menuText.setPosition(titlePosition);
     renderer.draw(menuText);
 
-    std::string previousScene = m_game.getPreviousScene();
-    bool canReturnToGame = !previousScene.empty() && previousScene != "MENU";
-
-    
-    const sf::Color& disabledColor = Theme::color("disabled");
     const sf::Color& normalColor = Theme::color("normal");
     const sf::Color& selectedColor = Theme::color("active");
 
@@ -239,23 +288,14 @@ void Scene_Menu::sRender()
     menuTextShadow.setCharacterSize(48);
 
     const float elapsedSeconds = m_game.getElapsedClock().getElapsedTime().asSeconds();
-    for (size_t i = 0; i < m_menuStrings.size(); i++)
+    const size_t shownEnd = std::min(m_items.size(), m_firstShown + rowsShown());
+    for (size_t i = m_firstShown; i < shownEnd; i++)
     {
         bool isSelected = (i == m_selectedMenuIndex);
         bool isHovered = m_hoveredMenuIndex.has_value() && i == *m_hoveredMenuIndex;
-        bool isEnabled = true;
+        const sf::Color finalColor = isSelected ? selectedColor : normalColor;
 
-        // --- Conditional Coloring ---
-        sf::Color finalColor;
-        if (!isEnabled) {
-            finalColor = disabledColor;
-        } else if (isSelected) {
-            finalColor = selectedColor;
-        } else {
-            finalColor = normalColor;
-        }
-
-        menuText.setString(m_menuStrings[i]);
+        menuText.setString(inFull(m_items[i].label));
         menuText.setScale({ 1.0f, 1.0f });
         menuTextShadow.setScale({ 1.0f, 1.0f });
 
@@ -281,12 +321,12 @@ void Scene_Menu::sRender()
 
         sf::Vector2f itemPosition(
             m_game.window().getSize().x / 2 - menuText.getGlobalBounds().size.x / 2,
-            325 + i * 72 + hoverPulseY
+            FIRST_ROW + (i - m_firstShown) * ROW + hoverPulseY
         );
         
         menuText.setFillColor(finalColor);
         
-        menuTextShadow.setString(m_menuStrings[i]);
+        menuTextShadow.setString(inFull(m_items[i].label));
         const sf::Vector2f baseShadowOffset = sf::Vector2f(3, 3);
         const sf::Vector2f shadowOffset = baseShadowOffset + sf::Vector2f(3.0f, 3.0f) * height;
         float alphaFactor = 1.0f - (height * height * 0.3f);
@@ -305,6 +345,28 @@ void Scene_Menu::sRender()
     menuTextShadow.setScale({ 1.0f, 1.0f });
     menuTextShadow.setFillColor(Theme::color("shadow"));
     menuTextShadow.setLetterSpacing(1.0f);
+
+    // Smaller lines: that a list goes on, and how a new location is coming along
+    const auto note = [&](const std::string& words, float y)
+    {
+        menuText.setCharacterSize(24);
+        menuTextShadow.setCharacterSize(24);
+        menuText.setString(inFull(words));
+        menuTextShadow.setString(inFull(words));
+        const sf::Vector2f place(std::round(m_game.window().getSize().x / 2.f - menuText.getGlobalBounds().size.x / 2.f), y);
+        menuTextShadow.setPosition(place + sf::Vector2f(2, 2));
+        renderer.draw(menuTextShadow);
+        menuText.setFillColor(normalColor);
+        menuText.setPosition(place);
+        renderer.draw(menuText);
+    };
+    if (m_isChoosingLocation && m_firstShown > 0) note("...", FIRST_ROW - 24.f);
+    if (m_isChoosingLocation && shownEnd < m_items.size()) note("...", FIRST_ROW + (shownEnd - m_firstShown) * ROW - 8.f);
+    const float bottom = m_game.window().getSize().y - 48.f;
+    const std::string& finished = m_builder->finished();
+    if (m_builder->isBusy()) note("Building " + m_builder->region().title + "  " + m_builder->took(), bottom);
+    else if (!finished.empty()) note(m_builder->region().title + " is ready", bottom);
+    else if (!m_builder->trouble().empty()) note("The last location was not built. See Add a Location", bottom);
 
     renderer.end();
 }

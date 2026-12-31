@@ -54,7 +54,7 @@ TerrainManifest TerrainManifest::loadFromFile(const std::filesystem::path& manif
     manifest.tileBoundsLowerRight.row = lr.at("row").get<int>();
     manifest.tileBoundsLowerRight.col = lr.at("col").get<int>();
 
-    manifest.tileDirectory = std::filesystem::path(data.at("tileDirectory").get<std::string>());
+    manifest.tileDirectory = manifestPath.parent_path() / data.at("tileDirectory").get<std::string>(); // As seen from the manifest
     manifest.channels = data.at("channels").get<std::vector<std::string>>();
 
     return manifest;

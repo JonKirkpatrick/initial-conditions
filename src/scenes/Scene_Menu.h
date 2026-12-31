@@ -8,11 +8,14 @@
 
 #pragma once
 
+#include "environment/Locations.h"
+#include "scenes/LocationBuilder.h"
 #include "scenes/Scene.h"
 #include "ecs/EntityManager.hpp"
 
 #include <memory>
 #include <deque>
+#include <functional>
 #include <vector>
 #include <optional>
 #include <map>
@@ -26,7 +29,18 @@ class Scene_Menu : public Scene
 
 protected:
     std::string                 m_title;            ///< Title text displayed at the top of the menu.
-    std::vector<std::string>    m_menuStrings;      ///< List of selectable menu item labels.
+    struct Item
+    {
+        std::string           label;
+        std::function<void()> pick;                 ///< What it does.
+    };
+    std::vector<Item>           m_items;            ///< The main menu, or the locations for a new game.
+    size_t                      m_firstShown = 0;   ///< Of the items, if there are more than fit.
+    bool                        m_isChoosingLocation = false; ///< The items are the locations.
+    std::string                 m_lastLevel;        ///< Of the location that was started last.
+    Locations                   m_locations;
+    std::shared_ptr<LocationBuilder> m_builder = std::make_shared<LocationBuilder>(m_locations);
+    std::shared_ptr<Scene>      m_map;              ///< Where a new location is picked, once it has been open.
     sf::Texture                 m_menuBackground;   ///< Background texture displayed behind menu items.
     size_t                      m_selectedMenuIndex = 0;   ///< Index of the currently highlighted/selected menu item.
     std::optional<size_t>       m_hoveredMenuIndex;        ///< Index of the menu item currently under the mouse cursor, if any.
@@ -60,6 +74,18 @@ protected:
      * @return Index of hit menu item if mouse overlaps an entry, otherwise `std::nullopt`.
      */
     std::optional<size_t> hitTestMenuIndex(const sf::Vector2i& mousePosition) const;
+
+    /// @name The lists
+    /// @{
+    void showMain();
+    void showLocations();
+    void select(size_t index);
+    void keepInSight();              ///< Scrolls to the selected item.
+    size_t rowsShown() const;
+    /// @}
+
+    void startGame(const std::string& level);
+    void openMap();
 
     /** @brief Triggers execution or scene transition for the currently selected menu item. */
     void activateSelectedMenuItem();

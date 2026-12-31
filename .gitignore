@@ -11,6 +11,9 @@
 # Critters that the player has made and kept
 /bin/critters/
 
+# Locations that the player has made with Landfall
+/bin/locations/
+
 # Compiler intermediates
 /build/
 /src/*.o

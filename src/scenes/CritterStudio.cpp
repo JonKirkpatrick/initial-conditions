@@ -3,6 +3,7 @@
 #include "environment/Heading.h"
 #include "thirdparty/imgui/imgui.h"
 #include "thirdparty/imgui/imgui_stdlib.h"
+#include "ui/PanelStyle.h"
 #include "ui/Theme.h"
 
 #include <algorithm>
@@ -37,8 +38,6 @@ std::string spaced(const std::string& name) ///< MountainGoat is for the files. 
     }
     return text;
 }
-
-ImVec4 toImGui(const sf::Color& colour, float alpha = 1.0f) { return ImVec4(colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f, alpha); }
 
 } // namespace
 
@@ -295,20 +294,7 @@ std::string CritterStudio::progress() const
 void CritterStudio::draw(glm::vec2 screen, ImFont* font)
 {
     const float line = font->FontSize;
-    ImGui::PushFont(font);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { line * 0.9f, line * 0.7f });
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, line * 0.5f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, line * 0.3f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, { line * 0.55f, line * 0.35f });
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, { line * 0.5f, line * 0.45f });
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, toImGui(Theme::color("dk-best-brown"), m_isOpen ? 0.92f : 0.72f));
-    ImGui::PushStyleColor(ImGuiCol_Text, toImGui(Theme::color("sky")));
-    ImGui::PushStyleColor(ImGuiCol_TextDisabled, toImGui(Theme::color("sky"), 0.55f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.35f));
-    ImGui::PushStyleColor(ImGuiCol_Button, toImGui(Theme::color("best-brown")));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, toImGui(Theme::color("minor-title"), 0.55f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, toImGui(Theme::color("minor-title"), 0.8f));
+    const PanelStyle style(font, m_isOpen ? 0.92f : 0.72f);
 
     const float width = std::min(line * 44.0f, screen.x * 0.62f);
     ImGui::SetNextWindowPos({ screen.x * 0.5f, screen.y - line }, ImGuiCond_Always, { 0.5f, 1.0f });
@@ -316,7 +302,7 @@ void CritterStudio::draw(glm::vec2 screen, ImFont* font)
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav;
     if (!m_isOpen) flags |= ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing;
     ImGui::Begin("##CritterStudio", nullptr, flags);
-    const ImVec4 highlight = toImGui(Theme::color("major-title"));
+    const ImVec4 highlight = PanelStyle::toImGui(Theme::color("major-title"));
 
     ImGui::PushTextWrapPos(0.0f);
     if (m_current) ImGui::TextColored(highlight, "%s", spaced(m_current->name).c_str());
@@ -347,9 +333,6 @@ void CritterStudio::draw(glm::vec2 screen, ImFont* font)
     m_wasOpen = m_isOpen;
 
     ImGui::End();
-    ImGui::PopStyleColor(7);
-    ImGui::PopStyleVar(6);
-    ImGui::PopFont();
 }
 
 void CritterStudio::drawMissing()

@@ -1,0 +1,20 @@
+Terrain {terrain}
+Plants ./plants.json
+PlantSeed {seed}
+Camera 45.0 1.0 5000.0
+Player 6.0 18.0 1.72 0.20 {place}
+Facing {facing}
+Character choose
+Animals Hare 8
+Animals Deer 8
+Animals Bison 5
+Animals Bear 1
+Animals Wolf 3
+Animals Crane 3
+Animals Eagle 2
+Animals Moose 2
+Animals Caribou 6
+Animals Fox 2
+Animals Puffin 8
+{vehicles}DateTimePlace 2026 8 4 9
+CloudCover 0.4

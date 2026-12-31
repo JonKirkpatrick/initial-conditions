@@ -1,0 +1,4 @@
+[
+    { "name": "StJohns", "title": "St. John's", "level": "open_world.txt", "terrain": "stjohns_manifest.json",
+      "rows": 21, "cols": 21, "outline": [47.632191, -52.863980, 47.439018, -52.578048] }
+]
