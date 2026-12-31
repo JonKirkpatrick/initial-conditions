@@ -248,9 +248,13 @@ void Minimap::drawLand(const View& view, TerrainStreamer& terrain, GLuint fullsc
         glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
         if (location >= 0) glUniform1i(location, unit);
     };
-    bind(0, terrain.getOrUploadArrayTexture(), Uniforms::SharedTerrain::TerrainHeightArray);
-    bind(1, terrain.getOrUploadWaterArrayTexture(), Uniforms::SharedTerrain::TerrainWaterArray);
-    bind(2, terrain.getOrUploadCoverArrayTexture(), Uniforms::Terrain::TerrainCoverArray);
+    // All before the first is bound, as an upload unbinds what the active unit holds
+    const GLuint heights = terrain.getOrUploadArrayTexture();
+    const GLuint water   = terrain.getOrUploadWaterArrayTexture();
+    const GLuint cover   = terrain.getOrUploadCoverArrayTexture();
+    bind(0, heights, Uniforms::SharedTerrain::TerrainHeightArray);
+    bind(1, water, Uniforms::SharedTerrain::TerrainWaterArray);
+    bind(2, cover, Uniforms::Terrain::TerrainCoverArray);
 
     const sf::Vector2f origin = terrain.getVisibleGridWorldOrigin();
     glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, origin.x, origin.y);
