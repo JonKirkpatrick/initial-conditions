@@ -120,7 +120,7 @@ void Orbs::spawnOrbFauna(int hexQ, int hexR, float radius,
                                    float yawRad, int species)
 {
     const sf::Vector2f groundXZ = WCH::hexToWorld(hexQ, hexR);
-    const float        groundY  = m_land.heightAt(groundXZ.x, groundXZ.y);
+    const float        groundY  = m_land.groundAt(groundXZ.x, groundXZ.y);
     const float        hoverY   = groundY + radius;
 
     CTransform3D t(sf::Vector3f(groundXZ.x, hoverY, groundXZ.y));
@@ -241,7 +241,7 @@ void Orbs::spawnOrbFancy(int hexQ, int hexR, int character, float radius,
     const float        hover    = Assets::Instance().getOrbFancyHover(character) * radius;
 
     // updateOrbBobbing() keeps the height up to date from here on
-    CTransform3D t(sf::Vector3f(groundXZ.x, m_land.heightAt(groundXZ.x, groundXZ.y) + radius + hover, groundXZ.y));
+    CTransform3D t(sf::Vector3f(groundXZ.x, m_land.groundAt(groundXZ.x, groundXZ.y) + radius + hover, groundXZ.y));
     t.setRotation(0.0f, glm::degrees(yawRad), 0.0f);
 
     m_entityManager.queueSpawn("orbFancy", [=](SoAEntityHandle orb, EntityManager& em)

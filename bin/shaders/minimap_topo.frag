@@ -2,6 +2,7 @@
 
 #include "common/terrain.glsl"
 #include "common/inlandWater.glsl"
+#include "common/roads.glsl"
 
 // == Minimap Parameters =====================================================
 uniform vec2  u_playerXZ;
@@ -93,6 +94,8 @@ vec3 computeNormal(vec2 xz) {
     return normalize(vec3(hL - hR, 2.0 * eps, hD - hU));
 }
 
+const vec3 ROAD = vec3(0.27, 0.27, 0.29), PATH = vec3(0.62, 0.45, 0.28);
+
 // == Main ===================================================================
 void main() {
     vec2 circularCoords = v_uv * 2.0 - 1.0;
@@ -108,6 +111,7 @@ void main() {
     float shade = clamp(dot(normal, light), 0.0, 1.0);
 
     vec3 colour;
+    vec2  road  = roadAt(xz); // Outside the branch: it needs its derivatives
     float water = max(u_seaLevel, inlandWater(xz));
     if (h <= water) {
         // Compute how far below the water the terrain is
@@ -117,6 +121,9 @@ void main() {
         // Standard topographical terrain colouring for land
         float normH = clamp(h / max(u_heightMax, 1.0), 0.0, 1.0);
         colour = topoColour(normH, shade);
+
+        // A pixel is wider than most roads, so what lies near one counts too
+        colour = mix(colour, mix(PATH, ROAD, road.y), 1.0 - smoothstep(2.0, 6.5, road.x));
     }
 
     // Apply circular minimap border fade

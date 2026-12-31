@@ -27,8 +27,8 @@ void Minimap::initMinimapTarget()
     glBindTexture(GL_TEXTURE_2D, m_minimapTexture);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_minimapTextureSize, m_minimapTextureSize, 0,
                  GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -71,6 +71,9 @@ void Minimap::render(const sf::Vector3f& playerPos, sf::Vector2f homeLocationXZ,
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadWaterArrayTexture());
     glUniform1i(Uniforms::SharedTerrain::TerrainWaterArray, 1);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, terrain.getOrUploadRoadArrayTexture());
+    glUniform1i(Uniforms::SharedTerrain::TerrainRoadArray, 2);
 
     sf::Vector2f gridOrigin = terrain.getVisibleGridWorldOrigin();
     glUniform2f(Uniforms::SharedTerrain::TerrainGridWorldOrigin, gridOrigin.x, gridOrigin.y);
@@ -87,6 +90,8 @@ void Minimap::render(const sf::Vector3f& playerPos, sf::Vector2f homeLocationXZ,
     glBindVertexArray(0);
 
     // Unbind shader and textures to clean up raw GL states
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);

@@ -7,6 +7,7 @@
 
 #include "Harness.h"
 #include "scenes/Scene_Menu.h"
+#include <filesystem>
 #include <fstream>
 
 const sf::Vector2u testWindow{1280, 720};
@@ -136,6 +137,29 @@ int main(int, char** arguments)
             const auto light = c->m_headlightState;
             tap(PadButton::PadRight);
             ck("and works the headlamp", c->m_headlightState != light);
+
+            // A photo, with the numbers of the frame it shows
+            std::filesystem::remove_all("photos");
+            tap(PadButton::PadLeft);
+            const auto stamp = PhotoCamera::stamp({ {1, 2, 3}, {4.04f, -5, 6}, {0, -.6f, .8f} });
+            ck("a photo says where it was taken", stamp.size() == 2 && stamp[0] == "Player  X 1.0  Y 2.0  Z 3.0" && stamp[1] == "Camera  X 4.0  Y -5.0  Z 6.0   Forward  0.000  -0.600  0.800");
+            tap(PadButton::PadLeft); // Perhaps before the first one is saved
+            for (sf::Clock k; (c->m_photos.m_saving.valid() || c->m_photos.m_isPressed) && k.getElapsedTime().asSeconds() < 10;) g.run(1);
+            std::vector<std::filesystem::path> photos;
+            for (const auto& entry : std::filesystem::directory_iterator("photos"))
+                if (entry.path().extension() == ".png") photos.push_back(entry.path());
+            sf::Image photo;
+            ck("the cross takes photos, each with a name of its own", photos.size() == 2 && photo.loadFromFile(photos[0]) && photo.getSize() == testWindow);
+            std::ifstream list("photos/photos.txt");
+            int listed = 0;
+            for (std::string line; std::getline(list, line);) listed += line.starts_with("    Camera");
+            ck("and lists them", listed == 2);
+            ck("and says so for a moment", c->m_photos.m_shows && c->m_photos.m_isSaved);
+            if (!photos.empty()) std::filesystem::copy_file(photos[0], "../pictures/controller_photo.png", std::filesystem::copy_options::overwrite_existing);
+            g.snap("controller_photo_saved");
+            g.wait(3);
+            ck("and then no more", !c->m_photos.m_shows);
+
             g.wait(.5f);
             pad.set(PadButton::A, true);
             float highest = 0;

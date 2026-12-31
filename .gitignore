@@ -5,6 +5,9 @@
 /bin/controls.json
 /bin/controls.json.new
 
+# Photos taken while playing
+/bin/photos/
+
 # Compiler intermediates
 /build/
 /src/*.o

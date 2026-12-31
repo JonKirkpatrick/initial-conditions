@@ -83,6 +83,7 @@ void Bindings::reset()
         { InputAction::CameraFurther,   "Camera further away",  "The mouse wheel does this too.", {}, PadButton::PadDown },
         { InputAction::ToggleHeadlight, "Headlamp",             "On, automatic or off.", Key::H, PadButton::PadRight },
         { InputAction::ToggleCursor,    "Free the mouse",       "Shows the mouse pointer, and hides it again.", Key::F, {} },
+        { InputAction::TakePhoto,       "Take a photo",         "Saves the screen to the folder photos, with where you are and where you look.", {}, PadButton::PadLeft },
         { InputAction::Options,         "Pause and options",    "Opens this menu while playing.", Key::P, PadButton::View },
     };
 }

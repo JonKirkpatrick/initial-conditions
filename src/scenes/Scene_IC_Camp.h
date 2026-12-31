@@ -38,12 +38,13 @@
 #include "scenes/Orbs.h"
 #include "scenes/Overlay.h"
 #include "scenes/PlacedProps.h"
-#include "scenes/RoadBridges.h"
+#include "scenes/Ribbons.h"
 #include "scenes/PlayedCharacter.h"
 #include "scenes/Ride.h"
 #include "scenes/Scene.h"
 #include "scenes/Vehicles.h"
 #include "ui/HUD.h"
+#include "ui/PhotoCamera.h"
 #include <SFML/Graphics.hpp>
 #include <SFML/System.hpp>
 #include <cstdint>
@@ -224,7 +225,7 @@ protected:
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
 
     std::unique_ptr<PlacedProps> m_placedProps;
-    std::unique_ptr<RoadBridges> m_roadBridges;
+    std::unique_ptr<Ribbons>     m_ribbons;
     std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Orbs>        m_orbs;
     std::unique_ptr<Animals>     m_animals;
@@ -271,6 +272,7 @@ protected:
     // =========================================================================
 
     std::unique_ptr<Overlay> m_overlay;
+    PhotoCamera m_photos;                       ///< Saves pictures to show where something is.
     bool m_showGUI                  = false;    ///< Toggle rendering of ImGui diagnostic overlay windows.
     bool m_cursorMode               = false;    ///< Toggle active mouse picking cursor vs locked camera look.
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.

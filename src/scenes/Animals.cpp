@@ -309,7 +309,7 @@ Animal::World Animals::worldFor(const Animal* animal) const
     world.water    = [this](float x, float z) { return m_land.stillWaterAt(x, z); };
     if (animal == nullptr)
     {
-        world.height = [this](float x, float z) { return m_land.heightAt(x, z); };
+        world.height = [this](float x, float z) { return m_land.groundAt(x, z); };
         return world;
     }
     // Bridges and boulders carry it, as they do everyone

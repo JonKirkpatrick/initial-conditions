@@ -57,6 +57,7 @@ Ask before changing any of these.
 - Plants and trees should give the impression of the real ones; they needn't be accurate. Trees come in all ages, with a few giants, and nothing should look planted in rows.
 - The bridge is modelled on the Eric Harvie Bridge in Calgary. Keep it recognisable: four leaning concrete legs, a round blue handrail, blue cable drums.
 - Boulders can be stood on wherever they look like it.
+- Roads look like toys: thick, smooth ribbons with raised edges, and junctions without a kink. Consistency matters more than fidelity to the street plan. They come from Landfall's rules alone: change a rule, never one place by hand. Tiles are never final, and get better with each release.
 
 ### Controls
 - On foot and in the walker, first and third person share one layout: the mouse sets the heading, W and S walk, A and D strafe.

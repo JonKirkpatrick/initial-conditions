@@ -7,11 +7,12 @@
 
 #include "environment/Bridge.h"
 #include "environment/OrbPhysics.h"
-#include "environment/RoadBridge.h"
+#include "environment/RoadRibbon.h"
 #include "environment/Topography.h"
 
 #include <glm/glm.hpp>
 #include <optional>
+#include <utility>
 #include <vector>
 
 class CollisionWorld;
@@ -43,7 +44,10 @@ public:
 
     /** @brief Adds a bridge to stand on. */
     void addBridge(const Bridge& bridge) { m_bridges.push_back(bridge); }
-    void addBridge(const RoadBridge& bridge) { m_roadBridges.push_back(bridge); }
+
+    /** @brief The roads, to stand on. */
+    void setRibbons(RoadRibbons ribbons) { m_ribbons = std::move(ribbons); }
+    const RoadRibbons& ribbons() const { return m_ribbons; }
 
     /**
      * @brief Queries terrain height elevation at world XZ coordinates.
@@ -55,13 +59,14 @@ public:
         return Topography::heightAt(m_context, sf::Vector2f(x, z));
     }
 
-    /** @brief Metres to the edge of the nearest road, negative on it. Tells no more than Roads::RANGE. */
     /** @brief What covers the land, as a number of Cover. */
     std::uint8_t coverAt(float x, float z) const { return Topography::coverAt(m_context, sf::Vector2f(x, z)); }
+
+    /** @brief Metres to the edge of the nearest road, negative on it. Tells no more than Roads::RANGE. */
     float toRoad(float x, float z) const { return Topography::toRoad(m_context, sf::Vector2f(x, z)); }
 
-    /** @brief The same for the nearest bridge that carries a road, seen from above. */
-    float toBridge(float x, float z) const;
+    /** @brief The same for the nearest ribbon of a road, seen from above: bridges too, which the tiles leave out. */
+    float toRibbon(float x, float z) const { return m_ribbons.toEdge({ x, z }, Roads::RANGE); }
 
     /**
      * @brief Queries terrain surface normal vector at world XZ coordinates.
@@ -93,6 +98,10 @@ public:
         return { normal.x, normal.y, normal.z };
     }
 
+    /// Where to put something new down: on a road that lies on the land rather than inside it, but not up on a bridge.
+    float groundAt(float x, float z) const { return floorAt(x, heightAt(x, z) + ROAD, z); }
+    glm::vec3 groundNormalAt(float x, float z) const { return floorNormalAt(x, heightAt(x, z) + ROAD, z); }
+
     /// Height of the underside of a bridge above a place, or far up.
     float ceilingAt(const glm::vec3& place) const;
 
@@ -118,6 +127,8 @@ public:
     bool isInland(float x, float z) const { return inlandAt(x, z).has_value(); }
 
 private:
+    static constexpr float ROAD = 1.0f; ///< Metres that the top of a road may be above the land it lies on.
+
     /** @brief The lake or river at a place, if it is higher than the sea. */
     std::optional<Topography::Inland> inlandAt(float x, float z) const;
 
@@ -127,5 +138,5 @@ private:
     const WaterSurface&        m_water;
     const float&               m_seaLevel;
     std::vector<Bridge>        m_bridges;
-    std::vector<RoadBridge>    m_roadBridges;
+    RoadRibbons                m_ribbons;
 };

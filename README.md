@@ -40,12 +40,13 @@ website/        Docusaurus documentation site
 | Where | Class | What it does |
 |---|---|---|
 | `src/scenes` | `PlacedProps`, `Gates` | Placed props, fences and bridges, and the gates in them |
-| `src/scenes` | `RoadBridges` | The bridges of the map's roads |
+| `src/scenes` | `Ribbons` | The map's roads, with their bridges |
 | | `Orbs` | Orbs and characters: making them, their physics, moods and eyes |
 | | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
+| `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
 | `src/renderer` | `TerrainPass`, `OceanPass` (with lakes and rivers), `SkyPass`, `OrbPass`, `WildPlants` | Drawing one thing each |
 | | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
@@ -178,8 +179,11 @@ An Xbox controller works as well, by Bluetooth, and on Linux by cable too. It ca
 | Y | Switch between the character and walking on foot | Look from the cockpit or from behind |
 | Cross up / down | Move the camera closer or further away | The same |
 | Cross right | Toggle headlight | The same |
+| Cross left | Take a photo | The same |
 | View | Pause, and open the options | The same |
 | Menu | To the menu, and from there back to the game | The same |
+
+A photo shows the screen as it is, stamped with the position of the player and the camera, and the direction the camera looks in as a vector of length 1. It goes to the folder `photos` beside the level, so usually `bin/photos`, and `photos.txt` there lists the same numbers. The options can give it a key as well.
 
 With the controller, the biplane is flown by its stick:
 
@@ -205,7 +209,7 @@ On macOS the controller is read through Apple's GameController framework. One th
 
 The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
 
-The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. Bridges that carry a road over another, or further than 25 m, are listed in the manifest, and the game builds them: see [The bridges of the roads](#the-bridges-of-the-roads).
+The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. The roads one sees and drives on are ribbons, which the manifest lists: see [Roads](#roads). They hide what the tiles show, which is a metre narrower on each side. The minimap goes by the tiles, and plants by both.
 
 The `water_` tiles hold the height of lakes and rivers, a little further than their banks, so that the shore is wherever the land comes through. `InlandPatches` draws them, with the same shader as the sea. Lakes lie flat, and rivers run down along their slope at up to 2.5 m/s and carry whatever floats in them. `Land::stillWaterAt` gives the height of whichever water there is at a place, so everything that swims, floats, drinks or keeps its feet dry should ask that, and not take the sea's.
 
@@ -222,6 +226,17 @@ The `cover_` tiles say what covers the land: woods, marshes, fields, towns and s
 Where OpenStreetMap knows nothing, which is most of the land south of the town, the cover is `unknown`, and the seed alone decides where woods are.
 
 `terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
+
+### Roads
+
+Roads are meant to look like toys: thick, smooth ribbons with round edges, that run into each other without a kink. They are simpler than the real ones, and all follow the same rules. The manifest lists them under `ribbons`: whether each is paved, and points as x, height, z, half the width, and how much it rises per metre to its right. Those that end in the same place meet there.
+
+- `src/environment/RoadRibbon.cpp` gives them their shape, without any model, and says how high their top and their underside are at a place.
+- `src/scenes/Ribbons.cpp` builds them in chunks of 512 m, once the land there has loaded, and holds their colours.
+- A bridge is a road like any other. Wherever the ground falls away below a road, it gets a belly, legs and railings by itself.
+- Where roads meet, the junction is a surface of its own, which blends the heights of all of them.
+
+Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py`. Change a rule, build the region again, and copy its tiles and manifest into `bin/`.
 
 ## Adding a prop
 
@@ -286,7 +301,7 @@ A level with a `PlantSeed` line grows plants by itself, over the whole map. The 
 
 The boulders that the ice left behind, `ErraticRound`, `ErraticSlab`, `ErraticBlock`, `ErraticTall` and `ErraticSplit`, are scattered in the same way. A character can jump onto those up to about 1.5 m high, and stand on any of them.
 
-Nothing grows by itself on top of props, fences and bridges, or under the bridges of roads, and trees leave the starting place free.
+Nothing grows by itself on top of props, fences and bridges, or on roads and under their bridges, and trees leave the starting place free.
 
 From a distance the game draws simpler versions of a model, if it has them: objects whose names start with `mid_` from 45 m, `far_` from 170 m, and `tiny_` from 750 m, and later for trees that are higher than 5.5 m. For smaller plants, `far_` starts at 28 m. They stand in the same place as the full model, and are hidden in Blender. Props that you place yourself are always drawn in full.
 
@@ -335,14 +350,7 @@ A level names its bridge file with a `Bridges` line. The pieces are in `art/prop
 
 ### The bridges of the roads
 
-The bridges on the map itself need no file of their own: the terrain's manifest lists them under `bridges`, with a name, width, whether they are paved, and points as x, height and z in metres. `src/environment/RoadBridge.cpp` gives them their shape, without any model, and `src/scenes/RoadBridges.cpp` builds each one once its land has loaded.
-
-- From 4 m wide they are for cars: asphalt, concrete parapets, and pairs of columns. Narrower ones are for walking, with railings, and of wood if they are not paved.
-- Columns stand where there is no road or other bridge below.
-- An end that hangs in the air gets a ramp down to the ground, unless another bridge goes on from there. That of a path turns aside if it would end on a street.
-- There is no railing where the decks of two bridges meet.
-
-To change where one goes, change Landfall, which also makes sure that there is 5.5 m between a bridge and the road below it.
+Those need no file of their own: they are part of [the roads](#roads).
 
 ## Animals
 

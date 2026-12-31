@@ -29,8 +29,8 @@ bool Vehicles::addVehicle(const std::string& kind, glm::vec2 place, glm::vec2 he
     if (model == nullptr) return false;
 
     const Vehicle::World world{
-        .height = [this](float x, float z) { return m_land.heightAt(x, z); },
-        .normal = [this](float x, float z) { return toGLMVec3(m_land.normalAt(x, z)); },
+        .height = [this](float x, float z) { return m_land.groundAt(x, z); },
+        .normal = [this](float x, float z) { return m_land.groundNormalAt(x, z); },
         .slide  = {},
         .seaLevel = m_land.stillWaterAt(place.x, place.y),
         .sea    = [this](float x, float z) { const auto sea = m_land.seaAt(x, z); return Vehicle::Sea{ sea.height, sea.velocity }; } };

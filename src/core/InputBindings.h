@@ -151,6 +151,9 @@ namespace InputAction
     /** @brief Action to trigger frame capture mode (`"TOGGLE_CAPTURE"`). */
     inline constexpr std::string_view ToggleCapture     = "TOGGLE_CAPTURE";
 
+    /** @brief Action to save a picture of the screen, stamped with the position (`"TAKE_PHOTO"`). */
+    inline constexpr std::string_view TakePhoto         = "TAKE_PHOTO";
+
     /** @brief Action to pause and open the options (`"OPTIONS"`). */
     inline constexpr std::string_view Options           = "OPTIONS";
 

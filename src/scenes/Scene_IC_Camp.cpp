@@ -112,7 +112,7 @@ void Scene_IC_Camp::update()
     m_terrainStreamer->update({playerPos.x, playerPos.z});
     placeWaitingProps();
     m_placedProps->placeWaitingBridges();
-    m_roadBridges->placeWaiting();
+    m_ribbons->placeWaiting();
     updateWildPlants();
     m_vehicles->placeWaitingVehicles({ m_homeLocationXZ.x, m_homeLocationXZ.y });
     
@@ -251,6 +251,7 @@ void Scene_IC_Camp::sDoAction(const Action& action)
             m_entityManager.getInput(m_player).mouseDelta = {0.f, 0.f};
             m_game.recenterMouse();
         }
+        else if (action.name() == InputAction::TakePhoto) { m_photos.press(); }
         else if (m_cursorMode) { return; }
         else if (action.name() == InputAction::MoveForward)  { input.forward  = true; }
         else if (action.name() == InputAction::MoveBackward) { input.backward = true; }
@@ -438,7 +439,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     }
 
     m_placedProps.reset();
-    m_roadBridges.reset();
+    m_ribbons.reset();
     m_animals.reset();
     m_wildPlants.reset();
     m_terrainPass.reset();
@@ -610,6 +611,9 @@ void Scene_IC_Camp::sRender()
     }
     drawFpsCounter();
     m_game.renderer2D().end();
+
+    m_photos.update(m_game.renderer2D(), windowSize,
+                    { .player = toGLMVec3(m_entityManager.getTransform(m_player).pos), .camera = cb.cameraPos, .forward = cb.cameraForward });
 }
 
 // =========================================================================
@@ -901,7 +905,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     std::ifstream file(filename);
     std::string str;
     std::vector<BridgeLine> bridges;
-    std::vector<RoadBridgeLine> roadBridges;
+    std::vector<RibbonLine> ribbons;
     std::vector<Vehicles::VehiclePlacement> vehicles;
     std::string orbMovementPath;
     int characterKind = 0;
@@ -919,7 +923,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
             
             m_latitude  = manifest.worldOriginLatLon.x;
             m_longitude = manifest.worldOriginLatLon.y;
-            roadBridges = loadRoadBridges(manifestPathStr);
+            ribbons = loadRibbons(manifestPathStr);
         }
         else if (str == "Props")
         {
@@ -1023,7 +1027,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     
     m_land = std::make_unique<Land>(getTerrainContext(), *m_terrainStreamer, m_collision, *m_waterSurface, m_seaLevel);
     m_placedProps = std::make_unique<PlacedProps>(*m_land, m_collision, std::move(bridges));
-    m_roadBridges = std::make_unique<RoadBridges>(*m_land, m_collision, std::move(roadBridges));
+    m_ribbons = std::make_unique<Ribbons>(*m_land, m_collision, std::move(ribbons));
     m_orbs = std::make_unique<Orbs>(m_entityManager, *m_land, m_collision, m_player, orbMovementPath,
                                     [this](SoAEntityHandle e) { return isDirected(e); });
     m_animals = std::make_unique<Animals>(*m_land, m_collision);
@@ -1165,12 +1169,12 @@ void Scene_IC_Camp::updateWildPlants()
         const TileCoord tile = worldPosToAbsoluteTile({ x, z }, origin);
         return tile.row < manifest.tileBoundsUpperLeft.row || tile.row > manifest.tileBoundsLowerRight.row
             || tile.col < manifest.tileBoundsUpperLeft.col || tile.col > manifest.tileBoundsLowerRight.col
-            || (m_land->isLoaded(x, z) && !m_roadBridges->isWaitingAt(x, z));
+            || m_land->isLoaded(x, z);
     };
     const sf::Vector3f camera = m_entityManager.getTransform(m_camera).pos, player = m_entityManager.getTransform(m_player).pos;
     m_wildPlants->update({ camera.x, camera.z }, { player.x, player.z },
                          { [this](float x, float z) { return heightAt(x, z); }, m_seaLevel,
-                           [this](float x, float z) { return std::min(m_land->toRoad(x, z), m_land->toBridge(x, z)); },
+                           [this](float x, float z) { return std::min(m_land->toRoad(x, z), m_land->toRibbon(x, z)); },
                            [this](float x, float z) { return m_land->stillWaterAt(x, z); },
                            [this](float x, float z) -> const CoverKind& { return coverKind(m_coverKinds, m_land->coverAt(x, z)); } }, isLoaded, m_collision);
 }
@@ -1328,7 +1332,7 @@ void Scene_IC_Camp::drawShadowCasters(int cascade)
                     1, GL_FALSE, &lightViewProj[0][0]);
     m_placedProps->draw();
     constexpr float BRIDGE_SHADOW = 60.0f; // Metres
-    m_roadBridges->draw(lightViewProj, cameraPos, ShadowMaps::CASCADE_ENDS[cascade] + BRIDGE_SHADOW);
+    m_ribbons->draw(lightViewProj, cameraPos, ShadowMaps::CASCADE_ENDS[cascade] + BRIDGE_SHADOW);
     if (m_wildPlants)
     {
         // A low sun throws the shadows of trees far. Those of grass are lost beyond the finest cascades
@@ -1383,7 +1387,7 @@ void Scene_IC_Camp::renderProps()
     const glm::mat4 view = glm::make_mat4(Camera::getViewMatrix(camera).data());
     const glm::mat4 proj = glm::make_mat4(Camera::getProjectionMatrix(m_entityManager.getCamera(m_camera)).data());
     const glm::mat4 viewProj = proj * glm::mat4(glm::mat3(view)); // From positions relative to the camera
-    m_roadBridges->draw(viewProj, toGLMVec3(camera.pos));
+    m_ribbons->draw(viewProj, toGLMVec3(camera.pos));
     if (m_wildPlants) m_wildPlants->draw({ viewProj, toGLMVec3(camera.pos) });
     m_vehicles->draw();
     m_animals->draw();

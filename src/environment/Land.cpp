@@ -47,14 +47,15 @@ float Land::highestWaterAt(float x, float z) const
 std::optional<Bridge::Deck> Land::deckBelow(const glm::vec3& place) const
 {
     constexpr float STEP = 0.5f; // Metres below the top of the deck from which one still gets onto it
-    std::optional<Bridge::Deck> highest; // Road bridges may lie above each other
+    std::optional<Bridge::Deck> highest;
     const auto consider = [&](const auto& bridge)
     {
         const auto deck = bridge.deckAt({ place.x, place.z });
         if (deck && place.y > deck->height - STEP && (!highest || deck->height > highest->height)) highest = deck;
     };
     std::ranges::for_each(m_bridges, consider);
-    std::ranges::for_each(m_roadBridges, consider);
+    const auto ribbon = m_ribbons.topAt({ place.x, place.z }, place.y + STEP);
+    if (ribbon && (!highest || ribbon->height > highest->height)) highest = ribbon;
     if (highest && highest->height <= heightAt(place.x, place.z)) return std::nullopt;
     return highest;
 }
@@ -65,13 +66,6 @@ std::optional<Bridge::Deck> Land::standBelow(const glm::vec3& place) const
     const auto top = m_collision.topAt({ place.x, place.z }, place.y);
     if (top && top->height > (stand ? stand->height : heightAt(place.x, place.z))) stand = Bridge::Deck{ top->height, top->normal };
     return stand;
-}
-
-float Land::toBridge(float x, float z) const
-{
-    float nearest = Roads::RANGE;
-    for (const RoadBridge& bridge : m_roadBridges) nearest = std::min(nearest, bridge.toEdge({ x, z }, Roads::RANGE));
-    return nearest;
 }
 
 float Land::ceilingAt(const glm::vec3& place) const
@@ -85,8 +79,8 @@ float Land::ceilingAt(const glm::vec3& place) const
             lowest = std::min(lowest, deck->height - thickness);
     };
     for (const Bridge& bridge : m_bridges) consider(bridge, Bridge::THICKNESS);
-    for (const RoadBridge& bridge : m_roadBridges) consider(bridge, bridge.thickness());
-    return lowest;
+    constexpr float APART = 3.0f; // Metres. Closer ones are what it stands on
+    return std::min(lowest, m_ribbons.undersideAbove({ place.x, place.z }, (stand ? stand->height : place.y) + APART));
 }
 
 float Land::cameraFloorAt(float x, float z, const glm::vec3& subject) const
@@ -104,15 +98,8 @@ float Land::cameraFloorAt(float x, float z, const glm::vec3& subject) const
         if (bridge.deckAt(on)) floor = std::max(floor, bridge.heightBeside({ x, z }));
         else if (const auto deck = bridge.deckAt({ x, z })) floor = std::max(floor, deck->height);
     }
-    for (const RoadBridge& bridge : m_roadBridges)
-    {
-        const glm::vec2 on = { subject.x, subject.z };
-        if (bridge.toEdge(on, ASIDE) >= ASIDE) continue;
-        const float above = subject.y - bridge.heightBeside(on);
-        if (above < -BELOW || above > ABOVE) continue;
-        if (bridge.deckAt(on) && bridge.toEdge({ x, z }, NEAR) < NEAR) floor = std::max(floor, bridge.heightBeside({ x, z }));
-        else if (const auto deck = bridge.deckAt({ x, z })) floor = std::max(floor, deck->height);
-    }
+    if (const auto on = m_ribbons.topAt({ subject.x, subject.z }, subject.y + BELOW))
+        if (const auto deck = m_ribbons.topAt({ x, z }, on->height + ABOVE)) floor = std::max(floor, deck->height);
     return floor;
 }
 
