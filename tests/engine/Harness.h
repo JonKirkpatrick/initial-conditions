@@ -86,6 +86,7 @@ struct TestGame : GameEngine
         AudioManager::Instance().music.setMuted(true);
         AudioManager::Instance().sfx.setMuted(true);
         m_window.setVerticalSyncEnabled(false);
+        m_bindings.feel.orbits = false; // Most tests turn the character, and then go ahead. Orbiting.cpp has the other way
         run();
         act(InputAction::Play);
         run(10);

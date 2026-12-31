@@ -61,7 +61,7 @@ int main()
         g.wait(.6f);
         ck("it stops when let go", speed() < .2f);
 
-        in.sprint = in.forward = true;
+        in.special = in.forward = true;
         g.wait(1);
         ck("it rolls", c->m_played->m_characterControl.isRolling() && figure()->joints()[Figure::HairFlat].scale > .9f
                            && figure()->joints()[Figure::Hair].scale < .1f);
@@ -76,9 +76,9 @@ int main()
         ck("Tomo has arms and legs too", figure() && c->m_figures->m_bodies.size() == 1 && c->m_figures->m_eyes.count() == 2);
         const auto level = [&] { return E.getTransform(who()).pos.y; };
         const float low = level();
-        in.sprint = true;
+        in.special = true;
         g.run(3);
-        in.sprint = false;
+        in.special = false;
         float high = 0, upside = 1, unseen = 0;
         int   springs = 0;
         for (sf::Clock k; k.getElapsedTime().asSeconds() < 3.5f;)

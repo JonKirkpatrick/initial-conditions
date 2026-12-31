@@ -146,9 +146,44 @@ std::string_view Scene_IC_Camp::actionFor(const Input& input) const
 {
     if (m_studio && input == Input(sf::Keyboard::Scancode::Enter)) return InputAction::Describe;
     if (m_select || !Bindings::reservedFor(input).empty()) return Scene::actionFor(input);
-    const std::string_view action = m_game.bindings().actionOf(input);
+    const std::string_view action = m_game.bindings().actionOf(input, place());
     const bool isPad = std::holds_alternative<PadButton>(input);
     return isPad && action == InputAction::Brake ? std::string_view{} : action; // sPad() knows how far it is pulled
+}
+
+Bindings::Place Scene_IC_Camp::place() const
+{
+    if (!m_ride || !m_ride->isRiding()) return Bindings::Place::Foot;
+    return m_ride->flownVehicle() != nullptr ? Bindings::Place::Aeroplane : Bindings::Place::Vehicle;
+}
+
+void Scene_IC_Camp::updateHeldButtons(float dt)
+{
+    CInput& input = m_entityManager.getInput(m_player);
+
+    // A button may do something else after climbing in or out, and then nobody would notice that it is let go
+    const bool rides = m_ride->isRiding();
+    if (rides != m_wasRiding) input.special = input.focus = input.brake = input.behind = input.rudderLeft = input.rudderRight = input.keepsRunning = false;
+    m_wasRiding = rides;
+
+    // Turning round, the stick passes through the middle
+    constexpr float STANDING = 0.2f, STILL = 0.1f; // Seconds, share of the stick
+    input.standing = input.course().length() > STILL ? 0.0f : input.standing + dt;
+    if (input.standing > STANDING) input.keepsRunning = false;
+}
+
+void Scene_IC_Camp::playNextCharacter()
+{
+    if (!m_played->playsCharacter() || m_ride->isRiding()) return;
+    const auto& kinds = m_orbs->fancyMovements();
+    int next = m_played->kind();
+    do next = (next + 1) % static_cast<int>(kinds.size());
+    while (kinds[next].flight != OrbFlight::None); // Not to be played
+
+    // The camera stays where it is
+    const FollowCamera kept = m_played->m_followCamera;
+    becomeCharacter(next);
+    m_played->m_followCamera = kept;
 }
 
 void Scene_IC_Camp::steerCharacter(float dt)
@@ -193,7 +228,8 @@ void Scene_IC_Camp::sPad(const PadState& pad)
     const float push = pad.right.length();
     input.stick  = { pad.left.x, -pad.left.y };
     input.look   = { pad.right.x * push * TURNING, pad.right.y * push * TILTING };
-    if (!m_ride->isRiding() && m_game.bindings().feel.leftTurns)
+    const Bindings::Feel& feel = m_game.bindings().feel;
+    if (!m_ride->isRiding() && !feel.orbits && feel.leftTurns)
     {
         // Every direction by itself, so that going ahead does not make it turn faster.
         // Turning while going ahead does not slow it down either: a corner of the stick is all the way ahead
@@ -203,8 +239,8 @@ void Scene_IC_Camp::sPad(const PadState& pad)
         input.look  = { pad.left.x * std::abs(pad.left.x) * TURNING, pad.right.y * std::abs(pad.right.y) * TILTING };
     }
     const bool  flies = m_ride->flownVehicle() != nullptr;
-    const float gas   = m_game.bindings().pulled(InputAction::Sprint, pad, flies);
-    input.pedals   = gas - m_game.bindings().pulled(InputAction::Brake, pad, flies);
+    const float gas   = m_game.bindings().pulled(InputAction::Sprint, pad, place());
+    input.pedals   = gas - m_game.bindings().pulled(InputAction::Brake, pad, place());
     input.hurry    = gas > HURRYING;
     input.flying   = input.glancing = { 0.0f, 0.0f };
     if (!flies) return;
@@ -215,7 +251,7 @@ void Scene_IC_Camp::sPad(const PadState& pad)
     input.flying   = { eased(pad.left.x), eased(back) };
     input.glancing = pad.right;
     input.stick    = input.look = { 0.0f, 0.0f };
-    const bool steers = m_game.bindings().pulled(InputAction::RudderLeft, pad, true) + m_game.bindings().pulled(InputAction::RudderRight, pad, true) > 0.0f;
+    const bool steers = m_game.bindings().pulled(InputAction::RudderLeft, pad, place()) + m_game.bindings().pulled(InputAction::RudderRight, pad, place()) > 0.0f;
     if (steers || input.pedals != 0.0f || input.flying != sf::Vector2f() || input.glancing != sf::Vector2f()) m_ride->flyByHand();
 }
 
@@ -275,6 +311,11 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::RudderRight)  { input.rudderRight = true; }
         else if (action.name() == InputAction::LookBehind)   { input.behind      = true; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = true; }
+        else if (action.name() == InputAction::Special)      { input.special  = true; }
+        else if (action.name() == InputAction::Focus)        { input.focus    = true; }
+        else if (action.name() == InputAction::KeepRunning)  { input.keepsRunning = !input.keepsRunning; input.standing = 0.0f; }
+        else if (action.name() == InputAction::Recentre)     { if (m_played->playsCharacter()) m_played->m_followCamera.recentre(m_played->m_characterControl.heading()); }
+        else if (action.name() == InputAction::NextCharacter) { playNextCharacter(); }
         else if (action.name() == InputAction::Interact) {
             // Holding the key down may repeat it. A driver opens gates from the seat
             if (!input.interact) !m_ride->isRiding() ? m_ride->useVehicle() || useGate() : useGate() || m_ride->useVehicle();
@@ -315,6 +356,8 @@ void Scene_IC_Camp::sDoAction(const Action& action)
         else if (action.name() == InputAction::LookBehind)   { input.behind      = false; }
         else if (action.name() == InputAction::Sprint)       { input.sprint   = false; }
         else if (action.name() == InputAction::Interact)     { input.interact = false; }
+        else if (action.name() == InputAction::Special)      { input.special  = false; }
+        else if (action.name() == InputAction::Focus)        { input.focus    = false; }
     }
 }
 
@@ -636,6 +679,7 @@ void Scene_IC_Camp::sRender()
 void Scene_IC_Camp::sMovement(float dt)
 {
     // 1. Process Player Input specifically (Single-threaded)
+    updateHeldButtons(dt);
     if (m_select)
     {
         updateSelect(dt);

@@ -292,6 +292,10 @@ struct CInput
     bool interact = false; ///< Interaction key pressed state.
     bool brake    = false; ///< Brake key pressed state, for vehicles.
     bool crouch   = false; ///< Crouch stance key pressed state.
+    bool special  = false; ///< Held, for what only this character can do.
+    bool focus    = false; ///< Held, to look closer.
+    bool keepsRunning = false; ///< Runs until it stands still.
+    float standing = 0.f;  ///< Seconds that nobody has asked it to go anywhere.
 
     float xAxis = 0.f; ///< Normalized horizontal input axis value \f$[-1.0, 1.0]\f$.
     float yAxis = 0.f; ///< Normalized vertical input axis value \f$[-1.0, 1.0]\f$.
@@ -307,6 +311,9 @@ struct CInput
     sf::Vector2f flying;        ///< Stick to the right and pulled back.
     sf::Vector2f glancing;      ///< Looking to the right and down, while the stick is held there.
     bool rudderLeft = false, rudderRight = false, behind = false; ///< Held.
+
+    /** @brief Whether it should go faster, however that was asked. */
+    bool runs() const { return sprint || hurry || keepsRunning; }
 
     /** @brief The keys and the stick together, to the right and ahead. Longer than 1 in the corners. */
     sf::Vector2f course(bool sideKeys = true) const

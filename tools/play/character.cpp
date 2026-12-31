@@ -112,7 +112,7 @@ int main(int count, char** arguments)
         if (c->m_played->m_characterControl.settings.springs)
         {
             put(level.x, level.y, {0, -1});
-            in.sprint = true;
+            in.special = true;
             const auto& control = c->m_played->m_characterControl;
             g.wait(.15f), snap("flips", 40, 3.6f);
             const auto until = [&](bool pressed) { for (sf::Clock k; control.isPressed() != pressed && k.getElapsedTime().asSeconds() < 4;) g.run(1); };
@@ -125,20 +125,20 @@ int main(int count, char** arguments)
             for (int i = 0; i < 4; i++) g.wait(i == 0 ? .1f : .5f), g.snap("c_filmed" + std::to_string(i));
             follows = true;
             until(true), until(false), g.wait(.3f);
-            in.sprint = false;
+            in.special = false;
             for (int i = 0; i < 3; i++) g.wait(.06f), snap("turns_back" + std::to_string(i), 40, 3.6f);
             g.wait(2.5f);
         }
         else
         {
         put(hill.x, hill.y, down);
-        in.sprint = true;
+        in.special = true;
         g.wait(.15f);
         float fastest = 0;
         for (int i = 0; i < 4; i++) snap("rolls" + std::to_string(i), 60, 3.6f), g.wait(.1f);
         for (int i = 0; i < 25; i++) g.wait(.1f), fastest = std::max(fastest, glm::length(P.bodies()[E.getOrb(c->m_played->m_character).body].velocity));
         printf("rolls down a slope of %.0f degrees at up to %.1f m/s\n", glm::degrees(std::atan(steepest)), fastest);
-        in.sprint = false;
+        in.special = false;
         g.wait(.12f);
         snap("gets_up", 60, 3.6f);
         }
@@ -147,7 +147,7 @@ int main(int count, char** arguments)
         snap("treads_water", 25);
         in.forward = true;
         g.wait(1.5f);
-        snap("swims", 60, 3, .8f);
+        for (int i = 0; i < 4; i++) snap("swims" + std::to_string(i), 80, 2.6f, .5f), g.wait(.18f);
         put(level.x, level.y, {0, -1});
         c->m_gameTimeOfDay = 23;
         g.wait(.5f);

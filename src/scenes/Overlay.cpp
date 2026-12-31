@@ -90,6 +90,8 @@ void Overlay::draw()
             // Changes last until the game is closed; the defaults are in CharacterControl.h
             CharacterControl::Settings& feel = m_parts.played.m_characterControl.settings;
             ImGui::SliderFloat("Hop Speed", &feel.hopSpeed, 1.0f, 12.0f, "%.1f m/s");
+            ImGui::SliderFloat("Running", &feel.runFaster, 1.0f, 2.5f, "x %.2f");
+            ImGui::SliderFloat("Crouching", &feel.crouched, 0.1f, 1.0f, "x %.2f");
             ImGui::SliderFloat("Hop Kick", &feel.hopKick, 0.5f, 6.0f, "%.1f m/s");
             ImGui::SliderFloat("Jump Kick", &feel.jumpKick, 2.0f, 12.0f, "%.1f m/s");
             ImGui::SliderFloat("Steering in the Air", &feel.airGrip, 0.0f, 40.0f, "%.0f m/s2");
@@ -110,6 +112,7 @@ void Overlay::draw()
                 ImGui::SliderFloat("Pull of a Hill", &feel.rollDownhill, 0.0f, 3.0f, "x %.1f");
             }
             ImGui::SliderFloat("Swim Speed", &feel.swimSpeed, 0.5f, 8.0f, "%.1f m/s");
+            ImGui::SliderFloat("Dive Speed", &feel.diveSpeed, 0.5f, 8.0f, "%.1f m/s");
 
             ImGui::SeparatorText("Camera");
             for (int i = 0; i < static_cast<int>(m_parts.played.m_followCamera.styles.size()); ++i)
@@ -122,6 +125,7 @@ void Overlay::draw()
             ImGui::SliderFloat("Distance", &style.distance, 2.0f, 30.0f, "%.1f m");
             ImGui::SliderAngle("Tilt", &style.pitch, -75.0f, 0.0f);
             ImGui::SliderFloat("Turning", &style.swing, 0.0f, 4.0f, "%.1f rad/s");
+            ImGui::SliderFloat("Drift Behind", &m_parts.played.m_followCamera.drift, 0.0f, 2.0f, "%.2f rad/s");
             ImGui::SliderFloat("Zoom", &m_parts.played.m_followCamera.scale, 0.125f, 2.5f, "x %.2f");
             ImGui::EndTabItem();
         }

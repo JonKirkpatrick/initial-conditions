@@ -60,13 +60,15 @@ Ask before changing any of these.
 - Roads look like toys: thick, smooth ribbons with raised edges, and junctions without a kink. Consistency matters more than fidelity to the street plan. They come from Landfall's rules alone: change a rule, never one place by hand. Tiles are never final, and get better with each release.
 
 ### Controls
-- On foot and in the walker, first and third person share one layout: the mouse sets the heading, W and S walk, A and D strafe.
+- As a character the player turns the camera, with the mouse or the right stick, and WASD or the left stick go that way as the camera sees it. `Turn the camera` in the options brings back the older way, where the player turns the character.
+- In first person on foot and in the walker the mouse sets the heading, W and S walk, A and D strafe.
 - The buggy and the watercraft steer with A and D, and the mouse only looks around.
 - The biplane flies to where the mouse looks. Its throttle stays where it is put.
-- On a controller, on foot, the left stick turns and the right one strafes. In the biplane the left stick is pitch and roll, the bumpers are the rudder, the triggers move the throttle, the right stick looks around, and pressing it looks behind.
+- On a controller, as a character: A jumps or comes up, B crouches or dives, X or RB is the special move, Y uses things and climbs in, RT or pressing the left stick runs, LT looks closer. In the biplane the left stick is pitch and roll, the bumpers are the rudder, the triggers move the throttle, the right stick looks around, and pressing it looks behind.
 - Whichever device was touched last is in charge.
 
 ### Camera and light
-- The third-person camera is an independent cameraman: it lags behind and comes round slowly, keeping the character and the land ahead in the picture. Never tie it to the mouse or the heading. The player only influences it, always smoothly.
+- Without a vehicle the third-person camera goes round where the player puts it. Left alone, it drifts back gently behind the character while that is on its way.
+- Behind a vehicle it is an independent cameraman: it lags behind and comes round slowly, keeping the character and the land ahead in the picture. Never tie it to the mouse or the heading there. The player only influences it, always smoothly.
 - It keeps the same view while the character bounces as while it rolls. By default it stays 20 m back.
 - The headlamp belongs to the character and points where the body really faces. It is wide rather than bright.

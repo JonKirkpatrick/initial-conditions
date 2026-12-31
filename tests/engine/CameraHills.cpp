@@ -54,7 +54,7 @@ int main(int, char** arguments)
                     auto& in = E.getInput(c->m_player);
                     in = CInput();
                     in.forward = true;
-                    in.sprint = k % 2;
+                    in.special = k % 2;
                     glm::vec3 last(0), before(0); // From what it looks at
                     for (float time = 0; time < 6; time += dt)
                     {
@@ -112,7 +112,7 @@ int main(int, char** arguments)
             auto& in = E.getInput(c->m_player);
             in = CInput();
             in.forward = true;
-            in.sprint = rolls;
+            in.special = rolls;
             for (int i = 0; i < 180; i++)
             {
                 c->sMovement(1 / 60.f);

@@ -40,7 +40,15 @@ int main(int, char** arguments)
 
         if (part == "rules")
         {
-            ck("no two actions share a key", [&] { for (auto& x : b.controls()) for (auto& y : {x.desk, x.pad}) if (y != Input() && b.actionOf(y) != x.action) return false; return true; }());
+            ck("no two actions share a key", [&] { for (auto& x : b.controls()) for (auto& y : {x.desk, x.pad}) if (!b.takenBy(x.action, y).empty()) return false; return true; }());
+            using Place = Bindings::Place;
+            ck("a button may do one thing on foot and another in a vehicle", b.actionOf(PadButton::LeftTrigger) == InputAction::Focus && b.actionOf(PadButton::LeftTrigger, Place::Vehicle) == InputAction::Brake
+                && b.actionOf(PadButton::X) == InputAction::Special && b.actionOf(PadButton::X, Place::Vehicle) == InputAction::SwitchView && b.actionOf(PadButton::A, Place::Vehicle) == InputAction::Jump);
+            ck("RB is the special move as well", b.actionOf(PadButton::RB) == InputAction::Special && b.actionOf(PadButton::RB, Place::Aeroplane) == InputAction::RudderRight);
+            b.bind(InputAction::Jump, Device::Pad, PadButton::RightClick);
+            ck("taking a button that does two things leaves nobody with the same one", onPad(InputAction::Recentre) == Input(PadButton::A) && onPad(InputAction::LookBehind) == Input(PadButton::A)
+                && b.takenBy(InputAction::Jump, PadButton::RightClick).empty());
+            b.reset();
             bool named = true;
             for (int i = 0; i < int(PadButton::Count); i++) named = named && nameOf(PadButton(i)).size() > 0;
             ck("every button has a name", named && nameOf(PadButton::StickRight) == "Stick right" && nameOf(Key::Space).size() > 0 && nameOf(Key::W) != "w");
@@ -51,16 +59,16 @@ int main(int, char** arguments)
             ck("not Escape, nor a button of the other device", desk(InputAction::Jump) == Input(Key::C));
             b.bind(InputAction::MoveLeft, Device::Pad, PadButton::Y);
             ck("sticks stay sticks", onPad(InputAction::MoveLeft) == Input());
-            b.bind(InputAction::Interact, Device::Desk, sf::Mouse::Button::Right);
+            b.bind(InputAction::Interact, Device::Desk, sf::Mouse::Button::Extra1);
             b.clear(InputAction::ToggleHeadlight, Device::Pad);
-            b.feel = {.mouse = 1.7f, .stick = .5f, .flipsLook = true, .pullsUp = false, .leftTurns = false};
+            b.feel = {.mouse = 1.7f, .stick = .5f, .flipsLook = true, .pullsUp = false, .orbits = false, .leftTurns = false};
             b.save();
 
             Bindings other;
             other.load(path);
             bool same = true;
             for (std::size_t i = 0; i < b.controls().size(); i++) same = same && b.controls()[i].desk == other.controls()[i].desk && b.controls()[i].pad == other.controls()[i].pad;
-            ck("comes back as it was saved", same && other.feel.mouse == 1.7f && other.feel.stick == .5f && other.feel.flipsLook && !other.feel.flipsFlying && !other.feel.leftTurns && !other.feel.pullsUp);
+            ck("comes back as it was saved", same && other.feel.mouse == 1.7f && other.feel.stick == .5f && other.feel.flipsLook && !other.feel.flipsFlying && !other.feel.orbits && !other.feel.leftTurns && !other.feel.pullsUp);
 
             const auto broken = [&](const char* text)
             {
@@ -85,11 +93,27 @@ int main(int, char** arguments)
             const bool keeps = older.inputOf(InputAction::Jump, Device::Pad) == Input(PadButton::LB);
             ck("something new does not take a button away", keeps && older.inputOf(InputAction::RudderLeft, Device::Pad) == Input() && older.inputOf(InputAction::RudderRight, Device::Pad) == Input(PadButton::RB));
 
+            // Saved with the first layout: what the player never touched moves along, and what they chose stays
+            std::ofstream(path) << "{\"controls\":{\"INTERACT\":{\"desk\":null,\"pad\":{\"pad\":\"X\"}},\"SWITCH_VIEW\":{\"desk\":null,\"pad\":{\"pad\":\"Y\"}},\"OPTIONS\":{\"desk\":null,\"pad\":{\"pad\":\"View\"}},"
+                                   "\"TOGGLE_MAP\":{\"desk\":null,\"pad\":{\"pad\":\"Left stick click\"}},\"CROUCH\":{\"desk\":null,\"pad\":{\"pad\":\"LB\"}}},\"feel\":{\"flipsFlying\":true}}";
+            Bindings first;
+            first.load(path);
+            const auto now = [&](std::string_view action) { return first.inputOf(action, Device::Pad); };
+            ck("an older file gets the new buttons", now(InputAction::Interact) == Input(PadButton::Y) && now(InputAction::SwitchView) == Input(PadButton::X) && now(InputAction::ToggleMap) == Input(PadButton::View)
+                && now(InputAction::Options) == Input() && now(InputAction::KeepRunning) == Input(PadButton::LeftClick) && now(InputAction::Special) == Input(PadButton::X));
+            ck("but keeps what the player chose", now(InputAction::Crouch) == Input(PadButton::LB) && now(InputAction::NextCharacter) == Input() && now(InputAction::RudderLeft) == Input() && first.feel.flipsFlying && first.feel.orbits);
+            first.bind(InputAction::Interact, Device::Pad, PadButton::X);
+            first.save();
+            Bindings second;
+            second.load(path);
+            ck("and nothing moves twice", second.inputOf(InputAction::Interact, Device::Pad) == Input(PadButton::X));
+
             b.reset();
             PadState p;
             p.set(PadButton::RB, true);
             ck("RB stands in for the trigger", b.pulled(InputAction::Sprint, p) == 1);
-            ck("but not where it is the rudder", b.pulled(InputAction::Sprint, p, true) == 0 && b.pulled(InputAction::RudderRight, p, true) == 1);
+            ck("but not where it is the rudder", b.pulled(InputAction::Sprint, p, Place::Aeroplane) == 0 && b.pulled(InputAction::RudderRight, p, Place::Aeroplane) == 1);
+            ck("nor on foot, where it is the special move", b.pulled(InputAction::Sprint, p, Place::Foot) == 0);
             b.bind(InputAction::SwitchView, Device::Pad, PadButton::RB);
             ck("until it does something else", b.pulled(InputAction::Sprint, p) == 0);
             p.gas = .4f;
@@ -154,8 +178,8 @@ int main(int, char** arguments)
             ck("yes swaps", desk(InputAction::Jump) == Input(Key::E) && desk(InputAction::Interact) == Input(Key::J));
             key(Key::Enter), key(Key::F12);
             ck("F12 stays where it is", !o.m_captures && !o.m_notice.empty() && desk(InputAction::Jump) == Input(Key::E));
-            key(Key::Enter), key(sf::Mouse::Button::Right);
-            ck("a mouse button will do", desk(InputAction::Jump) == Input(sf::Mouse::Button::Right));
+            key(Key::Enter), key(sf::Mouse::Button::Extra1);
+            ck("a mouse button will do", desk(InputAction::Jump) == Input(sf::Mouse::Button::Extra1));
 
             // The controller
             go("Switch view");
@@ -163,9 +187,9 @@ int main(int, char** arguments)
             tap(PadButton::A);
             ck("A asks for a button", o.m_captures && o.m_column == Device::Pad);
             tap(PadButton::LB);
-            ck("LB is the rudder, so it asks first", o.m_wanted && onPad(InputAction::SwitchView) == Input(PadButton::Y));
+            ck("LB is the rudder, so it asks first", o.m_wanted && onPad(InputAction::SwitchView) == Input(PadButton::X));
             tap(PadButton::A);
-            ck("LB switches the view now", onPad(InputAction::SwitchView) == Input(PadButton::LB) && onPad(InputAction::RudderLeft) == Input(PadButton::Y));
+            ck("LB switches the view now", onPad(InputAction::SwitchView) == Input(PadButton::LB) && onPad(InputAction::RudderLeft) == Input(PadButton::X));
             tap(PadButton::X);
             ck("X clears it", onPad(InputAction::SwitchView) == Input());
             go("Forward");
@@ -214,16 +238,18 @@ int main(int, char** arguments)
             ck("H does nothing now", c->m_headlightState == light);
             key(Key::L);
             ck("L does", c->m_headlightState != light);
-            g.handle(sf::Mouse::Button::Right, true), g.run(1);
+            g.handle(sf::Mouse::Button::Extra1, true), g.run(1);
             ck("the mouse jumps", in.jump);
-            g.handle(sf::Mouse::Button::Right, false);
+            g.handle(sf::Mouse::Button::Extra1, false);
             ck("and lets go", !in.jump);
 
             tap(PadButton::View);
-            ck("View opens it", o.isOpen());
+            ck("View is the map", c->m_isMapLarge && !o.isOpen());
+            key(Key::P);
+            ck("P opens it again", o.isOpen());
             ck("on the first tab", o.m_tab == 0);
             go("Reset the controls"), tap(PadButton::A), tap(PadButton::RB), go("Reset the feel"), tap(PadButton::A);
-            ck("reset", desk(InputAction::Jump) == Input(Key::Space) && onPad(InputAction::SwitchView) == Input(PadButton::Y) && !b.feel.flipsLook);
+            ck("reset", desk(InputAction::Jump) == Input(Key::Space) && onPad(InputAction::SwitchView) == Input(PadButton::X) && !b.feel.flipsLook);
             tap(PadButton::B);
             ck("B closes it without crouching", !o.isOpen() && !in.crouch);
         }

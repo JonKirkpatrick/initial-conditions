@@ -46,9 +46,12 @@ public:
 
     /**
      * @brief Turns the player's input into hops, jumps and rolls.
-     * @param turn Radians clockwise that the mouse turns it.
+     * @param turn Radians clockwise that the mouse turns it, unless the camera orbits. Then it goes where the camera sees it pushed.
      */
     void steerCharacter(const CInput& input, float turn, float dt);
+
+    /** @brief Metres that a diver is below the surface. Otherwise 0. */
+    float depth() const;
 
     /** @brief Plays the sounds of its feet, if it has any. */
     void hearSteps(const std::vector<Figure::Step>& steps) const;

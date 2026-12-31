@@ -114,7 +114,7 @@ int main()
         still();
 
         put(X, Z, 0);
-        in.sprint = in.forward = true;
+        in.special = in.forward = true;
         g.wait(1.6f);
         g.snap("rolling");
         printf("  rolls at %.1f m/s, camera %.1f m away\n", glm::length(body().velocity), away());
@@ -242,7 +242,7 @@ int main()
         c->m_gameTimeOfDay = 23.5f;
         g.wait(1);
         g.snap("lamp_behind");
-        in.sprint = in.left = true;
+        in.special = in.left = true;
         g.wait(1);
         const glm::vec2 faces = c->m_played->m_characterControl.heading();
         const float off = std::remainder(std::atan2(-faces.x, -faces.y) - c->m_played->m_lampYaw, 6.2831853f);

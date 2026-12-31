@@ -82,6 +82,7 @@ ENGINE = {
     "WeatherChanges": [["w4", "4"]],
     "Character": [[]],
     "Figures": [[]],
+    "Orbiting": [["land"], ["water"]],
     "CameraHills": [["near"], ["zoomed"], ["uphill"]],
     "ChooseCharacter": [[]],
     "WalkerRide": [[]],

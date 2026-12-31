@@ -116,7 +116,7 @@ int main(int, char** arguments)
             c->m_played->m_characterControl.reset(over.way(1));
             c->m_played->m_followCamera.place(c->m_ride->characterSubject(), Heading::facing(over.way(1)));
             g.wait(.6f);
-            in.forward = in.sprint = true;
+            in.forward = in.special = true;
             const auto here = [&] { return glm::vec3(self().position); };
             const auto at = [&] { return over.nearest(flat(here())); };
             float lowest = 9, highest = -9, cameraLow = 9;
@@ -131,7 +131,7 @@ int main(int, char** arguments)
                 if (const float top = topBelow(camera()); top > 0) cameraLow = std::min(cameraLow, camera().y - top);
                 if (!shown && at() > half) g.snap("road_walk"), shown = true;
             }
-            in.forward = in.sprint = false;
+            in.forward = in.special = false;
             printf("  got to %.0f m of %.0f in %.0f s, %.2f to %.2f m above the road, camera at least %.2f m\n", at(), over.length(), k.getElapsedTime().asSeconds(), lowest, highest, cameraLow);
             ck("walks across", at() >= over.length() - 1);
             ck("on the road all the way", lowest > -.15f && highest < 2.5f);

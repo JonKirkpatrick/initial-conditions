@@ -169,6 +169,47 @@ int main()
             printf("  jumps %.2f m out of the water\n", t.highest + .43f - rest);
             ck("jumps out of the water" + at, t.highest + .43f - rest > .4f);
         }
+        {
+            // Running, crouching and diving
+            Try t(fps);
+            const auto pace = [&](CharacterControl::Wish w) { t.run(1, w); const double from = t.x(); t.run(2, w); return float(t.x() - from) / 2; };
+            const float usual = pace({.way = EAST}), quick = pace({.way = EAST, .run = true}), low = pace({.way = EAST, .crouch = true}), half = pace({.way = EAST * .5f});
+            printf("  goes at %.2f m/s, runs at %.2f, crouches at %.2f, half pushed %.2f\n", usual, quick, low, half);
+            ck("runs faster" + at, quick > 1.25f * usual && quick < 1.6f * usual);
+            ck("crouches along slowly" + at, low > .2f * usual && low < .6f * usual && t.up() > .99f);
+            ck("a gentle push goes slower" + at, half > .3f * usual && half < .7f * usual);
+        }
+        {
+            Try t(fps, 0, 8);
+            t.run(3, {});
+            const auto depth = [&] { return 8 - float(t.b().position.y); };
+            const float afloat = depth();
+            t.run(1.5f, {.crouch = true});
+            const float down = depth();
+            t.run(3, {});
+            const float stays = depth();
+            const double from = t.x();
+            t.run(3, {.way = EAST});
+            const float swims = float(t.x() - from) / 3, level = depth();
+            t.run(1, {.way = EAST, .run = true});
+            const float quick = t.speed();
+            t.run(8, {.crouch = true});
+            const float bottom = depth();
+            const bool stillDives = t.c.isDiving();
+            t.run(1, {.jump = true});
+            const float rises = bottom - depth();
+            t.run(8, {.jump = true});
+            t.run(2, {});
+            printf("  dives %.2f m in 1.5 s, stays at %.2f, swims at %.2f and %.2f m/s, bottom at %.2f, rises %.2f m in a second, ends at %.2f\n", down, stays, swims, quick, bottom, rises, depth());
+            ck("dives" + at, down > 1.5f && down < 4);
+            ck("and stays down there by itself" + at, abs(stays - down) < .4f && abs(level - stays) < .3f);
+            ck("swims below the surface, and faster if it hurries" + at, swims > 1.5f && swims < 3 && quick > 1.3f * swims);
+            ck("reaches the bottom and is still a diver" + at, abs(bottom - 7.57f) < .1f && stillDives);
+            ck("comes up again and floats" + at, rises > 1.2f && abs(depth() - afloat) < .15f && !t.c.isDiving() && t.c.isSwimming());
+            Try wades(fps);
+            wades.run(1, {.crouch = true});
+            ck("on land nobody dives" + at, !wades.c.isDiving() && wades.c.isCrouching() && abs(wades.highest) < .05f);
+        }
         n++;
     }
     const auto same = [](const float* v, float within)

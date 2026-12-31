@@ -79,6 +79,12 @@ namespace InputAction
     /** @brief Action to bring the camera closer by one step (`"CAMERA_CLOSER"`). */
     inline constexpr std::string_view CameraCloser      = "CAMERA_CLOSER";
 
+    /** @brief Brings the camera closer while it is held (`"FOCUS"`). */
+    inline constexpr std::string_view Focus             = "FOCUS";
+
+    /** @brief Brings the camera back behind the character (`"RECENTRE"`). */
+    inline constexpr std::string_view Recentre          = "RECENTRE";
+
     /** @brief Action to move the camera further away by one step (`"CAMERA_FURTHER"`). */
     inline constexpr std::string_view CameraFurther     = "CAMERA_FURTHER";
 
@@ -117,6 +123,12 @@ namespace InputAction
     /** @brief Sprint speed boost modifier action (`"SPRINT"`). */
     inline constexpr std::string_view Sprint            = "SPRINT";
 
+    /** @brief Starts running until the player stands still, or stops running (`"KEEP_RUNNING"`). */
+    inline constexpr std::string_view KeepRunning       = "KEEP_RUNNING";
+
+    /** @brief What only this character can do, such as rolling (`"SPECIAL"`). */
+    inline constexpr std::string_view Special           = "SPECIAL";
+
     /** @brief Brakes a vehicle and then reverses (`"BRAKE"`). */
     inline constexpr std::string_view Brake             = "BRAKE";
 
@@ -142,6 +154,9 @@ namespace InputAction
 
     /** @brief Action to switch between playing as a character and walking in first person (`"SWITCH_VIEW"`). */
     inline constexpr std::string_view SwitchView        = "SWITCH_VIEW";
+
+    /** @brief Plays on as the next character (`"NEXT_CHARACTER"`). */
+    inline constexpr std::string_view NextCharacter     = "NEXT_CHARACTER";
 
     /** @brief Generic contextual action (`"ACTION"`). */
     inline constexpr std::string_view Action            = "ACTION";

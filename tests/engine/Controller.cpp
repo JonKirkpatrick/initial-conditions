@@ -72,6 +72,7 @@ int main(int, char** arguments)
 
         if (part == "moving")
         {
+            const auto start = player.pos;
             c->becomeCharacter(0); // Who rolls
             g.wait(1.5f);
             const auto heading = [&] { return c->m_played->m_characterControl.heading(); };
@@ -90,12 +91,16 @@ int main(int, char** arguments)
             };
             const float full = pace({0, -1}, 0), gentle = pace({0, -.4f}, 0), back = pace({0, 1}, 0);
             const bool hopped = !rolls;
-            const float rolled = pace({0, -1}, 1);
-            printf("  hops %.1f, gently %.1f, back %.1f, rolls %.1f m\n", full, gentle, back, rolled);
+            const float ran = pace({0, -1}, 1);
+            const bool upright = !rolls;
+            pad.set(PadButton::X, true);
+            pace({0, -1}, 0);
+            printf("  goes %.1f, gently %.1f, back %.1f, runs %.1f m\n", full, gentle, back, ran);
             ck("the stick hops ahead", full > 2);
             ck("a gentle push goes slower", gentle > .2f && gentle < .7f * full);
             ck("and back", back < -1.5f);
-            ck("the trigger rolls", hopped && rolls && rolled > full);
+            ck("the trigger runs", hopped && upright && ran > 1.25f * full);
+            ck("X rolls", rolls);
 
             glm::vec2 before = heading();
             const auto turn = [&](float x) { pad.left = {x, 0}; g.wait(.4f); pad.left = {}; g.run(2); const float a = Heading::angleTo(before, heading()); before = heading(); return a; };
@@ -137,9 +142,9 @@ int main(int, char** arguments)
             const auto light = c->m_headlightState;
             tap(PadButton::PadRight);
             ck("and works the headlamp", c->m_headlightState != light);
-            tap(PadButton::LeftClick);
-            ck("pressing the left stick makes the map large", c->m_isMapLarge);
-            tap(PadButton::LeftClick);
+            tap(PadButton::View);
+            ck("View makes the map large", c->m_isMapLarge);
+            tap(PadButton::View);
             ck("and small again", !c->m_isMapLarge);
 
             // A photo, with the numbers of the frame it shows
@@ -175,8 +180,9 @@ int main(int, char** arguments)
             printf("  jumps %.2f m\n", highest);
             ck("A jumps", highest > .8f);
 
-            tap(PadButton::Y);
-            ck("Y switches to walking on foot", !c->m_played->m_playsCharacter);
+            g.act(InputAction::SwitchView);
+            ck("V switches to walking on foot", !c->m_played->m_playsCharacter);
+            player.pos = start; // There may be a tree in the way elsewhere
             g.wait(1);
             const auto ahead = [&] { const glm::vec3 a = player.orientation() * glm::vec3(0, 0, -1); return glm::normalize(glm::vec2(a.x, a.z)); };
             const auto walk = [&](sf::Vector2f stick, float gas)
@@ -268,8 +274,8 @@ int main(int, char** arguments)
                 }
                 else
                 {
-                    tap(PadButton::X);
-                    ck("X climbs in", c->m_ride->m_riding == Riding::Entering);
+                    tap(PadButton::Y);
+                    ck("Y climbs in", c->m_ride->m_riding == Riding::Entering);
                     g.wait(1.8f);
                 }
                 ck("and sits down", c->m_ride->m_riding == Riding::Seated);
@@ -366,7 +372,7 @@ int main(int, char** arguments)
                     for (const bool inside : {true, false})
                     {
                         const std::string from = inside ? " from the cockpit" : " from behind";
-                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::X), g.wait(1.5f);
                         level(), g.wait(.5f);
                         was = b.heading();
                         const auto off = [&] { return Heading::angleTo(glm::normalize(flat(nose())), glm::normalize(flat(view()))); };
@@ -391,7 +397,7 @@ int main(int, char** arguments)
                     for (const bool inside : {false, true})
                     {
                         const std::string from = inside ? " from the cockpit" : " from behind";
-                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::Y), g.wait(1.5f);
+                        if (c->m_ride->m_fromCockpit != inside) tap(PadButton::X), g.wait(1.5f);
                         level(), g.wait(.3f);
                         was = b.heading();
                         const auto camera = [&] { const auto p = E.getTransform(c->m_camera).pos; return glm::vec3(p.x, p.y, p.z); };
@@ -433,7 +439,7 @@ int main(int, char** arguments)
                 pad = {};
                 if (name == "Watercraft") break; // Out at sea now
                 g.wait(1);
-                tap(PadButton::X);
+                tap(PadButton::Y);
                 for (sf::Clock k; c->m_ride->m_riding != Riding::No && k.getElapsedTime().asSeconds() < 8;) g.run(1);
                 ck("X climbs out", c->m_ride->m_riding == Riding::No);
                 v.bump({200, 0, 0}, {0, 0, 0}); // Out of the way of the next

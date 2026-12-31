@@ -72,6 +72,8 @@ public:
         bool onGround = true;
         bool rolls    = false;
         bool swims    = false;
+        bool dives    = false; ///< Swims below the surface.
+        bool crouches = false;
         bool onCap    = false; ///< Bounces upside down.
         bool pressed  = false; ///< With all its weight on the cap.
         std::optional<Seat> seat;
@@ -166,6 +168,7 @@ private:
     bool      m_flips   = false;  ///< Turns over because of its cap, and not in a roll.
     float     m_squash  = 1.0f;   ///< Height of the cap, as a share of what it is at rest. It wobbles.
     float     m_squashPace = 0.0f;
+    float     m_crouch  = 0.0f;   ///< 0 upright, 1 crouching.
     float     m_sink    = 0.0f;   ///< Metres its knees give way after a landing.
     float     m_sinkPace = 0.0f;
     float     m_lowered = 0.0f;   ///< Metres that the ground is away from the ball.

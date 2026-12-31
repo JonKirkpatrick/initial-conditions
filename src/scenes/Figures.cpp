@@ -58,7 +58,8 @@ try
         m.walks   = true;
         m.springs = moves.contains("springKick");
         for (const auto& [name, value] : { std::pair("speed", &m.hopSpeed), std::pair("grip", &m.walkGrip), std::pair("slowing", &m.slowing),
-                                           std::pair("jump", &m.jumpKick), std::pair("airGrip", &m.airGrip), std::pair("swim", &m.swimSpeed),
+                                           std::pair("jump", &m.jumpKick), std::pair("airGrip", &m.airGrip), std::pair("swim", &m.swimSpeed), std::pair("runFaster", &m.runFaster), std::pair("crouched", &m.crouched),
+                                           std::pair("dive", &m.diveSpeed),
                                            std::pair("rollStart", &m.rollStart), std::pair("rollSpeed", &m.rollSpeed), std::pair("rollPush", &m.rollPush),
                                            std::pair("rollSteer", &m.rollSteer), std::pair("rollDownhill", &m.rollDownhill),
                                            std::pair("flipKick", &m.flipKick), std::pair("springKick", &m.springKick), std::pair("springMost", &m.springMost),
@@ -134,6 +135,7 @@ void Figures::update(float dt, const std::vector<Member>& members, const glm::ve
 
         Figure::Ball ball{ .centre = toGLMVec3(t.pos), .radius = orb.radius, .attitude = t.orientation(), .heading = control.heading(),
                            .onGround = !member.seat && control.isOnGround(), .rolls = control.isRolling(), .swims = control.isSwimming(),
+                           .dives = control.isDiving(), .crouches = control.isCrouching(),
                            .onCap = control.isOnCap(), .pressed = control.isPressed(), .seat = member.seat };
         if (orb.body >= 0) ball.velocity = m_orbs.physics().bodies()[orb.body].velocity;
 

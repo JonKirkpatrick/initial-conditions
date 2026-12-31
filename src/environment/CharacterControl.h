@@ -21,6 +21,8 @@ public:
         bool      jump = false; ///< Held down.
         bool      roll = false; ///< Likewise.
         glm::vec2 facing{ 0.0f }; ///< Direction to look in, whichever way it goes. Without one it looks where it goes.
+        bool      run    = false; ///< Faster than usual.
+        bool      crouch = false; ///< Held down. In the water it dives.
     };
 
     /// Metres and seconds.
@@ -32,6 +34,9 @@ public:
         float rollSpeed = 11.0f; ///< On the flat. Downhill there is no limit.
         float rollPush  = 9.0f;  ///< Gain in speed per second.
         float swimSpeed = 2.4f;
+        float runFaster = 1.45f; ///< Times its speed, when it runs.
+        float crouched  = 0.4f;  ///< The same when it crouches.
+        float diveSpeed = 2.2f;  ///< Straight down, and up again.
 
         // Of one with legs
         bool  walks       = false;
@@ -62,6 +67,8 @@ public:
 
     bool isRolling()  const { return m_isRolling; }
     bool isSwimming() const { return m_isSwimming; }
+    bool isDiving()   const { return m_isDiving; }  ///< Below the surface, and staying there.
+    bool isCrouching() const { return m_isCrouching; }
     bool isOnCap()    const { return m_isOnCap; }   ///< Upside down, or about to be.
     bool isPressed()  const { return m_isPressed; } ///< The cap is on the ground, and about to spring up.
     bool hasHopped()  const { return m_hasHopped; } ///< During the last update(). Jumps count as well.
@@ -80,6 +87,7 @@ private:
     void steerInAir(OrbPhysics& physics, int index, const Wish& wish, float dt);
     float speedUp(const OrbBody& body, float climb) const; ///< How fast it goes there, for metres up per metre ahead.
     void swim(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt);
+    void dive(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt);
     void jump(OrbPhysics& physics, int index, float upwards);
 
     static constexpr float LONG_AGO = 1000.0f;
@@ -87,6 +95,9 @@ private:
     glm::vec2 m_heading{ 0.0f, -1.0f };
     bool  m_isRolling   = false;
     bool  m_isSwimming  = false;
+    bool  m_isDiving    = false;
+    bool  m_isCrouching = false;
+    float m_pace        = 1.0f;     ///< Times its usual speed that it wants to go now.
     bool  m_isHopping   = false;    ///< In the air because of a hop, so it may still jump.
     bool  m_startsRoll  = false;    ///< Still has to throw itself into it.
     bool  m_isJumping   = false;    ///< On its way up, and the key is still down.

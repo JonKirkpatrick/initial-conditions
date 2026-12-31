@@ -30,6 +30,12 @@ public:
     /// Which of the two inputs of an action.
     enum class Device { Desk, Pad };
 
+    /// Where the player is. A button of the controller may do one thing on foot and another in a vehicle.
+    enum class Place { Foot, Vehicle, Aeroplane };
+
+    /// Where a button of the controller counts.
+    enum class Where { Everywhere, Foot, Vehicle };
+
     /// One thing the player can do.
     struct Control
     {
@@ -39,6 +45,7 @@ public:
         Input            desk;        ///< Key or mouse button.
         Input            pad;
         std::string_view fixedPad{};  ///< Said instead of a button, if a stick always does this.
+        Where            where = Where::Everywhere; ///< For the button. A key does the same everywhere.
     };
 
     /// How the view answers.
@@ -49,7 +56,8 @@ public:
         bool  flipsLook  = false;  ///< Up and down the other way round.
         bool  flipsFlying = false; ///< The same for flying with the mouse.
         bool  pullsUp     = true;  ///< Pulling the stick of the controller back makes the biplane climb.
-        bool  leftTurns   = true;  ///< Without a vehicle the left stick turns and the right one steps aside, instead of the other way round.
+        bool  orbits      = true;  ///< Without a vehicle the player turns the camera, and the character goes where they push. Otherwise they turn the character.
+        bool  leftTurns   = true;  ///< If it does not orbit: without a vehicle the left stick turns and the right one steps aside, instead of the other way round.
     };
     static constexpr float SLOWEST = 0.2f, FASTEST = 3.0f;
 
@@ -66,13 +74,16 @@ public:
 
     const std::vector<Control>& controls() const { return m_controls; }
 
-    /** @brief The action of an input, or an empty string. */
-    std::string_view actionOf(const Input& input) const;
+    /** @brief The action of an input, or an empty string. RB does the special move on foot as well, unless it has something else to do there. */
+    std::string_view actionOf(const Input& input, Place place = Place::Foot) const;
+
+    /** @brief The action that would lose this input if another one got it, or an empty string. */
+    std::string_view takenBy(std::string_view action, const Input& input) const;
 
     /** @brief The input of an action. */
     const Input& inputOf(std::string_view action, Device device) const;
 
-    /** @brief Gives an action another input. Whatever had that input gets the old one instead. */
+    /** @brief Gives an action another input. Whatever had that input gets the old one instead, or none if that is in use where it counts. */
     void bind(std::string_view action, Device device, const Input& input);
 
     /** @brief Leaves an action without an input. */
@@ -82,13 +93,14 @@ public:
     static std::string_view reservedFor(const Input& input);
 
     /** @brief How far an action's button or trigger is pulled, from 0 to 1. The buttons above the triggers stand in for them while they do nothing else.
-     * @param flies Whether the rudder counts, which only the biplane has. */
-    float pulled(std::string_view action, const PadState& pad, bool flies = false) const;
+     * @param place Where the player is. Only the biplane has a rudder. */
+    float pulled(std::string_view action, const PadState& pad, Place place = Place::Vehicle) const;
 
     Feel feel;
 
 private:
     Control* find(std::string_view action);
+    static bool clash(const Control& a, const Control& b, Input Control::* slot); ///< Whether they need the same input at the same time.
 
     std::vector<Control> m_controls;
     std::string          m_path; ///< Empty until something was loaded: then nothing is saved.

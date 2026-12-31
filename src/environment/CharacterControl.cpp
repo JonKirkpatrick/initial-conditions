@@ -60,7 +60,12 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     // Waves come and go, so it takes more to start swimming than to keep at it
     constexpr float AFLOAT = 0.25f, AGROUND = 0.1f; // Share of its volume under water
     constexpr float STANDING = 0.15f;               // Seconds
-    m_isSwimming = body.submerged > (m_isSwimming ? AGROUND : AFLOAT) && m_sinceGround > (m_isSwimming ? 0.0f : STANDING);
+    // A diver may touch the bottom, and is one until it comes up
+    constexpr float UNDER = 0.97f; // Share of its volume
+    const bool wasDiving = m_isDiving;
+    m_isSwimming = body.submerged > (m_isSwimming ? AGROUND : AFLOAT) && (m_isDiving || m_sinceGround > (m_isSwimming ? 0.0f : STANDING));
+    m_isDiving   = m_isSwimming && (wish.crouch || (m_isDiving && body.submerged > UNDER));
+    if (wasDiving && !m_isDiving) physics.setEffort(index, glm::vec3(0.0f));
 
     if (wish.facing != glm::vec2(0.0f))   m_heading = glm::normalize(wish.facing);
     else if (wish.way != glm::vec2(0.0f)) m_heading = glm::normalize(wish.way);
@@ -77,6 +82,8 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
         m_startsRoll = true;
     }
     m_isRolling = rolls;
+    m_isCrouching = wish.crouch && !m_isSwimming && !rolls && !m_isOnCap && (isOnGround() || m_isHopping);
+    m_pace = m_isCrouching ? settings.crouched : wish.run ? settings.runFaster : 1.0f;
 
     if (!rolls)
     {
@@ -85,7 +92,8 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
         body.spin *= std::exp(-STEADYING * dt);
     }
 
-    if (m_isSwimming) swim(physics, index, wish, water, dt);
+    if (m_isDiving) dive(physics, index, wish, water, dt);
+    else if (m_isSwimming) swim(physics, index, wish, water, dt);
     else
     {
         m_afloat = 0.0f;
@@ -149,14 +157,14 @@ void CharacterControl::steerInAir(OrbPhysics& physics, int index, const Wish& wi
     // Faster than it goes by itself, as after a roll, it only loses that speed bit by bit
     constexpr float LETTING_GO = 0.4f; // Share of the grip without a key held
     const glm::vec2 pace    = flat(physics.bodies()[index].velocity);
-    const float     fastest = std::max(settings.hopSpeed, glm::length(pace) - 0.3f * settings.airGrip * dt);
+    const float     fastest = std::max(settings.hopSpeed * m_pace, glm::length(pace) - 0.3f * settings.airGrip * dt);
     const bool      goes    = wish.way != glm::vec2(0.0f);
     setPace(physics, index, towards(pace, wish.way * fastest, settings.airGrip * (goes ? 1.0f : LETTING_GO) * dt));
 }
 
 float CharacterControl::speedUp(const OrbBody& body, float climb) const
 {
-    const float speed = settings.hopSpeed * glm::mix(1.0f, 0.45f, glm::clamp(body.submerged / 0.4f, 0.0f, 1.0f));
+    const float speed = settings.hopSpeed * m_pace * glm::mix(1.0f, 0.45f, glm::clamp(body.submerged / 0.4f, 0.0f, 1.0f));
     return climb > 0.0f ? speed * glm::mix(1.0f / (1.0f + 0.5f * climb), 0.0f, glm::smoothstep(1.0f, 1.8f, climb)) : speed;
 }
 
@@ -186,7 +194,7 @@ void CharacterControl::walk(OrbPhysics& physics, int index, const Wish& wish, co
     }
 
     body.strides = true;
-    const bool      isFast = now > settings.hopSpeed * 1.1f;
+    const bool      isFast = now > settings.hopSpeed * m_pace * 1.1f;
     const glm::vec2 next   = towards(pace, wanted, (isFast ? settings.slowing : settings.walkGrip) * dt);
     if (m_sinceGround > 0.0f)
     {
@@ -196,7 +204,7 @@ void CharacterControl::walk(OrbPhysics& physics, int index, const Wish& wish, co
     // Along the slope, and lightly straight onto it, so that it does not take off at every bump
     constexpr float ONTO = 0.4f; // Metres per second
     const float rise = -glm::dot(flat(ground), next) / std::max(ground.y, 0.35f);
-    physics.pushOff(index, glm::vec3(next.x, std::min(rise, settings.hopSpeed), next.y) - ground * ONTO - body.velocity);
+    physics.pushOff(index, glm::vec3(next.x, std::min(rise, settings.hopSpeed * std::max(m_pace, 1.0f)), next.y) - ground * ONTO - body.velocity);
 }
 
 void CharacterControl::tumble(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
@@ -310,10 +318,30 @@ void CharacterControl::swim(OrbPhysics& physics, int index, const Wish& wish,
     if (goes)
     {
         constexpr float FASTER = 1.6f, STRENGTH = 14.0f; // Metres per second, per second. The water holds it back
-        const glm::vec2 wanted = flat(water.velocity) + wish.way * settings.swimSpeed * (wish.roll ? FASTER : 1.0f);
+        const glm::vec2 wanted = flat(water.velocity) + wish.way * settings.swimSpeed * (wish.run || wish.roll ? FASTER : 1.0f);
         setPace(physics, index, towards(flat(body.velocity), wanted, STRENGTH * dt));
     }
 
     constexpr float KICK = 0.75f, REST = 0.8f; // Share of a jump on land, seconds
     if (m_sinceAsked < FORGIVING && m_sincePush > REST) jump(physics, index, settings.jumpKick * KICK);
+}
+
+void CharacterControl::dive(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt)
+{
+    m_afloat    += dt;
+    m_isJumping  = false;
+    m_sinceAsked = LONG_AGO; // The key takes it up here
+    physics.holdAttitude(index, facing(m_heading));
+
+    // It neither sinks nor floats by itself, whatever the water does
+    const OrbBody& body = physics.bodies()[index];
+    physics.setEffort(index, (glm::vec3(0.0f, 1.0f, 0.0f) - water.normal * (body.submerged / physics.settings.density)) * physics.settings.gravity);
+
+    constexpr float FASTER = 1.6f, STRENGTH = 45.0f; // Times, metres per second, per second. The water holds it back
+    const float     faster = wish.run || wish.roll ? FASTER : 1.0f;
+    const float     upwards = (static_cast<float>(wish.jump) - static_cast<float>(wish.crouch)) * settings.diveSpeed;
+    const glm::vec3 wanted  = glm::vec3(wish.way.x * settings.swimSpeed, upwards, wish.way.y * settings.swimSpeed) * faster;
+    const glm::vec3 left    = wanted - body.velocity;
+    const float     most    = STRENGTH * dt, away = glm::length(left);
+    physics.pushOff(index, away > most ? left * (most / away) : left);
 }

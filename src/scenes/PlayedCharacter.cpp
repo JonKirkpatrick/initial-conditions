@@ -48,9 +48,10 @@ void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
     const int index = m_entityManager.getOrb(m_character).body;
     if (index < 0) return; // Its terrain has not loaded yet
 
-    // The same as on foot: the mouse turns the character, and the keys move it ahead, back or to either side
+    // Either the player looks round it, and it goes where they push. Or the same as on foot: the mouse turns the character, and the keys move it ahead, back or to either side
     const glm::vec2 faced = m_characterControl.heading();
-    const glm::vec2 ahead = glm::normalize(faced * std::cos(turn) + glm::vec2(-faced.y, faced.x) * std::sin(turn));
+    const bool      orbits = m_followCamera.orbits;
+    const glm::vec2 ahead  = orbits ? m_followCamera.ahead() : glm::normalize(faced * std::cos(turn) + glm::vec2(-faced.y, faced.x) * std::sin(turn));
     const glm::vec2 right(-ahead.y, ahead.x);
     const sf::Vector2f course = input.course();
     glm::vec2 way = ahead * course.y + right * course.x;
@@ -58,7 +59,9 @@ void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
 
     const glm::dvec3 place = m_orbs.physics().bodies()[index].position;
     const float x = static_cast<float>(place.x), z = static_cast<float>(place.z);
-    m_characterControl.update(m_orbs.physics(), index, { way, input.jump, input.sprint || input.hurry, ahead }, m_land.floorNormalAt(x, static_cast<float>(place.y), z), m_land.seaAt(x, z), dt);
+    const CharacterControl::Wish wish{ .way = way, .jump = input.jump, .roll = input.special, .facing = orbits ? glm::vec2(0.0f) : ahead,
+                                       .run = input.runs(), .crouch = input.crouch };
+    m_characterControl.update(m_orbs.physics(), index, wish, m_land.floorNormalAt(x, static_cast<float>(place.y), z), m_land.seaAt(x, z), dt);
 
     if (m_characterControl.hasHopped())
     {
@@ -66,6 +69,13 @@ void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
         m_hopsLeft = !m_hopsLeft;
         AudioManager::Instance().sfx.playSound(Assets::Instance().getSound(m_hopsLeft ? "FootLeft" : "FootRight"), VOLUME);
     }
+}
+
+float PlayedCharacter::depth() const
+{
+    if (!m_playsCharacter || !m_characterControl.isDiving()) return 0.0f;
+    const sf::Vector3f& place = m_entityManager.getTransform(m_character).pos;
+    return std::max(m_land.seaAt(place.x, place.z).height - place.y, 0.0f);
 }
 
 void PlayedCharacter::hearSteps(const std::vector<Figure::Step>& steps) const
@@ -148,7 +158,9 @@ void PlayedCharacter::updateFollowCamera(float dt, const FollowCamera::Subject& 
     // Opens up a little with speed
     constexpr float WIDER = 0.14f, FAST = 18.0f; // Radians, metres per second
     const float wide = lens.fovY + WIDER * std::min(std::hypot(subject.velocity.x, subject.velocity.z) / FAST, 1.0f);
-    view.fovY += (wide - view.fovY) * (1.0f - std::exp(-4.0f * dt));
+    constexpr float FOCUSED = 0.8f; // Share of the angle
+    const float wanted = m_followCamera.focuses ? wide * FOCUSED : wide;
+    view.fovY += (wanted - view.fovY) * (1.0f - std::exp(-4.0f * dt));
 }
 
 glm::vec3 PlayedCharacter::lampPlace() const

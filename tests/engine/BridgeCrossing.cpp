@@ -83,7 +83,7 @@ int main(int, char** arguments)
                 g.wait(.3f);
                 putSelf(A, -8, 0, A.m_way);
                 g.wait(.8f);
-                in.forward = true, in.sprint = rolls || bounces;
+                in.forward = true, in.special = rolls || bounces;
                 float lowest = 9, aside = 0, cameraLow = 9, jolt = 0, highest = 0;
                 glm::vec3 last = camera();
                 sf::Clock k;
@@ -104,7 +104,7 @@ int main(int, char** arguments)
                     }
                     last = camera();
                 }
-                in.forward = in.sprint = false;
+                in.forward = in.sprint = in.special = false;
                 const float along = A.locate({(float)self().position.x, (float)self().position.z}).x;
                 printf("  got to %.0f m of %.0f in %.0f s, %.2f to %.2f m above the deck, %.2f m aside, camera at least %.2f m above it\n", along, A.length(), k.getElapsedTime().asSeconds(), lowest, highest, aside, cameraLow);
                 ck("crosses the bridge", along > A.length() + 4);

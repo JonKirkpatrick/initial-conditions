@@ -10,6 +10,7 @@
 #include <GL/glew.h>
 #include "audio/SeaSounds.h"
 #include "core/Assets.h"
+#include "core/Bindings.h"
 #include "ecs/SoAEntityManager.hpp"
 #include "environment/Astro.hpp"
 #include "environment/CollisionWorld.h"
@@ -281,6 +282,7 @@ protected:
     std::unique_ptr<Overlay> m_overlay;
     PhotoCamera m_photos;                       ///< Saves pictures to show where something is.
     bool m_showGUI                  = false;    ///< Toggle rendering of ImGui diagnostic overlay windows.
+    bool m_wasRiding                = false;    ///< In a vehicle, in the last frame.
     bool m_cursorMode               = false;    ///< Toggle active mouse picking cursor vs locked camera look.
     glm::vec3 m_nightAmbientFloor   = glm::vec3(0.002f, 0.003f, 0.006f); ///< RGB floor color for ambient night lighting.
 
@@ -432,6 +434,15 @@ protected:
 
     /** @brief Turns the player's input into movement of their character. */
     void steerCharacter(float dt);
+
+    /** @brief Where the player is, for what the buttons do there. */
+    Bindings::Place place() const;
+
+    /** @brief Lets go of buttons that do something else by now, and stops running once the player stands still. */
+    void updateHeldButtons(float dt);
+
+    /** @brief Plays on as the next character, in the same spot. */
+    void playNextCharacter();
 
     /** @brief How far the view turns in this frame to the right and down, in pixels of the mouse. */
     sf::Vector2f looked(const CInput& input, float dt, bool flies = false) const;

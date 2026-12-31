@@ -248,14 +248,16 @@ Figure::Pose Figure::onGround(const Ball& ball, const Height& height, float dt)
     const float beat    = std::cos(2.0f * TAU * (m_phase - 0.5f * stance));
     const float bob     = m_moving * glm::mix(0.010f, -0.026f, runs) * beat;
     const float breath  = std::sin(m_time * 2.1f) * 0.004f * (1.0f - m_moving);
-    const float crouch  = 0.014f * m_moving + 0.030f * runs * m_moving + m_sink;
+    constexpr float LOWER = 0.15f; // Metres that it crouches
+    m_crouch += ((ball.crouches ? 1.0f : 0.0f) - m_crouch) * share(12.0f, dt);
+    const float crouch  = 0.014f * m_moving + 0.030f * runs * m_moving + m_sink + LOWER * m_crouch;
     const float body    = m_standing + bob + breath - crouch;
 
     Pose pose;
     pose.centre = { 0.0f, body - ball.radius - m_lowered, 0.0f };
     const float swing = std::cos(TAU * (m_phase - 0.5f * stance)); // 1 while the right foot is in front
     const float leaning = settings.lean * glm::smoothstep(0.0f, settings.runs, speed) * m_moving;
-    pose.lean  = way.y * leaning * (way.y < 0.0f ? 0.5f : 1.0f) + std::clamp(m_push.y * 0.012f, -0.28f, 0.22f) + m_sink * 1.6f;
+    pose.lean  = way.y * leaning * (way.y < 0.0f ? 0.5f : 1.0f) + std::clamp(m_push.y * 0.012f, -0.28f, 0.22f) + m_sink * 1.6f + 0.42f * m_crouch;
     pose.tilt  = way.x * leaning * 0.6f + std::clamp(m_push.x * 0.008f, -0.15f, 0.15f)
                - std::clamp(m_turning * speed * 0.012f, -0.20f, 0.20f) + 0.045f * (1.0f - runs) * m_moving * std::sin(TAU * (m_phase - 0.5f * stance));
     pose.twist = 0.10f * m_moving * swing;
@@ -373,7 +375,7 @@ Figure::Pose Figure::capped(const Ball& ball) const
     return pose;
 }
 
-Figure::Pose Figure::swimming(const Ball&) const
+Figure::Pose Figure::swimming(const Ball& ball) const
 {
     // A crawl when it goes somewhere. Otherwise it treads water
     constexpr float STROKES = 1.4f, KICKS = 2.6f, TREADS = 0.8f; // Per second
@@ -381,13 +383,15 @@ Figure::Pose Figure::swimming(const Ball&) const
     Pose pose;
     pose.centre = { 0.0f, glm::mix(-0.07f, 0.0f, speed), 0.0f };
     pose.lean   = glm::mix(0.05f, 0.34f, speed);
+    if (ball.dives) pose.lean += speed * 0.75f + std::clamp(-0.3f * ball.velocity.y, -0.5f, 0.8f); // Flat, with its head where it goes
     pose.knee   = { 0.4f, 0.0f, -1.0f };
     for (int i = 0; i < 2; ++i)
     {
         const float side = i == 0 ? 1.0f : -1.0f, half = i == 0 ? 0.0f : glm::pi<float>();
         const float stroke = m_time * STROKES * TAU + half, tread = m_time * TREADS * TAU;
-        const Arm crawl = { { 0.38f, 0.10f + 0.62f * std::sin(stroke), -0.25f - 0.72f * std::cos(stroke) },
-                            glm::normalize(glm::vec3(0.0f, std::sin(stroke) * 0.5f - 0.3f, -1.0f)), { 0.0f, -1.0f, 0.0f }, { 1.0f, 0.5f, 0.2f } };
+        // Forwards above the water, and back below it
+        const Arm crawl = { { 0.38f, 0.10f - 0.62f * std::sin(stroke), -0.25f - 0.72f * std::cos(stroke) },
+                            glm::normalize(glm::vec3(0.0f, -std::sin(stroke) * 0.5f - 0.3f, -1.0f)), { 0.0f, -1.0f, 0.0f }, { 1.0f, 0.5f, 0.2f } };
         const Arm sculls = { { 0.80f + 0.12f * std::sin(tread), -0.18f, -0.35f - 0.22f * std::cos(tread) },
                              glm::normalize(glm::vec3(0.8f, 0.0f, -0.6f)), { 0.0f, -1.0f, 0.0f }, { 0.4f, -1.0f, 0.5f } };
         pose.arms[i] = mixed(sculls, crawl, speed);

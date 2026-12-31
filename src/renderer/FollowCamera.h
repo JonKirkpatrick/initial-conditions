@@ -4,6 +4,9 @@
  *
  * It is a cameraman with a pace of its own: it watches what the character does, and the player can only ask it
  * to go higher, lower, closer or further away. When the character turns, it takes its time to come round behind.
+ *
+ * It can also leave going round the character to the player. Then it stays on the side where they put it, until the
+ * character has been on its way for a while: it drifts back behind it, unless that comes towards it.
  */
 
 #pragma once
@@ -58,6 +61,16 @@ public:
     /// Moves closer or further away, by so many clicks of the wheel.
     void zoom(float clicks);
 
+    bool orbits  = false; ///< The player decides from which side it looks, not the character.
+    float drift  = 0.5f;  ///< Radians per second at most that it goes back behind the character by itself, while it orbits. 0 = never.
+    bool focuses = false; ///< Goes closer for as long as this is set.
+
+    /// Goes round the character, by radians clockwise. Only while it orbits.
+    void orbit(float clockwise);
+
+    /// Comes round behind the character. Only while it orbits.
+    void recentre(glm::vec2 heading);
+
     /// Starts behind the character, looking in a direction, without gliding there.
     void place(const Subject& subject, const glm::quat& orientation);
 
@@ -86,4 +99,9 @@ private:
     float m_reachPace = 0.0f;     ///< Metres per second it moves away now.
     float m_turning   = 0.0f;     ///< Radians per second it swings round now.
     float m_nearest   = 1.0f;
+    float m_round     = 0.0f;     ///< Radians that it still has to go round, as the player asked, counter-clockwise.
+    float m_roundPace = 0.0f;     ///< Radians per second that changes now.
+    float m_sinceRound = 0.0f;    ///< Seconds since the player last took it round.
+    float m_drifting  = 0.0f;     ///< Radians per second that it drifts back now.
+    bool  m_recentres = false;    ///< On its way back behind the character.
 };

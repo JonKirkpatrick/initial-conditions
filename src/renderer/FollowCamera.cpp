@@ -46,6 +46,23 @@ void FollowCamera::tilt(float lower)
     m_tiltGoal = glm::clamp(m_tiltGoal + lower, LOWEST - level, HIGHEST - level);
 }
 
+void FollowCamera::orbit(float clockwise)
+{
+    if (clockwise == 0.0f) return;
+    if (m_recentres) m_round = m_roundPace = 0.0f; // The player knows better
+    m_recentres  = false;
+    m_sinceRound = 0.0f;
+    m_round     -= clockwise;
+}
+
+void FollowCamera::recentre(glm::vec2 heading)
+{
+    m_recentres = true;
+    m_sinceRound = 0.0f;
+    m_round     = std::remainder(std::atan2(-heading.x, -heading.y) - m_yaw, 2.0f * glm::pi<float>());
+    m_tiltGoal  = 0.0f;
+}
+
 void FollowCamera::zoom(float clicks)
 {
     constexpr float CLOSEST = 2.5f, FURTHEST = 30.0f; // Metres
@@ -62,6 +79,9 @@ void FollowCamera::place(const Subject& subject, const glm::quat& orientation)
     m_focus      = glm::vec3(subject.position) + UP * styles[style].headRoom;
     m_reach      = styles[style].distance * scale;
     m_starts     = true;
+    m_round      = m_roundPace = 0.0f;
+    m_recentres  = false;
+    m_drifting   = 0.0f;
     m_turning    = m_tiltPace = m_pitchPace = m_reachPace = 0.0f;
 }
 
@@ -69,7 +89,8 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
 {
     const Style& wanted   = styles[style];
     constexpr float SIGHT = 6.0f, LEVEL = -0.12f; // Metres one can see well below the surface, radians
-    const float  freely   = wanted.distance * scale;
+    constexpr float FOCUSED = 0.4f;               // Share of the distance
+    const float  freely   = std::max(wanted.distance * scale * (focuses ? FOCUSED : 1.0f), NEAREST);
     const float  distance = glm::mix(freely, std::min(freely, SIGHT), subject.under);
 
     // 1. Come round behind the character in its own time, and most calmly while nothing much happens
@@ -81,6 +102,22 @@ void FollowCamera::update(const Subject& subject, const World& world, float dt)
     const float share = std::abs(left) < glm::half_pi<float>() ? std::sin(left) : std::copysign(1.0f, left);
     const float pace  = std::min(std::hypot(subject.velocity.x, subject.velocity.z) / FULL_PACE, 1.0f);
     m_turning += (share * wanted.swing * subject.hurry * glm::mix(AT_REST, 1.0f, pace) - m_turning) * ease(6.0f, dt);
+    if (orbits)
+    {
+        // Follows the hand so closely that it feels direct, but without its jerks
+        constexpr float FOLLOWING = 22.0f, COMING_BACK = 6.0f; // Per second
+        const float before = m_round;
+        glide(m_round, m_roundPace, 0.0f, m_recentres ? COMING_BACK : FOLLOWING, dt);
+
+        // Not at once, not while someone looks closely, and not for a character that stands or comes towards it
+        constexpr float PATIENCE = 0.8f, STARTING = 2.5f, LETTING_GO = 12.0f; // Seconds, per second
+        m_sinceRound += dt;
+        const bool  drifts = m_sinceRound > PATIENCE && !focuses && !m_recentres;
+        const float goal   = drifts ? std::sin(left) * drift * pace : 0.0f;
+        m_drifting += (goal - m_drifting) * ease(drifts ? STARTING : LETTING_GO, dt);
+        m_turning   = (before - m_round) / std::max(dt, 1.0e-4f) + m_drifting;
+    }
+    else m_round = m_roundPace = m_drifting = 0.0f;
     m_yaw = std::remainder(m_yaw + m_turning * dt, 2.0f * glm::pi<float>());
 
     // 2. Tilt with the land: down a hill it has to rise above the slope behind it, up a hill it has to see the top

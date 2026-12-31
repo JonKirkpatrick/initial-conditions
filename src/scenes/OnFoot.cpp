@@ -49,7 +49,7 @@ void OnFoot::handlePlayerMovement(sf::Vector2f looked, float dt)
     auto& phys  = m_entityManager.getPhysics(e);
     // === Locomotion State ===
     phys.isCrouching = input.crouch;
-    phys.isSprinting = (input.sprint || input.hurry) && !phys.isCrouching;
+    phys.isSprinting = input.runs() && !phys.isCrouching;
 
     float moveSpeed = m_playerConfig.MOVE_SPEED;
     if (phys.isSprinting) moveSpeed *= 3.0f;

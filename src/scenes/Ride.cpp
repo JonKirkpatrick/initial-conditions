@@ -88,7 +88,7 @@ std::optional<Vehicles::Driver> Ride::driver()
             wish.stick  = { input.flying.x, input.flying.y };
             wish.rudder = static_cast<float>(input.rudderRight) - static_cast<float>(input.rudderLeft);
         }
-        wish.run    = input.sprint || (walks && input.hurry);
+        wish.run    = input.sprint || (walks && input.runs());
         wish.jump   = input.jump;
         wish.dive   = input.crouch;
         constexpr float GUNS_DOWN = -0.35f, GUNS_UP = 0.6f; // Radians
@@ -284,12 +284,18 @@ void Ride::steerCharacter(sf::Vector2f looked, const Bindings::Feel& feel, float
         else if (!flies) m_lookingUp *= std::exp(-4.0f * dt); // Nobody aims from behind
     }
 
+    // Without a vehicle the player goes round the character
+    FollowCamera& camera = m_played.m_followCamera;
+    camera.orbits  = feel.orbits && m_riding == Riding::No;
+    camera.focuses = input.focus && m_riding == Riding::No;
+    if (camera.orbits) camera.orbit(turn);
+
     // Pushing the mouse away sinks the camera, and pulling it back raises it.
     // Hands wander up and down while they turn, so only what goes clearly up or down counts
-    constexpr float TILTING = 0.001f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
-    const bool  twoHands = m_riding == Riding::No && feel.leftTurns && input.look != sf::Vector2f(); // One turns, the other tilts
-    const float clear = std::max(std::abs(looked.y) - (twoHands ? 0.0f : WANDER * std::abs(looked.x)), 0.0f);
-    if (!seesCockpit && !flies) m_played.m_followCamera.tilt(-std::copysign(clear, looked.y) * TILTING);
+    constexpr float TILTING = 0.001f, ORBITING = 0.0016f, WANDER = 0.35f; // Radians per pixel, share of the way sideways
+    const bool  twoHands = m_riding == Riding::No && (feel.orbits || feel.leftTurns) && input.look != sf::Vector2f(); // One turns, the other tilts
+    const float clear = std::max(std::abs(looked.y) - (twoHands || camera.orbits ? 0.0f : WANDER * std::abs(looked.x)), 0.0f);
+    if (!seesCockpit && !flies) camera.tilt(-std::copysign(clear, looked.y) * (camera.orbits ? ORBITING : TILTING));
     input.mouseDelta = { 0.0f, 0.0f };
 
     m_played.steerCharacter(input, turn, dt);
@@ -327,18 +333,18 @@ FollowCamera::Subject Ride::characterSubject()
             subject.position = glm::dvec3(vehicle.position()) + glm::dvec3(0.0, vehicle.build().seat.y + m_entityManager.getOrb(m_played.character()).radius, 0.0);
         subject.velocity  = vehicle.velocity();
         subject.supported = !vehicle.isInAir();
-        subject.under     = glm::smoothstep(0.0f, 1.0f, m_cameraUnder);
         subject.flying    = glm::smoothstep(0.0f, 1.0f, m_cameraFlying);
         constexpr float SLOW = 5.0f; // Metres per second
         subject.climb     = std::atan2(subject.velocity.y, std::max(glm::length(Heading::flat(subject.velocity)), SLOW));
     }
+    subject.under = glm::smoothstep(0.0f, 1.0f, m_cameraUnder);
     return subject;
 }
 
 void Ride::updateFollowCamera(float dt, const Camera::Lens& lens)
 {
     constexpr float DEEP = 1.35f, DIVING = 1.6f; // Metres, more than it plunges after a leap, and per second
-    const bool dives = m_riding != Riding::No && m_vehicles.at(m_ridden).depth() > DEEP;
+    const bool dives = m_riding != Riding::No ? m_vehicles.at(m_ridden).depth() > DEEP : m_played.depth() > DEEP;
     m_cameraUnder    = std::clamp(m_cameraUnder + (dives ? dt : -dt) * DIVING, 0.0f, 1.0f);
 
     const bool flies = m_riding != Riding::No && m_vehicles.at(m_ridden).build().flies;

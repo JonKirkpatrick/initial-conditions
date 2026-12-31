@@ -87,9 +87,9 @@ A new engine test is a `.cpp` file in `tests/engine` that includes `Harness.h`, 
 
 ## Controls
 
-These are the controls the game comes with. To change them, open `Options` in the main menu, or press P (View on a controller) while playing, which pauses the game. The Controls tab has the keys and buttons. The Feel tab sets how quickly the mouse and the stick turn, which stick turns, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
+These are the controls the game comes with. To change them, open `Options` in the main menu, or press P while playing, which pauses the game. On a controller, Menu goes to the main menu. The Controls tab has the keys and buttons. The Feel tab sets how quickly the mouse and the stick turn, whether they turn the camera or the character, and can reverse up and down. If a key already does something else, the menu offers to swap the two.
 
-Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
+Changes are saved to `bin/controls.json`, which Git ignores, so every computer has its own. If the game comes with other buttons later on, a saved file follows, except for what the player changed: that is what `LAYOUT` in `src/core/Bindings.cpp` is for. Without that file the game uses its defaults, which are in `src/core/Bindings.cpp`. Escape, F12 and the Menu button cannot be changed.
 
 A new game starts by choosing who you are: Yarō, Ojō or Tomosuke ("Tomo"). A and D or the mouse go from one to the other, and Space, Enter or a click picks one. The `Character choose` line in `bin/open_world.txt` asks for this; with a name from `bin/orb_fancy.json`, such as `Character Yaro`, the game starts as that one straight away.
 
@@ -97,14 +97,19 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 
 | Key | As a character |
 | --- | --- |
-| Mouse left / right | Turn. The camera comes round behind you in its own time |
-| Mouse up / down | Sink the camera lower behind you / raise it to look down on you |
-| W / S | Run forward / backward. Ojō hops |
-| A / D | The same to the left / right |
+| Mouse | Turn the camera round the character, and sink or raise it. Leave it alone and it drifts back behind you while you are on your way, unless you come towards it |
+| W / A / S / D | Run ahead, to the left, back or to the right, as the camera sees it. The character turns to where it goes. Ojō hops |
+| Left Shift | Run faster, or swim faster |
+| Space | Jump. Hold it to jump higher. In the water, come up, and at the surface jump out |
+| C | Crouch and creep along. In the water, dive. Let go to stay at that depth |
+| Left mouse | Special move. Yarō and Ojō roll for as long as it is held. Down a hill Yarō gets very quick, and can hardly steer. Tomosuke flips onto his springy cap and bounces up high: once for a tap, and higher every time while it is held |
+| Right mouse | Look closer for as long as it is held |
+| Middle mouse | Bring the camera back behind the character |
 | Mouse wheel | Move the camera closer or further away |
-| Space | Jump. Hold it to jump higher |
-| Left Shift | Roll, or swim faster. Down a hill Yarō gets very quick, and can hardly steer. Tomosuke flips onto his springy cap instead and bounces up high: once for a tap, and higher every time while the key is held |
+| Tab | Play on as the next character |
 | E | Open or close the gate in front of you, or climb into the walker, the buggy, the watercraft or the biplane |
+
+With `Turn the camera` off in the options, the mouse turns the character instead, and the camera comes round behind it in its own time. A and D then step to the sides.
 
 | Key | In the walker |
 | --- | --- |
@@ -170,22 +175,26 @@ It lands on any fairly level ground: S to slow down, and then look down a little
 
 An Xbox controller works as well, by Bluetooth, and on Linux by cable too. It can be switched on at any time, and the keyboard and mouse go on working beside it. Its buttons can be changed in the options as well.
 
-| Control | As a character or on foot | In a vehicle |
+| Control | As a character | In a vehicle |
 | --- | --- | --- |
-| Left stick | Ahead and back, and turn. A gentle push goes slower | Steer. The walker goes where it points |
-| Right stick | Step to the sides, and sink or raise the camera. On foot, look up and down | Look around. The walker turns there |
-| Right trigger, or RB | Roll, run or swim faster | Throttle. The walker runs |
-| Left trigger, or LB | | Brake, and then reverse |
-| A | Jump | Jump, handbrake or leap |
-| B | Crouch or dive, on foot | Dive |
-| X | Gates, and climbing in | Gates, and climbing out |
-| Y | Switch between the character and walking on foot | Look from the cockpit or from behind |
+| Left stick | Go where you push, as the camera sees it. A gentle push goes slower | Steer. The walker goes where it points |
+| Right stick | Turn the camera round the character, and sink or raise it | Look around. The walker turns there |
+| Press left stick | Run until you stand still or press it again | |
+| Press right stick | Bring the camera back behind the character | |
+| A | Jump, or come up in the water | Jump, handbrake or leap |
+| B | Crouch, or dive in the water | Dive |
+| X, or RB | Special move | X: look from the cockpit or from behind |
+| Y | Gates, and climbing in | Gates, and climbing out |
+| Right trigger | Run or swim faster | Throttle, also with RB. The walker runs |
+| Left trigger | Look closer | Brake, and then reverse, also with LB |
+| LB | Play on as the next character | |
 | Cross up / down | Move the camera closer or further away | The same |
-| Cross right | Headlamp: on, automatic or off | The same |
-| Press left stick | Large or small map | The same |
 | Cross left | Take a photo | The same |
-| View | Pause, and open the options | The same |
-| Menu | To the menu, and from there back to the game | The same |
+| Cross right | Headlamp: on, automatic or off | The same |
+| View | Large or small map | The same |
+| Menu | To the menu, and from there to the options or back to the game | The same |
+
+On foot in first person, the left stick walks and the right one looks around. Only the V key goes there and back.
 
 A photo shows the screen as it is, stamped with the position of the player and the camera, and the direction the camera looks in as a vector of length 1. It goes to the folder `photos` beside the level, so usually `bin/photos`, and `photos.txt` there lists the same numbers. The options can give it a key as well.
 
@@ -198,16 +207,16 @@ With the controller, the biplane is flown by its stick:
 | Right trigger / left trigger | More / less throttle, which stays where you put it. On the ground the left one brakes |
 | Right stick | Look around. Let go, and the view drifts back |
 | Press the right stick | Look behind, for as long as you hold it |
-| X | On the ground or on the water, stop and climb out |
-| Y | Look from the cockpit or from behind |
+| Y | On the ground or on the water, stop and climb out |
+| X | Look from the cockpit or from behind |
 
 Let go of the stick and the wings slowly come level, unless it is upside down: there it stays until you roll it back. Moving the mouse goes back to flying where you look, and touching the controller takes over again.
 
-`Left stick turns` in the options swaps turning and stepping to the sides. It is only about being without a vehicle.
+`Left stick turns` in the options swaps turning and stepping to the sides. It only counts without a vehicle, and with `Turn the camera` off.
 
 In the menu and while choosing a character, the left stick or the cross moves, and A picks.
 
-On macOS the controller is read through Apple's GameController framework. One that it does not know is read through SFML instead, which leaves out the triggers. RB and LB do the same outside the biplane, as long as they are not used for something else. If `bin/controls.json` was saved on a Mac before the triggers worked there, the rudder may have no button: `Reset the controls` in the options gives it LB and RB.
+On macOS the controller is read through Apple's GameController framework. One that it does not know is read through SFML instead, which leaves out the triggers. In vehicles other than the biplane, RB and LB do the same as the triggers, as long as they are not used for something else. On foot, pressing the left stick runs. If `bin/controls.json` was saved on a Mac before the triggers worked there, the rudder may have no button: `Reset the controls` in the options gives it LB and RB.
 
 ## The map
 

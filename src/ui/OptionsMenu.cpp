@@ -13,7 +13,7 @@ namespace {
 constexpr std::array<const char*, 2> TABS{ "Controls", "Feel" };
 
 // In units of a screen 1080 high
-constexpr float WIDTH = 1240.0f, HEIGHT = 1040.0f, MARGIN = 40.0f, FIRST_ROW = 132.0f, LINE = 32.0f;
+constexpr float WIDTH = 1240.0f, HEIGHT = 1040.0f, MARGIN = 40.0f, FIRST_ROW = 132.0f, LINE = 30.0f;
 constexpr float COLUMN = 340.0f, COLUMNS_AT = 520.0f, TAB = 220.0f, TABS_AT = 330.0f;
 
 } // namespace
@@ -48,8 +48,9 @@ void OptionsMenu::rebuild()
         m_rows.push_back({ .label = "Mouse speed", .help = "How far the view turns with the mouse.", .amount = &feel.mouse });
         m_rows.push_back({ .label = "Stick speed", .help = "How quickly the view turns with the controller.", .amount = &feel.stick });
         m_rows.push_back({ .label = "Reverse up and down", .help = "For the view, and for the camera behind you.", .toggle = &feel.flipsLook });
-        m_rows.push_back({ "Walking with the controller", "" });
-        m_rows.push_back({ .label = "Left stick turns", .help = "Without a vehicle. The right stick then steps to the sides. With \"No\" they swap.", .toggle = &feel.leftTurns });
+        m_rows.push_back({ "Without a vehicle", "" });
+        m_rows.push_back({ .label = "Turn the camera", .help = "You go where you push, as the camera sees it. With \"No\" you turn yourself, and it follows.", .toggle = &feel.orbits });
+        m_rows.push_back({ .label = "Left stick turns", .help = "Only if you turn yourself. The right stick then steps to the sides. With \"No\" they swap.", .toggle = &feel.leftTurns });
         m_rows.push_back({ "Flying", "" });
         m_rows.push_back({ .label = "Pull back to climb", .help = "With the left stick of the controller. With \"No\", pushing it forward climbs.", .toggle = &feel.pullsUp });
         m_rows.push_back({ .label = "Reverse the mouse", .help = "Pulling the mouse back climbs.", .toggle = &feel.flipsFlying });
@@ -288,8 +289,8 @@ void OptionsMenu::capture(const Input& input)
         m_notice = nameOf(input) + " is always for " + std::string(reason);
         return;
     }
-    const std::string_view action = m_rows[m_row].action, other = m_bindings.actionOf(input);
-    if (!other.empty() && other != action)
+    const std::string_view action = m_rows[m_row].action, other = m_bindings.takenBy(action, input);
+    if (!other.empty())
     {
         m_wanted = input;
         return;
@@ -384,7 +385,7 @@ void OptionsMenu::draw(Renderer2D& renderer, sf::Vector2u size)
     const auto nameIn = [&](const Bindings::Control& control, int column)
     {
         const bool isAside = control.action == InputAction::MoveLeft || control.action == InputAction::MoveRight;
-        if (column == 1 && isAside && m_bindings.feel.leftTurns) return std::string("Right stick");
+        if (column == 1 && isAside && !m_bindings.feel.orbits && m_bindings.feel.leftTurns) return std::string("Right stick");
         return column == 1 && !control.fixedPad.empty() ? std::string(control.fixedPad) : nameOf(column == 0 ? control.desk : control.pad);
     };
     for (std::size_t i = 0; i < m_rows.size(); ++i)

@@ -295,6 +295,30 @@ void tryOut(const json& kind, const string& folder)
     ck("runs as fast at any frame rate", abs(ran[0] - ran[2]) < .2f);
     if (!moves.springs) ck("rolls as fast at any frame rate", abs(rolled[0] - rolled[2]) < .08f * rolled[2]);
 
+    // A crawl goes forwards above the water and pulls back below it
+    {
+        Figure::Ball ball{.centre = {0, 0, 0}, .radius = R, .velocity = {0, 0, -2.4f}, .onGround = false, .swims = true};
+        Figure f(frame, shape, ball);
+        const auto go = [&] { ball.centre.z -= 2.4f / 60, f.update(ball, [](float, float) { return -9.f; }, 1 / 60.f); };
+        for (int i = 0; i < 90; i++) go();
+        bool right = true;
+        for (int s = 0; s < 2; s++)
+        {
+            const auto hand = [&] { return f.joints()[Figure::HandR + s].position - ball.centre; };
+            float above = 0, below = 0, middle = 0;
+            for (int i = 0; i < 129; i++) go(), middle += hand().y / 129; // Three strokes
+            for (int i = 0; i < 129; i++)
+            {
+                const glm::vec3 was = hand();
+                go();
+                (was.y > middle ? above : below) -= hand().z - was.z;
+            }
+            printf("  hand %d goes %.2f m ahead above the water, and %.2f m below it\n", s, above, below);
+            right = right && above > .3f && below < -.3f;
+        }
+        ck("its arms swim forwards", right);
+    }
+
     // In the seats, given from the seat: the right hand, and where it points
     struct Place { const char* name; glm::vec3 grip, way; };
     for (const Place& place : {Place{"buggy", {.115f, .44f, -.50f}, {0, .55f, -.55f}}, Place{"watercraft", {.115f, .36f, -.56f}, {0, .2f, -.8f}},

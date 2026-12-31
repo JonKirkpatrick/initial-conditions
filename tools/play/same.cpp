@@ -249,7 +249,7 @@ int main(int count, char** arguments)
             go(field + vec2(-60.f * kind, 40), {0, -1});
             c->becomeCharacter(kind), play(1);
             in.forward = true, play(2), mouse(8, 0, 1), snap(name + "_hopping");
-            in.sprint = true, play(3), snap(name + "_rolling");
+            in.special = true, play(3), snap(name + "_rolling");
             in.jump = true, play(.3f), in.jump = false, snap(name + "_jumping"), play(1);
             press(InputAction::CameraFurther), c->m_played->m_followCamera.style = 1, play(1), snap(name + "_camera"), c->m_played->m_followCamera.style = 0;
     }
