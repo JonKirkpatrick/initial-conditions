@@ -33,6 +33,7 @@
 #include "renderer/WildPlants.h"
 #include "scenes/Animals.h"
 #include "scenes/CharacterSelect.h"
+#include "scenes/CritterStudio.h"
 #include "scenes/Gates.h"
 #include "scenes/OnFoot.h"
 #include "scenes/Orbs.h"
@@ -230,6 +231,8 @@ protected:
     std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Orbs>        m_orbs;
     std::unique_ptr<Animals>     m_animals;
+    std::string                  m_critterSettings; ///< Named by the level if the player can make critters there, or empty.
+    std::unique_ptr<CritterStudio> m_studio;
     std::vector<std::pair<std::string, int>> m_animalsAround; ///< Kinds and how many of each live around the start, from the level.
     std::unique_ptr<Land>  m_land;       ///< How high the ground, the bridges and the sea are.
     CollisionWorld         m_collision;  ///< Shapes of every placed prop, and of the orbs near the player.
@@ -248,6 +251,7 @@ protected:
     int              m_wanderingFancies = 0;     ///< Number of orb fancies that roam the land, from the level.
 
     std::unique_ptr<PlayedCharacter> m_played;
+    float            m_startFacing = 0.0f;        ///< Degrees clockwise from north, from the level.
     bool             m_startsAsCharacter = false; ///< Named by the level.
     std::unique_ptr<CharacterSelect> m_select;    ///< Only while the player picks a character.
     float            m_curtain = 0.0f;            ///< 1 = the picture is black, 0 = in full sight.
@@ -409,6 +413,8 @@ protected:
     /** @brief Moves the animals, once the camera is where it will be for this frame. */
     void updateAnimals(float dt);
 
+    /** @brief Brings in critters that are ready, and draws the panel to describe one. */
+    void updateStudio();
     /** @brief 0 at night, 1 in full daylight. */
     float daylight() const;
 
@@ -511,6 +517,7 @@ public:
     /** @brief What the player chose in the options, except while choosing a character. */
     std::string_view actionFor(const Input& input) const override;
 
+    bool isTyping() const override;
     void onPause() override;
     void onResume() override;
 

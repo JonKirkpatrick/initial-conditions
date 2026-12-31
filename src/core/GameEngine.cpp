@@ -191,7 +191,7 @@ void GameEngine::sUserInput()
             m_totalKeyPresses++;
             m_lastKeyPressed = keyPressed->scancode;
 
-            handle(keyPressed->scancode, true);
+            if (m_options.isOpen() || !currentScene()->isTyping()) handle(keyPressed->scancode, true);
         }
 
         if (const auto* keyPressed = event->getIf<sf::Event::KeyReleased>())

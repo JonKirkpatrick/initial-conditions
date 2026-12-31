@@ -26,9 +26,9 @@ int main()
         ++models;
         if (!assets.getModel(name)) missing += " " + name;
     }
-    printf("%d models, %zu of %zu materials, missing:%s\n", models, assets.m_materials.size(), MaterialUBO::kMaxEntries, missing.c_str());
+    printf("%d models, %zu of %zu materials, missing:%s\n", models, assets.m_materials.size(), MaterialTable::MOST, missing.c_str());
     ck("every model loads", models > 0 && missing.empty());
-    ck("there is room for more materials", assets.m_materials.size() + 40 < MaterialUBO::kMaxEntries);
+    ck("there is room for more materials", assets.m_materials.size() + 40 < MaterialTable::MOST);
 
     std::set<const Model*> placed;
     for (const auto& group : g.camp->m_placedProps->m_propGroups)

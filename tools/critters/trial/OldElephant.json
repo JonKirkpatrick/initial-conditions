@@ -1,0 +1,380 @@
+{
+ "name": "OldElephant",
+ "note": "An old elephant: big floppy ears, long worn tusks, a wrinkled trunk and a grey-white brow",
+ "colours": {
+  "dark": "#6f6761",
+  "mid": "#8a8078",
+  "light": "#a1968b",
+  "pale": "#c9beb0",
+  "pink": "#b08f84",
+  "ivory": "#eee0bd",
+  "nail": "#d3c5ae",
+  "hair": "#4a423e",
+  "rim": "#7a7069",
+  "white": "#e8e2d6"
+ },
+ "joints": {
+  "Rump": [0,-0.22,1.72],
+  "Chest": [0,-0.1,1.72],
+  "Neck": [0,0.8,1.85],
+  "Head": [0,1.14,2.1],
+  "Tail": [0,-1.32,1.98]
+ },
+ "body": {
+  "Rump": [
+   {
+    "ball": [0,-0.62,1.7],
+    "size": [0.6,0.8,0.68],
+    "colour": {
+     "base": {
+      "coat": [
+       "dark",
+       "mid",
+       "light"
+      ],
+      "seed": 1,
+      "patches": 1.6
+     }
+    }
+   }
+  ],
+  "Chest": [
+   {
+    "ball": [0,0.38,1.72],
+    "size": [0.6,0.78,0.72],
+    "colour": {
+     "base": {
+      "coat": [
+       "dark",
+       "mid",
+       "light"
+      ],
+      "seed": 2,
+      "patches": 1.6
+     }
+    }
+   },
+   {
+    "note": "belly",
+    "ball": [0,-0.14,1.56],
+    "size": [0.64,0.86,0.68],
+    "colour": {
+     "base": {
+      "coat": [
+       "dark",
+       "mid",
+       "light"
+      ],
+      "seed": 12,
+      "patches": 1.6
+     }
+    }
+   },
+   {
+    "note": "the back, which fills the dip between the halves",
+    "ball": [0,-0.12,1.98],
+    "size": [0.44,0.75,0.45],
+    "colour": {
+     "base": {
+      "coat": [
+       "dark",
+       "mid",
+       "light"
+      ],
+      "seed": 14,
+      "patches": 1.6,
+      "shift": 0.1
+     }
+    }
+   }
+  ],
+  "Neck": [
+   {
+    "loft": [
+     [0,0.66,1.8,0.44,0.5],
+     [0,0.95,1.98,0.42,0.48],
+     [0,1.28,2.14,0.34,0.38]
+    ],
+    "sides": 8,
+    "colour": {
+     "base": {
+      "coat": [
+       "dark",
+       "mid",
+       "light"
+      ],
+      "seed": 3,
+      "patches": 1.6
+     }
+    }
+   }
+  ],
+  "Head": [
+   {
+    "note": "skull",
+    "ball": [0,1.42,2.18],
+    "size": [0.4,0.42,0.44],
+    "rough": 0.03,
+    "colour": {
+     "base": {
+      "coat": [
+       "dark",
+       "mid",
+       "light"
+      ],
+      "seed": 4,
+      "shift": -0.1
+     },
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "front": [0.35,1],
+        "z": [2.28,3]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "note": "the two domes of the forehead",
+    "mirror": true,
+    "ball": [0.16,1.4,2.48],
+    "size": [0.21,0.26,0.2],
+    "detail": "low",
+    "colour": {
+     "base": "mid",
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "front": [0.2,1]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "note": "trunk",
+    "loft": [
+     [0,1.58,2.12,0.29,0.3],
+     [0,1.82,1.88,0.225,0.225],
+     [0,1.96,1.58,0.18,0.18],
+     [0,1.98,1.26,0.15,0.15],
+     [0,1.97,0.94,0.125,0.125],
+     [0,2.03,0.64,0.105,0.105],
+     [0,2.2,0.44,0.09,0.09],
+     [0,2.42,0.44,0.08,0.08],
+     [0,2.56,0.6,0.07,0.07],
+     [0,2.56,0.74,0.055,0.055]
+    ],
+    "sides": 8,
+    "colour": {
+     "base": "mid",
+     "rules": [
+      {
+       "colour": "pink",
+       "where": {
+        "y": [2.5,4]
+       }
+      },
+      {
+       "colour": "dark",
+       "where": {
+        "stripes": {
+         "along": "z",
+         "every": 0.62,
+         "share": 0.5,
+         "start": 0.1,
+         "wobble": 0
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "note": "lower lip",
+    "ball": [0,1.64,1.8],
+    "size": [0.17,0.2,0.13],
+    "detail": "low",
+    "colour": "light"
+   },
+   {
+    "note": "tusk",
+    "mirror": true,
+    "tube": [
+     [0.17,1.6,1.84,0.085],
+     [0.27,1.82,1.5,0.08],
+     [0.36,2.1,1.24,0.068],
+     [0.39,2.42,1.2,0.05],
+     [0.34,2.66,1.34,0.012]
+    ],
+    "sides": 6,
+    "colour": "ivory"
+   },
+   {
+    "note": "heavy old brow over the eye",
+    "mirror": true,
+    "ball": [0.31,1.7,2.335],
+    "size": [0.16,0.17,0.075],
+    "tilt": -25,
+    "detail": "low",
+    "colour": "pale"
+   },
+   {
+    "note": "baggy cheek under the eye",
+    "mirror": true,
+    "ball": [0.26,1.6,2.02],
+    "size": [0.16,0.2,0.14],
+    "detail": "low",
+    "colour": "light"
+   },
+   {
+    "note": "wisps of white hair",
+    "near_only": true,
+    "spikes": [0,1.36,2.5],
+    "size": [0.24,0.24,0.16],
+    "count": 26,
+    "length": 0.17,
+    "thick": 0.014,
+    "lowest": 0.35,
+    "back": 0.5,
+    "colour": [
+     "pale",
+     "white"
+    ]
+   },
+   {
+    "note": "the crown that the hair stands on",
+    "ball": [0,1.36,2.5],
+    "size": [0.24,0.24,0.16],
+    "detail": "low",
+    "colour": "mid"
+   }
+  ],
+  "Tail": [
+   {
+    "tube": [
+     [0,-1.28,2.0,0.07],
+     [0,-1.46,1.76,0.05],
+     [0,-1.5,1.35,0.035],
+     [0,-1.5,1.05,0.03]
+    ],
+    "colour": "mid"
+   },
+   {
+    "note": "tuft",
+    "loft": [
+     [0,-1.5,1.12,0.03,0.03],
+     [0,-1.51,0.95,0.085,0.07],
+     [0,-1.52,0.72,0.01,0.01]
+    ],
+    "sides": 5,
+    "colour": "hair"
+   }
+  ]
+ },
+ "ears": {
+  "joint": [0.34,1.3,2.26],
+  "shapes": [
+   {
+    "note": "a wide thin fan that droops at its edge",
+    "loft": [
+     [0.28,1.34,2.24,0.05,0.22],
+     [0.56,1.24,2.16,0.055,0.5],
+     [0.92,1.1,1.94,0.05,0.74],
+     [1.22,1.08,1.68,0.045,0.66],
+     [1.4,1.14,1.42,0.035,0.42],
+     [1.46,1.2,1.22,0.015,0.14]
+    ],
+    "sides": 10,
+    "colour": "rim"
+   },
+   {
+    "note": "the pink inside, standing out a little",
+    "loft": [
+     [0.412,1.37,2.2,0.04,0.22],
+     [0.612,1.31,2.13,0.05,0.4],
+     [0.932,1.185,1.94,0.05,0.58],
+     [1.192,1.16,1.7,0.045,0.5],
+     [1.342,1.2,1.5,0.03,0.27]
+    ],
+    "sides": 10,
+    "colour": "pink"
+   }
+  ]
+ },
+ "eye": {
+  "at": [0.3,1.68,2.21],
+  "radius": 0.125,
+  "outward": 0.6,
+  "iris": "#b07a35",
+  "lid": "light"
+ },
+ "legs": {
+  "hind": {
+   "hip": [0.34,-0.8,1.45],
+   "knee": [0.36,-0.58,0.86],
+   "hock": [0.36,-0.88,0.26],
+   "toe": [0.36,-0.66],
+   "muscle": [0.27,0.4,0.5],
+   "thick": 0.21,
+   "thin": 0.17,
+   "upper": {
+    "base": {
+     "coat": [
+      "dark",
+      "mid",
+      "light"
+     ],
+     "seed": 5
+    }
+   },
+   "middle": "mid",
+   "lower": "mid"
+  },
+  "front": {
+   "shoulder": [0.34,0.6,1.4],
+   "elbow": [0.36,0.4,0.9],
+   "wrist": [0.36,0.5,0.26],
+   "toe": [0.36,0.72],
+   "muscle": [0.24,0.3,0.46],
+   "thick": 0.19,
+   "thin": 0.17,
+   "upper": {
+    "base": {
+     "coat": [
+      "dark",
+      "mid",
+      "light"
+     ],
+     "seed": 8
+    }
+   },
+   "middle": "mid",
+   "lower": "mid"
+  },
+  "feet": {
+   "kind": "soles",
+   "size": 0.215,
+   "colour": "mid",
+   "claws": "nail",
+   "claw_length": 0.05,
+   "length": 0.46
+  }
+ },
+ "moves": {
+  "walkSpeed": 1.1,
+  "runSpeed": 4.5,
+  "bounds": 0.3
+ },
+ "habits": {
+  "notices": 20,
+  "scares": 6,
+  "safe": 26,
+  "roams": 40,
+  "grazes": 0.4,
+  "group": 3
+ }
+}

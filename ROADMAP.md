@@ -37,6 +37,7 @@ These belong together, and are **on hold** until the props are far enough along:
 ## World and props
 
 - More props: the current focus.
+- Critters that players make: birds and other animals without four legs, props and plants made the same way, bringing kept ones into the main world, and agents other than Claude Code.
 - Campfires, which need a list of lights in the deferred shader.
 - Trees and props that fade when they come between the camera and the character.
 - A sign with the name of the Eric Harvie Bridge, and proper ends for it. It stands nowhere at the moment.

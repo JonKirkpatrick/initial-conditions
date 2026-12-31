@@ -38,7 +38,6 @@ constexpr UniformBlockSlot UNIFORM_BLOCK_SLOTS[] = {
     {"EnvironmentData", EnvironmentBlock::kBindingPoint},
     {"AtmosphereData",  AtmosphereBlock::kBindingPoint},
     {"SpeciesTable",    SpeciesUBO::kBindingPoint},
-    {"MaterialTable",   MaterialUBO::kBindingPoint},
     {"OrbFancyTable",   OrbFancyUBO::kBindingPoint},
 };
 
@@ -373,8 +372,8 @@ void Assets::loadFromMaterialJSON(const std::string& path)
         std::cout << "Loaded material: " << name << " (index " << m_materials.size() - 1 << ")" << std::endl;
     }
 
-    // 1. Upload packed struct array to GPU UBO
-    m_materialUBO.upload(m_materials);
+    // 1. Upload the table
+    m_materialTable.upload(m_materials);
 
     // 2. Build GPU sampler2DArray textures (Layer i corresponds directly to Material Index i)
     buildTerrainTextureArrays();
@@ -394,12 +393,12 @@ int Assets::addMaterial(const std::string& name, const MaterialData& data)
         return it->second;
     }
 
-    if (m_materials.size() >= MaterialUBO::kMaxEntries) return -1;
+    if (m_materials.size() >= MaterialTable::MOST) return -1;
 
     const int index = static_cast<int>(m_materials.size());
     m_materialIdMap[name] = index;
     m_materials.push_back(data);
-    m_materialUBO.upload(m_materials);
+    m_materialTable.updateOne(index, data);
     std::cout << "Loaded material: " << name << " (index " << index << ")" << std::endl;
     return index;
 }
@@ -414,10 +413,44 @@ void Assets::addModel(const std::string& name, const std::string& path)
     }
 }
 
+bool Assets::learnCritter(const std::string& name, const std::string& path, const SpeciesData& eye)
+{
+    if (!m_speciesIdMap.contains(name) && m_speciesRegistry.size() >= SpeciesUBO::kMaxEntries) return false;
+
+    auto model = std::make_unique<Model>();
+    const bool loaded = model->loadFromFile(path, [this](const std::string& material, const MaterialData& data)
+    {
+        const auto known = m_materialIdMap.find(material);
+        if (known == m_materialIdMap.end()) return addMaterial(material, data);
+        m_materials[known->second] = data;
+        m_materialTable.updateOne(known->second, data);
+        return known->second;
+    });
+    if (!loaded) return false;
+
+    m_modelMap[name] = std::move(model);
+    addSpecies(name, eye);
+    finalizeSpeciesBuffer();
+    return true;
+}
+
 const Model* Assets::getModel(const std::string& name) const
 {
     const auto it = m_modelMap.find(name);
     return it != m_modelMap.end() ? it->second.get() : nullptr;
+}
+
+SpeciesData Assets::readSpecies(const nlohmann::json& entry)
+{
+    const auto& iris    = entry.at("eye").at("iris");
+    const auto& sclera  = entry.at("eye").at("sclera");
+    const auto& tapetum = entry.at("eye").at("tapetum");
+
+    SpeciesData data;
+    data.irisColourAndRadius      = { iris.at("r"),    iris.at("g"),    iris.at("b"),    iris.at("radius")   };
+    data.scleraColour             = { sclera.at("r"),  sclera.at("g"),  sclera.at("b"),  sclera.at("w")      };
+    data.tapetumColourAndPresence = { tapetum.at("r"), tapetum.at("g"), tapetum.at("b"), tapetum.at("presence") };
+    return data;
 }
 
 void Assets::loadFromSpeciesJSON(const std::string& path)
@@ -441,15 +474,7 @@ void Assets::loadFromSpeciesJSON(const std::string& path)
     {
         const std::string name = entry.at("name");
 
-        // --- Eye parameters ---
-        SpeciesData data;
-        const auto& iris    = entry.at("eye").at("iris");
-        const auto& sclera  = entry.at("eye").at("sclera");
-        const auto& tapetum = entry.at("eye").at("tapetum");
-
-        data.irisColourAndRadius      = { iris["r"],    iris["g"],    iris["b"],    iris["radius"]   };
-        data.scleraColour             = { sclera["r"],  sclera["g"],  sclera["b"],  sclera["w"]      };
-        data.tapetumColourAndPresence = { tapetum["r"], tapetum["g"], tapetum["b"], tapetum["presence"] };
+        const SpeciesData data = readSpecies(entry);
 
         // --- Textures (array index == species index from addSpecies) ---
         // Only those that are also orbs have any, and they come first
@@ -905,6 +930,11 @@ void Assets::addGLProgram(const std::string& name,
 
 void Assets::addSpecies(const std::string& name, const SpeciesData& data)
 {
+    if (const auto known = m_speciesIdMap.find(name); known != m_speciesIdMap.end())
+    {
+        m_speciesRegistry[known->second] = data;
+        return;
+    }
     // The current size of the registry vector naturally becomes the ID (0, 1, 2...)
     int assignedId = static_cast<int>(m_speciesRegistry.size());
     m_speciesIdMap[name] = assignedId;

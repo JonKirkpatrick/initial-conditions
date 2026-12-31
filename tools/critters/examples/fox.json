@@ -1,0 +1,29 @@
+{
+ "name": "TestFox",
+ "note": "The red fox of the game, as a recipe",
+ "colours": { "dark": "#9b5429", "mid": "#ba6c32", "light": "#ca8344", "pale": "#e5e0d7", "sock": "#322b28", "black": "#222121" },
+ "joints": { "Rump": [0,-0.08,0.47], "Chest": [0,-0.04,0.47], "Neck": [0,0.17,0.50], "Head": [0,0.36,0.625], "Tail": [0,-0.36,0.50] },
+ "body": {
+  "Rump": [ { "ball": [0,-0.19,0.465], "size": [0.096,0.190,0.106], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 1 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.5] } } ] } } ],
+  "Chest": [
+   { "ball": [0,0.09,0.460], "size": [0.104,0.205,0.128], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 2 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.5] } }, { "colour": "pale", "where": { "front": [0.65,1], "up": [-1,0.3] } } ] } },
+   { "note": "the belly, which joins the two halves", "ball": [0,-0.07,0.468], "size": [0.092,0.190,0.106], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 12 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.5] } } ] } }
+  ],
+  "Neck": [ { "loft": [ [0,0.155,0.495,0.082,0.098], [0,0.23,0.545,0.094,0.108], [0,0.31,0.600,0.084,0.094], [0,0.37,0.640,0.066,0.070] ], "sides": 8, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 3 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.1], "front": [-0.3,1] } } ] } } ],
+  "Head": [
+   { "note": "skull", "ball": [0,0.420,0.668], "size": [0.106,0.102,0.084], "rough": 0.02, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 4 }, "rules": [ { "colour": "pale", "where": { "z": [0,0.652], "y": [0.38,1] } }, { "colour": "pale", "where": { "up": [-1,-0.4] } } ] } },
+   { "note": "muzzle", "loft": [ [0,0.470,0.650,0.066,0.052], [0,0.540,0.634,0.040,0.036], [0,0.595,0.625,0.026,0.026], [0,0.622,0.622,0.016,0.016] ], "colour": { "base": "mid", "rules": [ { "colour": "pale", "where": { "up": [-1,0.15] } } ] } },
+   { "note": "nose", "ball": [0,0.624,0.638], "size": [0.019,0.015,0.015], "detail": "low", "rough": 0, "colour": "black" }
+  ],
+  "Tail": [ { "note": "the brush", "loft": [ [0,-0.34,0.505,0.030,0.030], [0,-0.43,0.470,0.058,0.060], [0,-0.55,0.400,0.082,0.084], [0,-0.67,0.330,0.078,0.080], [0,-0.75,0.290,0.050,0.052], [0,-0.80,0.270,0.008,0.008] ], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 6 }, "rules": [ { "colour": "pale", "where": { "y": [-2,-0.70] } } ] } } ]
+ },
+ "ears": { "joint": [0.066,0.375,0.745], "leaf": { "length": 0.140, "width": 0.052, "lean": [0.26,-0.10,1], "outside": "sock", "inside": "pale", "tip": "sock", "pointed": true, "cup": 0.30 } },
+ "eye": { "at": [0.074,0.480,0.680], "radius": 0.042, "outward": 0.5, "iris": "#d18f33", "lid": "mid" },
+ "legs": {
+  "hind": { "hip": [0.066,-0.24,0.43], "knee": [0.076,-0.15,0.29], "hock": [0.074,-0.32,0.155], "toe": [0.074,-0.245], "muscle": [0.048,0.092,0.108], "thick": 0.032, "thin": 0.017, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 5 } }, "middle": { "base": { "coat": ["dark","mid","light"], "seed": 7 } }, "lower": "sock" },
+  "front": { "shoulder": [0.064,0.16,0.40], "elbow": [0.070,0.09,0.295], "wrist": [0.070,0.135,0.125], "toe": [0.070,0.175], "muscle": [0.038,0.062,0.088], "thick": 0.024, "thin": 0.017, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 8 } }, "middle": { "base": "mid", "rules": [ { "colour": "sock", "where": { "z": [0,0.23] } } ] }, "lower": "sock" },
+  "feet": { "kind": "paws", "size": 0.030, "colour": "sock" }
+ },
+ "moves": { "walkSpeed": 1.0, "runSpeed": 7.0, "bounds": 1.3 },
+ "habits": { "notices": 24, "scares": 9, "safe": 30, "roams": 45, "grazes": 0.25 }
+}

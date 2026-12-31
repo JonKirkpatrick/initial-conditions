@@ -1,0 +1,32 @@
+{
+ "name": "TestDeer",
+ "note": "The deer of the game, as a recipe: hooves, antlers, a long neck",
+ "colours": { "dark": "#6d4c32", "mid": "#8d6442", "light": "#a87e57", "pale": "#e4d8c5", "antler": "#ad967a", "hoof": "#342f2e", "black": "#222121", "pink": "#ac8375" },
+ "joints": { "Rump": [0,-0.16,1.06], "Chest": [0,-0.08,1.06], "Neck": [0,0.33,1.07], "Head": [0,0.72,1.58], "Tail": [0,-0.74,1.16] },
+ "body": {
+  "Rump": [ { "ball": [0,-0.42,1.06], "size": [0.225,0.37,0.255], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 1 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.45] } }, { "colour": "pale", "where": { "y": [-2,-0.66], "x": [0,0.14] } } ] } } ],
+  "Chest": [
+   { "ball": [0,0.16,1.05], "size": [0.225,0.42,0.285], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 2 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.45] } } ] } },
+   { "note": "belly", "ball": [0,-0.14,1.045], "size": [0.205,0.36,0.235], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 12 }, "rules": [ { "colour": "pale", "where": { "up": [-1,-0.45] } } ] } }
+  ],
+  "Neck": [ { "loft": [ [0,0.31,1.05,0.125,0.150], [0,0.44,1.18,0.120,0.165], [0,0.60,1.38,0.092,0.120], [0,0.71,1.56,0.082,0.098], [0,0.74,1.64,0.060,0.070] ], "sides": 8, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 3 }, "rules": [ { "colour": "pale", "where": { "front": [0.62,1], "z": [1.30,3] } } ] } } ],
+  "Head": [
+   { "note": "skull", "ball": [0,0.80,1.66], "size": [0.112,0.150,0.110], "rough": 0.03, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 4, "shift": 0.1 } } },
+   { "note": "muzzle", "loft": [ [0,0.84,1.645,0.088,0.082], [0,0.96,1.600,0.066,0.062], [0,1.07,1.562,0.054,0.050], [0,1.115,1.548,0.034,0.034] ], "colour": { "base": "mid", "rules": [ { "colour": "pale", "where": { "up": [-1,-0.15] } }, { "colour": "pale", "where": { "y": [1.06,2], "up": [-1,0.5] } } ] } },
+   { "note": "nose", "ball": [0,1.118,1.575], "size": [0.034,0.026,0.024], "detail": "low", "rough": 0, "colour": "black" },
+   { "note": "antler", "mirror": true, "tube": [ [0.050,0.74,1.74,0.024], [0.120,0.66,1.88,0.021], [0.235,0.62,2.02,0.018], [0.300,0.70,2.17,0.014], [0.265,0.84,2.27,0.004] ], "colour": "antler" },
+   { "note": "tine", "mirror": true, "tube": [ [0.120,0.66,1.88,0.017], [0.115,0.77,1.90,0.013], [0.110,0.86,1.95,0.003] ], "sides": 4, "colour": "antler" },
+   { "note": "tine", "mirror": true, "tube": [ [0.235,0.62,2.02,0.017], [0.230,0.72,2.06,0.013], [0.225,0.80,2.13,0.003] ], "sides": 4, "colour": "antler" }
+  ],
+  "Tail": [ { "loft": [ [0,-0.72,1.17,0.045,0.045], [0,-0.80,1.10,0.060,0.045], [0,-0.84,0.98,0.030,0.026] ], "sides": 5, "colour": { "base": "pale", "rules": [ { "colour": "dark", "where": { "front": [-1,-0.2] } } ] } } ]
+ },
+ "ears": { "joint": [0.078,0.71,1.71], "leaf": { "length": 0.235, "width": 0.062, "lean": [1,-0.10,0.50], "outside": "mid", "inside": "pink" } },
+ "eye": { "at": [0.118,0.86,1.655], "radius": 0.066, "outward": 0.6, "iris": "#c68642", "lid": "light" },
+ "legs": {
+  "hind": { "hip": [0.125,-0.48,1.00], "knee": [0.145,-0.30,0.70], "hock": [0.135,-0.64,0.45], "toe": [0.135,-0.55], "muscle": [0.098,0.185,0.225], "thick": 0.062, "thin": 0.034, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 5 } }, "middle": { "base": { "coat": ["dark","mid","light"], "seed": 6 } }, "lower": { "base": { "coat": ["dark","mid","light"], "seed": 7, "shift": -0.2 } } },
+  "front": { "shoulder": [0.120,0.32,0.94], "elbow": [0.130,0.20,0.70], "wrist": [0.125,0.26,0.38], "toe": [0.125,0.28], "muscle": [0.078,0.125,0.185], "thick": 0.048, "thin": 0.032, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 8 } }, "middle": { "base": { "coat": ["dark","mid","light"], "seed": 9 } }, "lower": { "base": { "coat": ["dark","mid","light"], "seed": 10, "shift": -0.2 } } },
+  "feet": { "kind": "hooves", "size": 0.036, "colour": "hoof" }
+ },
+ "moves": { "walkSpeed": 1.2, "runSpeed": 9.0, "bounds": 1.3 },
+ "habits": { "notices": 26, "scares": 14, "safe": 45, "roams": 35, "grazes": 0.75, "group": 4 }
+}

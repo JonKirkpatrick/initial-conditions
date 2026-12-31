@@ -1,0 +1,14 @@
+Terrain ./stjohns_manifest.json
+Props ./props.json
+Plants ./plants.json
+PlantSeed 1497
+Fences ./fences.json
+Bridges ./bridges.json
+OrbMovement ./orb_movement.json
+Camera 45.0 1.0 5000.0
+Player 6.0 18.0 1.72 0.20 6444 1824
+Facing 203
+Critters ./critter_maker.json
+DateTimePlace 2026 8 4 9
+CloudCover 0.15
+Weather fixed

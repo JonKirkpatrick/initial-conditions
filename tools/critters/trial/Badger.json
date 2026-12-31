@@ -1,0 +1,38 @@
+{
+ "name": "Badger",
+ "note": "Low, wide and grey, with a striped mask, a heavy frown and a banded tail",
+ "colours": { "dark": "#6a645e", "mid": "#8a8279", "light": "#a59c90", "white": "#ece5d8", "black": "#2b2726", "nose": "#171515", "pink": "#b08c80", "claw": "#cbbfa8" },
+ "joints": { "Rump": [0,-0.07,0.33], "Chest": [0,-0.03,0.33], "Neck": [0,0.18,0.33], "Head": [0,0.35,0.385], "Tail": [0,-0.38,0.37] },
+ "body": {
+  "Rump": [ { "ball": [0,-0.17,0.330], "size": [0.240,0.255,0.212], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 1, "patches": 3.5 }, "rules": [ { "colour": "black", "where": { "up": [-1,-0.5] } } ] } } ],
+  "Chest": [
+   { "ball": [0,0.12,0.310], "size": [0.205,0.215,0.180], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 2, "patches": 3.5 }, "rules": [ { "colour": "black", "where": { "up": [-1,-0.45] } }, { "colour": "black", "where": { "front": [0.6,1], "up": [-1,0.2] } } ] } },
+   { "note": "belly", "ball": [0,-0.04,0.317], "size": [0.232,0.24,0.200], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 12, "patches": 3.5 }, "rules": [ { "colour": "black", "where": { "up": [-1,-0.5] } } ] } }
+  ],
+  "Neck": [ { "loft": [ [0,0.14,0.330,0.155,0.150], [0,0.23,0.355,0.158,0.145], [0,0.32,0.385,0.140,0.125], [0,0.39,0.400,0.110,0.095] ], "sides": 8, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 3, "patches": 3.5 }, "rules": [ { "colour": "black", "where": { "up": [-1,-0.2] } } ] } } ],
+  "Head": [
+   { "note": "skull", "ball": [0,0.435,0.405], "size": [0.145,0.135,0.112], "rough": 0.02, "colour": "white" },
+   { "note": "jowls", "mirror": true, "ball": [0.068,0.500,0.350], "size": [0.060,0.080,0.050], "detail": "low", "colour": "white" },
+   { "note": "muzzle", "loft": [ [0,0.49,0.390,0.098,0.080], [0,0.58,0.368,0.070,0.060], [0,0.66,0.352,0.053,0.048], [0,0.695,0.350,0.036,0.034] ], "colour": "white" },
+   { "note": "the stripe of the mask", "mirror": true, "loft": [ [0.034,0.670,0.376,0.013,0.013], [0.058,0.60,0.392,0.026,0.028], [0.088,0.52,0.420,0.044,0.054], [0.104,0.43,0.440,0.042,0.052], [0.090,0.34,0.435,0.034,0.034] ], "colour": "black" },
+   { "note": "the frown", "mirror": true, "loft": [ [0.026,0.600,0.436,0.012,0.014], [0.072,0.575,0.466,0.024,0.018], [0.118,0.505,0.476,0.016,0.014] ], "sides": 5, "colour": "black" },
+   { "note": "the mouth, turned down", "mirror": true, "near_only": true, "loft": [ [0.026,0.690,0.346,0.008,0.006], [0.054,0.645,0.347,0.009,0.008], [0.074,0.595,0.342,0.010,0.009], [0.098,0.555,0.324,0.007,0.007] ], "sides": 4, "colour": "black" },
+   { "note": "nose", "ball": [0,0.702,0.368], "size": [0.038,0.026,0.027], "detail": "low", "rough": 0, "colour": "nose" }
+  ],
+  "Tail": [
+   { "note": "bands, each a tuft that stands out over the next", "loft": [ [0,-0.36,0.370,0.050,0.050], [0,-0.46,0.405,0.082,0.080], [0,-0.48,0.412,0.050,0.050] ], "sides": 7, "colour": "white" },
+   { "loft": [ [0,-0.44,0.398,0.060,0.058], [0,-0.54,0.435,0.098,0.095], [0,-0.56,0.442,0.060,0.060] ], "sides": 7, "colour": "black" },
+   { "loft": [ [0,-0.52,0.428,0.072,0.070], [0,-0.62,0.468,0.100,0.097], [0,-0.64,0.476,0.060,0.060] ], "sides": 7, "colour": "white" },
+   { "loft": [ [0,-0.60,0.460,0.076,0.074], [0,-0.68,0.496,0.088,0.085], [0,-0.76,0.535,0.008,0.008] ], "sides": 7, "colour": "black" }
+  ]
+ },
+ "ears": { "joint": [0.108,0.375,0.475], "leaf": { "length": 0.075, "width": 0.045, "lean": [0.7,-0.10,1], "outside": "black", "inside": "pink", "tip": "white", "pointed": false, "cup": 0.30 } },
+ "eye": { "at": [0.096,0.535,0.422], "radius": 0.043, "outward": 0.5, "iris": "#c9822e", "lid": "black" },
+ "legs": {
+  "hind": { "hip": [0.145,-0.21,0.25], "knee": [0.170,-0.11,0.165], "hock": [0.165,-0.23,0.060], "toe": [0.165,-0.12], "muscle": [0.080,0.110,0.105], "thick": 0.052, "thin": 0.040, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 5, "patches": 3.5 } }, "middle": "black", "lower": "black" },
+  "front": { "shoulder": [0.130,0.17,0.25], "elbow": [0.158,0.09,0.165], "wrist": [0.152,0.15,0.060], "toe": [0.152,0.25], "muscle": [0.070,0.085,0.090], "thick": 0.050, "thin": 0.041, "upper": "black", "middle": "black", "lower": "black" },
+  "feet": { "kind": "soles", "size": 0.050, "colour": "black", "claws": "claw", "claw_length": 0.040 }
+ },
+ "moves": { "walkSpeed": 0.45, "runSpeed": 2.4 },
+ "habits": { "notices": 14, "scares": 3.5, "safe": 16, "roams": 30, "grazes": 0.5, "group": 2 }
+}

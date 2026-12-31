@@ -58,7 +58,8 @@ void LightingPass::render(sf::Vector2u windowSize, const GBuffer& gBuffer, const
     // Bind Species & Material Tables
     // =========================================================================
     Assets::Instance().getSpeciesUBO().bind();
-    Assets::Instance().getMaterialUBO().bind();
+    Assets::Instance().getMaterials().bind(9);
+    glUniform1i(Uniforms::Lighting::Materials, 9);
 
     // =========================================================================
     // Forward Player Specific Context State

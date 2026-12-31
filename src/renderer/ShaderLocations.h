@@ -369,6 +369,7 @@ namespace Lighting {
     UNIFORM_LOCATION(Lighting, HeadlampPos);
     UNIFORM_LOCATION(Lighting, HeadlampDirection);
     UNIFORM_LOCATION(Lighting, SSAOTex);
+    UNIFORM_LOCATION(Lighting, Materials);
 }
 
 namespace SSAO {

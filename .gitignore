@@ -8,6 +8,9 @@
 # Photos taken while playing
 /bin/photos/
 
+# Critters that the player has made and kept
+/bin/critters/
+
 # Compiler intermediates
 /build/
 /src/*.o
@@ -33,3 +36,6 @@ website/docs/api/
 
 # Scratch build artifacts
 resume-bucket-mined.yaml
+
+# What Python compiles for itself
+__pycache__/

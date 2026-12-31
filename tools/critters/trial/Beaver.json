@@ -1,0 +1,295 @@
+{
+ "name": "Beaver",
+ "note": "A stout beaver: arched back, orange teeth, and a broad flat paddle of a tail",
+ "colours": {
+  "dark": "#643d25",
+  "mid": "#875331",
+  "light": "#a56d41",
+  "pale": "#cda274",
+  "tail": "#4a4344",
+  "scale": "#74665f",
+  "foot": "#40383a",
+  "black": "#222121",
+  "tooth": "#f08a24",
+  "pink": "#a8705a"
+ },
+ "joints": {
+  "Rump": [0, -0.07, 0.29],
+  "Chest": [0, -0.03, 0.29],
+  "Neck": [0, 0.14, 0.3],
+  "Head": [0, 0.285, 0.385],
+  "Tail": [0, -0.37, 0.21]
+ },
+ "body": {
+  "Rump": [
+   {
+    "ball": [0, -0.17, 0.305],
+    "size": [0.21, 0.25, 0.225],
+    "colour": {
+     "base": {
+      "coat": ["dark", "mid", "light"],
+      "seed": 1,
+      "patches": 3.5
+     },
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "up": [-1, -0.6]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "Chest": [
+   {
+    "ball": [0, 0.11, 0.28],
+    "size": [0.172, 0.205, 0.18],
+    "colour": {
+     "base": {
+      "coat": ["dark", "mid", "light"],
+      "seed": 2,
+      "patches": 3.5
+     },
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "up": [-1, -0.45]
+       }
+      },
+      {
+       "colour": "pale",
+       "where": {
+        "front": [0.6, 1],
+        "up": [-1, 0.2]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "note": "belly",
+    "ball": [0, -0.05, 0.28],
+    "size": [0.198, 0.24, 0.205],
+    "colour": {
+     "base": {
+      "coat": ["dark", "mid", "light"],
+      "seed": 12,
+      "patches": 3.5
+     },
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "up": [-1, -0.6]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "Neck": [
+   {
+    "loft": [
+     [0, 0.13, 0.295, 0.125, 0.13],
+     [0, 0.21, 0.345, 0.142, 0.146],
+     [0, 0.28, 0.38, 0.128, 0.122],
+     [0, 0.34, 0.405, 0.098, 0.095]
+    ],
+    "sides": 8,
+    "colour": {
+     "base": {
+      "coat": ["dark", "mid", "light"],
+      "seed": 3,
+      "patches": 3.5
+     },
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "up": [-1, -0.3]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "Head": [
+   {
+    "note": "skull",
+    "ball": [0, 0.345, 0.43],
+    "size": [0.138, 0.138, 0.118],
+    "rough": 0.02,
+    "colour": {
+     "base": {
+      "coat": ["dark", "mid", "light"],
+      "seed": 4,
+      "patches": 3.5
+     }
+    }
+   },
+   {
+    "note": "blunt muzzle",
+    "loft": [
+     [0, 0.395, 0.41, 0.098, 0.08],
+     [0, 0.475, 0.4, 0.08, 0.066],
+     [0, 0.525, 0.397, 0.062, 0.052],
+     [0, 0.543, 0.397, 0.035, 0.03]
+    ],
+    "sides": 8,
+    "colour": {
+     "base": "light",
+     "rules": [
+      {
+       "colour": "pale",
+       "where": {
+        "up": [-1, 0.1]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "note": "cheek",
+    "mirror": true,
+    "ball": [0.055, 0.49, 0.377],
+    "size": [0.047, 0.05, 0.04],
+    "detail": "low",
+    "rough": 0.02,
+    "colour": "pale"
+   },
+   {
+    "note": "nose",
+    "ball": [0, 0.543, 0.433],
+    "size": [0.04, 0.024, 0.026],
+    "detail": "low",
+    "rough": 0,
+    "colour": "black"
+   },
+   {
+    "note": "front tooth",
+    "mirror": true,
+    "loft": [
+     [0.0175, 0.51, 0.375, 0.016, 0.01],
+     [0.0175, 0.537, 0.34, 0.016, 0.01],
+     [0.0175, 0.537, 0.293, 0.015, 0.007]
+    ],
+    "sides": 4,
+    "colour": "tooth"
+   }
+  ],
+  "Tail": [
+   {
+    "note": "the paddle",
+    "loft": [
+     [0, -0.34, 0.225, 0.08, 0.07],
+     [0, -0.42, 0.165, 0.066, 0.042],
+     [0, -0.5, 0.13, 0.115, 0.028],
+     [0, -0.58, 0.114, 0.155, 0.024],
+     [0, -0.66, 0.106, 0.172, 0.022],
+     [0, -0.74, 0.102, 0.168, 0.021],
+     [0, -0.82, 0.102, 0.135, 0.018],
+     [0, -0.88, 0.104, 0.075, 0.014],
+     [0, -0.9, 0.105, 0.025, 0.008]
+    ],
+    "sides": 8,
+    "colour": {
+     "base": "tail",
+     "rules": [
+      {
+       "colour": "mid",
+       "where": {
+        "y": [-0.42, 1]
+       }
+      },
+      {
+       "colour": "scale",
+       "where": {
+        "stripes": {
+         "along": "y",
+         "every": 0.16,
+         "share": 0.5,
+         "start": 0.02,
+         "wobble": 0
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "ears": {
+  "joint": [0.085, 0.3, 0.51],
+  "leaf": {
+   "length": 0.062,
+   "width": 0.036,
+   "lean": [0.6, -0.1, 1],
+   "outside": "dark",
+   "inside": "pink",
+   "pointed": false
+  }
+ },
+ "eye": {
+  "at": [0.092, 0.408, 0.468],
+  "radius": 0.04,
+  "outward": 0.6,
+  "iris": "#7d4a22",
+  "lid": "mid"
+ },
+ "legs": {
+  "hind": {
+   "hip": [0.135, -0.2, 0.24],
+   "knee": [0.17, -0.08, 0.17],
+   "hock": [0.158, -0.21, 0.055],
+   "toe": [0.165, -0.09],
+   "muscle": [0.08, 0.125, 0.12],
+   "thick": 0.05,
+   "thin": 0.032,
+   "upper": {
+    "base": {
+     "coat": ["dark", "mid", "light"],
+     "seed": 5
+    }
+   },
+   "middle": "mid",
+   "lower": "foot"
+  },
+  "front": {
+   "shoulder": [0.11, 0.17, 0.24],
+   "elbow": [0.135, 0.105, 0.15],
+   "wrist": [0.125, 0.165, 0.045],
+   "toe": [0.125, 0.235],
+   "muscle": [0.055, 0.075, 0.085],
+   "thick": 0.036,
+   "thin": 0.025,
+   "upper": {
+    "base": {
+     "coat": ["dark", "mid", "light"],
+     "seed": 8
+    }
+   },
+   "middle": "mid",
+   "lower": "foot"
+  },
+  "feet": {
+   "kind": "soles",
+   "size": 0.044,
+   "colour": "foot"
+  }
+ },
+ "moves": {
+  "walkSpeed": 0.45,
+  "runSpeed": 2.0
+ },
+ "habits": {
+  "notices": 14,
+  "scares": 5,
+  "safe": 16,
+  "roams": 20,
+  "grazes": 0.4,
+  "group": 3
+ }
+}

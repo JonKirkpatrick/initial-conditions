@@ -45,6 +45,7 @@ website/        Docusaurus documentation site
 | | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
+| | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
@@ -375,6 +376,21 @@ Those need no file of their own: they are part of [the roads](#roads).
 What an animal wants is in `src/environment/Animal.cpp`. `Hare.cpp` hops, and `Quadruped.cpp` walks and gallops, and `Bird.cpp` walks and flies; all plant their feet in the world and bend the legs to suit. The models are made of parts that each turn about their own origin, with empties for the right `eye`, `toe` and `paw`. They come from `animals.py`, `quadrupeds.py` and `birds.py` in `tools/blender`. The parts whose names start with `mid_` are for the distance. Unlike for other models, each stands for the one part it is named after. `ModelHerd` draws all copies of a part at once, and `animalEye.frag` draws the eyes, which make the same faces as those of the orbs.
 
 To add another four-legged animal or bird, model it in `quadrupeds.py` or `birds.py`, name the model in `bin/assets.txt`, and add it to `species.json` and `animals.json`. Only the first seven in `species.json`, which are also orbs, need textures.
+
+## Making critters
+
+**Make a Critter** in the menu leads to a meadow by a lake. Press Enter, describe a four-legged animal in your own words, and it walks up to you a minute or two later. Say what should be different ("longer legs"), undo that, or keep it. The ones you keep are in `bin/critters`, and are there again the next time.
+
+This needs four things on your computer, and the panel says which are missing:
+
+- [Claude Code](https://claude.com/claude-code), signed in to your own account. Each critter counts towards its usage. The game never sees your password or key.
+- [Blender](https://www.blender.org). It works unseen, on the processor, so that the graphics card is left to the game.
+- Python 3 with Pillow.
+- A C++ compiler and `make`, which you have if you built the game. They make the program that checks how a critter walks.
+
+How it works: `CritterStudio` starts `tools/critters/maker.py` in the background and reads its progress. The maker gives your words to the agent, along with a guide to the style of the game and two examples. The agent has no tools: it can't read files or run anything, only answer with a recipe, which is numbers and names. `critter.py` checks it, has Blender build it, and lets it walk, climb and flee by the same rules as the animals of the game. What is wrong goes back to the agent, and so do pictures, until it is right.
+
+`bin/critter_maker.json` sets the `command` for the agent if it isn't found by itself, its `model` (empty for your usual one), how many `rounds` it gets, how many of those only to `polish` what works already, and after how many `minutes` it stops. The line `Critters ./critter_maker.json` in a level lets players make critters there. `Facing 203` turns the start, in degrees clockwise from north.
 
 ## Tuning how orbs move
 

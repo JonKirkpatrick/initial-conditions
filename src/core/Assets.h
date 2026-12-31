@@ -7,9 +7,10 @@
 #include "audio/AudioManager.h"
 #include "renderer/SpeciesUBO.h"
 #include "renderer/OrbFancyUBO.h"
-#include "renderer/MaterialUBO.h"
+#include "renderer/MaterialTable.h"
 #include "renderer/Model.h"
            
+#include <nlohmann/json_fwd.hpp>
 #include <map>
 #include <cassert>
 #include <iostream>
@@ -111,7 +112,7 @@ class Assets
     GLuint                                              m_terrainDiffuseArray = 0; ///< GL handle for terrain diffuse 2D texture array.
     GLuint                                              m_terrainNormalArray = 0;  ///< GL handle for terrain normal 2D texture array.
     SpeciesUBO                                          m_speciesUBO;          ///< Uniform Buffer Object for species data.
-    MaterialUBO                                         m_materialUBO;         ///< Uniform Buffer Object for material data.
+    MaterialTable                                       m_materialTable;       ///< The same on the graphics card.
     std::vector<MaterialData>                           m_materials;           ///< CPU copy of the material table.
     std::map<std::string, int>                          m_materialIdMap;       ///< Maps material names to table indices.
     std::map<std::string, std::unique_ptr<Model>>       m_modelMap;            ///< Map of loaded models.
@@ -141,7 +142,7 @@ class Assets
     void addGLProgram(const std::string& name, const std::string& vertPath, const std::string& fragPath);
     void addModel(const std::string& name, const std::string& path);
     int  addMaterial(const std::string& name, const MaterialData& data);
-    void addSpecies(const std::string& speciesName, const SpeciesData& speciesData);
+    void addSpecies(const std::string& speciesName, const SpeciesData& speciesData); ///< Replaces the one with that name, if there is one.
 
     Assets() = default;
 
@@ -304,6 +305,17 @@ public:
     const Model* getModel(const std::string& name) const;
 
     /**
+     * @brief Adds an animal while the game runs, or replaces the model, the colours and the eyes of the one with that name.
+     *
+     * Whoever still holds the model that is replaced must let go of it before drawing again.
+     * @return `false` if the model can't be read or there is no room. Then nothing is replaced, except perhaps colours.
+     */
+    bool learnCritter(const std::string& name, const std::string& path, const SpeciesData& eye);
+
+    /** @brief Eyes from an entry of species.json. Throws what nlohmann::json throws if something is missing. */
+    static SpeciesData readSpecies(const nlohmann::json& entry);
+
+    /**
      * @brief Index of a named material for a mesh that is made in code, adding it if it is new. -1 if there is no room.
      */
     int useMaterial(const std::string& name, const MaterialData& data) { return addMaterial(name, data); }
@@ -382,13 +394,8 @@ public:
         return m_speciesUBO;
     };
 
-    /**
-     * @brief Accesses the material UBO wrapper.
-     * @return Const reference to `MaterialUBO`.
-     */
-    const MaterialUBO& getMaterialUBO() const {
-        return m_materialUBO;
-    };
+    /** @brief The materials, for the lighting shader. */
+    const MaterialTable& getMaterials() const { return m_materialTable; }
 
     /// @}
 };

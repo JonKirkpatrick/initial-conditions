@@ -37,6 +37,7 @@ void Scene_Menu::init()
     m_title = "NOM-NOM-CO";
     m_menuStrings.push_back("New Game");
     m_menuStrings.push_back("Resume Game");
+    m_menuStrings.push_back("Make a Critter");
     m_menuStrings.push_back("Options");
 
     m_menuBackground.loadFromFile("images/IC_Title.png");
@@ -82,6 +83,9 @@ void Scene_Menu::activateSelectedMenuItem()
             m_game.changeScene("CAMP", nullptr, false, false);
             break;
         case 2:
+            m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, "critter_world.txt"), false, true);
+            break;
+        case 3:
             m_game.openOptions();
             break;
     }
@@ -109,7 +113,8 @@ void Scene_Menu::sDoAction(const Action& action)
     const std::vector<bool> isEnabled = {
         true,               // 0: New Game
         true,               // 1: Load Game
-        true                // 2: Options
+        true,               // 2: Make a Critter
+        true                // 3: Options
     };
     const size_t numItems = m_menuStrings.size();
 

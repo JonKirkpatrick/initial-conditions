@@ -118,6 +118,7 @@ void Scene_IC_Camp::update()
     
     m_entityManager.sUpdateTransformVectors();
     updateCamera(dt);
+    updateStudio();
     updateAnimals(dt);
     updateSeaSounds(dt);
     updateHUDData();
@@ -142,6 +143,7 @@ void Scene_IC_Camp::update()
 
 std::string_view Scene_IC_Camp::actionFor(const Input& input) const
 {
+    if (m_studio && input == Input(sf::Keyboard::Scancode::Enter)) return InputAction::Describe;
     if (m_select || !Bindings::reservedFor(input).empty()) return Scene::actionFor(input);
     const std::string_view action = m_game.bindings().actionOf(input);
     const bool isPad = std::holds_alternative<PadButton>(input);
@@ -252,6 +254,13 @@ void Scene_IC_Camp::sDoAction(const Action& action)
             m_game.recenterMouse();
         }
         else if (action.name() == InputAction::TakePhoto) { m_photos.press(); }
+        else if (action.name() == InputAction::Describe && m_studio)
+        {
+            m_studio->open();
+            m_entityManager.getInput(m_player) = CInput(); // Nobody walks on while they write
+            m_game.setMouseCaptured(false);
+            m_cursorMode = true;
+        }
         else if (m_cursorMode) { return; }
         else if (action.name() == InputAction::MoveForward)  { input.forward  = true; }
         else if (action.name() == InputAction::MoveBackward) { input.backward = true; }
@@ -314,6 +323,8 @@ void Scene_IC_Camp::onEnter()
     m_entityManager.getInput(m_player).mouseDelta = {0.f, 0.f};
     sf::Vector2u size = m_game.window().getSize();
     m_game.setMouseCaptured(!m_select); // It points at the characters while choosing one
+    m_cursorMode = false;
+    if (m_studio) m_studio->close();
 
     m_game.window().setActive(true); 
     
@@ -542,12 +553,12 @@ void Scene_IC_Camp::sRender()
 
     // --- Terrain ---
     sf::Vector2i hex(-1, -1);
-    if (m_cursorMode) {
+    if (m_cursorMode && !isTyping()) {
         sf::Vector3f worldPos = screenToWorld(m_cachedMousePos);
         hex = WCH::worldToHex(worldPos.x, worldPos.z);
     }
     m_terrainPass->render(transform, camData, *m_terrainStreamer, m_seaLevel, m_coverKinds,
-                          { .isCursor = m_cursorMode, .isDrawn = m_overlay->m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
+                          { .isCursor = m_cursorMode && !isTyping(), .isDrawn = m_overlay->m_drawHexGrid, .size = m_hexSize, .hovered = hex, .colour = m_gridColour });
 
     // --- Orb Creature ---
     m_orbPass->renderCreatures();
@@ -977,6 +988,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
                  >> m_playerConfig.POSITION_X
                  >> m_playerConfig.POSITION_Z;
         }
+        else if (str == "Facing")
+        {
+            file >> m_startFacing;
+        }
         else if (str == "Character")
         {
             std::string name;
@@ -1005,6 +1020,10 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
             file >> kind >> count;
             m_animalsAround.emplace_back(kind, count);
         }
+        else if (str == "Critters")
+        {
+            file >> m_critterSettings;
+        }
         else if (str == "CloudCover")
         {
             file >> m_cloudCover;
@@ -1032,6 +1051,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
     m_orbs = std::make_unique<Orbs>(m_entityManager, *m_land, m_collision, m_player, orbMovementPath,
                                     [this](SoAEntityHandle e) { return isDirected(e); });
     m_animals = std::make_unique<Animals>(*m_land, m_collision);
+    if (!m_critterSettings.empty()) m_studio = std::make_unique<CritterStudio>(*m_animals, m_critterSettings);
     m_played = std::make_unique<PlayedCharacter>(m_entityManager, *m_land, m_collision, *m_orbs, m_player, m_camera, characterKind);
     m_onFoot = std::make_unique<OnFoot>(m_entityManager, *m_land, m_collision, *m_splashes, *m_seaSounds, m_player, m_camera, m_playerConfig);
     m_gates = std::make_unique<Gates>(*m_placedProps, m_collision, m_orbs->physics());
@@ -1055,7 +1075,7 @@ void Scene_IC_Camp::spawnPlayer()
     sf::Vector2f playerPosition = WCH::hexToWorld(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
     sf::Vector3f spawnPos(playerPosition.x, heightAt(playerPosition.x, playerPosition.y), playerPosition.y);
     CTransform3D playerTransform(spawnPos);
-    playerTransform.setRotation(0.0f, 0.0f, 0.0f);
+    playerTransform.setOrientation(Heading::facing({ std::sin(glm::radians(m_startFacing)), -std::cos(glm::radians(m_startFacing)) }));
     m_entityManager.addPlayer(m_player, CPlayer());
     m_entityManager.addTransform(m_player, playerTransform);
     m_entityManager.addInput(m_player, CInput());
@@ -1520,6 +1540,21 @@ void Scene_IC_Camp::updateAnimals(float dt)
 {
     m_animals->update(dt, { .feet = toGLMVec3(m_entityManager.getTransform(m_player).pos), .face = playerFace(),
                             .camera = toGLMVec3(m_entityManager.getTransform(m_camera).pos), .daylight = daylight() });
+}
+
+bool Scene_IC_Camp::isTyping() const { return m_studio && m_studio->isOpen(); }
+
+void Scene_IC_Camp::updateStudio()
+{
+    if (!m_studio) return;
+    const bool wasOpen = m_studio->isOpen();
+    const CTransform3D& player = m_entityManager.getTransform(m_player);
+    m_studio->update({ { player.pos.x, player.pos.z }, m_mapAhead, m_land->isLoaded(player.pos.x, player.pos.z) });
+    const sf::Vector2u size = m_game.window().getSize();
+    m_studio->draw({ size.x, size.y }, m_game.readingFont());
+    if (!wasOpen || m_studio->isOpen()) return;
+    m_cursorMode = false;
+    m_game.setMouseCaptured(true);
 }
 
 void Scene_IC_Camp::updateOrbEyes(float dt)

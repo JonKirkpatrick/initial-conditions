@@ -196,6 +196,9 @@ public:
      */
     Renderer2D& renderer2D() { return *m_renderer2D; }
 
+    /** @brief The font for what the player reads and writes in ImGui, large enough for this screen. */
+    ImFont* readingFont() const { return m_imgui->readingFont(); }
+
     /**
      * @brief Gets the total time elapsed since engine initialization.
      * @return Const reference to internal clock measuring lifetime runtime.

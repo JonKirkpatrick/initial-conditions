@@ -4,7 +4,7 @@
 #include "ubos/environment.glsl"
 #include "ubos/atmosphere.glsl"
 #include "ubos/species.glsl"
-#include "ubos/material.glsl"
+#include "common/materials.glsl"
 #include "common/celestial.glsl"
 #include "common/clouds.glsl"
 #include "common/shadows.glsl"
@@ -58,13 +58,17 @@ void main()
     // --- DUAL MATERIAL UNPACKING ---
     int speciesAndPage = int(indicesSample.g * 255.0 + 0.5);
     int speciesIdx     = speciesAndPage & 127;
-    int primaryMatID   = int(indicesSample.r * 255.0 + 0.5) + ((speciesAndPage >> 7) << 8); // Models have more than 256 materials
+    int primaryMatID   = int(indicesSample.r * 255.0 + 0.5);
     int secondaryMatID = int(indicesSample.b * 255.0 + 0.5);
+    if (speciesAndPage > 127) { // A model, see mesh.frag. It has one material, but there are more than 256 to choose from
+        primaryMatID  += secondaryMatID * 256;
+        secondaryMatID = primaryMatID;
+    }
     float matBlend     = indicesSample.a;
 
     // Fetch both materials from the material table
-    MaterialData matA = material[primaryMatID];
-    MaterialData matB = material[secondaryMatID];
+    MaterialData matA = materialAt(primaryMatID);
+    MaterialData matB = materialAt(secondaryMatID);
 
     // Blend material properties
     vec4  matAlbedoTint         = mix(matA.albedoTint, matB.albedoTint, matBlend);

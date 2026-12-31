@@ -1,0 +1,38 @@
+{
+ "name": "WildBoar",
+ "note": "Heavy in front, light behind: a high shoulder with a crest of bristles, a long wedge of a head, and white tusks",
+ "colours": { "dark": "#4a3529", "mid": "#6b4a35", "light": "#8a6447", "bristle": "#2e2420", "tip": "#80593a", "pale": "#b8946c", "snout": "#b57f72", "ivory": "#f3ead2", "hoof": "#2b2524", "black": "#211d1d" },
+ "joints": { "Rump": [0,-0.12,0.68], "Chest": [0,-0.05,0.68], "Neck": [0,0.36,0.74], "Head": [0,0.62,0.76], "Tail": [0,-0.64,0.70] },
+ "body": {
+  "Rump": [ { "ball": [0,-0.36,0.635], "size": [0.190,0.34,0.205], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 1 } } } ],
+  "Chest": [
+   { "note": "chest", "ball": [0,0.20,0.735], "size": [0.305,0.39,0.355], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 2 } } },
+   { "note": "belly", "ball": [0,-0.12,0.645], "size": [0.225,0.41,0.245], "colour": { "base": { "coat": ["dark","mid","light"], "seed": 12 } } },
+   { "note": "the shoulder hump", "ball": [0,0.16,0.945], "size": [0.095,0.39,0.200], "colour": { "base": { "coat": ["bristle","dark","mid"], "seed": 3 } } },
+   { "note": "crest", "spikes": [0,0.16,0.945], "size": [0.095,0.39,0.200], "count": 75, "length": 0.17, "thick": 0.017, "lowest": 0.35, "back": 0.65, "colour": ["bristle","tip"] }
+  ],
+  "Neck": [
+   { "loft": [ [0,0.30,0.76,0.215,0.260], [0,0.48,0.79,0.205,0.235], [0,0.64,0.78,0.165,0.185], [0,0.72,0.77,0.120,0.140] ], "sides": 8, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 4 } } },
+   { "note": "nape", "ball": [0,0.51,0.93], "size": [0.075,0.21,0.125], "colour": { "base": { "coat": ["bristle","dark","mid"], "seed": 5 } } },
+   { "spikes": [0,0.51,0.93], "size": [0.075,0.21,0.125], "count": 38, "length": 0.15, "thick": 0.016, "lowest": 0.35, "back": 0.6, "colour": ["bristle","tip"] }
+  ],
+  "Head": [
+   { "note": "skull", "ball": [0,0.75,0.765], "size": [0.165,0.190,0.172], "tilt": -15, "rough": 0.03, "colour": { "base": { "coat": ["dark","mid","light"], "seed": 6 } } },
+   { "note": "cheek", "mirror": true, "ball": [0.105,0.77,0.68], "size": [0.072,0.125,0.110], "detail": "low", "colour": "light" },
+   { "note": "muzzle", "loft": [ [0,0.80,0.735,0.142,0.148], [0,0.94,0.680,0.110,0.116], [0,1.06,0.630,0.086,0.088], [0,1.14,0.600,0.078,0.076] ], "sides": 8, "colour": { "base": "mid", "rules": [ { "colour": "pale", "where": { "up": [-1,-0.2] } } ] } },
+   { "note": "snout", "loft": [ [0,1.120,0.607,0.080,0.076], [0,1.165,0.592,0.094,0.088], [0,1.182,0.588,0.078,0.072] ], "sides": 8, "colour": "snout" },
+   { "note": "nostril", "mirror": true, "ball": [0.032,1.181,0.592], "size": [0.016,0.010,0.025], "detail": "low", "rough": 0, "colour": "black" },
+   { "note": "tusk", "mirror": true, "tube": [ [0.060,1.00,0.600,0.028], [0.128,1.035,0.600,0.027], [0.160,1.055,0.670,0.021], [0.150,1.025,0.775,0.003] ], "sides": 5, "colour": "ivory" }
+  ],
+  "Tail": [ { "tube": [ [0,-0.60,0.695,0.026], [0,-0.725,0.70,0.018], [0,-0.76,0.58,0.013] ], "sides": 5, "colour": "dark" }, { "note": "tuft", "loft": [ [0,-0.755,0.60,0.014,0.014], [0,-0.765,0.52,0.034,0.034], [0,-0.77,0.43,0.004,0.004] ], "sides": 5, "colour": "bristle" } ]
+ },
+ "ears": { "joint": [0.105,0.72,0.885], "leaf": { "length": 0.190, "width": 0.070, "lean": [0.75,-0.10,1], "outside": "dark", "inside": "snout", "tip": "bristle", "pointed": true } },
+ "eye": { "at": [0.112,0.862,0.805], "radius": 0.050, "outward": 0.6, "iris": "#c07a2c", "lid": "mid" },
+ "legs": {
+  "hind": { "hip": [0.115,-0.42,0.60], "knee": [0.135,-0.27,0.42], "hock": [0.125,-0.48,0.25], "toe": [0.125,-0.41], "muscle": [0.085,0.185,0.205], "thick": 0.060, "thin": 0.034, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 7 } }, "middle": { "base": { "coat": ["dark","mid","light"], "seed": 8, "shift": 0.2 } }, "lower": "bristle" },
+  "front": { "shoulder": [0.165,0.27,0.60], "elbow": [0.155,0.15,0.41], "wrist": [0.145,0.21,0.21], "toe": [0.145,0.24], "muscle": [0.105,0.160,0.235], "thick": 0.056, "thin": 0.036, "upper": { "base": { "coat": ["dark","mid","light"], "seed": 9 } }, "middle": { "base": { "coat": ["dark","mid","light"], "seed": 10, "shift": 0.2 } }, "lower": "bristle" },
+  "feet": { "kind": "hooves", "size": 0.040, "colour": "hoof" }
+ },
+ "moves": { "walkSpeed": 0.9, "runSpeed": 5.5, "bounds": 1.1 },
+ "habits": { "notices": 18, "scares": 6, "safe": 26, "roams": 40, "grazes": 0.7, "group": 3 }
+}

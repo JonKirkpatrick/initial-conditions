@@ -90,6 +90,9 @@ public:
      */
     virtual std::string_view actionFor(const Input& input) const;
 
+    /** @brief Whether the player is writing something, so that keys are letters and not actions. */
+    virtual bool isTyping() const { return false; }
+
     /** @brief The options open over the scene, which stands still until onResume(). */
     virtual void onPause() {}
     virtual void onResume() {}

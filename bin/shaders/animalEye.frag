@@ -9,7 +9,7 @@
 flat in OrbData v_eye;
 in vec3 v_unitPos;
 
-uniform vec3 u_lidColours[32]; // One for each species
+uniform vec3 u_lidColours[128]; // One for each species
 
 layout(location = X) out vec4 outAlbedo;
 layout(location = X) out vec4 outNormal;

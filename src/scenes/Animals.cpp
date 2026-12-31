@@ -17,7 +17,7 @@ namespace {
 
 constexpr float EYES_SEEN = 150.0f; // Metres
 constexpr float SIMPLER   = 35.0f;  // Metres beyond which the simpler version will do, for one as big as a hare
-constexpr int   MOST_SPECIES = 32;  // As in animalEye.frag
+constexpr int   MOST_SPECIES = 128; // As in animalEye.frag
 
 } // namespace
 
@@ -43,97 +43,107 @@ void Animals::load(const std::string& path)
         std::cerr << "Could not open " << path << std::endl;
         return;
     }
-    try
+    const nlohmann::json entries = nlohmann::json::parse(file, nullptr, false);
+    if (!entries.is_array()) std::cerr << path << " is not a list of animals" << std::endl;
+    else for (const nlohmann::json& entry : entries) learn(entry);
+}
+
+bool Animals::learn(const nlohmann::json& entry)
+try
+{
+    Kind kind;
+    kind.name    = entry.at("name");
+    kind.model   = Assets::Instance().getModel(entry.at("model").get<std::string>());
+    kind.species = Assets::Instance().getSpeciesId(kind.name);
+    if (kind.model == nullptr || kind.species < 0 || kind.species >= MOST_SPECIES)
     {
-        for (const nlohmann::json& entry : nlohmann::json::parse(file))
-        {
-            Kind kind;
-            kind.name    = entry.at("name");
-            kind.model   = Assets::Instance().getModel(entry.at("model").get<std::string>());
-            kind.species = Assets::Instance().getSpeciesId(kind.name);
-            if (kind.model == nullptr || kind.species < 0 || kind.species >= MOST_SPECIES)
-            {
-                std::cerr << path << ": no model or species for " << kind.name << std::endl;
-                continue;
-            }
-            const std::string moves = entry.value("moves", "walks");
-            kind.moves = moves == "hops" ? Kind::Moves::Hops : moves == "flies" ? Kind::Moves::Flies : Kind::Moves::Walks;
-            kind.group = std::max(entry.value("group", kind.group), 1);
-            kind.from  = entry.value("from", kind.from);
-            kind.to    = std::max(entry.value("to", kind.to), kind.from + 1.0f);
-
-            const nlohmann::json& eye = entry.at("eye");
-            kind.eyeRadius  = eye.value("radius", kind.eyeRadius);
-            kind.eyeOutward = eye.value("outward", kind.eyeOutward);
-            for (int i = 0; i < 3; ++i) kind.lids[i] = eye.at("lids").at(i);
-
-            const nlohmann::json habits = entry.value("habits", nlohmann::json::object());
-            Animal::Habits& h = kind.habits;
-            for (const auto& [name, value] : { std::pair("notices", &h.notices), std::pair("scares", &h.scares), std::pair("safe", &h.safe),
-                                               std::pair("roams", &h.roams), std::pair("nearest", &h.nearest),
-                                               std::pair("furthest", &h.furthest), std::pair("grazes", &h.grazes), std::pair("highest", &h.highest) })
-                *value = habits.value(name, *value);
-
-            const nlohmann::json legs = entry.value("legs", nlohmann::json::object());
-            Quadruped::Settings& s = kind.legs;
-            for (const auto& [name, value] : { std::pair("walkSpeed", &s.walkSpeed), std::pair("walkTime", &s.walkTime),
-                                               std::pair("runSpeed", &s.runSpeed), std::pair("runTime", &s.runTime),
-                                               std::pair("turnSpeed", &s.turnSpeed), std::pair("gains", &s.gains),
-                                               std::pair("bounds", &s.bounds), std::pair("neckDown", &s.neckDown),
-                                               std::pair("headDown", &s.headDown), std::pair("neckUp", &s.neckUp),
-                                               std::pair("radius", &s.radius), std::pair("height", &s.height) })
-                *value = legs.value(name, *value);
-            s.flatFeet = legs.value("flatFeet", s.flatFeet);
-
-            const nlohmann::json flight = entry.value("flight", nlohmann::json::object());
-            Bird::Settings& b = kind.bird;
-            for (const auto& [name, value] : { std::pair("walkSpeed", &b.walkSpeed), std::pair("walkTime", &b.walkTime), std::pair("turnSpeed", &b.turnSpeed),
-                                               std::pair("upright", &b.upright), std::pair("neckUp", &b.neckUp), std::pair("bows", &b.bows),
-                                               std::pair("headDown", &b.headDown), std::pair("bobs", &b.bobs), std::pair("waddles", &b.waddles),
-                                               std::pair("radius", &b.radius), std::pair("height", &b.height) })
-                *value = legs.value(name, *value);
-            for (const auto& [name, value] : { std::pair("speed", &b.flySpeed), std::pair("climbs", &b.climbs), std::pair("cruises", &b.cruises),
-                                               std::pair("flapTime", &b.flapTime), std::pair("flaps", &b.flaps), std::pair("glides", &b.glides),
-                                               std::pair("stays", &b.stays), std::pair("soars", &b.soars), std::pair("circles", &b.circles),
-                                               std::pair("folded", &b.folded), std::pair("drops", &b.drops) })
-                *value = flight.value(name, *value);
-            b.tucks = flight.value("tucks", b.tucks);
-
-            std::span<const char* const> names;
-            if (kind.moves == Kind::Moves::Flies)
-            {
-                kind.birdFrame = Bird::Frame::of(*kind.model);
-                kind.eye       = kind.birdFrame.eye;
-                kind.joints.assign(kind.birdFrame.joints.begin(), kind.birdFrame.joints.end());
-                names = Bird::PART_NAMES;
-            }
-            else if (kind.moves == Kind::Moves::Hops)
-            {
-                kind.hare = Hare::Frame::of(*kind.model);
-                kind.eye  = kind.hare.eye;
-                kind.joints.assign(kind.hare.joints.begin(), kind.hare.joints.end());
-                names = Hare::PART_NAMES;
-            }
-            else
-            {
-                kind.frame = Quadruped::Frame::of(*kind.model);
-                kind.eye   = kind.frame.eye;
-                kind.joints.assign(kind.frame.joints.begin(), kind.frame.joints.end());
-                names = Quadruped::PART_NAMES;
-            }
-            for (const ModelNode& node : kind.model->nodes())
-            {
-                const auto part = std::ranges::find_if(names, [&](const char* name) { return node.name == name; });
-                kind.parts.push_back(part != names.end() ? static_cast<int>(part - names.begin()) : -1);
-            }
-            kind.herd = std::make_unique<ModelHerd>(*kind.model);
-            m_kinds.push_back(std::move(kind));
-        }
+        std::cerr << "There is no model or species for " << kind.name << std::endl;
+        return false;
     }
-    catch (const nlohmann::json::exception& e)
+    const std::string moves = entry.value("moves", "walks");
+    kind.moves = moves == "hops" ? Kind::Moves::Hops : moves == "flies" ? Kind::Moves::Flies : Kind::Moves::Walks;
+    kind.group = std::max(entry.value("group", kind.group), 1);
+    kind.from  = entry.value("from", kind.from);
+    kind.to    = std::max(entry.value("to", kind.to), kind.from + 1.0f);
+
+    const nlohmann::json& eye = entry.at("eye");
+    kind.eyeRadius  = eye.value("radius", kind.eyeRadius);
+    kind.eyeOutward = eye.value("outward", kind.eyeOutward);
+    for (int i = 0; i < 3; ++i) kind.lids[i] = eye.at("lids").at(i);
+
+    const nlohmann::json habits = entry.value("habits", nlohmann::json::object());
+    Animal::Habits& h = kind.habits;
+    for (const auto& [name, value] : { std::pair("notices", &h.notices), std::pair("scares", &h.scares), std::pair("safe", &h.safe),
+                                       std::pair("roams", &h.roams), std::pair("nearest", &h.nearest),
+                                       std::pair("furthest", &h.furthest), std::pair("grazes", &h.grazes), std::pair("highest", &h.highest) })
+        *value = habits.value(name, *value);
+
+    const nlohmann::json legs = entry.value("legs", nlohmann::json::object());
+    Quadruped::Settings& s = kind.legs;
+    for (const auto& [name, value] : { std::pair("walkSpeed", &s.walkSpeed), std::pair("walkTime", &s.walkTime),
+                                       std::pair("runSpeed", &s.runSpeed), std::pair("runTime", &s.runTime),
+                                       std::pair("turnSpeed", &s.turnSpeed), std::pair("gains", &s.gains),
+                                       std::pair("bounds", &s.bounds), std::pair("neckDown", &s.neckDown),
+                                       std::pair("headDown", &s.headDown), std::pair("neckUp", &s.neckUp),
+                                       std::pair("radius", &s.radius), std::pair("height", &s.height) })
+        *value = legs.value(name, *value);
+    s.flatFeet = legs.value("flatFeet", s.flatFeet);
+
+    const nlohmann::json flight = entry.value("flight", nlohmann::json::object());
+    Bird::Settings& b = kind.bird;
+    for (const auto& [name, value] : { std::pair("walkSpeed", &b.walkSpeed), std::pair("walkTime", &b.walkTime), std::pair("turnSpeed", &b.turnSpeed),
+                                       std::pair("upright", &b.upright), std::pair("neckUp", &b.neckUp), std::pair("bows", &b.bows),
+                                       std::pair("headDown", &b.headDown), std::pair("bobs", &b.bobs), std::pair("waddles", &b.waddles),
+                                       std::pair("radius", &b.radius), std::pair("height", &b.height) })
+        *value = legs.value(name, *value);
+    for (const auto& [name, value] : { std::pair("speed", &b.flySpeed), std::pair("climbs", &b.climbs), std::pair("cruises", &b.cruises),
+                                       std::pair("flapTime", &b.flapTime), std::pair("flaps", &b.flaps), std::pair("glides", &b.glides),
+                                       std::pair("stays", &b.stays), std::pair("soars", &b.soars), std::pair("circles", &b.circles),
+                                       std::pair("folded", &b.folded), std::pair("drops", &b.drops) })
+        *value = flight.value(name, *value);
+    b.tucks = flight.value("tucks", b.tucks);
+
+    std::span<const char* const> names;
+    if (kind.moves == Kind::Moves::Flies)
     {
-        std::cerr << path << ": " << e.what() << std::endl;
+        kind.birdFrame = Bird::Frame::of(*kind.model);
+        kind.eye       = kind.birdFrame.eye;
+        kind.joints.assign(kind.birdFrame.joints.begin(), kind.birdFrame.joints.end());
+        names = Bird::PART_NAMES;
     }
+    else if (kind.moves == Kind::Moves::Hops)
+    {
+        kind.hare = Hare::Frame::of(*kind.model);
+        kind.eye  = kind.hare.eye;
+        kind.joints.assign(kind.hare.joints.begin(), kind.hare.joints.end());
+        names = Hare::PART_NAMES;
+    }
+    else
+    {
+        kind.frame = Quadruped::Frame::of(*kind.model);
+        kind.eye   = kind.frame.eye;
+        kind.joints.assign(kind.frame.joints.begin(), kind.frame.joints.end());
+        names = Quadruped::PART_NAMES;
+    }
+    for (const ModelNode& node : kind.model->nodes())
+    {
+        const auto part = std::ranges::find_if(names, [&](const char* name) { return node.name == name; });
+        kind.parts.push_back(part != names.end() ? static_cast<int>(part - names.begin()) : -1);
+    }
+    kind.herd = std::make_unique<ModelHerd>(*kind.model);
+
+    if (const auto known = std::ranges::find(m_kinds, kind.name, &Kind::name); known != m_kinds.end())
+    {
+        remove(kind.name);
+        *known = std::move(kind);
+    }
+    else m_kinds.push_back(std::move(kind));
+    return true;
+}
+catch (const nlohmann::json::exception& e)
+{
+    std::cerr << "An animal can't be read: " << e.what() << std::endl;
+    return false;
 }
 
 float Animals::Kind::radius() const
@@ -276,6 +286,29 @@ void Animals::drop(std::string_view name, int count, glm::vec2 place, glm::vec2 
         const float across = static_cast<float>(i % wide) - 0.5f * static_cast<float>(std::min(wide, count) - 1);
         add(kind, place + ahead * (distance + spacing * static_cast<float>(i / wide)) + right * (spacing * across), -ahead);
     }
+}
+
+Animals::Resident* Animals::settle(std::string_view name, glm::vec2 place, glm::vec2 heading)
+{
+    constexpr int   TRIES = 160;
+    constexpr float WIDER = 0.55f, GOLDEN = 2.39996f; // Metres, radians: a spiral that covers the ground evenly
+    const int kind = kindCalled(name);
+    if (kind < 0) return nullptr;
+    for (int i = 0; i < TRIES; ++i)
+    {
+        const float     away = WIDER * std::sqrt(static_cast<float>(i)), turn = GOLDEN * static_cast<float>(i);
+        const glm::vec2 at   = place + away * glm::vec2(std::cos(turn), std::sin(turn));
+        if (!isRoomAt(at, m_kinds[kind])) continue;
+        add(kind, at, heading);
+        return &m_residents.back();
+    }
+    return nullptr;
+}
+
+void Animals::remove(std::string_view name)
+{
+    m_big.clear();
+    std::erase_if(m_residents, [&](const Resident& resident) { return m_kinds[resident.kind].name == name; });
 }
 
 // -------------------------------------------------------------------------

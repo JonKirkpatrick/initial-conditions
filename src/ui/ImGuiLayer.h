@@ -14,6 +14,8 @@
 #include <array>
 #include <optional>
 
+struct ImFont;
+
 /**
  * @brief Owns the ImGui context, feeds it window events and draws it.
  *
@@ -47,6 +49,9 @@ public:
     /** @brief Whether the mouse is over the overlay, so the game should ignore it. */
     bool wantsMouse() const;
 
+    /** @brief A font for the player, in the size that suits the window. The overlay has a smaller one. */
+    ImFont* readingFont() const { return m_readingFont; }
+
 private:
 
     /** @brief Shows the cursor shape ImGui asked for, such as resize arrows. */
@@ -56,5 +61,6 @@ private:
 
     sf::Window& m_window;                                         ///< Window that supplies input and size.
     std::array<std::optional<sf::Cursor>, kCursorCount> m_cursors; ///< Indexed by `ImGuiMouseCursor`. Empty if the system lacks the shape.
+    ImFont* m_readingFont = nullptr;
     int m_currentCursor = 0;                                      ///< `ImGuiMouseCursor` last given to the window.
 };

@@ -160,6 +160,9 @@ namespace InputAction
     /** @brief Action to pause and open the options (`"OPTIONS"`). */
     inline constexpr std::string_view Options           = "OPTIONS";
 
+    /** @brief Action to open the panel for describing a critter, in the scene that has one (`"DESCRIBE"`). */
+    inline constexpr std::string_view Describe          = "DESCRIBE";
+
     /** @brief Action to toggle visibility of ImGui debug overlay (`"SHOW_GUI"`). */
     inline constexpr std::string_view ShowGui           = "SHOW_GUI";
 

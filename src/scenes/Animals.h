@@ -16,6 +16,7 @@
 #include <GL/glew.h>
 #include <glm/glm.hpp>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <random>
 #include <string>
 #include <string_view>
@@ -83,6 +84,18 @@ public:
 
     /** @brief Puts some in rows ahead of a place, facing it. */
     void drop(std::string_view kind, int count, glm::vec2 place, glm::vec2 ahead);
+
+    /** @brief Brings one in at the nearest place that has room, a few metres away at most. `nullptr` if there is none. */
+    Resident* settle(std::string_view kind, glm::vec2 place, glm::vec2 heading);
+
+    /** @brief Takes all of a kind out of the world. */
+    void remove(std::string_view kind);
+
+    /**
+     * @brief Learns a kind from an entry as in animals.json. One with the same name is replaced, and those that live leave.
+     * @return `false` if something is missing in it. Its model and its species have to be in the assets already.
+     */
+    bool learn(const nlohmann::json& entry);
 
     /** @brief Makes one, without bringing it into the world. */
     std::unique_ptr<Animal> make(const Kind& kind, glm::vec2 place, glm::vec2 heading, std::uint32_t seed) const;

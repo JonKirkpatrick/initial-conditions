@@ -138,6 +138,11 @@ ImGuiLayer::ImGuiLayer(sf::Window& window)
     io.BackendPlatformName = "initial_conditions_sfml";
     io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
 
+    io.Fonts->AddFontDefault();
+    static constexpr ImWchar LETTERS[] = { 0x20, 0x17F, 0x2010, 0x2026, 0 }; // Of Europe, with dashes and quotation marks
+    m_readingFont = io.Fonts->AddFontFromFileTTF("fonts/good-timing-bd.otf", std::max(static_cast<float>(window.getSize().y) / 54.0f, 15.0f), nullptr, LETTERS);
+    if (m_readingFont == nullptr) m_readingFont = io.Fonts->Fonts[0];
+
     ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
     platform.Platform_SetClipboardTextFn = [](ImGuiContext*, const char* text) {
         sf::Clipboard::setString(sf::String::fromUtf8(text, text + std::strlen(text)));

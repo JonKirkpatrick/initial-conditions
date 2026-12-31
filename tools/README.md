@@ -35,6 +35,18 @@ The scripts of the buildings, from `basilica.py` on, share `buildings.py`: mater
 
 The fences, the bridge and the vehicles have no script: their Blender files are the source.
 
+## Critters from recipes: `critters/`
+
+What the game uses in its critter scene, see [Making critters](../README.md#making-critters). An agent describes a four-legged animal in a recipe, which is only data, and these build and check it.
+
+```sh
+python3 tools/critters/critter.py tools/critters/examples/fox.json   # builds it in build/critters, checks it and takes pictures
+python3 tools/critters/maker.py --wish "a grumpy badger"             # has Claude Code write the recipe, until it passes
+python3 tools/critters/test.py                                       # whether they notice what goes wrong, without a real agent
+```
+
+`GUIDE.md` is what the agent gets to read. `trial/` has the recipes of a first trial, in which ten agents made one each. What the last agent was told and answered is in `build/critters/agent.log`.
+
 ## Pictures and speed: `play/`
 
 These programs play the real game in a hidden window, like the engine tests.
@@ -42,6 +54,7 @@ These programs play the real game in a hidden window, like the engine tests.
 ```sh
 make play NAME=views                          # pictures at a few places, and how long a frame takes there
 make play NAME=animals                        # every kind of animal, and what a crowd costs. ARGS=Deer for one kind
+make play NAME=critter ARGS="'a grumpy badger' '+longer legs'"   # wishes in the critter scene, with the real agent
 make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
 make play NAME=same ARGS=before               # the same frames every time, in a folder called before
 ```

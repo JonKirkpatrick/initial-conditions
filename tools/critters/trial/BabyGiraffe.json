@@ -1,0 +1,31 @@
+{
+ "name": "BabyGiraffe", 
+ "note": "A giraffe calf: stilts for legs, a small sloping body, a short upright neck and a big head", 
+ "colours": {"cream": "#ecd3a0", "patch": "#b06a32", "pale": "#f3e6cb", "mane": "#6b3c22", "tuft": "#35261f", "hoof": "#4a3a32", "pink": "#d39c84"}, 
+ "joints": {"Rump": [0, -0.13, 1.44], "Chest": [0, -0.05, 1.46], "Neck": [0, 0.22, 1.46], "Head": [0, 0.61, 2.3], "Tail": [0, -0.52, 1.48]}, 
+ "body": {
+ "Rump": [
+ {"ball": [0, -0.27, 1.415], "size": [0.19, 0.29, 0.215], "tilt": 10, "colour": {"base": "cream", "rules": [{"colour": "pale", "where": {"up": [-1, -0.55]}}, {"colour": "patch", "where": {"spots": {"size": 0.13, "over": 0.02, "seed": 1}}}]}}], 
+ "Chest": [
+ {"ball": [0, 0.13, 1.48], "size": [0.185, 0.28, 0.235], "tilt": 12, "colour": {"base": "cream", "rules": [{"colour": "pale", "where": {"up": [-1, -0.55]}}, {"colour": "patch", "where": {"spots": {"size": 0.13, "over": 0.02, "seed": 2}}}]}}, 
+ {"note": "belly", "ball": [0, -0.09, 1.435], "size": [0.185, 0.29, 0.215], "tilt": 10, "colour": {"base": "cream", "rules": [{"colour": "pale", "where": {"up": [-1, -0.55]}}, {"colour": "patch", "where": {"spots": {"size": 0.13, "over": 0.02, "seed": 3}}}]}}], 
+ "Neck": [
+ {"loft": [[0, 0.17, 1.44, 0.125, 0.17], [0, 0.23, 1.53, 0.12, 0.16], [0, 0.29, 1.62, 0.112, 0.148], [0, 0.335, 1.71, 0.103, 0.134], [0, 0.38, 1.8, 0.095, 0.12], [0, 0.42, 1.89, 0.089, 0.11], [0, 0.46, 1.98, 0.085, 0.104], [0, 0.525, 2.13, 0.079, 0.094], [0, 0.61, 2.32, 0.066, 0.076]], "sides": 8, "colour": {"base": "cream", "rules": [{"colour": "patch", "where": {"spots": {"size": 0.13, "over": 0.0, "seed": 4}}}]}}, 
+ {"note": "mane", "loft": [[0, 0.09, 1.62, 0.016, 0.02], [0, 0.165, 1.69, 0.024, 0.05], [0, 0.275, 1.86, 0.024, 0.055], [0, 0.4, 2.09, 0.024, 0.055], [0, 0.53, 2.37, 0.016, 0.03]], "sides": 4, "colour": "mane"}], 
+ "Head": [
+ {"note": "skull", "ball": [0, 0.69, 2.4], "size": [0.125, 0.16, 0.122], "rough": 0.03, "colour": {"base": "cream", "rules": [{"colour": "patch", "where": {"up": [0.6, 1]}}]}}, 
+ {"note": "long muzzle", "loft": [[0, 0.73, 2.385, 0.098, 0.09], [0, 0.86, 2.325, 0.07, 0.064], [0, 0.97, 2.28, 0.07, 0.06], [0, 1.035, 2.255, 0.056, 0.046]], "colour": {"base": "cream", "rules": [{"colour": "pale", "where": {"y": [0.88, 2]}}, {"colour": "pale", "where": {"up": [-1, -0.15]}}]}}, 
+ {"note": "nostril", "mirror": true, "ball": [0.034, 1.028, 2.303], "size": [0.015, 0.018, 0.012], "detail": "low", "rough": 0, "colour": "tuft", "near_only": true}, 
+ {"note": "ossicone", "mirror": true, "tube": [[0.055, 0.65, 2.48, 0.026], [0.066, 0.625, 2.58, 0.021], [0.072, 0.61, 2.65, 0.022]], "sides": 5, "colour": "patch"}, 
+ {"note": "its tuft", "mirror": true, "ball": [0.073, 0.606, 2.67], "size": [0.036, 0.036, 0.036], "detail": "low", "colour": "tuft"}], 
+ "Tail": [
+ {"tube": [[0, -0.49, 1.49, 0.024], [0, -0.58, 1.4, 0.018], [0, -0.62, 1.22, 0.013], [0, -0.62, 1.06, 0.012]], "sides": 5, "colour": "cream"}, 
+ {"note": "tassel", "loft": [[0, -0.62, 1.1, 0.014, 0.014], [0, -0.625, 0.99, 0.038, 0.038], [0, -0.62, 0.84, 0.006, 0.006]], "sides": 5, "colour": "tuft"}]}, 
+ "ears": {"joint": [0.095, 0.615, 2.445], "leaf": {"length": 0.21, "width": 0.055, "lean": [1, -0.15, 0.22], "outside": "cream", "inside": "pink"}}, 
+ "eye": {"at": [0.122, 0.745, 2.405], "radius": 0.066, "outward": 0.65, "iris": "#6e4526", "lid": "cream"}, 
+ "legs": {
+ "hind": {"hip": [0.105, -0.34, 1.33], "knee": [0.135, -0.2, 0.96], "hock": [0.145, -0.47, 0.61], "toe": [0.17, -0.38], "muscle": [0.08, 0.125, 0.25], "thick": 0.06, "thin": 0.036, "upper": {"base": "cream", "rules": [{"colour": "patch", "where": {"spots": {"size": 0.15, "over": -0.05, "seed": 15}}}]}, "middle": {"base": "cream", "rules": [{"colour": "patch", "where": {"z": [0.7, 2], "spots": {"size": 0.09, "over": 0.05, "seed": 6}}}]}, "lower": "pale"}, 
+ "front": {"shoulder": [0.105, 0.25, 1.36], "elbow": [0.13, 0.12, 1.0], "wrist": [0.145, 0.23, 0.55], "toe": [0.17, 0.25], "muscle": [0.066, 0.095, 0.235], "thick": 0.054, "thin": 0.037, "upper": {"base": "cream", "rules": [{"colour": "patch", "where": {"spots": {"size": 0.15, "over": -0.05, "seed": 17}}}]}, "middle": {"base": "cream", "rules": [{"colour": "patch", "where": {"z": [0.68, 2], "spots": {"size": 0.09, "over": 0.05, "seed": 8}}}]}, "lower": "pale"}, 
+ "feet": {"kind": "hooves", "size": 0.046, "colour": "hoof"}}, 
+ "moves": {"walkSpeed": 1.3, "runSpeed": 7.0, "bounds": 1.0, "neckDown": 2.35}, 
+ "habits": {"notices": 22, "scares": 10, "safe": 36, "roams": 35, "grazes": 0.3, "group": 3}}

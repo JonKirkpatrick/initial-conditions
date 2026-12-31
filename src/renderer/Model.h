@@ -11,7 +11,7 @@
 #include <functional>
 #include <string>
 #include <vector>
-#include "renderer/MaterialUBO.h"
+#include "renderer/MaterialTable.h"
 
 /**
  * @brief One mesh vertex. Member order must match the attributes set up in ModelBatch.

@@ -89,6 +89,7 @@ ENGINE = {
     "Controller": [["menus"], ["moving"], ["driving"], ["flying"]],
     "Options": [["rules"], ["menu"], ["feel"]],
     "Overlay": [[]],
+    "MakeCritter": [[str(ROOT)]],
     "Map": [[]],
     "NewGame": [[]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
@@ -135,7 +136,7 @@ def prepare_run_folder():
     RUN.mkdir(parents=True)
     (OUT / "pictures").mkdir(exist_ok=True)
     for item in (ROOT / "bin").iterdir():
-        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json"):
+        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json", "critters"):
             (RUN / item.name).symlink_to(item)
     shutil.copy(ROOT / "tests" / "open_world.txt", RUN)
     shutil.copy(ROOT / "tests" / "bridges.json", RUN)  # Over water, wherever those of the game are

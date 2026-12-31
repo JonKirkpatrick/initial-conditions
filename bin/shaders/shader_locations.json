@@ -248,6 +248,7 @@
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampPos",         "glsl": "u_headlampPos" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampDirection",   "glsl": "u_headlampDirection" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "SSAOTex",             "glsl": "u_ssaoTex" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "Materials",           "glsl": "u_materials" },
             { "cppNamespace":   "Underwater",   "cppSymbol": "Eye",                 "glsl": "u_underwater" }
         ],
         "SSAO": 
