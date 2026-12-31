@@ -26,7 +26,55 @@ uniform float u_headlampEnabled;
 uniform vec4  u_headlampPos;       // Worn by the player, who may not be where the camera is. w = its glow to all sides
 uniform vec4  u_headlampDirection; // w = how strongly eyes shine back at it
 
+const int LIGHTS = 8, BLOCKERS = 8;   // Must match LightingPass.h
+uniform int  u_lightCount;
+uniform vec4 u_lights[LIGHTS * 2];    // First xyz = place, w = reach in metres, and then rgb = colour, w = metres at which half is left
+uniform int  u_blockerCount;
+uniform vec4 u_blockers[BLOCKERS];    // Round things in the light of the first one. w = radius
+
 uniform sampler2D u_ssaoTex;
+
+// Share of the light of a fire that gets past whoever stands around it
+float pastBlockers(vec3 place, vec3 towards, float away)
+{
+    float share = 1.0;
+    for (int i = 0; i < u_blockerCount; ++i) {
+        vec3  offset = u_blockers[i].xyz - place;
+        float radius = u_blockers[i].w;
+        float along  = dot(offset, towards);
+        if (along <= 0.0 || along >= away) continue;
+
+        // The further off the shadow falls, the softer. Nobody shades themselves: their own shape does that
+        float beside = length(offset - towards * along);
+        float soft   = radius * (0.25 + 0.5 * along / max(away - along, 0.3));
+        float dark   = 1.0 - smoothstep(radius * 0.9 - soft, radius * 0.9 + soft, beside);
+        share *= 1.0 - dark * min(radius / soft, 1.0) * smoothstep(radius * 1.05, radius * 1.5, length(offset));
+    }
+    return share;
+}
+
+// What fires add to a surface, before its colour
+vec3 fireLight(vec3 place, vec3 normal)
+{
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < u_lightCount; ++i) {
+        vec4  light = u_lights[i * 2], colour = u_lights[i * 2 + 1];
+        vec3  way   = light.xyz - place;
+        float away  = length(way);
+        if (away >= light.w) continue;
+        way /= max(away, 0.001);
+
+        // Flames are tall and light the ground at a flat angle, as with the headlamp
+        const float FLATTER = 0.6, AROUND = 0.07; // What the land throws back reaches the sides that face away
+        float facing = mix(AROUND, 1.0, pow(max(dot(normal, way), 0.0), FLATTER));
+        float near   = away / colour.w, end = 1.0 - away * away / (light.w * light.w);
+        float strong = facing * end * end / (1.0 + near * near);
+        if (i == 0) strong *= pastBlockers(place, way, away);
+        sum += colour.rgb * strong;
+    }
+    const float BRIGHTEST = 1.7; // Never reached, so that what is close by keeps its colours
+    return BRIGHTEST * (1.0 - exp(-sum / BRIGHTEST));
+}
 
 void main()
 {
@@ -154,7 +202,10 @@ void main()
         }
     }
 
-    // 4. Retroreflective Shine
+    // 4. Campfires
+    diffuseLight += fireLight(worldPos, normal) * albedo * matAlbedoTint.rgb;
+
+    // 5. Retroreflective Shine
     vec3 retroContribution = vec3(0.0);
     float pupilEligibility = retroSample.b;
 
@@ -188,7 +239,7 @@ void main()
         return;
     }
 
-    // 5. Exponential Height Fog Pass
+    // 6. Exponential Height Fog Pass
     vec3  rayDir             = normalize(worldPos - u_cameraPos);
     float rayLen             = length(worldPos - u_cameraPos);
     float camHeightAboveBase = u_cameraPos.y - u_fogBaseHeight;

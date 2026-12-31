@@ -358,6 +358,10 @@ namespace Lighting {
     UNIFORM_LOCATION(Lighting, HeadlampEnabled);
     UNIFORM_LOCATION(Lighting, HeadlampPos);
     UNIFORM_LOCATION(Lighting, HeadlampDirection);
+    UNIFORM_LOCATION(Lighting, LightCount);
+    UNIFORM_LOCATION(Lighting, Lights);
+    UNIFORM_LOCATION(Lighting, BlockerCount);
+    UNIFORM_LOCATION(Lighting, Blockers);
     UNIFORM_LOCATION(Lighting, SSAOTex);
     UNIFORM_LOCATION(Lighting, Materials);
 }

@@ -43,12 +43,15 @@ RULES = {
     "RoadTiles": [[]],
     "EdgesOfProps": [[]],
     "RibbonShape": [[]],
+    "CampfireRules": [[str(ROOT / "bin")]],
+    "FireflyRules": [[str(ROOT / "bin")]],
 }
 TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
           "WatercraftDrive": "Watercraft.cpp", "BiplaneFlight": "Biplane.cpp",
           "PlantRules": "Plants.cpp Cover.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
-          "RibbonShape": "RoadRibbon.cpp"}  # The others are about BallPhysics.cpp
+          "RibbonShape": "RoadRibbon.cpp",
+          "CampfireRules": "Campfire.cpp", "FireflyRules": "Fireflies.cpp"}  # The others are about BallPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "Animals": [[]],
@@ -58,6 +61,7 @@ ENGINE = {
     "TileEdges": [[]],
     "PropsAreThere": [[]],
     "PlantsInWind": [[]],
+    "FiresAndFireflies": [[]],
     "WildPlants": [["growing"], ["flying"]],
     "OnBoulders": [["scattered"], ["jumping"], ["Buggy"], ["Walker"]],
     "Swimming": [["w3", "3"], ["w10", "10"]],

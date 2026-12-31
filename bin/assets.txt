@@ -19,6 +19,7 @@ Sound       SeaStroke1      sounds/sea/stroke_1.ogg
 Sound       SeaStroke2      sounds/sea/stroke_2.ogg
 Sound       SeaWade1        sounds/sea/wade_1.ogg
 Sound       SeaWade2        sounds/sea/wade_2.ogg
+Sound       FireCrackle     sounds/fire/crackle.ogg
 
 Font        Good            fonts/good-timing-bd.otf
 
@@ -40,6 +41,7 @@ Model       ErraticSlab     models/erratic_slab.glb
 Model       ErraticBlock    models/erratic_block.glb
 Model       ErraticTall     models/erratic_tall.glb
 Model       ErraticSplit    models/erratic_split.glb
+Model       Campfire        models/campfire.glb
 Model       BlueberryBush   models/blueberry_bush.glb
 Model       PartridgeberryPatch models/partridgeberry_patch.glb
 Model       HollyBush       models/holly_bush.glb
@@ -121,4 +123,5 @@ GLProgram   Ocean           shaders/ocean.vert shaders/ocean.frag
 GLProgram   InlandWater     shaders/inland.vert shaders/ocean.frag
 GLProgram   SplashRing      shaders/splashRing.vert shaders/splashRing.frag
 GLProgram   SplashDrop      shaders/splashDrop.vert shaders/splashDrop.frag
+GLProgram   Glow            shaders/glow.vert shaders/glow.frag
 GLProgram   TerrainDepth    shaders/terrain_depth.vert shaders/terrain_depth.frag

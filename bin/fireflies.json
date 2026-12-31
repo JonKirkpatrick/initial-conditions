@@ -1,0 +1,15 @@
+{
+    "most": 900,
+    "range": 45,
+    "size": 0.2,
+    "colour": [0.80, 1, 0.25],
+    "brightness": 1.6,
+    "flash": 1.0,
+    "pause": [1.5, 5],
+    "height": [0.3, 2.2],
+    "drifts": 1.4,
+    "wind": [4, 8],
+    "places": {
+        "marsh": 1, "grass": 0.7, "scrub": 0.6, "field": 0.6, "park": 0.6, "woods": 0.4, "heath": 0.3, "unknown": 0.4, "works": 0.5, "town": 0.15
+    }
+}

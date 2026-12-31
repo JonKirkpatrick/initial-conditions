@@ -63,7 +63,7 @@ def same_scene():
     return path
 
 
-SCENES = {"photos": photo_scene, "character": photo_scene, "same": same_scene}
+SCENES = {"photos": photo_scene, "firelight": photo_scene, "character": photo_scene, "same": same_scene}
 
 
 def level(name):

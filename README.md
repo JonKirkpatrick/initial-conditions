@@ -11,7 +11,7 @@ This is a work in progress. The renderer targets OpenGL 4.1, the newest version 
 - **Real elevation data.** The tiles show the St. John's area, from the Copernicus elevation model, with a bed for the sea, lakes and rivers.
 - **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
 - **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`, along with how cloudy it is at first). The wind and the clouds then change by themselves every few minutes, and the waves and the surf with them. `Weather fixed` in the same file stops that, and the Weather tab of the F12 overlay can call up any kind.
-- **UI and audio.** Dear ImGui overlays, a map like the screen in a car, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place.
+- **UI and audio.** Dear ImGui overlays, a map like the screen in a car, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place. A campfire crackles, from `tools/make_fire_sound.py`.
 
 ## Layout
 
@@ -46,12 +46,14 @@ website/        Docusaurus documentation site
 | | `Animals` | Hares, deer, bears, puffins and the others: making them, their eyes, and drawing them |
 | | `Vehicles`, `Ride` | The vehicles, and a character's way in, through the world and out again |
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
+| | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
 | `src/renderer` | `TerrainPass`, `OceanPass` (with lakes and rivers), `SkyPass`, `EyePass`, `WildPlants` | Drawing one thing each |
 | | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
+| | `Glows` | Flames, sparks and fireflies |
 | | `Minimap` | The map in the corner, and its lit frame |
 
 ## Building
@@ -257,7 +259,7 @@ Never change one place by hand. The rules that decide which roads there are, how
 
 ## Adding a prop
 
-Props are modelled in Blender, with sources in `art/props/`, and exported as `.glb` files to `bin/models/`. The trees, plants, boulders and the buildings of St. John's are made by scripts, described in [tools/README.md](tools/README.md): change those instead of the Blender files.
+Props are modelled in Blender, with sources in `art/props/`, and exported as `.glb` files to `bin/models/`. The trees, plants, boulders, the campfire and the buildings of St. John's are made by scripts, described in [tools/README.md](tools/README.md): change those instead of the Blender files.
 
 1. Model in metres, with the origin at ground level and the front facing +Y.
 2. Colour faces with ordinary materials. Base Color, Roughness and Metallic are read; textures are not. Materials with the same name are shared between props, so keep their settings the same. All models together can have 512 materials; one that finds no room is left out, and the test `PropsAreThere` tells.
@@ -276,6 +278,34 @@ Props are modelled in Blender, with sources in `art/props/`, and exported as `.g
 ```
 
 `x` and `z` are world metres, and the height comes from the terrain. `yaw` (degrees, counter-clockwise from above, 0 facing north) and `scale` are optional. To find a position in game, press F12, then F, and point at the ground: the Debug tab shows it as "World pos". Starting a New Game rereads the file. "Draw Debug" in the same tab outlines the collision shapes.
+
+## Campfires and fireflies
+
+Every `Campfire` in `bin/props.json` burns. It lights the land, props, plants, characters and animals around it, crackles, and keeps everyone out. One burns 13 m north-west of the start. A larger `scale` gives a larger fire that reaches further.
+
+`bin/campfire.json` says what they are like, in metres and seconds:
+
+| Setting | Meaning |
+| --- | --- |
+| `light` | Its `colour` and `brightness`, how far it gets (`reach`), where half of it is left (`core`), its `height` above the ground, and the share of it that comes and goes (`flicker`) |
+| `flames` | How many tongues (`count`), how high and wide they are, how far from the middle they start (`spread`), how long each lasts, and how far it `leans` for every metre per second of wind |
+| `embers` | How many fly up, their `size`, how fast they `rise` and how long they last |
+| `crackle` | How loud it is close by, 0 to 1 |
+
+Fireflies come out around the player as the sun sets, and hide by day and in strong wind. They blink one by one, keep off the ground, and have no home on roads or water. They shine, but light nothing. `bin/fireflies.json` holds their settings:
+
+| Setting | Meaning |
+| --- | --- |
+| `most`, `range` | How many there are around the player where every place suits them, and how far away the last ones are |
+| `places` | The share of them that lives on each kind of cover, from 0 to 1, by the names in `cover.json`. None live on cover that is left out |
+| `size`, `colour`, `brightness` | Of the glow around one |
+| `flash`, `pause` | How long a blink lasts, and the shortest and longest time between two |
+| `height`, `drifts` | Lowest and highest above the ground, and how far they get from their place |
+| `wind` | The metres per second at which the first ones hide, and the last |
+
+The rules are in `src/environment/Campfire.cpp` and `Fireflies.cpp`. `lighting.frag` takes up to eight fires, the nearest to the camera. By day their light is weaker, since the eye is used to more. In the light of the nearest one, characters, animals and vehicles throw soft, round shadows. Props and plants throw none, and the water does not mirror a fire.
+
+`make play NAME=firelight` takes pictures of both by day, at dusk and at night, and measures what they cost.
 
 ## Placing vehicles
 

@@ -33,7 +33,7 @@ make play NAME=views            # pictures and frame times at a few places, see 
 - **Line endings:** these files use CRLF, so keep it: `Makefile`, `bin/assets.txt`, `src/core/main.cpp`, `src/core/Action.hpp`, and the `.cpp` and `.h` of `Assets`, `GameEngine`, `Scene` and `Scene_Menu`.
 - **Never commit `bin/controls.json`** or change it: it holds the player's own controls on that computer.
 - **Start position:** the one in `bin/open_world.txt`, on the shore by the vehicles, is deliberate. Don't commit another one used for testing.
-- **Models:** `animals.blend`, `quadrupeds.blend`, `birds.blend`, `characters.blend`, `trees.blend`, `plants.blend`, `rocks.blend`, `basilica.blend`, `cabot_tower.blend`, `the_rooms.blend`, `confederation_building.blend` and `mary_browns_centre.blend` are made by the scripts in `tools/blender`. Change the script, not the file. Delete `.blend1` backups.
+- **Models:** `animals.blend`, `quadrupeds.blend`, `birds.blend`, `characters.blend`, `trees.blend`, `plants.blend`, `rocks.blend`, `basilica.blend`, `cabot_tower.blend`, `the_rooms.blend`, `confederation_building.blend`, `mary_browns_centre.blend` and `campfire.blend` are made by the scripts in `tools/blender`. Change the script, not the file. Delete `.blend1` backups.
 - **Threads:** the game limits OpenMP to half the cores on purpose. Using all of them made frames wait.
 
 ## Facts to know

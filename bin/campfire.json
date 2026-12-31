@@ -1,0 +1,6 @@
+{
+    "light": { "colour": [1, 0.52, 0.20], "brightness": 3.0, "reach": 36, "core": 4.8, "height": 0.75, "flicker": 0.22 },
+    "flames": { "count": 32, "height": 1.2, "width": 0.16, "spread": 0.26, "seconds": 0.8, "leans": 0.06 },
+    "embers": { "count": 14, "size": 0.011, "rise": 1.2, "seconds": 2.4 },
+    "crackle": 0.6
+}

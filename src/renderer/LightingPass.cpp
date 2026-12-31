@@ -5,6 +5,8 @@
 #include "renderer/ShaderLocations.h"
 #include "renderer/ShadowMaps.h"
 
+#include <algorithm>
+
 LightingPass::LightingPass()
     : m_lightingProgram(Assets::Instance().getGLProgram("Lighting"))
 {
@@ -29,7 +31,8 @@ LightingPass::~LightingPass()
 }
 
 void LightingPass::render(sf::Vector2u windowSize, const GBuffer& gBuffer, const ShadowMaps& shadowMaps, GLuint ambientOcclusion,
-                          const Clouds& clouds, const glm::vec4& underwaterEye, const glm::vec3& nightAmbientFloor, const Lamp& lamp)
+                          const Clouds& clouds, const glm::vec4& underwaterEye, const glm::vec3& nightAmbientFloor, const Lamp& lamp,
+                          const std::vector<PointLight>& lights, const std::vector<LightBlocker>& blockers)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, windowSize.x, windowSize.y);
@@ -70,6 +73,16 @@ void LightingPass::render(sf::Vector2u windowSize, const GBuffer& gBuffer, const
     glUniform1f(Uniforms::Lighting::HeadlampEnabled,   lamp.isOn ? 1.0f : 0.0f);
     glUniform4f(Uniforms::Lighting::HeadlampPos, lamp.position.x, lamp.position.y, lamp.position.z, lamp.glow);
     glUniform4f(Uniforms::Lighting::HeadlampDirection, lamp.beam.x, lamp.beam.y, lamp.beam.z, lamp.eyeShine);
+
+    // =========================================================================
+    // Forward the Fires
+    // =========================================================================
+    static_assert(sizeof(PointLight) == 2 * sizeof(glm::vec4) && sizeof(LightBlocker) == sizeof(glm::vec4));
+    const GLsizei lit = static_cast<GLsizei>(std::min(lights.size(), MOST_LIGHTS)), blocked = static_cast<GLsizei>(std::min(blockers.size(), MOST_BLOCKERS));
+    glUniform1i(Uniforms::Lighting::LightCount,   lit);
+    glUniform1i(Uniforms::Lighting::BlockerCount, blocked);
+    if (lit > 0)     glUniform4fv(Uniforms::Lighting::Lights,   lit * 2, &lights[0].place.x);
+    if (blocked > 0) glUniform4fv(Uniforms::Lighting::Blockers, blocked, &blockers[0].centre.x);
 
     // =========================================================================
     // Draw Fullscreen Composition Quad

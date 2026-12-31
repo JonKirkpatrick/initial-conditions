@@ -121,6 +121,7 @@ void Scene_IC_Camp::update()
     updateStudio();
     updateAnimals(dt);
     updateFigures(dt);
+    updateFiresAndFireflies(dt);
     updateSeaSounds(dt);
     updateHUDData();
     updateAstronomySystem();
@@ -381,6 +382,7 @@ void Scene_IC_Camp::onEnter()
 void Scene_IC_Camp::onExit() 
 {
     m_seaSounds->pause();
+    m_firesAndFireflies->pause();
     Assets::Instance().getSound("Engine").stop(); // Starts again by itself
 }
 
@@ -483,6 +485,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
         m_atmoUBO = 0;
     }
 
+    m_firesAndFireflies.reset();
     m_placedProps.reset();
     m_ribbons.reset();
     m_figures.reset();
@@ -621,7 +624,8 @@ void Scene_IC_Camp::sRender()
     } else
     {
         m_lightingPass->render(window.getSize(), *m_gBuffer, *m_shadowMaps, m_ambientOcclusion->texture(), *m_clouds,
-                               underwaterEye(isCameraUnderwater()), m_nightAmbientFloor, headlamp());
+                               underwaterEye(isCameraUnderwater()), m_nightAmbientFloor, headlamp(),
+                               m_firesAndFireflies->lights(), m_firesAndFireflies->blockers());
 
         // --- Ocean Pass ---
         // Relies on the depth that the lighting leaves behind
@@ -631,6 +635,7 @@ void Scene_IC_Camp::sRender()
                              .cabins = nearestCabins(), .depth = m_gBuffer->depth(), .shadowMaps = *m_shadowMaps,
                              .water = *m_waterSurface, .clouds = *m_clouds, .splashes = *m_splashes, .terrain = *m_terrainStreamer });
         if (!isUnderwater) m_splashes->drawDrops(m_nightAmbientFloor);
+        m_firesAndFireflies->draw(m_gBuffer->depth());
         renderGlass();
         m_oceanPass->end();
     }
@@ -1018,6 +1023,8 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
                                 .splashes = *m_splashes, .seaSounds = *m_seaSounds },
         std::move(vehicles), [this] { return m_ride->driver(); });
     m_ride = std::make_unique<Ride>(m_entityManager, *m_land, m_collision, *m_characters, *m_vehicles, *m_played, m_player, m_camera);
+    m_firesAndFireflies = std::make_unique<FiresAndFireflies>(FiresAndFireflies::Surroundings{
+        .land = *m_land, .props = *m_placedProps, .characters = *m_characters, .animals = *m_animals, .vehicles = *m_vehicles });
 
     std::srand(std::time(0));
     m_homeLocationXZ = WCH::hexToWorld(m_playerConfig.POSITION_X, m_playerConfig.POSITION_Z);
@@ -1129,11 +1136,12 @@ void Scene_IC_Camp::updateWildPlants()
         for (const PlacedProps::PropGroup& group : m_placedProps->groups())
         {
             const bool isPlant = std::ranges::any_of(m_plantKinds, [&](const auto& kind) { return Assets::Instance().getModel(kind.first) == group.model; });
+            const float bare = group.model == Assets::Instance().getModel("Campfire") ? FiresAndFireflies::CLEARING : 0.0f;
             for (const ModelInstance& prop : group.placed)
             {
                 const float radius = group.model->radius() * prop.positionAndScale.w * std::max(prop.stretchAndRise.x, 1.0f);
                 places.push_back({ { prop.positionAndScale.x, prop.positionAndScale.z }, radius + TREE_ROOM,
-                                   isPlant ? std::min(radius, UNDER_TREES) : radius });
+                                   isPlant ? std::min(radius, UNDER_TREES) : radius + bare });
             }
         }
         m_wildPlants->keepClear(std::move(places), m_collision);
@@ -1499,6 +1507,16 @@ void Scene_IC_Camp::updateAnimals(float dt)
 {
     m_animals->update(dt, { .feet = toGLMVec3(m_entityManager.getTransform(m_player).pos), .face = playerFace(),
                             .camera = toGLMVec3(m_entityManager.getTransform(m_camera).pos), .daylight = daylight() });
+}
+
+void Scene_IC_Camp::updateFiresAndFireflies(float dt)
+{
+    const CTransform3D& camera  = m_entityManager.getTransform(m_camera);
+    const sf::Vector3f  forward = Camera::getForward(camera);
+    const glm::vec2     flat(forward.x, forward.z);
+    m_firesAndFireflies->update(dt, { .player = toGLMVec3(m_entityManager.getTransform(m_player).pos), .camera = toGLMVec3(camera.pos),
+                                      .facing = glm::length(flat) > 0.001f ? glm::normalize(flat) : glm::vec2(0.0f, -1.0f), .daylight = daylight(),
+                                      .wind = glm::vec2(m_windDirection.x, m_windDirection.y) * m_windSpeed, .isUnderwater = isCameraUnderwater() });
 }
 
 void Scene_IC_Camp::updateFigures(float dt)

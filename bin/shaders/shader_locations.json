@@ -191,6 +191,10 @@
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampEnabled",     "glsl": "u_headlampEnabled" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampPos",         "glsl": "u_headlampPos" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "HeadlampDirection",   "glsl": "u_headlampDirection" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "LightCount",           "glsl": "u_lightCount" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "Lights",               "glsl": "u_lights" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "BlockerCount",         "glsl": "u_blockerCount" },
+            { "cppNamespace":   "Lighting",     "cppSymbol": "Blockers",             "glsl": "u_blockers" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "SSAOTex",             "glsl": "u_ssaoTex" },
             { "cppNamespace":   "Lighting",     "cppSymbol": "Materials",           "glsl": "u_materials" },
             { "cppNamespace":   "Underwater",   "cppSymbol": "Eye",                 "glsl": "u_underwater" }
@@ -267,6 +271,12 @@
             { "glsl":           "a_motion",     "location": 1 },
 
             { "cppNamespace":   "SplashDrop",   "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
+        ],
+        "Glow":
+        [
+            { "glsl":           "a_place",      "location": 0 },
+            { "glsl":           "a_along",      "location": 1 },
+            { "glsl":           "a_colour",     "location": 2 }
         ],
         "Clouds":
         [

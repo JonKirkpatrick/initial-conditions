@@ -33,6 +33,7 @@
 #include "renderer/WildPlants.h"
 #include "scenes/Animals.h"
 #include "scenes/Figures.h"
+#include "scenes/FiresAndFireflies.h"
 #include "scenes/CharacterSelect.h"
 #include "scenes/CritterStudio.h"
 #include "scenes/Gates.h"
@@ -257,6 +258,8 @@ protected:
     std::unique_ptr<Vehicles> m_vehicles;
     std::unique_ptr<Ride>     m_ride;
 
+    std::unique_ptr<FiresAndFireflies> m_firesAndFireflies;
+
     // =========================================================================
     // The Player on Foot
     // =========================================================================
@@ -401,6 +404,9 @@ protected:
 
     /** @brief Moves the animals, once the camera is where it will be for this frame. */
     void updateAnimals(float dt);
+
+    /** @brief Lets the campfires burn and the fireflies fly, once everything else has moved. */
+    void updateFiresAndFireflies(float dt);
 
     /** @brief Poses the characters, the way they are moved. */
     void updateFigures(float dt);

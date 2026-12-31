@@ -4,13 +4,14 @@ Nothing here is part of the game. The tools make its assets and take pictures of
 
 ## Models: `blender/`
 
-These scripts model everything in ten of the Blender files from scratch:
+These scripts model everything in these Blender files from scratch:
 
 | Script | Blender file | Models |
 |---|---|---|
 | `trees.py` | `art/props/trees.blend` | the trees, young and old |
 | `plants.py` | `art/props/plants.blend` | bushes, berries, grasses, bulrushes, pitcher plants |
 | `rocks.py` | `art/props/rocks.blend` | the boulders |
+| `campfire.py` | `art/props/campfire.blend` | the campfire: stones, logs and ash. The game adds the flames |
 | `animals.py` | `art/props/animals.blend` | the hare, in parts that move |
 | `quadrupeds.py` | `art/props/quadrupeds.blend` | deer, wolf, bear, puma, porcupine and the other four-legged animals, in parts that move |
 | `birds.py` | `art/props/birds.blend` | crane, eagle, puffin, crow, goose and grouse, in parts that move |
@@ -25,7 +26,7 @@ blender -b --factory-startup --python tools/blender/trees.py              # only
 blender -b --factory-startup --python tools/blender/trees.py -- export    # also writes the .blend and the .glb files
 ```
 
-`export` overwrites the Blender file, so anything changed in it by hand is lost. Either keep to the script, or give it up for that file. `plants.py` and `rocks.py` read the helpers at the top of `trees.py`.
+`export` overwrites the Blender file, so anything changed in it by hand is lost. Either keep to the script, or give it up for that file. `plants.py`, `rocks.py` and `campfire.py` read the helpers at the top of `trees.py`.
 
 `trees.py -- seasons` also draws the trees in autumn and winter colours, as a first idea for the seasons.
 
@@ -83,6 +84,7 @@ make play NAME=views                          # pictures at a few places, and ho
 make play NAME=animals                        # every kind of animal, and what a crowd costs. ARGS=Deer for one kind
 make play NAME=critter ARGS="'a grumpy badger' '+longer legs'"   # wishes in the critter scene, with the real agent
 make play NAME=character ARGS=Yaro            # a character close by as it moves and drives, and what it costs. ARGS="Yaro drives" for one part
+make play NAME=firelight                      # the campfire and the fireflies by day, dusk and night, and what they cost. ARGS=look or ARGS=speed for one part
 make play NAME=photos ARGS="01 13" SIZE=4K    # staged pictures, such as those in the portfolio
 make play NAME=same ARGS=before               # the same frames every time, in a folder called before
 ```
@@ -105,4 +107,4 @@ To add a program, put a `.cpp` file in `play/`.
 ## Others
 
 - `cloud_setup.sh` installs what the build needs on an Ubuntu 24.04 machine, such as one in the cloud. It builds SFML 3 from source, and can be run again safely.
-- `make_sea_sounds.py` makes the sounds of the sea.
+- `make_sea_sounds.py` makes the sounds of the sea, and `make_fire_sound.py` the crackling of a campfire.
