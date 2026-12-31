@@ -55,15 +55,19 @@ try
 
         const nlohmann::json moves = entry.value("moves", nlohmann::json::object()), body = entry.value("body", nlohmann::json::object());
         CharacterControl::Settings& m = kind.moves;
-        m.walks = true;
+        m.walks   = true;
+        m.springs = moves.contains("springKick");
         for (const auto& [name, value] : { std::pair("speed", &m.hopSpeed), std::pair("grip", &m.walkGrip), std::pair("slowing", &m.slowing),
                                            std::pair("jump", &m.jumpKick), std::pair("airGrip", &m.airGrip), std::pair("swim", &m.swimSpeed),
                                            std::pair("rollStart", &m.rollStart), std::pair("rollSpeed", &m.rollSpeed), std::pair("rollPush", &m.rollPush),
-                                           std::pair("rollSteer", &m.rollSteer), std::pair("rollDownhill", &m.rollDownhill) })
+                                           std::pair("rollSteer", &m.rollSteer), std::pair("rollDownhill", &m.rollDownhill),
+                                           std::pair("flipKick", &m.flipKick), std::pair("springKick", &m.springKick), std::pair("springMost", &m.springMost),
+                                           std::pair("springGain", &m.springGain), std::pair("springTime", &m.springTime) })
             *value = moves.value(name, *value);
         Figure::Settings& b = kind.body;
         for (const auto& [name, value] : { std::pair("stride", &b.stride), std::pair("strideGain", &b.strideGain), std::pair("runs", &b.runs),
-                                           std::pair("lean", &b.lean), std::pair("rollRadius", &b.rollRadius), std::pair("seated", &b.seated) })
+                                           std::pair("lean", &b.lean), std::pair("rollRadius", &b.rollRadius), std::pair("seated", &b.seated),
+                                           std::pair("capHeight", &b.capHeight), std::pair("capPressed", &b.capPressed) })
             *value = body.value(name, *value);
 
         kind.frame = Figure::Frame::of(*kind.model);
@@ -129,7 +133,8 @@ void Figures::update(float dt, const std::vector<Member>& members, const glm::ve
         const CharacterControl& control = *member.control;
 
         Figure::Ball ball{ .centre = toGLMVec3(t.pos), .radius = orb.radius, .attitude = t.orientation(), .heading = control.heading(),
-                           .onGround = !member.seat && control.isOnGround(), .rolls = control.isRolling(), .swims = control.isSwimming(), .seat = member.seat };
+                           .onGround = !member.seat && control.isOnGround(), .rolls = control.isRolling(), .swims = control.isSwimming(),
+                           .onCap = control.isOnCap(), .pressed = control.isPressed(), .seat = member.seat };
         if (orb.body >= 0) ball.velocity = m_orbs.physics().bodies()[orb.body].velocity;
 
         auto body = std::ranges::find_if(m_bodies, [&](const Body& other) { return other.entity == member.entity; });
@@ -167,7 +172,8 @@ void Figures::collect(const std::optional<SoAEntityHandle>& inside)
         {
             if (part < 0) return ModelInstance::make(glm::vec3(0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 0.0f);
             const Figure::Joint& joint = body.figure.joints()[part];
-            return ModelInstance::make(joint.position - joint.rotation * kind.frame.joints[part] * joint.scale, joint.rotation, joint.scale);
+            const glm::vec3 origin = kind.frame.joints[part] * glm::vec3(joint.stretch, 1.0f, 1.0f) * joint.scale;
+            return ModelInstance::make(joint.position - joint.rotation * origin, joint.rotation, joint.scale, joint.stretch);
         };
         const auto place = [&](ModelHerd& herd, bool isInside)
         {
@@ -177,7 +183,7 @@ void Figures::collect(const std::optional<SoAEntityHandle>& inside)
                 {
                     // Nobody sees their own head
                     const bool hidden = isInside && body->entity == *inside
-                        && (part == Figure::Body || part == Figure::Hair || part == Figure::HairFlat || part == Figure::ArmR || part == Figure::ArmL);
+                        && (part == Figure::Body || part == Figure::Hair || part == Figure::HairFlat || part == Figure::Cap || part == Figure::ArmR || part == Figure::ArmL);
                     places.push_back(placed(*body, hidden ? -1 : part));
                 }
             herd.setPlaces(places);

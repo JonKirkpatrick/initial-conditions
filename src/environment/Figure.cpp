@@ -119,7 +119,7 @@ void Figure::update(const Ball& ball, const Height& height, float dt)
 
     Pose pose;
     const std::array<Pose, DOING_COUNT> poses{ onGround(ball, height, dt), inAir(ball), rolling(), swimming(ball),
-                                               ball.seat ? sitting(ball) : inAir(ball) };
+                                               ball.seat ? sitting(ball) : inAir(ball), capped(ball) };
     float all = 0.0f;
     for (const float share : m_share) all += share;
     for (int i = 0; i < DOING_COUNT; ++i) pose.add(poses[i], m_share[i] / all);
@@ -134,11 +134,13 @@ void Figure::decide(const Ball& ball, float dt)
     // A roll is over once it is upright again
     constexpr float NEARLY = 0.8f, GETTING_UP = 9.0f; // Radians, radians per second
     const bool isRolling = ball.rolls && !ball.seat && !ball.swims;
-    const bool turnsOver = !isRolling && m_rolled > 0.0f && m_rolled < TAU - NEARLY;
+    const bool isCapped  = ball.onCap && !ball.seat && !ball.swims;
+    if (isCapped || m_rolled == 0.0f) m_flips = isCapped;
+    const bool turnsOver = !isRolling && !m_flips && m_rolled > 0.0f && m_rolled < TAU - NEARLY;
 
     const Doing doing = ball.seat ? (ball.seat->in > 0.45f ? Sitting : Air)
-                      : isRolling || turnsOver ? Rolling : ball.swims ? Swimming : ball.onGround ? Ground : Air;
-    constexpr std::array<float, DOING_COUNT> TAKES{ 0.12f, 0.12f, 0.14f, 0.30f, 0.20f }; // Seconds
+                      : isCapped ? Capped : isRolling || turnsOver ? Rolling : ball.swims ? Swimming : ball.onGround ? Ground : Air;
+    constexpr std::array<float, DOING_COUNT> TAKES{ 0.12f, 0.12f, 0.14f, 0.30f, 0.20f, 0.16f }; // Seconds
     for (int i = 0; i < DOING_COUNT; ++i) m_share[i] = stepTowards(m_share[i], i == doing ? 1.0f : 0.0f, dt / TAKES[doing]);
 
     const float speed = glm::length(Heading::flat(ball.velocity));
@@ -146,6 +148,16 @@ void Figure::decide(const Ball& ball, float dt)
     {
         if (ball.onGround) m_rollPace = speed / settings.rollRadius;
         m_rolled = std::fmod(m_rolled + m_rollPace * dt, TAU);
+    }
+    else if (isCapped)
+    {
+        // Half way round, and there it stays
+        constexpr float FLIPPING = 12.0f; // Radians per second
+        constexpr float OVER = glm::pi<float>();
+        m_rollPace = FLIPPING;
+        const float goal = m_rolled > OVER + 0.01f ? TAU + OVER : OVER;
+        m_rolled = std::min(m_rolled + FLIPPING * dt, goal);
+        if (m_rolled >= TAU) m_rolled -= TAU;
     }
     else if (m_rolled > 0.0f)
     {
@@ -186,7 +198,7 @@ void Figure::step(const Ball& ball, float dt)
 
     const float was = m_phase;
     m_phase = m_moving < 0.02f ? 0.0f : m_phase + busy / (settings.stride + settings.strideGain * speed) * dt;
-    if (ball.onGround && !ball.rolls && !ball.swims && !ball.seat && m_moving > 0.3f)
+    if (ball.onGround && !ball.rolls && !ball.swims && !ball.seat && !ball.onCap && m_moving > 0.3f)
         for (const bool isLeft : { false, true })
         {
             const float lands = isLeft ? 0.5f : 1.0f;
@@ -195,8 +207,18 @@ void Figure::step(const Ball& ball, float dt)
         }
     m_phase = m_phase - std::floor(m_phase);
 
+    // The cap is a spring of its own. Landing on its feet makes it nod as well
+    constexpr float CAP_STIFF = 900.0f, CAP_STEADY = 16.0f, NODS = 1.2f;
+    const float flat = ball.pressed ? settings.capPressed : 1.0f - NODS * m_sink;
+    for (int i = 0; i < 2; ++i)
+    {
+        const float part = std::min(dt, 0.04f) * 0.5f;
+        m_squashPace += (CAP_STIFF * (flat - m_squash) - CAP_STEADY * m_squashPace) * part;
+        m_squash      = std::clamp(m_squash + m_squashPace * part, settings.capPressed * 0.9f, 1.35f);
+    }
+
     constexpr float STIFF = 260.0f, STEADY = 22.0f, GIVES = 0.32f, HARDEST = 9.0f; // A spring
-    if (ball.onGround && !m_wasOnGround && !ball.seat)
+    if (ball.onGround && !m_wasOnGround && !ball.seat && !ball.onCap)
     {
         m_sinkPace += GIVES * std::clamp(m_fall, 0.0f, HARDEST);
         if (m_fall > 2.0f) m_steps.push_back({ ball.centre - glm::vec3(0.0f, ball.radius, 0.0f), false, 1.0f });
@@ -332,6 +354,25 @@ Figure::Pose Figure::rolling() const
     return pose;
 }
 
+Figure::Pose Figure::capped(const Ball& ball) const
+{
+    // Upside down, with everything stuck out to keep its balance. place() turns it over
+    Pose pose;
+    const float up = m_frame.joints[Cap].y - m_frame.joints[Body].y + settings.capHeight * m_squash;
+    pose.centre = { 0.0f, up - ball.radius - m_lowered, 0.0f };
+    pose.knee   = { 0.5f, 0.1f, -1.0f };
+    const float swings = std::clamp(1.0f - m_squash, -0.3f, 0.45f); // Arms and legs lag behind the cap
+    for (int i = 0; i < 2; ++i)
+    {
+        const float side = i == 0 ? 1.0f : -1.0f;
+        pose.arms[i] = arm({ 0.85f, 0.12f - 0.5f * swings, -0.10f }, { 0.9f, 0.4f - swings, -0.1f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, -0.5f, 0.3f });
+        pose.legs[i].ankle = mirrored(ankleAt(1.5f, 0.10f, 0.22f + 0.7f * std::max(swings, 0.0f), m_standing), side);
+        pose.legs[i].toes  = 0.17f - 0.8f * swings;
+        pose.legs[i].out   = 0.18f * side;
+    }
+    return pose;
+}
+
 Figure::Pose Figure::swimming(const Ball&) const
 {
     // A crawl when it goes somewhere. Otherwise it treads water
@@ -413,6 +454,9 @@ void Figure::place(const Pose& pose, const Ball& ball)
     set(Body, centre, leans);
     set(Hair, centre, leans, curled <= 0.5f);
     set(HairFlat, centre, leans, curled > 0.5f);
+    // What it loses in height it gains in width
+    const float wide = 1.0f / std::sqrt(m_squash);
+    m_joints[Cap] = { centre + leans * (rest[Cap] - rest[Body]), leans * glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 0.0f, 1.0f)), wide, m_squash / wide };
 
     for (int i = 0; i < 2; ++i)
     {

@@ -107,7 +107,7 @@ int main(int, char** arguments)
 
         if (part == "walk")
         {
-            c->becomeCharacter(1);
+            c->becomeCharacter(0); // Who rolls
             g.wait(.3f);
             const glm::vec3 start = over.spot(1);
             player.pos = {start.x, start.y, start.z};

@@ -109,6 +109,28 @@ int main(int count, char** arguments)
         snap("leaps", 40);
         g.wait(.45f);
         snap("falls", 40);
+        if (c->m_played->m_characterControl.settings.springs)
+        {
+            put(level.x, level.y, {0, -1});
+            in.sprint = true;
+            const auto& control = c->m_played->m_characterControl;
+            g.wait(.15f), snap("flips", 40, 3.6f);
+            const auto until = [&](bool pressed) { for (sf::Clock k; control.isPressed() != pressed && k.getElapsedTime().asSeconds() < 4;) g.run(1); };
+            until(true), g.wait(.06f), snap("pressed", 25, 3.2f);
+            until(false), g.wait(.04f), snap("springs", 25, 3.2f, .1f);
+            g.wait(.5f), snap("upside_down", 25, 3.2f, .1f);
+            // As the game films it
+            until(true), until(false);
+            follows = false;
+            for (int i = 0; i < 4; i++) g.wait(i == 0 ? .1f : .5f), g.snap("c_filmed" + std::to_string(i));
+            follows = true;
+            until(true), until(false), g.wait(.3f);
+            in.sprint = false;
+            for (int i = 0; i < 3; i++) g.wait(.06f), snap("turns_back" + std::to_string(i), 40, 3.6f);
+            g.wait(2.5f);
+        }
+        else
+        {
         put(hill.x, hill.y, down);
         in.sprint = true;
         g.wait(.15f);
@@ -119,6 +141,7 @@ int main(int count, char** arguments)
         in.sprint = false;
         g.wait(.12f);
         snap("gets_up", 60, 3.6f);
+        }
         put(sea.x, sea.y, {0, -1});
         g.wait(1.5f);
         snap("treads_water", 25);

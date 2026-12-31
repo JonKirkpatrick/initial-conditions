@@ -38,7 +38,7 @@ A trial of the first one, without graphics, is in `tools/ecosim`, also set aside
 
 ## Characters
 
-- Ojō and Tomosuke with arms and legs, as Yarō has. Ojō opens her wings like a beetle, to fall slowly and glide far. Tomosuke has a springy cap.
+- Ojō with arms and legs, as the other two have. She opens her wings like a beetle, to fall slowly and glide far.
 
 ## World and props
 

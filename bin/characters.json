@@ -5,5 +5,12 @@
         "moves": { "speed": 5.5, "grip": 38, "slowing": 13, "jump": 6.2,
                    "rollStart": 5.5, "rollSpeed": 6.5, "rollPush": 4, "rollSteer": 6, "rollDownhill": 0.6 },
         "body": { "stride": 0.42, "strideGain": 0.20, "runs": 3.6, "lean": 0.28, "rollRadius": 0.36, "seated": 0.537 }
+    },
+    {
+        "name": "Tomosuke", "model": "Tomosuke",
+        "eye": { "radius": 0.0675, "outward": 0.10, "lids": [0.914, 0.827, 0.675] },
+        "moves": { "speed": 5.5, "grip": 38, "slowing": 13, "jump": 6.2,
+                   "flipKick": 3.0, "springKick": 9.0, "springMost": 12.0, "springGain": 1.2, "springTime": 0.14 },
+        "body": { "stride": 0.42, "strideGain": 0.20, "runs": 3.6, "lean": 0.28, "seated": 0.515, "capHeight": 0.29, "capPressed": 0.55 }
     }
 ]

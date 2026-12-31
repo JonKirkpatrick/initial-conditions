@@ -23,7 +23,7 @@ int main()
         g.wait(1);
 
         const auto home = E.getTransform(c->m_player).pos;
-        c->becomeCharacter(1);
+        c->becomeCharacter(2);
         g.wait(.3f);
         ck("one without arms and legs is an orb", !E.getOrb(who()).isFigure && !figure() && !c->m_played->m_characterControl.settings.walks);
         ck("and has no eyes of its own", c->m_figures->m_eyes.count() == 0);
@@ -70,6 +70,33 @@ int main()
         ck("and gets up again", !c->m_played->m_characterControl.isRolling() && (body().orientation * glm::vec3(0, 1, 0)).y > .9f
                                     && figure()->joints()[Figure::Hair].scale > .9f);
 
+        // Tomo springs on his cap instead
+        c->becomeCharacter(1);
+        g.wait(.5f);
+        ck("Tomo has arms and legs too", figure() && c->m_figures->m_bodies.size() == 1 && c->m_figures->m_eyes.count() == 2);
+        const auto level = [&] { return E.getTransform(who()).pos.y; };
+        const float low = level();
+        in.sprint = true;
+        g.run(3);
+        in.sprint = false;
+        float high = 0, upside = 1, unseen = 0;
+        int   springs = 0;
+        for (sf::Clock k; k.getElapsedTime().asSeconds() < 3.5f;)
+        {
+            g.run(1);
+            springs += c->m_played->m_characterControl.hasHopped();
+            high   = std::max(high, level() - low);
+            upside = std::min(upside, (figure()->joints()[Figure::Body].rotation * glm::vec3(0, 1, 0)).y);
+            const auto camera = E.getTransform(c->m_camera);
+            const auto p = E.getTransform(who()).pos;
+            const glm::vec3 seen = glm::inverse(camera.orientation()) * glm::vec3(p.x - camera.pos.x, p.y - camera.pos.y, p.z - camera.pos.z);
+            unseen = std::max(unseen, std::abs(seen.y / seen.z) / std::tan(E.getCamera(c->m_camera).fovY / 2));
+        }
+        printf("  springs %d times, %.1f m high, at most %.2f of the way from the middle of the picture\n", springs, high, unseen);
+        ck("he springs up off his cap", springs == 1 && high > 3.5f && high < 5 && upside < -.95f);
+        ck("and stays in the picture", unseen < .8f);
+        ck("and stands again", !c->m_played->m_characterControl.isOnCap() && (figure()->joints()[Figure::Body].rotation * glm::vec3(0, 1, 0)).y > .98f);
+
         // The last one is at the shore of bin/open_world.txt
         const auto start = E.getTransform(who()).pos;
         const bool found = c->m_vehicles->addVehicle("Walker", {start.x + 5, start.z - 4}, {-.6f, .8f})
@@ -98,7 +125,7 @@ int main()
             for (int k = 0; k < 2 && seat; k++) off = std::max(off, glm::distance(figure()->joints()[hands[k]].position, seat->grips[k]));
             printf("  hands %.2f m from the controls\n", off);
             ck("with its hands at the controls", off < .2f);
-            ck("nobody sees their own head from the cockpit", c->m_figures->m_insideKind == 0 && c->m_figures->m_eyes.count() == 0);
+            ck("nobody sees their own head from the cockpit", c->m_figures->m_insideKind >= 0 && c->m_figures->m_eyes.count() == 0);
             for (int k = 0; k < 4 && c->m_ride->isRiding(); k++) c->m_ride->useVehicle(), g.wait(1.5f);
             ck("it gets out again", !c->m_ride->isRiding() && !c->m_ride->seat() && c->m_figures->m_eyes.count() == 2);
         }

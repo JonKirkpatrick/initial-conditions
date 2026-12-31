@@ -99,11 +99,11 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | --- | --- |
 | Mouse left / right | Turn. The camera comes round behind you in its own time |
 | Mouse up / down | Sink the camera lower behind you / raise it to look down on you |
-| W / S | Run forward / backward. Ojō and Tomosuke hop |
+| W / S | Run forward / backward. Ojō hops |
 | A / D | The same to the left / right |
 | Mouse wheel | Move the camera closer or further away |
 | Space | Jump. Hold it to jump higher |
-| Left Shift | Roll, or swim faster. Down a hill Yarō gets very quick, and can hardly steer |
+| Left Shift | Roll, or swim faster. Down a hill Yarō gets very quick, and can hardly steer. Tomosuke flips onto his springy cap instead and bounces up high: once for a tap, and higher every time while the key is held |
 | E | Open or close the gate in front of you, or climb into the walker, the buggy, the watercraft or the biplane |
 
 | Key | In the walker |
@@ -395,16 +395,16 @@ How it works: `CritterStudio` starts `tools/critters/maker.py` in the background
 
 ## Characters with arms and legs
 
-Yarō is a model with arms and legs. The other two are still orbs. `bin/characters.json` lists the ones that have a model, by their names in `bin/orb_fancy.json`:
+Yarō and Tomosuke are models with arms and legs. Ojō is still an orb. `bin/characters.json` lists the ones that have a model, by their names in `bin/orb_fancy.json`:
 
 | Setting | Meaning |
 | --- | --- |
 | `model` | Its name in `bin/assets.txt` |
 | `eye` | `radius` in metres, how far each looks `outward` in radians, and the colour of the `lids` |
-| `moves` | `speed` of its run, its `grip` when it starts and turns, its `slowing` after a roll, the speed of its `jump`, and how it rolls: `rollStart` is the least it sets off with, `rollSpeed` and `rollPush` are for level ground, `rollSteer` is how well it steers, and `rollDownhill` how much a hill pulls on top of its weight |
-| `body` | How it takes its steps: the length of a `stride`, how much that grows with speed, from which speed it `runs`, how far it leans, and how high it sits |
+| `moves` | `speed` of its run, its `grip` when it starts and turns, its `slowing` after a roll, the speed of its `jump`, and how it rolls: `rollStart` is the least it sets off with, `rollSpeed` and `rollPush` are for level ground, `rollSteer` is how well it steers, and `rollDownhill` how much a hill pulls on top of its weight. One with a springy cap has these instead: `flipKick` gets it over onto the cap, `springKick` and `springMost` are the least and the most speed it springs up with, `springGain` is how much faster that is than it came down, and `springTime` how long the cap is pressed together |
+| `body` | How it takes its steps: the length of a `stride`, how much that grows with speed, from which speed it `runs`, how far it leans, and how high it sits. `capHeight` and `capPressed` are the height of a cap, and the share of it that is left when it lands on that |
 
-To the physics a character stays a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
+To the physics a character stays a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, bounces, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
 
 The model comes from `tools/blender/characters.py`. Each part turns about its own origin, as those of the animals do, and has a simpler `mid_` version for the distance. In a vehicle the hands hold what `grip` in its `Vehicle::Build` says.
 

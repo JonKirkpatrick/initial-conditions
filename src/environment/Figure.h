@@ -27,10 +27,11 @@ public:
     using Joint = Animal::Joint;
 
     /// Objects of the model, each with its origin at the joint it turns about. At rest it stands with straight arms and legs.
-    enum Part { Body, Hair, HairFlat, ArmR, ArmL, ForeR, ForeL, HandR, HandL, FistR, FistL,
+    /// Nobody has all of them. A cap lies on its side in the model, with its top to the right, as parts can only be stretched that way.
+    enum Part { Body, Hair, HairFlat, Cap, ArmR, ArmL, ForeR, ForeL, HandR, HandL, FistR, FistL,
                 ThighR, ThighL, PadR, PadL, ShinR, ShinL, FootR, FootL, PART_COUNT };
     static constexpr std::array<const char*, PART_COUNT> PART_NAMES{
-        "Body", "Hair", "HairFlat", "ArmR", "ArmL", "ForeR", "ForeL", "HandR", "HandL", "FistR", "FistL",
+        "Body", "Hair", "HairFlat", "Cap", "ArmR", "ArmL", "ForeR", "ForeL", "HandR", "HandL", "FistR", "FistL",
         "ThighR", "ThighL", "PadR", "PadL", "ShinR", "ShinL", "FootR", "FootL" };
 
     /// Where the model has its joints.
@@ -49,6 +50,8 @@ public:
         float lean       = 0.28f; ///< Radians forwards at that speed and above.
         float rollRadius = 0.36f; ///< Of the ball it makes of itself.
         float seated     = 0.537f; ///< Middle of its body above the seat.
+        float capHeight  = 0.29f;  ///< From the joint of a cap to its top.
+        float capPressed = 0.55f;  ///< Share of that when it bounces on it.
     };
 
     /// Where it sits, and what it holds on to there. World.
@@ -69,6 +72,8 @@ public:
         bool onGround = true;
         bool rolls    = false;
         bool swims    = false;
+        bool onCap    = false; ///< Bounces upside down.
+        bool pressed  = false; ///< With all its weight on the cap.
         std::optional<Seat> seat;
     };
 
@@ -95,7 +100,7 @@ public:
     Settings settings;
 
 private:
-    enum Doing { Ground, Air, Rolling, Swimming, Sitting, DOING_COUNT };
+    enum Doing { Ground, Air, Rolling, Swimming, Sitting, Capped, DOING_COUNT };
 
     /// One arm, as if it were the right one.
     struct Arm {
@@ -134,6 +139,7 @@ private:
     Pose onGround(const Ball& ball, const Height& height, float dt);
     Pose inAir(const Ball& ball) const;
     Pose rolling() const;
+    Pose capped(const Ball& ball) const;
     Pose swimming(const Ball& ball) const;
     Pose sitting(const Ball& ball) const;
     void place(const Pose& pose, const Ball& ball);
@@ -157,6 +163,9 @@ private:
     float     m_turning = 0.0f;   ///< Radians per second to the left.
     float     m_rolled  = 0.0f;   ///< Radians since it was last upright.
     float     m_rollPace = 0.0f;  ///< Radians per second.
+    bool      m_flips   = false;  ///< Turns over because of its cap, and not in a roll.
+    float     m_squash  = 1.0f;   ///< Height of the cap, as a share of what it is at rest. It wobbles.
+    float     m_squashPace = 0.0f;
     float     m_sink    = 0.0f;   ///< Metres its knees give way after a landing.
     float     m_sinkPace = 0.0f;
     float     m_lowered = 0.0f;   ///< Metres that the ground is away from the ball.

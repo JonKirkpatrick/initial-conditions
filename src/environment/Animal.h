@@ -22,6 +22,7 @@ public:
         glm::vec3 position{ 0.0f };
         glm::quat rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
         float     scale = 1.0f;
+        float     stretch = 1.0f; ///< Along its own X axis, on top of that.
     };
 
     /// Metres.

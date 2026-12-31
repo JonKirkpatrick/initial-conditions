@@ -1,6 +1,6 @@
 /**
  * @file FigureMoves.cpp
- * @brief A character with arms and legs: how it walks, jumps and rolls, and whether its feet, knees and hands are where they belong.
+ * @brief The characters with arms and legs: how they walk, jump, roll and bounce, and whether its feet, knees and hands are where they belong.
  *
  * Its argument is the folder with characters.json and models.
  */
@@ -9,6 +9,7 @@
 #include "environment/CollisionWorld.cpp"
 #include "environment/Figure.h"
 #include "environment/Heading.h"
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -45,8 +46,11 @@ map<string, glm::vec3> placesIn(const string& path)
 }
 
 const glm::vec2 EAST(1, 0), WEST(-1, 0), NORTH(0, -1);
-constexpr float R = 0.4286f;
+// Of the one that is tried
+float R = 0.4286f;
 Figure::Frame frame;
+Figure::Settings shape;
+CharacterControl::Settings moves;
 
 struct Try
 {
@@ -55,6 +59,9 @@ struct Try
     CharacterControl c;
     float slope, fps, bumps;
     unique_ptr<Figure> f;
+    float capGap = 0, capDeep = 0, flattest = 1;
+    vector<float> bounces; ///< How high each one got.
+    float top = 0;
     float fastest = 0, highest = 0, slip = 0, sunk = 0, loose = 0, jerk = 0, worstBone = 0, airborne = 0, planted = 0;
     int frames = 0, landed = 0;
     bool finite = true;
@@ -68,8 +75,7 @@ struct Try
         b.inverseMass = 1 / (R * R * 3);
         b.position = {0, height(0, 0) + R + .02, 0};
         o.add(b);
-        c.settings.walks = true;
-        c.settings.rollStart = 5.5f, c.settings.rollSpeed = 6.5f, c.settings.rollPush = 4;
+        c.settings = moves;
         c.reset(EAST);
         run(1, {{}, false, false, EAST});
     }
@@ -86,7 +92,8 @@ struct Try
     Figure::Ball ball()
     {
         return {.centre = glm::vec3(o.drawPosition(0)), .radius = R, .velocity = b().velocity, .attitude = o.drawOrientation(0), .heading = c.heading(),
-                .onGround = c.isOnGround(), .rolls = c.isRolling(), .swims = false, .seat = nullopt};
+                .onGround = c.isOnGround(), .rolls = c.isRolling(), .swims = false,
+                .onCap = c.isOnCap(), .pressed = c.isPressed(), .seat = nullopt};
     }
 
     void run(float seconds, CharacterControl::Wish w)
@@ -100,11 +107,21 @@ struct Try
             c.update(o, 0, w, normal(at.x, at.z), {}, dt);
             o.update(dt, [&](float x, float z) { return OrbPhysics::Ground{height(x, z), normal(x, z)}; }, props, {{0, -10000, 0}, .65f, 1.95f});
             const auto now = ball();
-            if (!f) f = make_unique<Figure>(frame, Figure::Settings{}, now);
+            if (!f) f = make_unique<Figure>(frame, shape, now);
             f->update(now, [&](float x, float z) { return height(x, z); }, dt);
             fastest = max(fastest, speed());
             highest = max(highest, now.centre.y - R - height(now.centre.x, now.centre.z));
             airborne += !now.onGround;
+            top = max(top, now.centre.y - R - height(now.centre.x, now.centre.z));
+            if (c.hasHopped()) bounces.push_back(0), top = 0;
+            if (!bounces.empty()) bounces.back() = top;
+            if (now.pressed)
+            {
+                // The top of the cap, which has to touch the ground
+                const auto& cap = f->joints()[Figure::Cap];
+                const float over = cap.position.y + (cap.rotation * glm::vec3(1, 0, 0)).y * shape.capHeight * cap.scale * cap.stretch - height(now.centre.x, now.centre.z);
+                capGap = max(capGap, over), capDeep = max(capDeep, -over), flattest = min(flattest, cap.scale * cap.stretch);
+            }
             landed += f->steps().size();
             frames++;
             look(dt);
@@ -141,20 +158,73 @@ struct Try
     float up() { return (f->joints()[Figure::Body].rotation * glm::vec3(0, 1, 0)).y; }
 };
 
-int main(int, char** arguments)
+void bounces(float fps, const string& at)
 {
-    const string folder = arguments[1];
-    ifstream file(folder + "/characters.json");
-    const json kinds = json::parse(file);
-    ck("there is somebody with legs", !kinds.empty());
-    const auto places = placesIn(folder + "/models/yaro.glb");
+    const CharacterControl::Wish still{{}, false, true, EAST}, onwards{EAST, false, true, EAST}, stop{{}, false, false, EAST};
+    {
+        Try t(fps);
+        t.run(.05f, still);
+        ck("a tap turns it over" + at, t.c.isOnCap());
+        t.run(3.2f, stop);
+        printf("  a tap: %zu bounce, %.1f m high, cap %.3f m off the ground and %.3f m in it, pressed to %.2f\n", t.bounces.size(), t.bounces.empty() ? 0 : t.bounces.back(), t.capGap, t.capDeep, t.flattest);
+        ck("it springs up once" + at, t.bounces.size() == 1 && t.bounces[0] > 3.5f && t.bounces[0] < 5);
+        ck("off its cap, which touches the ground" + at, t.capGap < .06f && t.capDeep < .06f && t.flattest < .65f);
+        ck("and lands on its feet" + at, !t.c.isOnCap() && t.up() > .99f && t.speed() < .05f && t.planted > .3f);
+    }
+    {
+        Try t(fps);
+        t.run(10, still);
+        printf("  held:");
+        for (float high : t.bounces) printf(" %.1f", high);
+        printf(" m\n");
+        ck("held, it gets higher with every bounce" + at, t.bounces.size() >= 4 && t.bounces[1] > t.bounces[0] + .5f && t.bounces[2] > t.bounces[1] + .3f);
+        ck("but not without end" + at, *max_element(t.bounces.begin(), t.bounces.end()) < 8.5f);
+        ck("and on the spot" + at, glm::length(glm::dvec2(t.b().position.x, t.b().position.z)) < .3);
+        t.run(4, stop);
+        ck("until it is let go" + at, !t.c.isOnCap() && t.up() > .99f && t.speed() < .05f && t.finite && t.worstBone < .002f);
+    }
+    {
+        Try t(fps), hill(fps, 25), cliff(fps, 65), jumped(fps);
+        t.run(.5f, {EAST});
+        const double from = t.b().position.x;
+        t.run(4, onwards);
+        hill.run(5, onwards), cliff.run(6, onwards);
+        printf("  goes %.1f m in 4 s, %.1f m up a hill in 5 s, %.1f m up a cliff in 6 s\n", t.b().position.x - from, hill.b().position.x, cliff.b().position.x * cliff.slope);
+        ck("it can be steered" + at, t.b().position.x - from > 12 && t.speed() < 6.5f);
+        ck("it bounces up a hill" + at, hill.b().position.x > 8);
+        ck("but not up a cliff" + at, cliff.b().position.x < 1.5);
+        jumped.run(.3f, {{}, true, false, EAST});
+        jumped.run(.05f, still);
+        jumped.run(.1f, stop);
+        ck("it can turn over in the middle of a jump" + at, jumped.c.isOnCap());
+        jumped.run(3.5f, stop);
+        ck("and springs up from there" + at, jumped.bounces.size() == 2 && jumped.bounces[1] > 3.5f && !jumped.c.isOnCap());
+    }
+}
+
+void tryOut(const json& kind, const string& folder)
+{
+    string model = kind.at("model");
+    printf("%s\n", model.c_str());
+    transform(model.begin(), model.end(), model.begin(), ::tolower);
+    const auto places = placesIn(folder + "/models/" + model + ".glb");
+    const json &m = kind.at("moves"), &b = kind.at("body");
+    moves = {}, shape = {}, frame = {};
+    moves.walks = true, moves.springs = m.contains("springKick");
+    moves.hopSpeed = m.at("speed"), moves.walkGrip = m.at("grip"), moves.slowing = m.at("slowing"), moves.jumpKick = m.at("jump");
+    if (moves.springs) moves.flipKick = m.at("flipKick"), moves.springKick = m.at("springKick"), moves.springMost = m.at("springMost"), moves.springGain = m.at("springGain"), moves.springTime = m.at("springTime");
+    else moves.rollStart = m.at("rollStart"), moves.rollSpeed = m.at("rollSpeed"), moves.rollPush = m.at("rollPush"), moves.rollSteer = m.at("rollSteer"), moves.rollDownhill = m.at("rollDownhill");
+    shape.stride = b.at("stride"), shape.strideGain = b.at("strideGain"), shape.runs = b.at("runs"), shape.lean = b.at("lean"), shape.seated = b.at("seated");
+    shape.capHeight = b.value("capHeight", shape.capHeight), shape.capPressed = b.value("capPressed", shape.capPressed);
+    R = moves.springs ? .381f : .4286f; // As orb_fancy.json makes them
+    const int parts = Figure::PART_COUNT - (moves.springs ? 2 : 1); // Hair or a cap
     int found = 0;
     for (int p = 0; p < Figure::PART_COUNT; p++)
         if (const auto at = places.find(Figure::PART_NAMES[p]); at != places.end()) frame.joints[p] = at->second, found++;
-    ck("its model has every part", found == Figure::PART_COUNT && places.contains("eye"));
+    ck("its model has every part", found == parts && places.contains("eye"));
     int simpler = 0;
     for (const char* name : Figure::PART_NAMES) simpler += places.contains(string("mid_") + name);
-    ck("and a simpler version of each", simpler == Figure::PART_COUNT);
+    ck("and a simpler version of each", simpler == parts);
 
     float ran[3], rolled[3];
     int n = 0;
@@ -197,6 +267,8 @@ int main(int, char** arguments)
             ck("does not climb a cliff" + at, cliff.b().position.x < 1.5);
             ck("keeps its feet on rough ground" + at, rough.airborne < .12f && rough.speed() > 4.5f);
         }
+        if (moves.springs) bounces(fps, at);
+        else
         {
             Try level(fps), hill(fps, 15), lazy(fps, 15), aside(fps, 15);
             level.run(4, {EAST, false, true});
@@ -221,7 +293,7 @@ int main(int, char** arguments)
         n++;
     }
     ck("runs as fast at any frame rate", abs(ran[0] - ran[2]) < .2f);
-    ck("rolls as fast at any frame rate", abs(rolled[0] - rolled[2]) < .08f * rolled[2]);
+    if (!moves.springs) ck("rolls as fast at any frame rate", abs(rolled[0] - rolled[2]) < .08f * rolled[2]);
 
     // In the seats, given from the seat: the right hand, and where it points
     struct Place { const char* name; glm::vec3 grip, way; };
@@ -234,7 +306,7 @@ int main(int, char** arguments)
             Figure::Ball ball{.centre = seat + turn * glm::vec3(0, R, 0), .radius = R, .attitude = turn};
             const auto left = [](glm::vec3 v) { return glm::vec3(-v.x, v.y, v.z); };
             ball.seat = Figure::Seat{seat, {seat + turn * place.grip, seat + turn * left(place.grip)}, {turn * place.way, turn * left(place.way)}, 1};
-            Figure f(frame, {}, ball);
+            Figure f(frame, shape, ball);
             for (int i = 0; i < 60; i++) f.update(ball, [](float, float) { return 0.f; }, 1 / 60.f);
             float away = 0, through = 0;
             // How far in front and to the side the seat reaches at each height, measured in the models of the walker and the buggy
@@ -255,5 +327,14 @@ int main(int, char** arguments)
             ck(string("its hands reach the controls of the ") + place.name, away < .02f);
             ck("with its feet inside the seat", through < .005f);
         }
+}
+
+int main(int, char** arguments)
+{
+    const string folder = arguments[1];
+    ifstream file(folder + "/characters.json");
+    const json kinds = json::parse(file);
+    ck("there is somebody with legs", !kinds.empty());
+    for (const json& kind : kinds) tryOut(kind, folder);
     return bad ? 1 : 0;
 }

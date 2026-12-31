@@ -74,14 +74,16 @@ int main(int, char** arguments)
 
         if (part == "walk")
         {
-            const int kind = std::atoi(arguments[2]);
+            // The first one again at the end, but rolling. The one with the springy cap bounces across
+            const int  kind = std::atoi(arguments[2]) % 3;
+            const bool rolls = std::atoi(arguments[2]) == 3, bounces = kind == 1;
             {
                 clearOrbs();
                 c->becomeCharacter(kind);
                 g.wait(.3f);
                 putSelf(A, -8, 0, A.m_way);
                 g.wait(.8f);
-                in.forward = true, in.sprint = kind == 1;
+                in.forward = true, in.sprint = rolls || bounces;
                 float lowest = 9, aside = 0, cameraLow = 9, jolt = 0, highest = 0;
                 glm::vec3 last = camera();
                 sf::Clock k;
@@ -98,7 +100,7 @@ int main(int, char** arguments)
                         const auto eye = camera();
                         if (auto d = A.deckAt({eye.x, eye.z})) cameraLow = std::min(cameraLow, eye.y - d->height);
                         jolt = std::max(jolt, std::abs(eye.y - last.y) / std::max(c->m_orbs->m_orbPhysics.STEP, 1 / 60.f));
-                        if (at.x > 20 && !shot_ && kind == 0) g.snap("bridge_walking"), shot_ = true;
+                        if (at.x > 20 && !shot_ && kind == 0 && !rolls) g.snap("bridge_walking"), shot_ = true;
                     }
                     last = camera();
                 }
@@ -106,7 +108,7 @@ int main(int, char** arguments)
                 const float along = A.locate({(float)self().position.x, (float)self().position.z}).x;
                 printf("  got to %.0f m of %.0f in %.0f s, %.2f to %.2f m above the deck, %.2f m aside, camera at least %.2f m above it\n", along, A.length(), k.getElapsedTime().asSeconds(), lowest, highest, aside, cameraLow);
                 ck("crosses the bridge", along > A.length() + 4);
-                ck("on the deck all the way", lowest > -.12f && highest < 2.5f && aside < 1.8f);
+                ck("on the deck all the way", lowest > -.12f && highest < (bounces ? 8.5f : 2.5f) && aside < 1.8f);
                 ck("the camera stays above the deck", cameraLow > .25f);
 
                 // Leaning on the railing
@@ -121,7 +123,7 @@ int main(int, char** arguments)
                 printf("  against the railing: %.2f m aside, %.2f m above the deck\n", furthest, above);
                 ck("the railing holds", furthest < 2.1f && above > -.1f);
                 ck("the camera does not sink beside the bridge", camera().y > deck(A, 40) + .5f);
-                if (kind == 0) g.snap("bridge_railing");
+                if (kind == 0 && !rolls) g.snap("bridge_railing");
                 // Standing still on the slope
                 putSelf(A, 8, 0, A.m_way);
                 g.wait(1);

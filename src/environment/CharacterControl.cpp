@@ -65,7 +65,12 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     if (wish.facing != glm::vec2(0.0f))   m_heading = glm::normalize(wish.facing);
     else if (wish.way != glm::vec2(0.0f)) m_heading = glm::normalize(wish.way);
 
-    const bool rolls = wish.roll && !m_isSwimming;
+    // Even a short press gives it one bounce
+    const bool rolls = wish.roll && !m_isSwimming && !settings.springs;
+    if (m_isSwimming) m_isOnCap = m_isPressed = false;
+    else if (settings.springs && !m_isOnCap && wish.roll && !m_rollWasHeld) flip(physics, index);
+    else if (m_isOnCap && m_hasSprung && !m_isPressed && !wish.roll) m_isOnCap = false;
+    m_rollWasHeld = wish.roll && !m_isSwimming;
     if (rolls && !m_isRolling)
     {
         physics.tuck(index);
@@ -86,8 +91,9 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
         m_afloat = 0.0f;
         if (settings.walks)
         {
-            if (rolls) tumble(physics, index, wish, ground, dt);
-            else       walk(physics, index, wish, ground, dt);
+            if (rolls)          tumble(physics, index, wish, ground, dt);
+            else if (m_isOnCap) spring(physics, index, wish, ground, dt);
+            else                walk(physics, index, wish, ground, dt);
         }
         else if (rolls) roll(physics, index, wish, dt);
         else            hop(physics, index, wish, ground, dt);
@@ -95,7 +101,7 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
         // Hopping counts as walking, so there is no need to wait for the next landing
         constexpr float LONGEST_HOP = 0.6f; // Seconds. After that it is falling
         const bool canJump = m_sinceGround < (m_isHopping ? LONGEST_HOP : FORGIVING);
-        if (m_sinceAsked < FORGIVING && canJump && !m_isJumping) jump(physics, index, settings.jumpKick);
+        if (m_sinceAsked < FORGIVING && canJump && !m_isJumping && !m_isOnCap) jump(physics, index, settings.jumpKick);
     }
 
     // Letting go of the key early makes for a lower jump
@@ -218,6 +224,58 @@ void CharacterControl::tumble(OrbPhysics& physics, int index, const Wish& wish, 
         if (onward < settings.rollSpeed) pace += wish.way * std::min(settings.rollPush * dt, settings.rollSpeed - onward);
     }
     setPace(physics, index, pace);
+}
+
+void CharacterControl::flip(OrbPhysics& physics, int index)
+{
+    m_isOnCap   = true;
+    m_hasSprung = m_isPressed = m_isJumping = false;
+    m_sinceFlip = m_fall = 0.0f;
+    if (!isOnGround()) return;
+    physics.pushOff(index, { 0.0f, settings.flipKick - physics.bodies()[index].velocity.y, 0.0f });
+    m_sincePush = 0.0f;
+}
+
+void CharacterControl::spring(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt)
+{
+    constexpr float LEAVING = 0.1f, TURNING_OVER = 0.3f; // Seconds
+    physics.holdAttitude(index, facing(m_heading), true); // Only Figure turns it upside down
+    OrbBody& body = physics.bodies()[index];
+    m_sinceFlip  += dt;
+    if (!m_isPressed && (!body.supported || m_sincePush < LEAVING))
+    {
+        body.strides = false;
+        m_fall = std::max(-body.velocity.y, 0.0f);
+        steerInAir(physics, index, wish, dt);
+        return;
+    }
+    if (!m_isPressed)
+    {
+        m_isPressed  = true;
+        m_pressedFor = std::min(m_sinceFlip - TURNING_OVER, 0.0f); // It has to be upside down first
+        m_carried    = flat(body.velocity);
+    }
+
+    constexpr float SLIDES = 0.35f, ONTO = 0.4f; // Share of its speed while the cap is on the ground, metres per second
+    m_pressedFor += dt;
+    body.strides  = true;
+    if (m_pressedFor < settings.springTime)
+    {
+        const glm::vec2 slides = m_carried * SLIDES;
+        const float     rise   = -glm::dot(flat(ground), slides) / std::max(ground.y, 0.35f);
+        physics.pushOff(index, glm::vec3(slides.x, rise, slides.y) - ground * ONTO - body.velocity);
+        return;
+    }
+
+    // Off a cliff it only gets away from the wall
+    constexpr float WALL = 0.45f, FIRM = 0.72f, AWAY = 4.0f; // Height of the ground's normal, metres per second
+    const float firm = glm::smoothstep(WALL, FIRM, ground.y);
+    const float kick = std::clamp(m_fall * settings.springGain, settings.springKick, std::max(settings.springKick, settings.springMost)) * firm;
+    const glm::vec2 pace = m_carried + flat(ground) * (AWAY * (1.0f - firm));
+    physics.pushOff(index, glm::vec3(pace.x, kick, pace.y) - body.velocity);
+    body.strides = m_isPressed = false;
+    m_hasSprung  = m_hasHopped = true;
+    m_sincePush  = 0.0f;
 }
 
 void CharacterControl::roll(OrbPhysics& physics, int index, const Wish& wish, float dt)

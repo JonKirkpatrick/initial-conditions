@@ -94,7 +94,7 @@ ENGINE = {
     "MakeCritter": [[str(ROOT)]],
     "Map": [[]],
     "NewGame": [[]],
-    "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["player"], ["orbs"], ["drive"], ["under"]],
+    "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["orbs"], ["drive"], ["under"]],
     "RoadCrossing": [["walk"], ["over"], ["under"], ["orbs"]],
 }
 SANITIZED = ["OrbBouncing", "OrbFlight"]  # Also run with checks for bad memory use

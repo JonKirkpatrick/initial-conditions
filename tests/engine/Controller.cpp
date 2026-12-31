@@ -72,7 +72,7 @@ int main(int, char** arguments)
 
         if (part == "moving")
         {
-            c->becomeCharacter(1);
+            c->becomeCharacter(0); // Who rolls
             g.wait(1.5f);
             const auto heading = [&] { return c->m_played->m_characterControl.heading(); };
             bool rolls = false;
@@ -165,11 +165,14 @@ int main(int, char** arguments)
             ck("and then no more", !c->m_photos.m_shows);
 
             g.wait(.5f);
+            for (auto& o : c->m_orbs->m_orbPhysics.bodies()) // None to bump into
+                if (!c->isDirected(o.owner) && glm::distance(o.position, self().position) < 12) o.position.x += 60, o.position.y = c->heightAt(o.position.x, o.position.z) + o.radius + 1;
             pad.set(PadButton::A, true);
             float highest = 0;
             const double low = self().position.y;
             for (sf::Clock k; k.getElapsedTime().asSeconds() < .6f;) g.run(1), highest = std::max(highest, float(self().position.y - low));
             pad = {}, g.wait(1);
+            printf("  jumps %.2f m\n", highest);
             ck("A jumps", highest > .8f);
 
             tap(PadButton::Y);
