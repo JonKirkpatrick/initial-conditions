@@ -71,10 +71,22 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
     else if (wish.way != glm::vec2(0.0f)) m_heading = glm::normalize(wish.way);
 
     // Even a short press gives it one bounce
-    const bool rolls = wish.roll && !m_isSwimming && !settings.springs;
+    const bool rolls = wish.roll && !m_isSwimming && !settings.springs && !settings.glides;
     if (m_isSwimming) m_isOnCap = m_isPressed = false;
     else if (settings.springs && !m_isOnCap && wish.roll && !m_rollWasHeld) flip(physics, index);
     else if (m_isOnCap && m_hasSprung && !m_isPressed && !wish.roll) m_isOnCap = false;
+    if (settings.glides)
+    {
+        // From the ground it takes a leap first. It does not have to wait for the top of that
+        constexpr float OPENING = 0.15f; // Seconds
+        const bool leaps = wish.roll && !m_rollWasHeld && !m_isSwimming && m_sinceGround < FORGIVING && m_sincePush > LEAVING;
+        if (leaps)
+        {
+            jump(physics, index, settings.leapKick);
+            m_isJumping = false; // Letting go only closes the wings
+        }
+        m_isGliding = wish.roll && !m_isSwimming && !leaps && !body.supported && m_sinceGround > OPENING;
+    }
     m_rollWasHeld = wish.roll && !m_isSwimming;
     if (rolls && !m_isRolling)
     {
@@ -99,7 +111,8 @@ void CharacterControl::update(OrbPhysics& physics, int index, const Wish& wish, 
         m_afloat = 0.0f;
         if (settings.walks)
         {
-            if (rolls)          tumble(physics, index, wish, ground, dt);
+            if (m_isGliding)    glide(physics, index, wish, dt);
+            else if (rolls)     tumble(physics, index, wish, ground, dt);
             else if (m_isOnCap) spring(physics, index, wish, ground, dt);
             else                walk(physics, index, wish, ground, dt);
         }
@@ -284,6 +297,24 @@ void CharacterControl::spring(OrbPhysics& physics, int index, const Wish& wish, 
     body.strides = m_isPressed = false;
     m_hasSprung  = m_hasHopped = true;
     m_sincePush  = 0.0f;
+}
+
+void CharacterControl::glide(OrbPhysics& physics, int index, const Wish& wish, float dt)
+{
+    physics.holdAttitude(index, facing(m_heading), true);
+    OrbBody& body = physics.bodies()[index];
+    body.strides  = false;
+    m_isJumping   = m_isJumping && body.velocity.y > 0.0f;
+
+    // In a hurry it goes faster, and pays for that with height
+    const float hurry = std::max(m_pace, 1.0f), fall = settings.glideFall * hurry * hurry;
+    constexpr float CATCHING = 38.0f, GRAVITY = 9.81f; // Metres per second, per second
+    if (body.velocity.y < -fall) physics.pushOff(index, { 0.0f, std::min(CATCHING * dt, -fall - body.velocity.y + GRAVITY * 0.5f * dt), 0.0f });
+
+    // Without a hand on it, it slows down to come straight down
+    constexpr float SETTLING = 0.5f; // Share of the grip
+    const bool goes = wish.way != glm::vec2(0.0f);
+    setPace(physics, index, towards(flat(body.velocity), wish.way * settings.glideSpeed * hurry, settings.glideGrip * (goes ? 1.0f : SETTLING) * dt));
 }
 
 void CharacterControl::roll(OrbPhysics& physics, int index, const Wish& wish, float dt)

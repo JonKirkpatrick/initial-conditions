@@ -31,7 +31,7 @@ void PlayedCharacter::playAs(SoAEntityHandle character, int kind, const Characte
     m_characterControl.settings = moves;
     m_characterControl.reset(ahead);
     m_lampYaw   = std::atan2(-ahead.x, -ahead.y);
-    m_lampSlope = 0.0f;
+    m_lampSlope = m_soaring = 0.0f;
 }
 
 void PlayedCharacter::leaveCharacter()
@@ -62,6 +62,10 @@ void PlayedCharacter::steerCharacter(const CInput& input, float turn, float dt)
     const CharacterControl::Wish wish{ .way = way, .jump = input.jump, .roll = input.special, .facing = orbits ? glm::vec2(0.0f) : ahead,
                                        .run = input.runs(), .crouch = input.crouch };
     m_characterControl.update(m_orbs.physics(), index, wish, m_land.floorNormalAt(x, static_cast<float>(place.y), z), m_land.seaAt(x, z), dt);
+
+    // It takes a while, so that a short leap does not bother the camera
+    constexpr float SOARING = 0.8f; // Per second
+    m_soaring = std::clamp(m_soaring + (m_characterControl.isGliding() ? dt : -2.0f * dt) * SOARING, 0.0f, 1.0f);
 
     if (m_characterControl.hasHopped())
     {
@@ -111,6 +115,9 @@ FollowCamera::Subject PlayedCharacter::characterSubject() const
         const OrbBody& body = m_orbs.physics().bodies()[index];
         subject.velocity  = body.velocity;
         subject.supported = body.supported || m_characterControl.isSwimming();
+        constexpr float SLOW = 5.0f; // Metres per second
+        subject.flying    = glm::smoothstep(0.0f, 1.0f, m_soaring);
+        subject.climb     = std::atan2(body.velocity.y, std::max(glm::length(Heading::flat(body.velocity)), SLOW));
     }
     return subject;
 }

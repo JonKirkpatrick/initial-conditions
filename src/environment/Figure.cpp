@@ -119,7 +119,7 @@ void Figure::update(const Ball& ball, const Height& height, float dt)
 
     Pose pose;
     const std::array<Pose, DOING_COUNT> poses{ onGround(ball, height, dt), inAir(ball), rolling(), swimming(ball),
-                                               ball.seat ? sitting(ball) : inAir(ball), capped(ball) };
+                                               ball.seat ? sitting(ball) : inAir(ball), capped(ball), gliding(ball) };
     float all = 0.0f;
     for (const float share : m_share) all += share;
     for (int i = 0; i < DOING_COUNT; ++i) pose.add(poses[i], m_share[i] / all);
@@ -139,8 +139,8 @@ void Figure::decide(const Ball& ball, float dt)
     const bool turnsOver = !isRolling && !m_flips && m_rolled > 0.0f && m_rolled < TAU - NEARLY;
 
     const Doing doing = ball.seat ? (ball.seat->in > 0.45f ? Sitting : Air)
-                      : isCapped ? Capped : isRolling || turnsOver ? Rolling : ball.swims ? Swimming : ball.onGround ? Ground : Air;
-    constexpr std::array<float, DOING_COUNT> TAKES{ 0.12f, 0.12f, 0.14f, 0.30f, 0.20f, 0.16f }; // Seconds
+                      : isCapped ? Capped : ball.glides && !ball.swims ? Gliding : isRolling || turnsOver ? Rolling : ball.swims ? Swimming : ball.onGround ? Ground : Air;
+    constexpr std::array<float, DOING_COUNT> TAKES{ 0.12f, 0.12f, 0.14f, 0.30f, 0.20f, 0.16f, 0.25f }; // Seconds
     for (int i = 0; i < DOING_COUNT; ++i) m_share[i] = stepTowards(m_share[i], i == doing ? 1.0f : 0.0f, dt / TAKES[doing]);
 
     const float speed = glm::length(Heading::flat(ball.velocity));
@@ -215,6 +215,18 @@ void Figure::step(const Ball& ball, float dt)
         const float part = std::min(dt, 0.04f) * 0.5f;
         m_squashPace += (CAP_STIFF * (flat - m_squash) - CAP_STEADY * m_squashPace) * part;
         m_squash      = std::clamp(m_squash + m_squashPace * part, settings.capPressed * 0.9f, 1.35f);
+    }
+
+    // Wings and feelers are springs as well
+    constexpr float WING_STIFF = 260.0f, WING_STEADY = 19.0f, FEELER_STIFF = 130.0f, FEELER_STEADY = 9.0f;
+    const float bent = std::clamp(speed * 0.045f + m_push.y * 0.010f + (ball.glides ? 0.25f : 0.0f), -0.35f, 0.8f) - 0.05f * std::clamp(ball.velocity.y, -6.0f, 6.0f);
+    for (int i = 0; i < 2; ++i)
+    {
+        const float part = std::min(dt, 0.04f) * 0.5f;
+        m_wingPace   += (WING_STIFF * ((ball.glides ? 1.0f : 0.0f) - m_wings) - WING_STEADY * m_wingPace) * part;
+        m_wings       = std::clamp(m_wings + m_wingPace * part, 0.0f, 1.2f);
+        m_feelerPace += (FEELER_STIFF * ((ball.seat ? 0.0f : bent) - m_feelers) - FEELER_STEADY * m_feelerPace) * part;
+        m_feelers     = std::clamp(m_feelers + m_feelerPace * part, -0.6f, 1.1f);
     }
 
     constexpr float STIFF = 260.0f, STEADY = 22.0f, GIVES = 0.32f, HARDEST = 9.0f; // A spring
@@ -375,6 +387,52 @@ Figure::Pose Figure::capped(const Ball& ball) const
     return pose;
 }
 
+Figure::Pose Figure::gliding(const Ball& ball) const
+{
+    // On its belly, arms out like a child that plays aeroplane, and legs trailing
+    const float speed = glm::smoothstep(1.0f, 8.0f, glm::length(m_pace));
+    const float bank  = std::clamp(m_push.x * 0.045f, -0.55f, 0.55f), sway = std::sin(m_time * 2.6f);
+    Pose pose;
+    pose.centre = { 0.0f, m_standing - ball.radius + 0.02f * sway, 0.0f };
+    pose.lean   = glm::mix(0.12f, 0.62f, speed);
+    pose.tilt   = bank;
+    pose.knee   = { 0.1f, 0.3f, -1.0f };
+    for (int i = 0; i < 2; ++i)
+    {
+        const float side = i == 0 ? 1.0f : -1.0f;
+        pose.arms[i] = arm({ 0.92f, 0.28f + 0.06f * sway - 0.25f * side * bank, -0.05f }, { 1.0f, 0.22f, -0.05f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, -0.4f, 1.0f });
+        const float kick = 0.05f * std::sin(m_time * 3.4f + (i == 0 ? 0.0f : 2.2f));
+        const glm::vec3 hangs = ankleAt(1.15f, i == 0 ? -0.10f : 0.10f, 0.12f + (i == 0 ? 0.10f : 0.0f) + kick, m_standing);
+        const glm::vec3 trails = ankleAt(1.05f, i == 0 ? -0.80f : -0.66f, (i == 0 ? 0.62f : 0.42f) + kick, m_standing);
+        pose.legs[i].ankle = mirrored(glm::mix(hangs, trails, speed), side);
+        pose.legs[i].toes  = glm::mix(-0.45f, i == 0 ? -1.05f : -0.95f, speed);
+        pose.legs[i].out   = 0.10f * side;
+    }
+    return pose;
+}
+
+void Figure::placeWings(const glm::vec3& centre, const glm::quat& leans)
+{
+    const glm::vec3 behind(0.0f, 0.60f, 0.80f), top(0.0f, 0.80f, -0.60f); // Of the shell, from the middle of the body
+    constexpr float ASIDE = glm::radians(54.0f), UPWARDS = glm::radians(30.0f), FOLDED = 1.1f; // Radians
+    constexpr float BEATS = 11.0f, WIDE = 0.30f, FROM = 0.12f; // Per second, radians, share of the way the cases open
+    const float beat = std::sin(m_time * BEATS * TAU), open = std::clamp(m_wings, 0.0f, 1.0f);
+    const float out  = glm::smoothstep(FROM, 0.8f, open);
+    for (int i = 0; i < 2; ++i)
+    {
+        const float side = i == 0 ? 1.0f : -1.0f;
+        const auto at = [&](Part part, const glm::quat& turn, const glm::vec3& moved, float scale)
+        {
+            const Part own = static_cast<Part>(part + i);
+            m_joints[own] = { centre + leans * (m_frame.joints[own] - m_frame.joints[Body] + moved), leans * turn, scale };
+        };
+        at(CaseR, glm::angleAxis(side * (ASIDE * m_wings + 0.03f * beat * open), behind) * glm::angleAxis(-UPWARDS * m_wings, RIGHT), (top * 0.02f + behind * 0.05f) * m_radius * m_wings, 1.0f);
+        // The thin ones unfold from below the cases, and beat too quickly to follow
+        at(WingR, glm::angleAxis(side * WIDE * beat * out, glm::vec3(0.0f, 0.0f, 1.0f)) * glm::angleAxis(-side * FOLDED * (1.0f - out), UP), glm::vec3(0.0f), out);
+        at(FeelerR, noseUp(m_feelers) * glm::angleAxis(side * 0.05f * std::sin(m_time * 1.7f + i), glm::vec3(0.0f, 0.0f, 1.0f)), glm::vec3(0.0f), 1.0f);
+    }
+}
+
 Figure::Pose Figure::swimming(const Ball& ball) const
 {
     // A crawl when it goes somewhere. Otherwise it treads water
@@ -456,6 +514,7 @@ void Figure::place(const Pose& pose, const Ball& ball)
 
     const auto set = [&](Part part, const glm::vec3& at, const glm::quat& turn, bool isShown = true) { m_joints[part] = { at, turn, isShown ? 1.0f : 0.0f }; };
     set(Body, centre, leans);
+    placeWings(centre, leans);
     set(Hair, centre, leans, curled <= 0.5f);
     set(HairFlat, centre, leans, curled > 0.5f);
     // What it loses in height it gains in width

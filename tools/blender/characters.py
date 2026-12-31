@@ -12,7 +12,7 @@ from mathutils import Vector as V, Matrix
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode=True
 import character_concepts as art
 ROOT=art.ROOT
-ROUGH={'blue':.48,'bluedark':.48,'white':.40,'red':.42,'reddark':.48,'spotpale':.40,'spot':.50}
+ROUGH={'blue':.48,'bluedark':.48,'white':.40,'red':.42,'reddark':.48,'spotpale':.40,'spot':.50,'jade':.40,'jadedark':.48,'jadelight':.40,'wing':.30}
 
 def material(name,colour):
     n=name+colour.capitalize()
@@ -90,8 +90,28 @@ def tomosuke():
         c.part('Cap',at,lambda:art.moved(side,lambda:art.capof(at,a,b,'red',art.SPOTS,'spot','gill',tilt=4)),simple)
     return athlete('Tomosuke','Tomo','red','reddark','spotpale','cream',cap,-.04)
 
+def ojo():
+    def shell(c,s,C):
+        # wingcases() draws a half with 5 shapes, and behind it 5 for each of two wings if they are spread. The left one comes first
+        r=s['r']; w=V((0,-.80,.60)); top=V((0,.60,.80))
+        def only(k,wide,first,last,feelers=False):
+            art.PARTS=[]; art.wingcases(C,r,wide); n=15 if wide else 5; at=(0 if k<0 else n)
+            art.PARTS[:]=art.PARTS[2*n:][(0 if k<0 else 2):][:2] if feelers else art.PARTS[at+first:at+last]
+        def wings(k):
+            only(k,1,5,15)
+            for i,(v,f,m,sm) in enumerate(art.PARTS):
+                if m!='wing': continue
+                # A sheet with two sides
+                n=len(v); up=(v[1]-v[0]).cross(v[n//3]-v[0]).normalized()*.0025
+                art.PARTS[i]=([p+up for p in v]+[p-up for p in v],f+[[q+n for q in t[::-1]] for t in f]+[[j,1+j%(n-1),n+1+j%(n-1),n+j] for j in range(1,n)],m,sm)
+        def simple(k): wings(k); art.PARTS[:]=[p for p in art.PARTS if p[2]=='wing']
+        c.both('Case',C+(top*.86+w*.48+V((.16,0,0)))*r,lambda k:only(k,0,0,5))
+        c.both('Wing',C+(w*.92+top*.30+V((.20,0,0)))*r,wings,simple)
+        c.both('Feeler',C+V((.20,.46,.86))*r,lambda k:only(k,0,0,0,True))
+    return athlete('Ojo','Ojo','jade','jadedark','white','yellow',shell,.05)
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
-CAST=[yaro(),tomosuke()]
+CAST=[yaro(),tomosuke(),ojo()]
 bpy.context.view_layer.update()
 for c in CAST:
     pts=[o.matrix_world@v.co for o in c.c.objects if o.type=='MESH' for v in o.data.vertices]

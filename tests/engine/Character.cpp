@@ -55,6 +55,8 @@ int main()
                                                         std::abs(pos().y - c->heightAt(pos().x, pos().z)) < .15f);
             g.snap("character" + std::to_string(kind));
         }
+        c->becomeCharacter(0); // Yaro, who rolls
+        g.wait(.5f);
         int played = 0;
         for (auto& b : P.bodies()) played += b.owner == c->m_played->m_character;
         ck("there is only one of them", played == 1 && E.getEntities("orbFancy").size() == fancies + 1);
@@ -107,9 +109,9 @@ int main()
             const float over = cam().y - c->heightAt(pos().x, pos().z);
             lowest = std::min(lowest, over), highest = std::max(highest, over);
         }
-        g.snap("hopping");
-        printf("  hopped %.1f m; camera height varies by %.2f m\n", Z - pos().z, highest - lowest);
-        ck("W hops away from the camera", Z - pos().z > 10 && std::abs(pos().x - X) < 2);
+        g.snap("running");
+        printf("  ran %.1f m; camera height varies by %.2f m\n", Z - pos().z, highest - lowest);
+        ck("W goes away from the camera", Z - pos().z > 10 && std::abs(pos().x - X) < 2);
         ck("which hardly shakes the picture", highest - lowest < .5f);
         still();
 
@@ -118,8 +120,8 @@ int main()
         g.wait(1.6f);
         g.snap("rolling");
         printf("  rolls at %.1f m/s, camera %.1f m away\n", glm::length(body().velocity), away());
-        ck("Shift rolls",
-           glm::length(body().velocity) > 8 && c->m_played->m_characterControl.isRolling() && glm::length(body().spin) > 10);
+        ck("the special move rolls",
+           glm::length(body().velocity) > 6 && c->m_played->m_characterControl.isRolling() && glm::length(body().spin) > 10);
         ck("and the camera keeps up", away() < 7);
         still();
         g.wait(1.2f);

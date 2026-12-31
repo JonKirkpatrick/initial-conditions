@@ -23,7 +23,7 @@ int main()
         g.wait(1);
 
         const auto home = E.getTransform(c->m_player).pos;
-        c->becomeCharacter(2);
+        c->becomeCharacter(3); // A bird
         g.wait(.3f);
         ck("one without arms and legs is an orb", !E.getOrb(who()).isFigure && !figure() && !c->m_played->m_characterControl.settings.walks);
         ck("and has no eyes of its own", c->m_figures->m_eyes.count() == 0);
@@ -130,9 +130,21 @@ int main()
             ck("it gets out again", !c->m_ride->isRiding() && !c->m_ride->seat() && c->m_figures->m_eyes.count() == 2);
         }
 
+        // Ojo glides
         c->becomeCharacter(2);
-        g.wait(.3f);
-        ck("its body goes when the player becomes another", c->m_figures->m_bodies.empty() && c->m_figures->m_eyes.count() == 0);
+        g.wait(.5f);
+        ck("Ojo has arms and legs too, and the one before is gone", figure() && c->m_figures->m_bodies.size() == 1 && c->m_figures->m_eyes.count() == 2);
+        in = CInput();
+        body().position = {home.x, c->heightAt(home.x, home.z) + 30.f, home.z};
+        body().velocity = body().spin = glm::vec3(0);
+        in.special = in.forward = true;
+        g.wait(2);
+        printf("  glides at %.1f m/s, and falls at %.1f\n", glm::length(glm::vec2(body().velocity.x, body().velocity.z)), -body().velocity.y);
+        ck("she glides on her wings", c->m_played->m_characterControl.isGliding() && body().velocity.y > -3 && glm::length(glm::vec2(body().velocity.x, body().velocity.z)) > 7
+                                          && figure()->joints()[Figure::WingR].scale > .9f);
+        in = CInput();
+        g.wait(3.5f);
+        ck("and stands with them closed", !c->m_played->m_characterControl.isGliding() && figure()->joints()[Figure::WingR].scale < .1f);
     }
     ck("no OpenGL errors", glErrs == 0);
     return failures != 0;

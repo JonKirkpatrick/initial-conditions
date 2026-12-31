@@ -1,6 +1,6 @@
 /**
  * @file FigureMoves.cpp
- * @brief The characters with arms and legs: how they walk, jump, roll and bounce, and whether its feet, knees and hands are where they belong.
+ * @brief The characters with arms and legs: how they walk, jump, roll, bounce and glide, and whether its feet, knees and hands are where they belong.
  *
  * Its argument is the folder with characters.json and models.
  */
@@ -93,7 +93,7 @@ struct Try
     {
         return {.centre = glm::vec3(o.drawPosition(0)), .radius = R, .velocity = b().velocity, .attitude = o.drawOrientation(0), .heading = c.heading(),
                 .onGround = c.isOnGround(), .rolls = c.isRolling(), .swims = false,
-                .onCap = c.isOnCap(), .pressed = c.isPressed(), .seat = nullopt};
+                .onCap = c.isOnCap(), .glides = c.isGliding(), .pressed = c.isPressed(), .seat = nullopt};
     }
 
     void run(float seconds, CharacterControl::Wish w)
@@ -202,6 +202,51 @@ void bounces(float fps, const string& at)
     }
 }
 
+void glides(float fps, const string& at)
+{
+    const CharacterControl::Wish still{{}, false, true, EAST}, onwards{EAST, false, true, EAST}, stop{{}, false, false, EAST};
+    const auto lift = [](Try& t, float high) { t.b().position.y += high, t.b().previous = t.b().position; };
+    const auto open = [](Try& t) { return t.f->joints()[Figure::WingR].scale; };
+    {
+        Try t(fps), falls(fps);
+        ck("its wings are folded away on the ground" + at, open(t) < .01f);
+        lift(t, 40), lift(falls, 40);
+        falls.run(2, stop);
+        t.run(2, still);
+        printf("  falls at %.1f m/s, on wings at %.1f\n", -falls.b().velocity.y, -t.b().velocity.y);
+        ck("wings slow its fall" + at, falls.b().velocity.y < -15 && abs(t.b().velocity.y + moves.glideFall) < .4f && t.c.isGliding() && open(t) > .95f);
+        const double x = t.b().position.x, y = t.b().position.y;
+        t.run(1, onwards), t.run(4, onwards);
+        const double far = t.b().position.x - x, deep = y - t.b().position.y;
+        printf("  glides %.1f m while it falls %.1f m, at %.1f m/s\n", far, deep, t.speed());
+        ck("and carry it far" + at, far > 4 * deep && abs(t.speed() - moves.glideSpeed) < .5f);
+        t.run(3, {WEST, false, true, EAST});
+        ck("it can turn round" + at, t.b().velocity.x < -moves.glideSpeed * .8f);
+        t.run(.6f, stop);
+        ck("let go, it falls again" + at, !t.c.isGliding() && t.b().velocity.y < -5 && open(t) < .1f);
+        t.run(.8f, still);
+        ck("and can be caught again" + at, t.c.isGliding() && t.b().velocity.y > -moves.glideFall - .5f);
+        ck("in one piece" + at, t.finite && t.worstBone < .002f);
+    }
+    {
+        Try t(fps);
+        t.run(1, onwards), t.run(3, onwards);
+        printf("  leaps and glides %.1f m on the flat\n", t.b().position.x);
+        ck("from the ground it takes a leap, and lands" + at, t.b().position.x > 8 && !t.c.isGliding() && t.c.isOnGround());
+        const double y = t.b().position.y;
+        t.run(2, still);
+        ck("only once for each press" + at, abs(t.b().position.y - y) < .1 && t.highest < .1f);
+        t.run(1, stop);
+        ck("and stands with its wings closed" + at, t.up() > .99f && t.planted > 1 && open(t) < .01f);
+    }
+    {
+        // A cliff keeps nobody up, and wings must not either
+        Try cliff(fps, 65);
+        cliff.run(6, onwards);
+        ck("it does not fly up a cliff" + at, cliff.b().position.x < 2.5);
+    }
+}
+
 void tryOut(const json& kind, const string& folder)
 {
     string model = kind.at("model");
@@ -210,14 +255,15 @@ void tryOut(const json& kind, const string& folder)
     const auto places = placesIn(folder + "/models/" + model + ".glb");
     const json &m = kind.at("moves"), &b = kind.at("body");
     moves = {}, shape = {}, frame = {};
-    moves.walks = true, moves.springs = m.contains("springKick");
+    moves.walks = true, moves.springs = m.contains("springKick"), moves.glides = m.contains("glideSpeed");
     moves.hopSpeed = m.at("speed"), moves.walkGrip = m.at("grip"), moves.slowing = m.at("slowing"), moves.jumpKick = m.at("jump");
     if (moves.springs) moves.flipKick = m.at("flipKick"), moves.springKick = m.at("springKick"), moves.springMost = m.at("springMost"), moves.springGain = m.at("springGain"), moves.springTime = m.at("springTime");
+    else if (moves.glides) moves.leapKick = m.at("leapKick"), moves.glideFall = m.at("glideFall"), moves.glideSpeed = m.at("glideSpeed"), moves.glideGrip = m.at("glideGrip");
     else moves.rollStart = m.at("rollStart"), moves.rollSpeed = m.at("rollSpeed"), moves.rollPush = m.at("rollPush"), moves.rollSteer = m.at("rollSteer"), moves.rollDownhill = m.at("rollDownhill");
     shape.stride = b.at("stride"), shape.strideGain = b.at("strideGain"), shape.runs = b.at("runs"), shape.lean = b.at("lean"), shape.seated = b.at("seated");
     shape.capHeight = b.value("capHeight", shape.capHeight), shape.capPressed = b.value("capPressed", shape.capPressed);
     R = moves.springs ? .381f : .4286f; // As orb_fancy.json makes them
-    const int parts = Figure::PART_COUNT - (moves.springs ? 2 : 1); // Hair or a cap
+    const int parts = Figure::PART_COUNT - (moves.glides ? 3 : moves.springs ? 8 : 7); // Hair, a cap, or wings and feelers
     int found = 0;
     for (int p = 0; p < Figure::PART_COUNT; p++)
         if (const auto at = places.find(Figure::PART_NAMES[p]); at != places.end()) frame.joints[p] = at->second, found++;
@@ -268,6 +314,7 @@ void tryOut(const json& kind, const string& folder)
             ck("keeps its feet on rough ground" + at, rough.airborne < .12f && rough.speed() > 4.5f);
         }
         if (moves.springs) bounces(fps, at);
+        else if (moves.glides) glides(fps, at);
         else
         {
             Try level(fps), hill(fps, 15), lazy(fps, 15), aside(fps, 15);
@@ -293,7 +340,7 @@ void tryOut(const json& kind, const string& folder)
         n++;
     }
     ck("runs as fast at any frame rate", abs(ran[0] - ran[2]) < .2f);
-    if (!moves.springs) ck("rolls as fast at any frame rate", abs(rolled[0] - rolled[2]) < .08f * rolled[2]);
+    if (!moves.springs && !moves.glides) ck("rolls as fast at any frame rate", abs(rolled[0] - rolled[2]) < .08f * rolled[2]);
 
     // A crawl goes forwards above the water and pulls back below it
     {

@@ -75,6 +75,7 @@ Model       Fox                 models/fox.glb
 Model       Puffin              models/puffin.glb
 Model       Yaro                models/yaro.glb
 Model       Tomosuke            models/tomosuke.glb
+Model       Ojo                 models/ojo.glb
 Model       Puma                models/puma.glb
 Model       Bobcat              models/bobcat.glb
 Model       Coyote              models/coyote.glb

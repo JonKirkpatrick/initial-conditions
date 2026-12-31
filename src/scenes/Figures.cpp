@@ -57,13 +57,16 @@ try
         CharacterControl::Settings& m = kind.moves;
         m.walks   = true;
         m.springs = moves.contains("springKick");
+        m.glides  = moves.contains("glideSpeed");
         for (const auto& [name, value] : { std::pair("speed", &m.hopSpeed), std::pair("grip", &m.walkGrip), std::pair("slowing", &m.slowing),
                                            std::pair("jump", &m.jumpKick), std::pair("airGrip", &m.airGrip), std::pair("swim", &m.swimSpeed), std::pair("runFaster", &m.runFaster), std::pair("crouched", &m.crouched),
                                            std::pair("dive", &m.diveSpeed),
                                            std::pair("rollStart", &m.rollStart), std::pair("rollSpeed", &m.rollSpeed), std::pair("rollPush", &m.rollPush),
                                            std::pair("rollSteer", &m.rollSteer), std::pair("rollDownhill", &m.rollDownhill),
                                            std::pair("flipKick", &m.flipKick), std::pair("springKick", &m.springKick), std::pair("springMost", &m.springMost),
-                                           std::pair("springGain", &m.springGain), std::pair("springTime", &m.springTime) })
+                                           std::pair("springGain", &m.springGain), std::pair("springTime", &m.springTime),
+                                           std::pair("leapKick", &m.leapKick), std::pair("glideFall", &m.glideFall), std::pair("glideSpeed", &m.glideSpeed),
+                                           std::pair("glideGrip", &m.glideGrip) })
             *value = moves.value(name, *value);
         Figure::Settings& b = kind.body;
         for (const auto& [name, value] : { std::pair("stride", &b.stride), std::pair("strideGain", &b.strideGain), std::pair("runs", &b.runs),
@@ -136,7 +139,7 @@ void Figures::update(float dt, const std::vector<Member>& members, const glm::ve
         Figure::Ball ball{ .centre = toGLMVec3(t.pos), .radius = orb.radius, .attitude = t.orientation(), .heading = control.heading(),
                            .onGround = !member.seat && control.isOnGround(), .rolls = control.isRolling(), .swims = control.isSwimming(),
                            .dives = control.isDiving(), .crouches = control.isCrouching(),
-                           .onCap = control.isOnCap(), .pressed = control.isPressed(), .seat = member.seat };
+                           .onCap = control.isOnCap(), .glides = control.isGliding(), .pressed = control.isPressed(), .seat = member.seat };
         if (orb.body >= 0) ball.velocity = m_orbs.physics().bodies()[orb.body].velocity;
 
         auto body = std::ranges::find_if(m_bodies, [&](const Body& other) { return other.entity == member.entity; });
@@ -185,7 +188,7 @@ void Figures::collect(const std::optional<SoAEntityHandle>& inside)
                 {
                     // Nobody sees their own head
                     const bool hidden = isInside && body->entity == *inside
-                        && (part == Figure::Body || part == Figure::Hair || part == Figure::HairFlat || part == Figure::Cap || part == Figure::ArmR || part == Figure::ArmL);
+                        && (part == Figure::Body || part == Figure::Hair || part == Figure::HairFlat || (part >= Figure::Cap && part <= Figure::FeelerL) || part == Figure::ArmR || part == Figure::ArmL);
                     places.push_back(placed(*body, hidden ? -1 : part));
                 }
             herd.setPlaces(places);

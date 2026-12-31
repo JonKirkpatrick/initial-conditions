@@ -36,10 +36,6 @@ These belong together, and are **on hold** until the props are far enough along:
 
 A trial of the first one, without graphics, is in `tools/ecosim`, also set aside. [Its notebook](tools/ecosim/EXPERIMENTS.md#where-this-stands) says what works, what has been tried and what to ask next.
 
-## Characters
-
-- Ojō with arms and legs, as the other two have. She opens her wings like a beetle, to fall slowly and glide far.
-
 ## World and props
 
 - More props: the current focus.

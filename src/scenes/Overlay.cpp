@@ -103,6 +103,13 @@ void Overlay::draw()
                 ImGui::SliderFloat("Highest Spring", &feel.springMost, 2.0f, 20.0f, "%.1f m/s");
                 ImGui::SliderFloat("Gain at Each Bounce", &feel.springGain, 0.5f, 2.0f, "x %.2f");
             }
+            if (feel.glides)
+            {
+                ImGui::SliderFloat("Leap into the Air", &feel.leapKick, 2.0f, 15.0f, "%.1f m/s");
+                ImGui::SliderFloat("Falling on Wings", &feel.glideFall, 0.3f, 8.0f, "%.1f m/s");
+                ImGui::SliderFloat("Gliding Speed", &feel.glideSpeed, 2.0f, 25.0f, "%.1f m/s");
+                ImGui::SliderFloat("Steering on Wings", &feel.glideGrip, 1.0f, 30.0f, "%.0f m/s2");
+            }
             if (feel.walks)
             {
                 // The defaults of these are in bin/characters.json

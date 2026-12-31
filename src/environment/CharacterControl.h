@@ -11,6 +11,7 @@
  *
  * It hops where it is told to go, and tucks itself in to roll, just like orbs do by themselves. One with legs walks instead,
  * and a hill does the work when it rolls. One with a springy cap gets onto that instead of rolling, and bounces high.
+ * One with wings opens them instead, and glides.
  * Holds nothing but the state of its own orb, so there can be any number of them.
  */
 class CharacterControl {
@@ -53,6 +54,13 @@ public:
         float springMost = 12.0f; ///< And at most.
         float springGain = 1.2f;  ///< How much faster it goes up than it came down.
         float springTime = 0.14f; ///< Seconds the cap is pressed together.
+
+        // Of one with wings, which glides on those instead of rolling
+        bool  glides     = false;
+        float leapKick   = 6.6f;  ///< Upwards, to get into the air from standing.
+        float glideFall  = 1.8f;  ///< Speed it comes down at.
+        float glideSpeed = 10.0f; ///< Over the ground.
+        float glideGrip  = 8.0f;  ///< Change of that, per second.
     };
 
     /**
@@ -69,6 +77,7 @@ public:
     bool isSwimming() const { return m_isSwimming; }
     bool isDiving()   const { return m_isDiving; }  ///< Below the surface, and staying there.
     bool isCrouching() const { return m_isCrouching; }
+    bool isGliding()  const { return m_isGliding; } ///< With its wings open.
     bool isOnCap()    const { return m_isOnCap; }   ///< Upside down, or about to be.
     bool isPressed()  const { return m_isPressed; } ///< The cap is on the ground, and about to spring up.
     bool hasHopped()  const { return m_hasHopped; } ///< During the last update(). Jumps count as well.
@@ -84,6 +93,7 @@ private:
     void tumble(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
     void flip(OrbPhysics& physics, int index);
     void spring(OrbPhysics& physics, int index, const Wish& wish, const glm::vec3& ground, float dt);
+    void glide(OrbPhysics& physics, int index, const Wish& wish, float dt);
     void steerInAir(OrbPhysics& physics, int index, const Wish& wish, float dt);
     float speedUp(const OrbBody& body, float climb) const; ///< How fast it goes there, for metres up per metre ahead.
     void swim(OrbPhysics& physics, int index, const Wish& wish, const OrbPhysics::Water::Surface& water, float dt);
@@ -104,6 +114,7 @@ private:
     bool  m_hasHopped   = false;
     bool  m_jumpWasHeld = false;
     bool  m_isOnCap     = false;
+    bool  m_isGliding   = false;
     bool  m_hasSprung   = false;    ///< At least once since it got onto its cap.
     bool  m_isPressed   = false;
     bool  m_rollWasHeld = false;

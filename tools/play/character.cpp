@@ -129,6 +129,28 @@ int main(int count, char** arguments)
             for (int i = 0; i < 3; i++) g.wait(.06f), snap("turns_back" + std::to_string(i), 40, 3.6f);
             g.wait(2.5f);
         }
+        else if (c->m_played->m_characterControl.settings.glides)
+        {
+            const auto lift = [&](float high) { put(level.x, level.y, {0, -1}); P.bodies()[E.getOrb(c->m_played->m_character).body].position.y += high; };
+            lift(25);
+            in.special = true;
+            g.wait(.08f), snap("opens0", 200, 3.6f);
+            g.wait(.08f), snap("opens1", 200, 3.6f);
+            g.wait(.8f), snap("sinks", 25, 3.6f, .2f);
+            in.forward = true;
+            g.wait(1.5f);
+            snap("glides_front", 30, 3.6f, .3f), snap("glides_side", 85, 3.6f, .3f), snap("glides_back", 200, 3.6f, 1), snap("glides_below", 30, 3.2f, -1.4f);
+            in.right = true;
+            g.wait(.35f), snap("banks", 200, 3.6f, .8f);
+            // As the game films it
+            lift(25);
+            follows = false;
+            in.special = in.forward = true;
+            for (int i = 0; i < 4; i++) g.wait(1), g.snap("c_filmed" + std::to_string(i));
+            follows = true;
+            in = CInput();
+            g.wait(2);
+        }
         else
         {
         put(hill.x, hill.y, down);

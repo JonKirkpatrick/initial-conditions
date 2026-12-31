@@ -28,10 +28,11 @@ public:
 
     /// Objects of the model, each with its origin at the joint it turns about. At rest it stands with straight arms and legs.
     /// Nobody has all of them. A cap lies on its side in the model, with its top to the right, as parts can only be stretched that way.
-    enum Part { Body, Hair, HairFlat, Cap, ArmR, ArmL, ForeR, ForeL, HandR, HandL, FistR, FistL,
+    enum Part { Body, Hair, HairFlat, Cap, CaseR, CaseL, WingR, WingL, FeelerR, FeelerL, ArmR, ArmL, ForeR, ForeL, HandR, HandL, FistR, FistL,
                 ThighR, ThighL, PadR, PadL, ShinR, ShinL, FootR, FootL, PART_COUNT };
     static constexpr std::array<const char*, PART_COUNT> PART_NAMES{
-        "Body", "Hair", "HairFlat", "Cap", "ArmR", "ArmL", "ForeR", "ForeL", "HandR", "HandL", "FistR", "FistL",
+        "Body", "Hair", "HairFlat", "Cap", "CaseR", "CaseL", "WingR", "WingL", "FeelerR", "FeelerL",
+        "ArmR", "ArmL", "ForeR", "ForeL", "HandR", "HandL", "FistR", "FistL",
         "ThighR", "ThighL", "PadR", "PadL", "ShinR", "ShinL", "FootR", "FootL" };
 
     /// Where the model has its joints.
@@ -75,6 +76,7 @@ public:
         bool dives    = false; ///< Swims below the surface.
         bool crouches = false;
         bool onCap    = false; ///< Bounces upside down.
+        bool glides   = false; ///< With its wings open.
         bool pressed  = false; ///< With all its weight on the cap.
         std::optional<Seat> seat;
     };
@@ -102,7 +104,7 @@ public:
     Settings settings;
 
 private:
-    enum Doing { Ground, Air, Rolling, Swimming, Sitting, Capped, DOING_COUNT };
+    enum Doing { Ground, Air, Rolling, Swimming, Sitting, Capped, Gliding, DOING_COUNT };
 
     /// One arm, as if it were the right one.
     struct Arm {
@@ -142,6 +144,8 @@ private:
     Pose inAir(const Ball& ball) const;
     Pose rolling() const;
     Pose capped(const Ball& ball) const;
+    Pose gliding(const Ball& ball) const;
+    void placeWings(const glm::vec3& centre, const glm::quat& leans);
     Pose swimming(const Ball& ball) const;
     Pose sitting(const Ball& ball) const;
     void place(const Pose& pose, const Ball& ball);
@@ -166,6 +170,10 @@ private:
     float     m_rolled  = 0.0f;   ///< Radians since it was last upright.
     float     m_rollPace = 0.0f;  ///< Radians per second.
     bool      m_flips   = false;  ///< Turns over because of its cap, and not in a roll.
+    float     m_wings   = 0.0f;   ///< 0 closed, 1 open. They go a little too far at first.
+    float     m_wingPace = 0.0f;
+    float     m_feelers = 0.0f;   ///< Radians that its feelers bend back.
+    float     m_feelerPace = 0.0f;
     float     m_squash  = 1.0f;   ///< Height of the cap, as a share of what it is at rest. It wobbles.
     float     m_squashPace = 0.0f;
     float     m_crouch  = 0.0f;   ///< 0 upright, 1 crouching.

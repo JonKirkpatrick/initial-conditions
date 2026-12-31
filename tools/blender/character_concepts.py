@@ -196,7 +196,7 @@ def wingcases(C,r,wide):
     """Ojō's shell: two halves that lie closed on her back, or swing up (wide: 0 to 1) with thin wings spread below"""
     w=V((0,-.80,.60)); top=V((0,.60,.80))
     for k in(-1,1):
-        b=bmesh.new(); bmesh.ops.create_uvsphere(b,u_segments=40,v_segments=24,radius=1)
+        b=bmesh.new(); n=(40,24) if not LOW else (28,16) if LOW<2 else (14,8); bmesh.ops.create_uvsphere(b,u_segments=n[0],v_segments=n[1],radius=1)
         for co,no in((w*.16,w),(V((.012*k,0,0)),V((k,0,0)))): bmesh.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=co,plane_no=no,clear_inner=True)
         b.verts.index_update(); hinge=C+(top*.86+w*.48+V((.16*k,0,0)))*r
         R=Matrix.Rotation(k*math.radians(54*wide),3,w)@Matrix.Rotation(-math.radians(30*wide),3,'X') if wide else Matrix.Identity(3)

@@ -92,6 +92,7 @@ private:
     int              m_characterKind  = 0;     ///< Which one, as its index in orb_fancy.json.
     SoAEntityHandle  m_character;              ///< Only while m_playsCharacter.
     bool             m_hopsLeft = false;          ///< Which of the two footstep sounds the last hop made.
+    float            m_soaring   = 0.0f;          ///< 0 to 1: how much the camera looks along its flight, on wings.
     float            m_lampYaw   = 0.0f;          ///< Radians, counter-clockwise from north. Where the headlamp of the character points.
     float            m_lampSlope = 0.0f;          ///< Metres it rises per metre, to follow the ground.
 };

@@ -98,11 +98,11 @@ You play as one of the characters, seen from behind. V switches to walking on fo
 | Key | As a character |
 | --- | --- |
 | Mouse | Turn the camera round the character, and sink or raise it. Leave it alone and it drifts back behind you while you are on your way, unless you come towards it |
-| W / A / S / D | Run ahead, to the left, back or to the right, as the camera sees it. The character turns to where it goes. Ojō hops |
+| W / A / S / D | Run ahead, to the left, back or to the right, as the camera sees it. The character turns to where it goes |
 | Left Shift | Run faster, or swim faster |
 | Space | Jump. Hold it to jump higher. In the water, come up, and at the surface jump out |
 | C | Crouch and creep along. In the water, dive. Let go to stay at that depth |
-| Left mouse | Special move. Yarō and Ojō roll for as long as it is held. Down a hill Yarō gets very quick, and can hardly steer. Tomosuke flips onto his springy cap and bounces up high: once for a tap, and higher every time while it is held |
+| Left mouse | Special move. Yarō rolls for as long as it is held. Down a hill he gets very quick, and can hardly steer. Ojō opens her wings for as long as it is held: she falls slowly and glides far. From the ground she takes a leap first. Tomosuke flips onto his springy cap and bounces up high: once for a tap, and higher every time while it is held |
 | Right mouse | Look closer for as long as it is held |
 | Middle mouse | Bring the camera back behind the character |
 | Mouse wheel | Move the camera closer or further away |
@@ -404,16 +404,16 @@ How it works: `CritterStudio` starts `tools/critters/maker.py` in the background
 
 ## Characters with arms and legs
 
-Yarō and Tomosuke are models with arms and legs. Ojō is still an orb. `bin/characters.json` lists the ones that have a model, by their names in `bin/orb_fancy.json`:
+Yarō, Tomosuke and Ojō are models with arms and legs. `bin/characters.json` lists them, by their names in `bin/orb_fancy.json`:
 
 | Setting | Meaning |
 | --- | --- |
 | `model` | Its name in `bin/assets.txt` |
 | `eye` | `radius` in metres, how far each looks `outward` in radians, and the colour of the `lids` |
-| `moves` | `speed` of its run, its `grip` when it starts and turns, its `slowing` after a roll, the speed of its `jump`, and how it rolls: `rollStart` is the least it sets off with, `rollSpeed` and `rollPush` are for level ground, `rollSteer` is how well it steers, and `rollDownhill` how much a hill pulls on top of its weight. One with a springy cap has these instead: `flipKick` gets it over onto the cap, `springKick` and `springMost` are the least and the most speed it springs up with, `springGain` is how much faster that is than it came down, and `springTime` how long the cap is pressed together |
+| `moves` | `speed` of its run, its `grip` when it starts and turns, its `slowing` after a roll, the speed of its `jump`, and how it rolls: `rollStart` is the least it sets off with, `rollSpeed` and `rollPush` are for level ground, `rollSteer` is how well it steers, and `rollDownhill` how much a hill pulls on top of its weight. One with a springy cap has these instead: `flipKick` gets it over onto the cap, `springKick` and `springMost` are the least and the most speed it springs up with, `springGain` is how much faster that is than it came down, and `springTime` how long the cap is pressed together. One with wings has `leapKick`, the speed it leaves the ground with to glide, `glideFall`, the speed it comes down at, `glideSpeed` over the ground, and `glideGrip`, how quickly it changes that |
 | `body` | How it takes its steps: the length of a `stride`, how much that grows with speed, from which speed it `runs`, how far it leans, and how high it sits. `capHeight` and `capPressed` are the height of a cap, and the share of it that is left when it lands on that |
 
-To the physics a character stays a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, bounces, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
+To the physics a character stays a ball. `CharacterControl` moves the ball, and `src/environment/Figure.cpp` poses the body to suit: it runs, jumps, rolls, bounces, glides, swims or sits, and its feet stay where they are put. F12 has sliders for how the played one moves.
 
 The model comes from `tools/blender/characters.py`. Each part turns about its own origin, as those of the animals do, and has a simpler `mid_` version for the distance. In a vehicle the hands hold what `grip` in its `Vehicle::Build` says.
 

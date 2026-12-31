@@ -12,5 +12,12 @@
         "moves": { "speed": 5.5, "grip": 38, "slowing": 13, "jump": 6.2, "runFaster": 1.45, "crouched": 0.4, "dive": 2.2,
                    "flipKick": 3.0, "springKick": 9.0, "springMost": 12.0, "springGain": 1.2, "springTime": 0.14 },
         "body": { "stride": 0.42, "strideGain": 0.20, "runs": 3.6, "lean": 0.28, "seated": 0.515, "capHeight": 0.29, "capPressed": 0.55 }
+    },
+    {
+        "name": "Ojo", "model": "Ojo",
+        "eye": { "radius": 0.0734, "outward": 0.10, "lids": [0.961, 0.761, 0.169] },
+        "moves": { "speed": 5.5, "grip": 38, "slowing": 13, "jump": 6.2, "runFaster": 1.45, "crouched": 0.4, "dive": 2.2,
+                   "leapKick": 6.6, "glideFall": 1.8, "glideSpeed": 10, "glideGrip": 8 },
+        "body": { "stride": 0.42, "strideGain": 0.20, "runs": 3.6, "lean": 0.28, "seated": 0.537 }
     }
 ]
