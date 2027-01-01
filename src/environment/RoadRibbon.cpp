@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <fstream>
 #include <glm/gtc/constants.hpp>
 #include <iostream>
 #include <limits>
@@ -951,26 +950,31 @@ RoadRibbons::Part RoadRibbons::build(glm::ivec2 chunk, const Height& ground) con
     return part;
 }
 
-std::vector<RibbonLine> loadRibbons(const std::string& manifest)
+std::vector<RibbonLine> readRibbons(const std::string& json)
 {
+    constexpr float FURTHEST = 200000.0f, WIDEST = 50.0f; // Metres. Beyond that it is no road
     std::vector<RibbonLine> lines;
-    std::ifstream file(manifest);
-    if (!file.is_open()) return lines; // The terrain reports it
+    if (json.empty()) return lines;
     try
     {
-        const auto json = nlohmann::json::parse(file);
-        for (const auto& entry : json.value("ribbons", nlohmann::json::array()))
+        const auto data = nlohmann::json::parse(json);
+        for (const auto& entry : data.value("ribbons", nlohmann::json::array()))
         {
             RibbonLine line{ .paved = entry.value("paved", true), .points = {} };
+            bool isSound = true;
             for (const auto& p : entry.at("points"))
+            {
                 line.points.push_back({ { p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>() }, p.at(3).get<float>(),
                                         p.size() > 4 ? p.at(4).get<float>() : 0.0f });
-            lines.push_back(std::move(line));
+                const auto& [place, half, rise] = line.points.back();
+                isSound &= std::abs(place.x) < FURTHEST && std::abs(place.y) < FURTHEST && std::abs(place.z) < FURTHEST && half > 0.0f && half < WIDEST && std::abs(rise) < 10.0f;
+            }
+            if (isSound) lines.push_back(std::move(line));
         }
     }
     catch (const std::exception& e)
     {
-        std::cerr << "Ribbons of " << manifest << ": " << e.what() << std::endl;
+        std::cerr << "Ribbons: " << e.what() << std::endl;
     }
     return lines;
 }

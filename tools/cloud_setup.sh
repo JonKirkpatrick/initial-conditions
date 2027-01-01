@@ -10,7 +10,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 PACKAGES=(
     g++ make cmake git ca-certificates pkg-config python3
-    libgl-dev libglew-dev libglm-dev nlohmann-json3-dev
+    libgl-dev libglew-dev libglm-dev nlohmann-json3-dev zlib1g-dev
     # For building SFML
     libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev
     libfreetype-dev libflac-dev libvorbis-dev libogg-dev

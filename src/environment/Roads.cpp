@@ -1,6 +1,5 @@
 #include "environment/Roads.h"
 #include <algorithm>
-#include <fstream>
 
 namespace Roads {
 
@@ -9,14 +8,12 @@ Tile none()
     return Tile(bytesOf(), 255); // Far from any road
 }
 
-Tile load(const std::filesystem::path& path)
+Tile fromBytes(const std::vector<std::uint8_t>& bytes)
 {
     Tile tile = none();
     constexpr std::size_t FULL = 2u * SIDE * SIDE;
-    std::error_code error;
-    if (std::filesystem::file_size(path, error) != FULL || error) return tile;
-    std::ifstream file(path, std::ios::binary);
-    if (!file.read(reinterpret_cast<char*>(tile.data()), FULL)) return none();
+    if (bytes.size() != FULL) return tile;
+    std::ranges::copy(bytes, tile.begin());
 
     // Each level is the average of four texels of the one before
     const std::uint8_t* from = tile.data();

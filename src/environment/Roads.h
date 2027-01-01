@@ -5,7 +5,6 @@
 
 #pragma once
 #include <cstdint>
-#include <filesystem>
 #include <vector>
 
 namespace Roads {
@@ -33,8 +32,8 @@ using Tile = std::vector<std::uint8_t>; ///< bytesOf() of them.
 /// A tile without any road.
 Tile none();
 
-/// Reads a tile and makes its smaller levels. Without a file of the right size there are no roads.
-Tile load(const std::filesystem::path& path);
+/// A tile as Landfall writes it, with its smaller levels. If it has the wrong size, there are no roads.
+Tile fromBytes(const std::vector<std::uint8_t>& bytes);
 
 /// Metres from a place to the edge of the nearest road: negative on it, RANGE at most.
 float toEdge(const std::uint8_t* tile, float metresEast, float metresSouth);

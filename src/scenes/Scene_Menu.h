@@ -36,7 +36,11 @@ protected:
     };
     std::vector<Item>           m_items;            ///< The main menu, or the locations for a new game.
     size_t                      m_firstShown = 0;   ///< Of the items, if there are more than fit.
-    bool                        m_isChoosingLocation = false; ///< The items are the locations.
+    enum class Page { Main, NewGame, Delete, Sure };
+    Page                        m_page = Page::Main; ///< What the items are.
+    std::optional<Location>     m_doomed;           ///< The region that may be deleted, on the last page.
+    std::optional<sf::Texture>  m_portrait;         ///< A picture of it.
+    std::string                 m_trouble;          ///< Why one could not be deleted, or empty.
     std::string                 m_lastLevel;        ///< Of the location that was started last.
     Locations                   m_locations;
     std::shared_ptr<LocationBuilder> m_builder = std::make_shared<LocationBuilder>(m_locations);
@@ -79,6 +83,9 @@ protected:
     /// @{
     void showMain();
     void showLocations();
+    void showRegions();              ///< To delete one.
+    void showSure(const Location& region);
+    void goBack();                   ///< To the page before.
     void select(size_t index);
     void keepInSight();              ///< Scrolls to the selected item.
     size_t rowsShown() const;
@@ -86,6 +93,8 @@ protected:
 
     void startGame(const std::string& level);
     void openMap();
+    void deleteRegion();
+    bool isPlayedIn(const Location& location) const; ///< Whether the game that waits in the background is there.
 
     /** @brief Triggers execution or scene transition for the currently selected menu item. */
     void activateSelectedMenuItem();

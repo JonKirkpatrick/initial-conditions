@@ -497,9 +497,11 @@ public:
     /**
      * @brief Constructs `Scene_IC_Camp` instance.
      * @param game Reference to primary `GameEngine` host.
-     * @param levelPath File path to level manifest file.
+     * @param levelPath A level, or a region file, which has its own.
      */
     Scene_IC_Camp(GameEngine& game, const std::string& levelPath);
+
+    const std::string& levelPath() const { return m_levelPath; }
 
     /**
      * @brief Destructor releasing allocated graphics resources and scene state.

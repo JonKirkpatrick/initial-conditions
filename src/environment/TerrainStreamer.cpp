@@ -3,61 +3,13 @@
 
 #include <algorithm>
 #include <cstring>
-#include <fstream>
 #include <iostream>
 #include <stdexcept>
-#include <nlohmann/json.hpp>
 
 using WorldCoordinates::Square::TileCoord;
-using json = nlohmann::json;
 
 namespace {
     constexpr int kHalfWindow = WorldCoordinates::Square::kStreamerGridDim / 2;
-}
-
-TerrainManifest TerrainManifest::loadFromFile(const std::filesystem::path& manifestPath)
-{
-    std::ifstream file(manifestPath);
-    if (!file.is_open())
-    {
-        throw std::runtime_error("Failed to open terrain manifest file: " + manifestPath.string());
-    }
-
-    json data;
-    try
-    {
-        file >> data;
-    }
-    catch (const json::parse_error& e)
-    {
-        throw std::runtime_error("JSON parse error in manifest: " + std::string(e.what()));
-    }
-
-    TerrainManifest manifest;
-
-    manifest.schemaVersion = data.at("schemaVersion").get<int>();
-    manifest.name          = data.at("name").get<std::string>();
-
-    auto latLonArr = data.at("worldOriginLatLon");
-    if (!latLonArr.is_array() || latLonArr.size() != 2)
-    {
-        throw std::runtime_error("Field 'worldOriginLatLon' must be a JSON array of 2 doubles.");
-    }
-    manifest.worldOriginLatLon.x = latLonArr[0].get<double>();
-    manifest.worldOriginLatLon.y = latLonArr[1].get<double>();
-
-    auto ul = data.at("tileBoundsUpperLeft");
-    manifest.tileBoundsUpperLeft.row = ul.at("row").get<int>();
-    manifest.tileBoundsUpperLeft.col = ul.at("col").get<int>();
-
-    auto lr = data.at("tileBoundsLowerRight");
-    manifest.tileBoundsLowerRight.row = lr.at("row").get<int>();
-    manifest.tileBoundsLowerRight.col = lr.at("col").get<int>();
-
-    manifest.tileDirectory = manifestPath.parent_path() / data.at("tileDirectory").get<std::string>(); // As seen from the manifest
-    manifest.channels = data.at("channels").get<std::vector<std::string>>();
-
-    return manifest;
 }
 
 // ---------------------------------------------------------------------
@@ -285,53 +237,15 @@ bool TerrainStreamer::loadTileFromDisk(const TerrainManifest& manifest,
 {
     using namespace WorldCoordinates::Square;
     
-    const size_t floatsPerTile =
-        static_cast<size_t>(kTileResolution + kApronTexels) *
-        static_cast<size_t>(kTileResolution + kApronTexels);
-    const size_t bytesPerTile = floatsPerTile * sizeof(float);
+    constexpr size_t floatsPerTile = static_cast<size_t>(kTileResolution + kApronTexels) * static_cast<size_t>(kTileResolution + kApronTexels);
 
-    std::fill_n(outHeightBuffer, floatsPerTile, kNoDataHeight);
-    outRoads = Roads::none();
+    const std::vector<float> height = manifest.readHeights(TerrainChannel::HEIGHT, coord);
+    if (height.empty()) std::fill_n(outHeightBuffer, floatsPerTile, kNoDataHeight);
+    else std::copy(height.begin(), height.end(), outHeightBuffer);
 
-    std::string heightFileName = "tile_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin";
-    std::filesystem::path heightPath = manifest.tileDirectory / heightFileName;
-
-    if (std::filesystem::exists(heightPath))
-    {
-        std::ifstream file(heightPath, std::ios::binary);
-        if (file.is_open())
-        {
-            file.read(reinterpret_cast<char*>(outHeightBuffer), bytesPerTile);
-        }
-    }
-
-    if (manifest.hasChannel("roads"))
-    {
-        outRoads = Roads::load(manifest.tileDirectory
-                               / ("road_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin"));
-    }
-
-    // Most tiles have none, and then no file either
-    outWater.clear();
-    const std::filesystem::path waterPath = manifest.tileDirectory
-        / ("water_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin");
-    std::error_code error;
-    if (manifest.hasChannel("water") && std::filesystem::file_size(waterPath, error) == bytesPerTile && !error)
-    {
-        outWater.resize(floatsPerTile);
-        std::ifstream file(waterPath, std::ios::binary);
-        if (!file.read(reinterpret_cast<char*>(outWater.data()), bytesPerTile)) outWater.clear();
-    }
-
-    outCover.clear();
-    const std::filesystem::path coverPath = manifest.tileDirectory
-        / ("cover_" + std::to_string(coord.row) + "_" + std::to_string(coord.col) + ".bin");
-    if (manifest.hasChannel("cover") && std::filesystem::file_size(coverPath, error) == floatsPerTile && !error)
-    {
-        outCover.resize(floatsPerTile);
-        std::ifstream file(coverPath, std::ios::binary);
-        if (!file.read(reinterpret_cast<char*>(outCover.data()), floatsPerTile)) outCover.clear();
-    }
+    outRoads = Roads::fromBytes(manifest.readTile(TerrainChannel::ROADS, coord));
+    outWater = manifest.readHeights(TerrainChannel::WATER, coord); // Most tiles have none
+    outCover = manifest.readTile(TerrainChannel::COVER, coord);
 
     return true;
 }

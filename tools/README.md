@@ -116,5 +116,6 @@ To add a program, put a `.cpp` file in `play/`. `play/staging.inc` has what `pho
 
 ## Others
 
+- `region.py` looks into region files and changes their levels, see [Locations](../README.md#locations).
 - `cloud_setup.sh` installs what the build needs on an Ubuntu 24.04 machine, such as one in the cloud. It builds SFML 3 from source, and can be run again safely.
 - `make_sea_sounds.py` makes the sounds of the sea, and `make_fire_sound.py` the crackling of a campfire.

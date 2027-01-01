@@ -1,12 +1,11 @@
 /**
  * @file RoadTiles.cpp
- * @brief Reading the roads of a terrain tile: how far away they are, and what is seen of them from afar.
+ * @brief The roads of a terrain tile: how far away they are, and what is seen of them from afar.
  */
 
 #include "environment/Roads.h"
 #include <cmath>
 #include <cstdio>
-#include <fstream>
 using namespace std;
 
 int bad = 0;
@@ -21,14 +20,11 @@ int main()
 {
     // A paved road along x = 401 m, 7 m wide
     const auto toEdge = [](float x) { return min(abs(x - 401) - 3.5f, Roads::RANGE); };
-    const filesystem::path path = filesystem::temp_directory_path() / "road_tile_for_a_test.bin";
-    {
-        ofstream file(path, ios::binary);
-        for (int row = 0; row < Roads::SIDE; row++)
-            for (int col = 0; col < Roads::SIDE; col++)
-                file.put(char(lround((toEdge(col * Roads::TEXEL) + Roads::RANGE) / (2 * Roads::RANGE) * 255))), file.put(char(255));
-    }
-    const Roads::Tile tile = Roads::load(path);
+    vector<uint8_t> bytes;
+    for (int row = 0; row < Roads::SIDE; row++)
+        for (int col = 0; col < Roads::SIDE; col++)
+            bytes.push_back(uint8_t(lround((toEdge(col * Roads::TEXEL) + Roads::RANGE) / (2 * Roads::RANGE) * 255))), bytes.push_back(255);
+    const Roads::Tile tile = Roads::fromBytes(bytes);
     ck("a tile comes with all its levels", tile.size() == Roads::bytesOf());
 
     float worst = 0;
@@ -43,12 +39,8 @@ int main()
     printf("in the smallest level %d by the road, %d far from it\n", near, far);
     ck("from afar the road is still there", near < far && far == 255);
 
-    {
-        ofstream file(path, ios::binary);
-        file << "too short";
-    }
-    ck("a file of another size has no roads", Roads::load(path) == Roads::none());
-    filesystem::remove(path);
-    ck("nor has a missing one", Roads::load(path) == Roads::none());
+    bytes.pop_back();
+    ck("a tile of another size has no roads", Roads::fromBytes(bytes) == Roads::none());
+    ck("nor has a missing one", Roads::fromBytes({}) == Roads::none());
     return bad;
 }
