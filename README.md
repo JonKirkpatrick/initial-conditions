@@ -48,6 +48,7 @@ website/        Docusaurus documentation site
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
+| | `RegionFile`, `RegionInfo`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, and reading tiles from it or from a folder |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
@@ -64,6 +65,7 @@ Requirements: a C++23 compiler (g++ is what the Makefile uses), GNU Make, OpenMP
 - SFML 3 (graphics, window, system, audio)
 - GLEW
 - OpenGL
+- zlib
 
 Linux:
 
@@ -73,7 +75,7 @@ make run    # builds and runs from bin/
 make clean
 ```
 
-macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`.
+macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`. zlib comes with the system.
 
 The game must run from `bin/`, since it loads `assets.txt` and other files relative to it. `make run` does this for you.
 
@@ -249,20 +251,31 @@ Where OpenStreetMap knows nothing, which is most of the land south of the town, 
 
 ### Locations
 
-**New Game** lists the places a game can start in. St. John's comes with the game. **Add a Location** in the menu makes more: it shows a map of the world, where you draw a region, name it and build it. Landfall does the building in the background, and downloads what it needs. You can play meanwhile, but leaving the game stops it. On a controller the left stick moves the map, the triggers zoom, A puts a region in the middle, the cross changes its size, and X builds it.
+**New Game** lists the places a game can start in. St. John's comes with the game. **Add a Location** in the menu makes more: it shows a map of the world, where you draw a region, name it and build it. Landfall does the building in the background, and downloads what it needs. Update it along with the game: an older one doesn't write region files. You can play meanwhile, but leaving the game stops it. On a controller the left stick moves the map, the triggers zoom, A puts a region in the middle, the cross changes its size, and X builds it.
 
 This needs Landfall in the folder that `bin/landfall.json` names, next to this repository unless you change it, and [uv](https://docs.astral.sh/uv/) to run it.
 
-Everything about new locations is in `bin/locations`, which Git ignores:
+Every location is a single file in `bin/locations`, such as `Kenora.region`, with its land, its roads, its level and the credits for its data. To share one, pass on that file. To add one that somebody else has made, put it in that folder, and New Game lists it. [docs/region-format.md](docs/region-format.md) describes the format. Git ignores the folder. Besides the regions it holds:
 
 | Where | What |
 |---|---|
-| `manifest.json` | The list. An entry whose files are gone is left out |
-| `<name>.txt` | The level, like `bin/open_world.txt`. Change it as you like: another start, other animals, a `Props` file |
-| `tiles/<name>/` | What Landfall made |
-| `regions/`, `cache/` | What it was asked for, and what it downloaded. The cache can be deleted at any time |
+| `building/` | The region that Landfall is making, only until it is done |
+| `cache/` | What Landfall downloaded. It can be deleted at any time |
 
-To remove a location, delete its level, its tiles and its entry. `bin/locations.json` lists those that come with the game, and `bin/new_location.txt` is the pattern for new levels.
+**Delete a Location**, at the end of the list under New Game, deletes the file of a region for good, after asking. St. John's can't be deleted.
+
+To change where one starts or which animals there are, take the level out, change it, and put it back. It is like `bin/open_world.txt`, but a region may not say everything, since it may come from anyone.
+
+```sh
+python3 tools/region.py show bin/locations/Kenora.region                  # what it is
+python3 tools/region.py get-level bin/locations/Kenora.region kenora.txt
+python3 tools/region.py set-level bin/locations/Kenora.region kenora.txt
+python3 tools/region.py set-info bin/locations/Kenora.region author "A name"
+```
+
+Landfall writes the region file, and the game adds the level to it. A region that comes straight from `landfall build` can be put into the folder as well: the game then makes up a level each time one starts there. `bin/new_location.txt` is the pattern for new levels.
+
+Tiles from before there were region files become one with `uv run landfall convert`, see [Landfall](https://github.com/JonKirkpatrick/landfall). `bin/locations.json` lists the locations that come with the game. St. John's is still a manifest and a folder of tiles: the game reads both.
 
 `src/environment/Locations.cpp` keeps the list and finds a place to start: gentle, dry ground off the roads and by the water, near the middle of the region. Every location has the plants and animals of Newfoundland for now, and no props.
 
@@ -275,7 +288,7 @@ Roads are meant to look like toys: thick, smooth ribbons with round edges, that 
 - A bridge is a road like any other. Wherever the ground falls away below a road, it gets a belly, legs and railings by itself.
 - Where roads meet, the junction is a surface of its own, which blends the heights of all of them.
 
-Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py`. Change a rule, build the region again, and copy its tiles and manifest into `bin/`.
+Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py`. Change a rule, and build the region again. For St. John's, put the new `StJohns.region` into `bin/`, and name it instead of the manifest in `open_world.txt` and `locations.json`.
 
 ## Adding a prop
 

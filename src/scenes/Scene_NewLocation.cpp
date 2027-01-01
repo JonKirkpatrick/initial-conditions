@@ -18,7 +18,7 @@ namespace {
 const sf::Color SEA(190, 214, 224), LAND(236, 231, 216), INK(29, 43, 54), REGION(184, 67, 31), MADE(46, 110, 72);
 
 constexpr double KM = Region::TILE / 1000.0;
-constexpr double MB_PER_TILE = 1.0; // On land. Tiles of the open sea have less
+constexpr double MB_PER_TILE = 0.08; // On land. Tiles of the open sea have less
 
 sf::Vector2f toSfml(glm::dvec2 v) { return sf::Vector2f(sf::Vector2<double>(v.x, v.y)); }
 
@@ -311,7 +311,7 @@ void Scene_NewLocation::drawChoice()
     stepper("West to east", m_region->cols);
     stepper("North to south", m_region->rows);
 
-    ImGui::TextDisabled("About %.0f MB on this computer, and what has to be downloaded for it.", m_region->rows * m_region->cols * MB_PER_TILE);
+    ImGui::TextDisabled("About %.0f MB, and what has to be downloaded for it.", std::ceil(m_region->rows * m_region->cols * MB_PER_TILE));
     std::string problem = m_region->problem();
     if (problem.empty() && m_builder->locations().isTaken(m_region->name)) problem = "There is already a location with this name.";
     if (!problem.empty()) ImGui::TextUnformatted(problem.c_str());

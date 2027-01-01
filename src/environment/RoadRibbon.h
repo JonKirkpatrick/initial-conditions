@@ -162,5 +162,5 @@ private:
     std::vector<int>           m_inCell; ///< Pieces, and junctions after the last of them, cell by cell.
 };
 
-/// Loads the ribbons that a terrain manifest lists. Most have none.
-std::vector<RibbonLine> loadRibbons(const std::string& manifest);
+/// The ribbons in the JSON of a terrain manifest, see ribbonsOf(). Empty if there are none.
+std::vector<RibbonLine> readRibbons(const std::string& json);

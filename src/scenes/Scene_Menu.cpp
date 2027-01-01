@@ -4,6 +4,7 @@
 #include "scenes/Scene_NewLocation.h"
 #include "core/Assets.h"
 #include "core/GameEngine.h"
+#include "environment/RegionInfo.h"
 #include "ecs/ComponentTypes.hpp"
 #include "core/Action.hpp"
 #include "core/InputBindings.h"
@@ -11,6 +12,8 @@
 #include "ui/Theme.h"
 #include <algorithm>
 #include <cmath>
+#include <format>
+#include <iostream>
            
 namespace {
 
@@ -54,7 +57,7 @@ void Scene_Menu::init()
 
 void Scene_Menu::showMain()
 {
-    m_isChoosingLocation = false;
+    m_page = Page::Main;
     m_items = {
         { "New Game",       [this] { showLocations(); } },
         { "Resume Game",    [this] { m_game.changeScene("CAMP", nullptr, false, false); } },
@@ -67,21 +70,84 @@ void Scene_Menu::showMain()
 
 void Scene_Menu::showLocations()
 {
-    m_isChoosingLocation = true;
+    m_page = Page::NewGame;
     m_locations.load();
     m_items.clear();
     for (const Location& location : m_locations.all())
         m_items.push_back({ location.title, [this, level = location.level] { startGame(level); } });
-    m_items.push_back({ "Back", [this] { showMain(); } });
+    if (std::ranges::any_of(m_locations.all(), &Location::isRegion)) m_items.push_back({ "Delete a Location", [this] { showRegions(); } });
+    m_items.push_back({ "Back", [this] { goBack(); } });
 
     // The one that was played last
     const auto last = std::ranges::find(m_locations.all(), m_lastLevel, &Location::level);
     select(last == m_locations.all().end() ? 0 : static_cast<size_t>(last - m_locations.all().begin()));
 }
 
+void Scene_Menu::showRegions()
+{
+    m_page = Page::Delete;
+    m_items.clear();
+    for (const Location& location : m_locations.all())
+        if (location.isRegion()) m_items.push_back({ location.title, [this, location] { showSure(location); } });
+    m_items.push_back({ "Back", [this] { goBack(); } });
+    select(m_items.size() - 1); // So that nobody gets one by pressing twice
+}
+
+void Scene_Menu::showSure(const Location& region)
+{
+    m_page   = Page::Sure;
+    m_doomed = region;
+    m_trouble.clear();
+    m_portrait.reset();
+    try
+    {
+        const RegionPicture picture = RegionPicture::of(RegionFile(region.level));
+        std::vector<std::uint8_t> pixels;
+        for (size_t i = 0; i < picture.pixels.size(); i += 3) pixels.insert(pixels.end(), { picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2], 255 });
+        if (!pixels.empty()) m_portrait.emplace(sf::Image(sf::Vector2u(picture.width, picture.height), pixels.data()));
+    }
+    catch (const std::exception& error) { std::cerr << error.what() << std::endl; }
+
+    m_items = {
+        { "Keep It",   [this] { goBack(); } },
+        { "Delete It", [this] { deleteRegion(); } },
+    };
+    select(0);
+}
+
+void Scene_Menu::goBack()
+{
+    if (m_page == Page::Sure) showRegions();
+    else if (m_page == Page::Delete) showLocations();
+    else showMain();
+}
+
+bool Scene_Menu::isPlayedIn(const Location& location) const
+{
+    const auto camp = std::dynamic_pointer_cast<Scene_IC_Camp>(m_game.scene("CAMP"));
+    return camp && camp->levelPath() == location.level;
+}
+
+void Scene_Menu::deleteRegion()
+{
+    try
+    {
+        const bool isPlayed = isPlayedIn(*m_doomed);
+        m_locations.remove(*m_doomed);
+        if (isPlayed) m_game.endScene("CAMP");
+    }
+    catch (const std::exception& error)
+    {
+        m_trouble = error.what();
+        return;
+    }
+    if (std::ranges::any_of(m_locations.all(), &Location::isRegion)) showRegions();
+    else showLocations();
+}
+
 void Scene_Menu::startGame(const std::string& level)
 {
-    if (m_isChoosingLocation) m_lastLevel = level;
+    if (m_page == Page::NewGame) m_lastLevel = level;
     // Replace any game already in progress, otherwise the new scene is discarded
     m_game.changeScene("CAMP", std::make_shared<Scene_IC_Camp>(m_game, level), false, true);
 }
@@ -169,7 +235,7 @@ void Scene_Menu::update()
     // A location that is made meanwhile joins the list as soon as it is there
     const bool wasBusy = m_builder->isBusy();
     m_builder->update();
-    if (wasBusy && !m_builder->isBusy() && m_isChoosingLocation)
+    if (wasBusy && !m_builder->isBusy() && m_page == Page::NewGame)
     {
         const size_t selected = m_selectedMenuIndex;
         showLocations();
@@ -203,12 +269,12 @@ void Scene_Menu::sDoAction(const Action& action)
         }
         else if (action.name() == InputAction::Quit)
         {
-            if (m_isChoosingLocation) showMain();
+            if (m_page != Page::Main) goBack();
             else onEnd();
         }
         else if (action.name() == InputAction::Back)
         {
-            if (m_isChoosingLocation) showMain();
+            if (m_page != Page::Main) goBack();
         }
         else if (action.name() == InputAction::MouseWheelScroll)
         {
@@ -264,6 +330,19 @@ void Scene_Menu::sRender()
     backgroundSprite.setScale(scale);
 
     renderer.draw(backgroundSprite);
+
+    // On the page that asks whether to delete a region, the words are smaller and have to be read
+    constexpr float ASKING = FIRST_ROW - 42.f, MARGIN = 14.f, LINE = 42.f;
+    const bool  isSure   = m_page == Page::Sure && m_doomed;
+    const float portrait = isSure && m_portrait ? m_portrait->getSize().y + 16.f : 0.f;
+    if (isSure)
+    {
+        const sf::Vector2f size(860.f, FIRST_ROW - ASKING + m_items.size() * ROW + 16.f + portrait + 2.f * LINE + 2.f * MARGIN);
+        sf::RectangleShape panel(size);
+        panel.setPosition({ std::round((m_game.window().getSize().x - size.x) / 2.f), ASKING - MARGIN });
+        panel.setFillColor(sf::Color(20, 24, 32, 215));
+        renderer.draw(panel);
+    }
 
     sf::Text menuText(Assets::Instance().getFont("Good"));
     sf::Text menuTextShadow(Assets::Instance().getFont("Good"));
@@ -347,10 +426,10 @@ void Scene_Menu::sRender()
     menuTextShadow.setLetterSpacing(1.0f);
 
     // Smaller lines: that a list goes on, and how a new location is coming along
-    const auto note = [&](const std::string& words, float y)
+    const auto note = [&](const std::string& words, float y, unsigned int size = 24)
     {
-        menuText.setCharacterSize(24);
-        menuTextShadow.setCharacterSize(24);
+        menuText.setCharacterSize(size);
+        menuTextShadow.setCharacterSize(size);
         menuText.setString(inFull(words));
         menuTextShadow.setString(inFull(words));
         const sf::Vector2f place(std::round(m_game.window().getSize().x / 2.f - menuText.getGlobalBounds().size.x / 2.f), y);
@@ -360,13 +439,30 @@ void Scene_Menu::sRender()
         menuText.setPosition(place);
         renderer.draw(menuText);
     };
-    if (m_isChoosingLocation && m_firstShown > 0) note("...", FIRST_ROW - 24.f);
-    if (m_isChoosingLocation && shownEnd < m_items.size()) note("...", FIRST_ROW + (shownEnd - m_firstShown) * ROW - 8.f);
+    if (m_firstShown > 0) note("...", FIRST_ROW - 24.f);
+    if (shownEnd < m_items.size()) note("...", FIRST_ROW + (shownEnd - m_firstShown) * ROW - 8.f);
+    if (m_page == Page::Delete) note("Which one should go?", FIRST_ROW - 48.f, 28);
+    if (isSure)
+    {
+        constexpr double SIDE = Region::TILE / 1000.0; // Kilometres
+        note(std::format("Delete {}?", m_doomed->title), ASKING, 32);
+        float y = FIRST_ROW + m_items.size() * ROW + 16.f;
+        if (m_portrait)
+        {
+            sf::Sprite land(*m_portrait);
+            land.setPosition({ std::round((m_game.window().getSize().x - m_portrait->getSize().x) / 2.f), y });
+            renderer.draw(land);
+        }
+        y += portrait;
+        note(std::format("{:.0f} by {:.0f} km, {:.0f} MB. It can't be brought back.", m_doomed->cols * SIDE, m_doomed->rows * SIDE, std::ceil(m_doomed->bytes / 1e6)), y, 28);
+        if (!m_trouble.empty()) note(m_trouble, y + LINE);
+        else if (isPlayedIn(*m_doomed)) note("Your game in progress is there, and ends too.", y + LINE, 28);
+    }
     const float bottom = m_game.window().getSize().y - 48.f;
     const std::string& finished = m_builder->finished();
     if (m_builder->isBusy()) note("Building " + m_builder->region().title + "  " + m_builder->took(), bottom);
-    else if (!finished.empty()) note(m_builder->region().title + " is ready", bottom);
-    else if (!m_builder->trouble().empty()) note("The last location was not built. See Add a Location", bottom);
+    else if (!finished.empty() && m_locations.isTaken(finished)) note(m_builder->region().title + " is ready", bottom);
+    else if (finished.empty() && !m_builder->trouble().empty()) note("The last location was not built. See Add a Location", bottom);
 
     renderer.end();
 }

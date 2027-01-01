@@ -8,6 +8,7 @@
 #include "environment/CharacterControl.h"
 #include "environment/EyeBehaviour.h"
 #include "environment/Heading.h"
+#include "environment/Locations.h"
 #include "environment/TerrainStreamer.h"
 #include "renderer/Camera.h"
 #include "renderer/ShaderLocations.h"
@@ -24,6 +25,7 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <random>
+#include <sstream>
 
 // =========================================================================
 // File-Local Static Helper Utilities
@@ -890,12 +892,29 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
 {
     m_entityManager = EntityManager();
 
-    std::ifstream file(filename);
     std::string str;
     std::vector<BridgeLine> bridges;
     std::vector<RibbonLine> ribbons;
     std::vector<Vehicles::VehiclePlacement> vehicles;
     std::string characterName;
+
+    const auto loadTerrain = [&](const std::string& path)
+    {
+        m_terrainStreamer = std::make_unique<TerrainStreamer>(path);
+        const auto& manifest = m_terrainStreamer->getManifest();
+        m_latitude  = manifest.worldOriginLatLon.x;
+        m_longitude = manifest.worldOriginLatLon.y;
+        ribbons = readRibbons(ribbonsOf(path));
+    };
+
+    // A region holds its own level and land
+    std::stringstream file;
+    if (RegionFile::isOne(filename))
+    {
+        loadTerrain(filename);
+        file << levelIn(m_terrainStreamer->getManifest());
+    }
+    else file << std::ifstream(filename).rdbuf();
     
     while (file >> str)
     {
@@ -903,14 +922,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         {
             std::string manifestPathStr;
             file >> manifestPathStr;
-            
-            m_terrainStreamer = std::make_unique<TerrainStreamer>(manifestPathStr);
-            
-            const auto& manifest = m_terrainStreamer->getManifest();
-            
-            m_latitude  = manifest.worldOriginLatLon.x;
-            m_longitude = manifest.worldOriginLatLon.y;
-            ribbons = loadRibbons(manifestPathStr);
+            loadTerrain(manifestPathStr);
         }
         else if (str == "Props")
         {

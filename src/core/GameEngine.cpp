@@ -379,6 +379,17 @@ void GameEngine::changeScene(const std::string& sceneName,
     }
 }
 
+std::shared_ptr<Scene> GameEngine::scene(const std::string& sceneName) const
+{
+    const auto found = m_sceneMap.find(sceneName);
+    return found != m_sceneMap.end() ? found->second : nullptr;
+}
+
+void GameEngine::endScene(const std::string& sceneName)
+{
+    if (sceneName != m_currentScene) m_sceneMap.erase(sceneName);
+}
+
 void GameEngine::update()
 {
     if (!isRunning()) { return; }

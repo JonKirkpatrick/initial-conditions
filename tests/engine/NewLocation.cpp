@@ -24,6 +24,7 @@ int main(int, char** arguments)
     std::ofstream(mine / "landfall/landfall/web/world.json")
         << R"({"steps":100,"land":[[[-2500,6300,1200,0,0,350,-1200,0],[-2000,6450,100,0,0,50,-100,0]]],"lakes":[],"places":[["Reykjavík","Iceland",64.15,-21.95,3],["London","United Kingdom",51.5,-0.12,0]]})";
     std::ofstream(mine / "landfall.json") << "{\"folder\": \"" << (mine / "landfall").string() << "\"}";
+    std::ofstream(mine / "landfall/landfall/regionfile.py") << "# Says that it is new enough\n";
     setenv("PATH", ((mine / "bin").string() + ":" + getenv("PATH")).c_str(), 1);
 
     TestGame g;
@@ -40,7 +41,7 @@ int main(int, char** arguments)
     g.act(InputAction::Quit);
     g.run(2);
     auto menu = std::dynamic_pointer_cast<Scene_Menu>(g.currentScene());
-    ck("in the menu again", menu != nullptr && !menu->m_isChoosingLocation);
+    ck("in the menu again", menu != nullptr && menu->m_page == Scene_Menu::Page::Main);
     menu->m_locations.m_folder = mine / "locations";
     menu->m_builder = std::make_shared<LocationBuilder>(menu->m_locations, (mine / "landfall.json").string());
     g.snap("location_menu");
@@ -48,7 +49,7 @@ int main(int, char** arguments)
     g.act(InputAction::Play);
     ck("New Game lists St. John's, and a way back", menu->m_items.size() == 2 && menu->m_items[0].label == "St. John's");
     g.act(InputAction::Back);
-    ck("and back leads to the main menu", !menu->m_isChoosingLocation && menu->m_items.size() == 5);
+    ck("and back leads to the main menu", menu->m_page == Scene_Menu::Page::Main && menu->m_items.size() == 5);
 
     // The map
     g.act(InputAction::Down), g.act(InputAction::Down), g.act(InputAction::Play);
@@ -102,7 +103,8 @@ int main(int, char** arguments)
     g.act(InputAction::Play);
     ck("it is ready after a while", until([&] { return !menu->m_builder->isBusy(); }, 40) && menu->m_builder->trouble().empty());
     g.run(2);
-    ck("and joins the open list", menu->m_items.size() == 3 && menu->m_items[1].label == "Reykjavík");
+    ck("and joins the open list", menu->m_items.size() == 4 && menu->m_items[1].label == "Reykjavík");
+    ck("as a single file, and nothing is left of what it was made from", fs::exists(mine / "locations/Reykjavik.region") && !fs::exists(mine / "locations/building"));
     g.snap("location_list");
     ck("a second one of that name is refused", menu->m_locations.isTaken("reykjavik"));
 
@@ -121,6 +123,28 @@ int main(int, char** arguments)
     g.act(InputAction::Quit);
     g.act(InputAction::Play);
     ck("the menu remembers where the last game was", menu->m_selectedMenuIndex == 1);
+
+    // Away with it
+    g.act(InputAction::Down), g.act(InputAction::Play);
+    ck("it is offered to be deleted, and St. John's is not", menu->m_page == Scene_Menu::Page::Delete && menu->m_items.size() == 2 && menu->m_items[0].label == "Reykjavík");
+    ck("pressing twice doesn't pick one", menu->m_selectedMenuIndex == 1);
+    g.act(InputAction::Up), g.act(InputAction::Play);
+    ck("the game asks first, and begins with no", menu->m_page == Scene_Menu::Page::Sure && menu->m_items[menu->m_selectedMenuIndex].label == "Keep It");
+    ck("it knows that a game goes on there, and shows a picture", menu->isPlayedIn(*menu->m_doomed) && menu->m_portrait);
+    g.snap("location_delete");
+    g.act(InputAction::Play);
+    ck("no keeps it", menu->m_page == Scene_Menu::Page::Delete && fs::exists(mine / "locations/Reykjavik.region"));
+    g.act(InputAction::Up), g.act(InputAction::Play), g.act(InputAction::Back);
+    ck("and so does going back", menu->m_page == Scene_Menu::Page::Delete && fs::exists(mine / "locations/Reykjavik.region"));
+    camp.reset();
+    g.act(InputAction::Up), g.act(InputAction::Play), g.act(InputAction::Down), g.act(InputAction::Play);
+    g.run(2);
+    ck("yes deletes it, and ends the game there", !fs::exists(mine / "locations/Reykjavik.region") && !g.scene("CAMP") && !menu->m_locations.isTaken("Reykjavik"));
+    ck("without any left, New Game is as it was", menu->m_page == Scene_Menu::Page::NewGame && menu->m_items.size() == 2);
+    g.act(InputAction::Back), g.act(InputAction::Down), g.act(InputAction::Play);
+    g.run(2);
+    ck("and there is no game to resume", g.currentScene() == menu && glErrs == 0);
+    g.act(InputAction::Up), g.act(InputAction::Play);
 
     // Many of them
     for (int i = 0; i < 20; ++i) menu->m_items.insert(menu->m_items.begin(), { "Place " + std::to_string(i), [] {} });

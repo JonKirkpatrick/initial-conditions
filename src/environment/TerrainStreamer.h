@@ -4,6 +4,7 @@
 #include <SFML/System.hpp>
 #include "core/WorldCoordinates.hpp"
 #include "environment/Roads.h"
+#include "environment/TerrainManifest.h"
 
 #include <array>
 #include <atomic>
@@ -16,60 +17,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-/**
- * @brief Describes a terrain dataset on disk, its coordinate frame, tile
- *        bounds, channel list, and where its tile files live.
- *
- * Manifests are loaded once via loadFromFile() and treated as immutable for
- * the lifetime of a TerrainStreamer; the streamer's worker thread reads from
- * a TerrainManifest concurrently with the main thread, so no field should be
- * mutated after construction.
- */
-struct TerrainManifest
-{
-    /// Version of the on-disk manifest schema this struct expects to parse.
-    int                      schemaVersion = 2;
-
-    /// Human-readable name of the terrain dataset.
-    std::string              name;
-
-    /// Latitude/longitude of the world-space origin (x = lat, y = lon).
-    sf::Vector2<double>      worldOriginLatLon;
-
-    /// Tile coordinate of the dataset's upper-left (minimum row/col) bound.
-    WorldCoordinates::Square::TileCoord tileBoundsUpperLeft;
-
-    /// Tile coordinate of the dataset's lower-right (maximum row/col) bound.
-    WorldCoordinates::Square::TileCoord tileBoundsLowerRight;
-
-    /// Directory containing the per-tile height/road binary files.
-    std::filesystem::path    tileDirectory;
-
-    /// Names of optional data channels present in this dataset (e.g. "roads").
-    std::vector<std::string> channels;
-
-    /**
-     * @brief Parse a terrain manifest JSON file from disk.
-     * @param manifestPath Path to the manifest file.
-     * @return A fully populated TerrainManifest.
-     * @throws std::runtime_error if the file cannot be opened, is not valid
-     *         JSON, or is missing required fields.
-     */
-    static TerrainManifest loadFromFile(const std::filesystem::path& manifestPath);
-
-    /**
-     * @brief Check whether this manifest advertises a given data channel.
-     * @param channelName Channel to look for (e.g. "roads").
-     * @return true if the channel is present in channels.
-     */
-    bool hasChannel(const std::string& channelName) const {
-        for (const auto& c : channels) {
-            if (c == channelName) return true;
-        }
-        return false;
-    }
-};
 
 /**
  * @brief Streams a windowed grid of terrain tiles around the camera,
@@ -259,10 +206,10 @@ private:
      * @brief Load a single tile's height and road data from disk.
      *
      * Called only on the worker thread. Reads directly into caller-owned
-     * buffers; missing files are treated as all-zero height / all-one road
-     * (i.e. flat terrain, no road) rather than an error.
+     * buffers; a tile that is missing or damaged is deep sea without roads
+     * rather than an error.
      *
-     * @param manifest        Manifest describing where tile files live.
+     * @param manifest        Manifest that the tiles belong to.
      * @param coord           Absolute tile coordinate to load.
      * @param outHeightBuffer Destination buffer for height samples; must be
      *                        at least tileAllocFloatCount() floats.

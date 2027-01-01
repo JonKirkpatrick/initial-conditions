@@ -13,7 +13,7 @@ BIN_DIR := ./bin
 ifeq ($(OS), Linux)
 	CXX_FLAGS := -O3 -g -std=c++23 -Wno-unused-result -Wno-deprecated-declarations -DGLEW_STATIC -fno-omit-frame-pointer -fopenmp
 	INCLUDES  := -I$(SRC_DIR) -I$(SRC_DIR)/thirdparty
-	LDFLAGS   := -L/usr/local/lib -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio -lGLEW -lGL -fopenmp
+	LDFLAGS   := -L/usr/local/lib -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio -lGLEW -lGL -lz -fopenmp
 endif
 
 # mac osx compiler / linker flags
@@ -23,7 +23,7 @@ ifeq ($(OS), Darwin)
 	GLM_DIR   := /opt/homebrew/opt/glm
 	JSON_DIR  := /opt/homebrew/opt/nlohmann-json
     CXX_FLAGS := -O3 -std=c++23 -Wno-unused-result -Wno-deprecated-declarations -DGLEW_STATIC -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include
-	LDFLAGS   := -O3 -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio -L$(SFML_DIR)/lib -L$(GLEW_DIR)/lib -framework OpenGL -framework CoreGraphics -framework GameController -framework Foundation -L/opt/homebrew/opt/libomp/lib -lomp -lGLEW
+	LDFLAGS   := -O3 -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio -L$(SFML_DIR)/lib -L$(GLEW_DIR)/lib -framework OpenGL -framework CoreGraphics -framework GameController -framework Foundation -L/opt/homebrew/opt/libomp/lib -lomp -lGLEW -lz
 	INCLUDES  := -I$(SRC_DIR) -I$(SRC_DIR)/thirdparty -I$(SFML_DIR)/include -I$(GLEW_DIR)/include -I$(GLM_DIR)/include -I$(JSON_DIR)/include
 endif
 

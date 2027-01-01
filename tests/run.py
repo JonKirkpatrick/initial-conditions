@@ -46,6 +46,7 @@ RULES = {
     "CampfireRules": [[str(ROOT / "bin")]],
     "FireflyRules": [[str(ROOT / "bin")]],
     "LocationRules": [[]],
+    "RegionRules": [[str(ROOT)]],
 }
 TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
@@ -53,7 +54,8 @@ TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "Wea
           "PlantRules": "Plants.cpp Cover.cpp", "PlantGrowing": "PlantGrowth.cpp", "RoadTiles": "Roads.cpp",
           "RibbonShape": "RoadRibbon.cpp",
           "CampfireRules": "Campfire.cpp", "FireflyRules": "Fireflies.cpp",
-          "LocationRules": "Locations.cpp WorldMap.cpp ../core/WorldCoordinates.cpp"}  # The others are about BallPhysics.cpp
+          "LocationRules": "Locations.cpp WorldMap.cpp RegionFile.cpp RegionInfo.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp",
+          "RegionRules": "RegionFile.cpp RegionInfo.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp"}  # The others are about BallPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "Animals": [[]],
@@ -92,7 +94,7 @@ ENGINE = {
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["balls"], ["drive"], ["under"]],
     "RoadCrossing": [["walk"], ["over"], ["under"], ["balls"]],
 }
-SANITIZED = ["Boulders", "CharacterMoves"]  # Also run with checks for bad memory use
+SANITIZED = ["Boulders", "CharacterMoves", "RegionRules"]  # Also run with checks for bad memory use
 
 CXX = shlex.split(os.environ.get("CXX", "g++"))
 CXX_FLAGS = shlex.split(os.environ.get("CXX_FLAGS", ""))

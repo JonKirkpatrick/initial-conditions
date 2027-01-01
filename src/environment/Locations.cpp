@@ -1,15 +1,16 @@
 #include "environment/Locations.h"
 #include "core/WorldCoordinates.hpp"
+#include "environment/RegionInfo.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <format>
 #include <fstream>
 #include <glm/gtc/constants.hpp>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -52,8 +53,14 @@ std::string Region::problem() const
 
 std::string Region::recipe() const
 {
-    return std::format("name = \"{}\"\n\n[frame]\nnorth = {:.6f}\nwest = {:.6f}\nscale_latitude = {:.6f}\n\n"
-                       "[tiles]\nrows = [0, {}]\ncols = [0, {}]\n", name, north, west, scaleLatitude(), rows - 1, cols - 1);
+    std::string words; // As TOML wants them between quotes
+    for (const char c : title)
+    {
+        if (c == '"' || c == '\\') words += '\\';
+        if (static_cast<unsigned char>(c) >= 0x20 && c != 0x7F) words += c;
+    }
+    return std::format("name = \"{}\"\ntitle = \"{}\"\n\n[frame]\nnorth = {:.6f}\nwest = {:.6f}\nscale_latitude = {:.6f}\n\n"
+                       "[tiles]\nrows = [0, {}]\ncols = [0, {}]\n", name, words, north, west, scaleLatitude(), rows - 1, cols - 1);
 }
 
 // -------------------------------------------------------------------------
@@ -66,18 +73,6 @@ std::string lower(std::string text)
 {
     std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return text;
-}
-
-/// Writes beside the old file, and only then takes its place.
-void writeWhole(const fs::path& path, const std::string& text)
-{
-    const fs::path fresh = path.string() + ".new";
-    {
-        std::ofstream file(fresh, std::ios::binary);
-        file << text;
-        if (!file.flush()) throw std::runtime_error("Could not write " + fresh.string());
-    }
-    fs::rename(fresh, path);
 }
 
 nlohmann::json readList(const fs::path& path)
@@ -102,55 +97,62 @@ Locations::Locations(fs::path shipped, fs::path folder)
 void Locations::load()
 {
     m_all.clear();
-    for (const fs::path& path : { m_shipped, m_folder / "manifest.json" })
+    m_files.clear();
+    std::error_code error;
+    const nlohmann::json list = readList(m_shipped);
+    for (const nlohmann::json& entry : list.is_array() ? list : nlohmann::json::array())
     {
-        const nlohmann::json list = readList(path);
-        if (!list.is_array()) continue;
-        for (const nlohmann::json& entry : list)
+        try
         {
-            try
-            {
-                Location one{ .name = entry.at("name"), .title = entry.at("title"), .level = entry.at("level"),
-                              .rows = entry.value("rows", 0), .cols = entry.value("cols", 0), .outline = entry.value("outline", std::array<double, 4>{}) };
-                const std::string terrain = entry.at("terrain");
-                std::error_code error;
-                if (!fs::exists(one.level, error) || !fs::exists(terrain, error))
-                    std::cerr << path.string() << ": the files of " << one.title << " are gone" << std::endl;
-                else if (!isTaken(one.name)) m_all.push_back(std::move(one));
-            }
-            catch (const nlohmann::json::exception& error) { std::cerr << path.string() << ": " << error.what() << std::endl; }
+            Location one{ .name = entry.at("name"), .title = entry.at("title"), .level = entry.at("level"),
+                          .rows = entry.value("rows", 0), .cols = entry.value("cols", 0), .outline = entry.value("outline", std::array<double, 4>{}) };
+            if (!fs::exists(one.level, error) || !fs::exists(entry.at("terrain").get<std::string>(), error))
+                std::cerr << m_shipped.string() << ": the files of " << one.title << " are gone" << std::endl;
+            else m_all.push_back(std::move(one));
         }
+        catch (const nlohmann::json::exception& trouble) { std::cerr << m_shipped.string() << ": " << trouble.what() << std::endl; }
     }
+
+    std::vector<fs::path> files;
+    for (fs::directory_iterator file(m_folder, error), end; !error && file != end; file.increment(error))
+        if (RegionFile::isOne(file->path()) && !file->path().filename().string().starts_with(".")) files.push_back(file->path());
+    std::ranges::sort(files);
+
+    std::vector<Location> regions;
+    for (const fs::path& path : files)
+    {
+        m_files.push_back(lower(path.stem().string()));
+        try
+        {
+            // Whatever the game needs to start there has to make sense, or it is not offered
+            const TerrainManifest land = TerrainManifest::loadFromFile(path);
+            const RegionInfo      info = RegionInfo::of(*land.region);
+            (void)levelOf(*land.region);
+            if (std::ranges::contains(regions, info.id, &Location::id))
+            {
+                std::cerr << path.string() << ": the same region is there twice" << std::endl;
+                continue;
+            }
+            regions.push_back({ .name = info.name, .title = info.title, .level = path.generic_string(), .rows = info.rows, .cols = info.cols,
+                                .outline = info.outline, .id = info.id, .bytes = land.region->bytes() });
+        }
+        catch (const std::exception& trouble) { std::cerr << trouble.what() << std::endl; }
+    }
+    std::ranges::stable_sort(regions, {}, [](const Location& one) { return lower(one.title); });
+    std::ranges::move(regions, std::back_inserter(m_all));
 }
 
 bool Locations::isTaken(const std::string& name) const
 {
-    return std::ranges::any_of(m_all, [&](const Location& one) { return lower(one.name) == lower(name); });
+    return std::ranges::contains(m_files, lower(name)) || std::ranges::any_of(m_all, [&](const Location& one) { return lower(one.name) == lower(name); });
 }
 
-fs::path Locations::recipePath(const Region& region) const { return m_folder / "regions" / (lower(region.name) + ".toml"); }
-
-fs::path Locations::terrainPath(const Region& region) const
+void Locations::remove(const Location& location)
 {
-    return m_folder / "tiles" / region.name / (lower(region.name) + "_manifest.json");
-}
-
-void Locations::add(const Region& region, const std::string& level)
-{
-    const fs::path manifest = m_folder / "manifest.json", levelPath = m_folder / (region.name + ".txt");
-    nlohmann::json list = readList(manifest);
-    if (!list.is_array()) throw std::runtime_error(manifest.string() + " can't be read, so nothing was added to it");
-
-    // An entry whose files were gone makes room for the new one
-    nlohmann::json kept = nlohmann::json::array();
-    for (const nlohmann::json& entry : list)
-        if (!entry.is_object() || lower(entry.value("name", "")) != lower(region.name)) kept.push_back(entry);
-    kept.push_back({ { "name", region.name }, { "title", region.title }, { "level", levelPath.generic_string() },
-                     { "terrain", terrainPath(region).generic_string() }, { "rows", region.rows }, { "cols", region.cols },
-                     { "outline", region.outline() } });
-
-    writeWhole(levelPath, level);
-    writeWhole(manifest, kept.dump(4, ' ', false, nlohmann::json::error_handler_t::replace) + "\n");
+    const fs::path path = location.level;
+    if (!location.isRegion() || !RegionFile::isOne(path)) throw std::runtime_error(location.title + " comes with the game");
+    std::error_code error;
+    if (!fs::remove(path, error) && error) throw std::runtime_error(location.title + " could not be deleted: " + error.message());
     load();
 }
 
@@ -207,25 +209,12 @@ struct Ground
     }
 };
 
-template <typename T>
-std::vector<T> readTile(const fs::path& path, std::size_t count)
-{
-    std::vector<T> values(count);
-    std::ifstream  file(path, std::ios::binary);
-    if (!file.read(reinterpret_cast<char*>(values.data()), static_cast<std::streamsize>(count * sizeof(T)))) values.clear();
-    return values;
-}
-
 } // namespace
 
-std::optional<StartPlace> findStart(const fs::path& terrain)
+std::optional<StartPlace> findStart(const TerrainManifest& manifest, const std::atomic<bool>& isStopped)
 {
-    std::ifstream file(terrain);
-    const nlohmann::json manifest = nlohmann::json::parse(file);
-    const auto bound = [&](const char* corner, const char* way) { return manifest.at(corner).at(way).get<int>(); };
-    const int  top = bound("tileBoundsUpperLeft", "row"), left = bound("tileBoundsUpperLeft", "col");
-    const int  rows = bound("tileBoundsLowerRight", "row") - top + 1, cols = bound("tileBoundsLowerRight", "col") - left + 1;
-    const fs::path folder = terrain.parent_path() / manifest.at("tileDirectory").get<std::string>();
+    const int top = manifest.tileBoundsUpperLeft.row, left = manifest.tileBoundsUpperLeft.col;
+    const int rows = manifest.tileBoundsLowerRight.row - top + 1, cols = manifest.tileBoundsLowerRight.col - left + 1;
     const glm::vec2 middle = glm::vec2(cols, rows) * 0.5f;
 
     // From the middle outwards
@@ -246,10 +235,9 @@ std::optional<StartPlace> findStart(const fs::path& terrain)
     for (const glm::ivec2 tile : order)
     {
         if (inland && away(tile) > inlandTile + SHORE_WITHIN) break;
-        const std::string at = std::format("_{}_{}.bin", top + tile.y, left + tile.x);
-        const std::size_t texels = SIDE * SIDE, roadTexels = 2 * (2 * SIDE - 1) * (2 * SIDE - 1);
-        const Ground ground{ readTile<float>(folder / ("tile" + at), texels), readTile<float>(folder / ("water" + at), texels),
-                             readTile<std::uint8_t>(folder / ("road" + at), roadTexels) };
+        if (isStopped) return std::nullopt;
+        const WorldCoordinates::Square::TileCoord at{ top + tile.y, left + tile.x };
+        const Ground ground{ manifest.readHeights(TerrainChannel::HEIGHT, at), manifest.readHeights(TerrainChannel::WATER, at), manifest.readTile(TerrainChannel::ROADS, at) };
         if (ground.height.empty()) continue;
 
         const glm::vec2 corner = glm::vec2(tile) * static_cast<float>((SIDE - 1)) * TEXEL;
@@ -308,14 +296,14 @@ std::optional<StartPlace> findStart(const fs::path& terrain)
     return inland;
 }
 
-std::string levelFor(const std::string& pattern, const fs::path& terrain, const Region& region, const StartPlace& start)
+std::string levelFor(const std::string& pattern, const std::string& name, const StartPlace& start)
 {
     const sf::Vector2i hex = WorldCoordinates::Hex::worldToHex(start.place.x, start.place.y);
     const glm::vec2 ahead = start.water ? glm::normalize(*start.water - start.place) : glm::vec2(0.0f, -1.0f), side(-ahead.y, ahead.x);
     const float facing = glm::degrees(std::atan2(ahead.x, -ahead.y));
 
     std::uint32_t seed = 2166136261u; // Always the same for the same name, so that a location made again has the same plants
-    for (const unsigned char c : region.name) seed = (seed ^ c) * 16777619u;
+    for (const unsigned char c : name) seed = (seed ^ c) * 16777619u;
 
     // The vehicles look for room around where they are put
     const auto parked = [](const char* kind, glm::vec2 offset, float yaw) { return std::format("{} {:.0f} {:.0f} {:.0f}\n", kind, offset.x, offset.y, yaw); };
@@ -327,10 +315,25 @@ std::string levelFor(const std::string& pattern, const fs::path& terrain, const 
     {
         for (std::size_t at; (at = level.find(what)) != std::string::npos;) level.replace(at, what.size(), with);
     };
-    fill("{terrain}", terrain.generic_string());
     fill("{seed}", std::to_string(seed % 100000u));
     fill("{place}", std::format("{} {}", hex.x, hex.y));
     fill("{facing}", std::format("{:.0f}", facing));
     fill("{vehicles}", vehicles);
     return level;
+}
+
+std::string levelPattern()
+{
+    std::ifstream file("new_location.txt");
+    std::string   pattern{ std::istreambuf_iterator<char>(file), {} };
+    if (pattern.empty()) throw std::runtime_error("new_location.txt is missing");
+    return pattern;
+}
+
+std::string levelIn(const TerrainManifest& region)
+{
+    if (auto level = levelOf(*region.region)) return std::move(*level);
+    const auto across = [](int first, int last) { return static_cast<float>(last - first + 1) * (SIDE - 1) * TEXEL; };
+    const StartPlace middle{ 0.5f * glm::vec2(across(region.tileBoundsUpperLeft.col, region.tileBoundsLowerRight.col), across(region.tileBoundsUpperLeft.row, region.tileBoundsLowerRight.row)), {} };
+    return safeLevel(levelFor(levelPattern(), region.name, findStart(region).value_or(middle)));
 }

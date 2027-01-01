@@ -119,6 +119,12 @@ public:
      */
     void changeScene(const std::string & sceneName, std::shared_ptr<Scene> scene, bool endCurrentScene = false, bool forceNewScene = false);
 
+    /** @brief A scene that is open or waits in the background, or nothing. */
+    std::shared_ptr<Scene> scene(const std::string& sceneName) const;
+
+    /** @brief Gives up a scene that waits in the background. The one that is open stays. */
+    void endScene(const std::string& sceneName);
+
     /**
      * @brief Gets the name of the previous scene.
      * @return String identifier of the previous scene.

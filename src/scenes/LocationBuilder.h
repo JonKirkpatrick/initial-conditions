@@ -1,6 +1,6 @@
 /**
  * @file LocationBuilder.h
- * @brief Has Landfall make a new location in the background, and adds it to the list once it is there.
+ * @brief Has Landfall make a region in the background, finds a place to start in it, and adds it to the list.
  */
 
 #pragma once
@@ -8,7 +8,9 @@
 #include "core/ChildProgram.h"
 #include "environment/Locations.h"
 
+#include <atomic>
 #include <chrono>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -22,6 +24,7 @@ class LocationBuilder
 public:
     /** @param settings Says where Landfall is: landfall.json. */
     explicit LocationBuilder(Locations& locations, const std::string& settings = "landfall.json");
+    ~LocationBuilder() { stop(); }
 
     /** @brief What this computer lacks, in words for the player. Empty if all is there. */
     std::string missing() const;
@@ -36,7 +39,7 @@ public:
     /** @brief Reads what Landfall says. When it is done, the location joins the list. */
     void update();
 
-    bool isBusy() const { return m_program.isRunning(); }
+    bool isBusy() const { return m_program.isRunning() || m_settling.valid(); }
     const Region& region() const { return m_region; }                 ///< The last one that was started.
     const std::vector<std::string>& lines() const { return m_lines; } ///< What Landfall has said about it.
     const std::string& progress() const { return m_progress; }        ///< Of a download. Often empty.
@@ -47,7 +50,9 @@ public:
     Locations& locations() { return m_locations; }
 
 private:
+    void settle(); ///< Finds the start, writes the level and moves the region to the others, in a thread of its own.
     void finish();
+    void tidyUp(); ///< Removes what was only needed until it is done. The cache makes it again quickly.
 
     Locations&               m_locations;
     std::filesystem::path    m_landfall;  ///< Its folder.
@@ -55,6 +60,8 @@ private:
     Region                   m_region;
     std::vector<std::string> m_lines;
     std::string              m_progress, m_trouble, m_finished;
-    bool                     m_isWritten = false; ///< Landfall says that the tiles are complete.
+    bool                     m_isWritten = false; ///< Landfall says that the region is complete.
+    std::atomic<bool>        m_isStopped = false; ///< For that thread.
+    std::future<void>        m_settling; ///< Valid while it goes on.
     std::chrono::steady_clock::time_point m_began{};
 };
