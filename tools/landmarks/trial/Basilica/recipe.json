@@ -1,0 +1,1293 @@
+{
+ "name": "Basilica",
+ "front": "+x",
+ "note": "Twin-towered granite basilica with green copper roofs",
+ "shapes": [
+  {
+   "note": "tower, lower part",
+   "box": [
+    27.7,
+    34.8,
+    -16.7,
+    -8.5
+   ],
+   "z": [
+    0,
+    18.6
+   ],
+   "wall": "StoneGrey",
+   "patches": [
+    "StoneGreyDark",
+    "StoneGreyLight"
+   ],
+   "mirror": {
+    "y": -0.35
+   },
+   "corners": {
+    "width": 1.1,
+    "material": "StonePink"
+   },
+   "bands": [
+    {
+     "z": 0,
+     "height": 0.6,
+     "out": 0.2,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 8.1,
+     "height": 0.4,
+     "out": 0.25,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 18.1,
+     "height": 0.6,
+     "out": 0.5,
+     "material": "StonePaleDark"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-y"
+     ],
+     "at": 0,
+     "z": 2.6,
+     "size": [
+      1.2,
+      2.6
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "bars": [
+      1,
+      2
+     ]
+    },
+    {
+     "on": [
+      "+x",
+      "-y"
+     ],
+     "at": 0,
+     "z": 10.4,
+     "size": [
+      0.9,
+      5
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.4,
+     "bars": [
+      1,
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "note": "tower, middle part",
+   "box": [
+    27.8,
+    34.6,
+    -16.5,
+    -8.7
+   ],
+   "z": [
+    18.4,
+    25
+   ],
+   "wall": "StoneGrey",
+   "patches": [
+    "StoneGreyDark",
+    "StoneGreyLight"
+   ],
+   "mirror": {
+    "y": -0.35
+   },
+   "corners": {
+    "width": 1.1,
+    "material": "StonePink"
+   },
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-y",
+      "-x"
+     ],
+     "at": 0,
+     "z": 19.1,
+     "size": [
+      1.6,
+      3.9
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "bars": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "note": "tower, clock and belfry",
+   "box": [
+    27.9,
+    34.5,
+    -16.4,
+    -8.8
+   ],
+   "z": [
+    24.8,
+    36
+   ],
+   "wall": "StonePaleDark",
+   "patches": [
+    "StoneGreyLight",
+    "StonePale"
+   ],
+   "mirror": {
+    "y": -0.35
+   },
+   "corners": {
+    "width": 0.9,
+    "material": "StonePink"
+   },
+   "bands": [
+    {
+     "z": 24.8,
+     "height": 0.4,
+     "out": 0.3,
+     "material": "StonePale"
+    },
+    {
+     "z": 29.6,
+     "height": 0.4,
+     "out": 0.35,
+     "material": "StonePale"
+    },
+    {
+     "z": 35.4,
+     "height": 0.5,
+     "out": 0.45,
+     "material": "StonePale"
+    }
+   ],
+   "openings": [
+    {
+     "note": "clock",
+     "on": "+x",
+     "at": 0,
+     "z": 26.25,
+     "size": [
+      2.3,
+      2.3
+     ],
+     "shape": "circle",
+     "pane": "PaintWhite",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "clock": true
+    },
+    {
+     "note": "blank rounds",
+     "on": [
+      "+y",
+      "-y",
+      "-x"
+     ],
+     "at": 0,
+     "z": 26.25,
+     "size": [
+      2.3,
+      2.3
+     ],
+     "shape": "circle",
+     "pane": "StoneGreyLight",
+     "frame": "StonePale",
+     "frame_width": 0.35
+    },
+    {
+     "note": "belfry",
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": [
+      -1.25,
+      1.25
+     ],
+     "z": 30.7,
+     "size": [
+      1.5,
+      3.7
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "StonePale",
+     "frame_width": 0.3,
+     "bars": [
+      0,
+      3
+     ],
+     "bar": "StoneGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "tower roof",
+   "round": [
+    31.2,
+    -12.6
+   ],
+   "rings": [
+    [
+     35.85,
+     6.5
+    ],
+    [
+     36.2,
+     6.5
+    ],
+    [
+     37.4,
+     5.2
+    ],
+    [
+     38.5,
+     3.4
+    ]
+   ],
+   "sides": 4,
+   "turn": 0,
+   "wall": "RoofCopper",
+   "top": "RoofCopperDark",
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "roof railing, front and back rail",
+   "beam": [
+    [
+     33.4,
+     -14.8,
+     39.4
+    ],
+    [
+     33.4,
+     -10.4,
+     39.4
+    ]
+   ],
+   "thick": 0.14,
+   "wall": "RoofCopperDark",
+   "also": [
+    [
+     -4.4,
+     0
+    ]
+   ],
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "roof railing, side rails",
+   "beam": [
+    [
+     29,
+     -14.8,
+     39.38
+    ],
+    [
+     33.4,
+     -14.8,
+     39.38
+    ]
+   ],
+   "thick": 0.12,
+   "wall": "RoofCopperDark",
+   "also": [
+    [
+     0,
+     4.4
+    ]
+   ],
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "railing posts front and back",
+   "columns": [
+    [
+     33.4,
+     -14.8
+    ],
+    [
+     33.4,
+     -10.4
+    ]
+   ],
+   "count": 6,
+   "radius": 0.08,
+   "z": [
+    38.2,
+    39.75
+   ],
+   "sides": 4,
+   "wall": "RoofCopperDark",
+   "also": [
+    [
+     -4.4,
+     0
+    ]
+   ],
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "railing posts on the sides",
+   "columns": [
+    [
+     29.88,
+     -14.8
+    ],
+    [
+     32.52,
+     -14.8
+    ]
+   ],
+   "count": 4,
+   "radius": 0.08,
+   "z": [
+    38.2,
+    39.75
+   ],
+   "sides": 4,
+   "wall": "RoofCopperDark",
+   "also": [
+    [
+     0,
+     4.4
+    ]
+   ],
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "white cross on the tower",
+   "cross": [
+    31.2,
+    -12.6,
+    38.3
+   ],
+   "height": 4.1,
+   "facing": "+x",
+   "wall": "PaintWhite",
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "front between the towers",
+   "profile": [
+    [
+     -6.6,
+     0
+    ],
+    [
+     5.9,
+     0
+    ],
+    [
+     5.9,
+     22.3
+    ],
+    [
+     -0.35,
+     27
+    ],
+    [
+     -6.6,
+     22.3
+    ]
+   ],
+   "along": "y",
+   "between": [
+    29.5,
+    32.3
+   ],
+   "wall": "StoneGrey",
+   "top": "StonePaleDark",
+   "openings": [
+    {
+     "note": "three great windows",
+     "on": "+x",
+     "at": {
+      "count": 3,
+      "gap": 3.9
+     },
+     "z": 10.1,
+     "size": [
+      2.7,
+      6.3
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "bars": [
+      3,
+      6
+     ],
+     "bar": "StonePaleDark"
+    },
+    {
+     "note": "blind round",
+     "on": "+x",
+     "at": 0,
+     "z": 19.65,
+     "size": [
+      3,
+      3
+     ],
+     "shape": "circle",
+     "pane": "StoneGreyDark",
+     "frame": "StonePale",
+     "frame_width": 0.55
+    }
+   ]
+  },
+  {
+   "note": "front beside the gable",
+   "box": [
+    29.56,
+    32.24,
+    -9,
+    -6.5
+   ],
+   "z": [
+    0,
+    22.3
+   ],
+   "wall": "StoneGrey",
+   "patches": [
+    "StoneGreyDark",
+    "StoneGreyLight"
+   ],
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "gable coping, slope",
+   "profile": [
+    [
+     -6.6,
+     22.05
+    ],
+    [
+     -0.35,
+     26.7
+    ],
+    [
+     -0.35,
+     27.4
+    ],
+    [
+     -6.6,
+     22.75
+    ]
+   ],
+   "along": "y",
+   "between": [
+    29.3,
+    32.75
+   ],
+   "wall": "StonePaleDark",
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "gable coping, level ends",
+   "box": [
+    29.3,
+    32.75,
+    -9,
+    -6.5
+   ],
+   "z": [
+    22.05,
+    22.77
+   ],
+   "wall": "StonePaleDark",
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "foot of the gable cross",
+   "box": [
+    30.2,
+    32.2,
+    -1.3,
+    0.6
+   ],
+   "z": [
+    26.4,
+    28.3
+   ],
+   "wall": "StonePale",
+   "bands": [
+    {
+     "z": 27.95,
+     "height": 0.35,
+     "out": 0.2,
+     "material": "StonePaleDark"
+    }
+   ]
+  },
+  {
+   "note": "gable cross",
+   "cross": [
+    31.2,
+    -0.35,
+    28.2
+   ],
+   "height": 3.8,
+   "facing": "+x",
+   "wall": "StoneBrown"
+  },
+  {
+   "note": "main ledge",
+   "box": [
+    32,
+    32.8,
+    -8.7,
+    8
+   ],
+   "z": [
+    18.35,
+    18.9
+   ],
+   "wall": "StonePaleDark"
+  },
+  {
+   "note": "ledge beside the portal",
+   "box": [
+    32,
+    32.55,
+    -8.7,
+    8
+   ],
+   "z": [
+    8.05,
+    8.45
+   ],
+   "wall": "StonePaleDark"
+  },
+  {
+   "note": "sill of the great windows",
+   "box": [
+    32,
+    32.95,
+    -6.7,
+    6
+   ],
+   "z": [
+    8.2,
+    9.7
+   ],
+   "wall": "StonePaleDark",
+   "bands": [
+    {
+     "z": 9.45,
+     "height": 0.25,
+     "out": 0.12,
+     "material": "StonePale"
+    }
+   ]
+  },
+  {
+   "note": "columns between the great windows",
+   "columns": [
+    [
+     32.6,
+     -6.2
+    ],
+    [
+     32.6,
+     5.5
+    ]
+   ],
+   "count": 4,
+   "radius": 0.22,
+   "z": [
+    9.65,
+    15
+   ],
+   "wall": "StonePale",
+   "trim": "StonePale"
+  },
+  {
+   "note": "portal",
+   "box": [
+    32,
+    33.2,
+    -6.6,
+    5.9
+   ],
+   "z": [
+    0,
+    8.3
+   ],
+   "wall": "StonePaleDark",
+   "patches": [
+    "StonePale",
+    "StoneGreyLight"
+   ],
+   "bands": [
+    {
+     "z": 7.8,
+     "height": 0.52,
+     "out": 0.4,
+     "material": "StonePale"
+    }
+   ],
+   "openings": [
+    {
+     "note": "doors",
+     "on": "+x",
+     "at": {
+      "count": 3,
+      "gap": 3.8
+     },
+     "z": 0.95,
+     "size": [
+      2.4,
+      5
+     ],
+     "shape": "round",
+     "pane": "PaintBlack",
+     "frame": "StonePaleLight",
+     "frame_width": 0.4,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "steps",
+   "steps": [
+    33.2,
+    35,
+    -6.4,
+    5.7
+   ],
+   "z": [
+    0,
+    0.9
+   ],
+   "down": "+x",
+   "count": 5,
+   "wall": "StonePink",
+   "top": "StonePale"
+  },
+  {
+   "note": "foot of a statue",
+   "box": [
+    32,
+    33.9,
+    -8.3,
+    -6.95
+   ],
+   "z": [
+    0,
+    1.7
+   ],
+   "wall": "StonePale",
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "statue beside the portal",
+   "statue": [
+    33.2,
+    -7.62,
+    1.65
+   ],
+   "height": 2.9,
+   "facing": "+x",
+   "wall": "StoneWhite",
+   "mirror": {
+    "y": -0.35
+   }
+  },
+  {
+   "note": "nave",
+   "box": [
+    -26,
+    30,
+    -11,
+    11.2
+   ],
+   "z": [
+    0,
+    15.5
+   ],
+   "wall": "StoneGreyDark",
+   "patches": [
+    "StoneGrey",
+    "StoneBrown"
+   ],
+   "corners": {
+    "width": 0.9,
+    "material": "StonePaleDark"
+   },
+   "bands": [
+    {
+     "z": 6.25,
+     "height": 0.35,
+     "out": 0.15,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 14.9,
+     "height": 0.55,
+     "out": 0.3,
+     "material": "StonePaleDark"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+y",
+      "-y"
+     ],
+     "at": {
+      "count": 5,
+      "gap": 4.6,
+      "middle": 12.2
+     },
+     "z": 7.3,
+     "size": [
+      2.2,
+      5.8
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.4,
+     "bars": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "note": "nave roof",
+   "roof": "gable",
+   "over": [
+    -26,
+    30,
+    -11,
+    11.2
+   ],
+   "z": 15.5,
+   "height": 5,
+   "ridge": "x",
+   "overhang": 0.5,
+   "material": "RoofCopper",
+   "gable": "StoneGreyDark"
+  },
+  {
+   "note": "transepts",
+   "box": [
+    -20.6,
+    0,
+    -25.7,
+    25.9
+   ],
+   "z": [
+    0,
+    15.5
+   ],
+   "wall": "StoneGreyDark",
+   "patches": [
+    "StoneGrey",
+    "StoneBrown"
+   ],
+   "corners": {
+    "width": 1.1,
+    "material": "StonePale"
+   },
+   "bands": [
+    {
+     "z": 6.25,
+     "height": 0.35,
+     "out": 0.15,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 14.9,
+     "height": 0.55,
+     "out": 0.3,
+     "material": "StonePaleDark"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+y",
+      "-y"
+     ],
+     "at": {
+      "count": 3,
+      "gap": 4.8
+     },
+     "z": 7.3,
+     "size": [
+      2.4,
+      5.8
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.45,
+     "bars": [
+      1,
+      3
+     ],
+     "sill": true
+    },
+    {
+     "on": [
+      "+y",
+      "-y"
+     ],
+     "at": {
+      "count": 3,
+      "gap": 4.8
+     },
+     "z": 1.4,
+     "size": [
+      1.3,
+      1.9
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -19.6,
+      19.6
+     ],
+     "z": 7.3,
+     "size": [
+      2.4,
+      5.8
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.45,
+     "bars": [
+      1,
+      3
+     ],
+     "sill": true
+    },
+    {
+     "note": "blind niches",
+     "on": "+x",
+     "at": [
+      -13.2,
+      13.2
+     ],
+     "z": 7.3,
+     "size": [
+      1.5,
+      4
+     ],
+     "shape": "round",
+     "pane": "StoneGrey",
+     "frame": "StonePale",
+     "frame_width": 0.4
+    },
+    {
+     "on": "-x",
+     "at": [
+      15,
+      20.5
+     ],
+     "z": 1.4,
+     "size": [
+      1.3,
+      1.9
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "note": "transept roof",
+   "roof": "hip",
+   "over": [
+    -20.6,
+    0,
+    -25.7,
+    25.9
+   ],
+   "z": 15.5,
+   "height": 5.05,
+   "ridge": "y",
+   "overhang": 0.55,
+   "material": "RoofCopper"
+  },
+  {
+   "note": "low aisle along the nave",
+   "box": [
+    -0.5,
+    28,
+    10.8,
+    14.4
+   ],
+   "z": [
+    0,
+    3.9
+   ],
+   "wall": "StoneGrey",
+   "patches": [
+    "StoneGreyDark"
+   ],
+   "mirror": {
+    "y": 0.1
+   },
+   "openings": [
+    {
+     "on": "+y",
+     "at": {
+      "count": 6,
+      "gap": 3.7,
+      "middle": 1.9
+     },
+     "z": 1.3,
+     "size": [
+      1.1,
+      1.6
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.3,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "note": "aisle roof",
+   "roof": "shed",
+   "over": [
+    -0.5,
+    28,
+    10.8,
+    14.4
+   ],
+   "z": 3.9,
+   "height": 2,
+   "high": "-y",
+   "overhang": 0.3,
+   "material": "RoofCopper",
+   "mirror": {
+    "y": 0.1
+   }
+  },
+  {
+   "note": "low aisle before the transept",
+   "box": [
+    -0.4,
+    3.3,
+    10.9,
+    25.4
+   ],
+   "z": [
+    0,
+    3.9
+   ],
+   "wall": "StoneGrey",
+   "patches": [
+    "StoneGreyDark"
+   ],
+   "mirror": {
+    "y": 0.1
+   },
+   "corners": {
+    "width": 0.7,
+    "material": "StonePale"
+   },
+   "openings": [
+    {
+     "on": "+x",
+     "at": [
+      -1.3,
+      2,
+      5.2
+     ],
+     "z": 1.3,
+     "size": [
+      1.3,
+      1.8
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.35,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "on": "+y",
+     "at": 0.3,
+     "z": 1.3,
+     "size": [
+      1.1,
+      1.8
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.3,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "note": "its roof",
+   "roof": "shed",
+   "over": [
+    -0.4,
+    3.3,
+    10.9,
+    25.4
+   ],
+   "z": 3.9,
+   "height": 2,
+   "high": "-x",
+   "overhang": 0.3,
+   "material": "RoofCopper",
+   "mirror": {
+    "y": 0.1
+   }
+  },
+  {
+   "note": "rounded west end",
+   "outline": [
+    [
+     -25.5,
+     10.7
+    ],
+    [
+     -31.8,
+     9.1
+    ],
+    [
+     -34.9,
+     4.5
+    ],
+    [
+     -35.1,
+     -1.2
+    ],
+    [
+     -31.8,
+     -5.6
+    ],
+    [
+     -25.5,
+     -8.3
+    ]
+   ],
+   "z": [
+    0,
+    13
+   ],
+   "wall": "StoneGreyDark",
+   "patches": [
+    "StoneGrey",
+    "StoneBrown"
+   ],
+   "bands": [
+    {
+     "z": 12.4,
+     "height": 0.5,
+     "out": 0.25,
+     "material": "StonePaleDark"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "at": 0,
+     "z": 6.2,
+     "size": [
+      1.9,
+      5
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.4,
+     "bars": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "note": "roof of the west end",
+   "round": [
+    -26.1,
+    1.2
+   ],
+   "rings": [
+    [
+     12.95,
+     10.3
+    ],
+    [
+     13.2,
+     10.3
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "sides": 16,
+   "wall": "RoofCopper"
+  },
+  {
+   "note": "low sacristy",
+   "box": [
+    -26.9,
+    -20.3,
+    -25.1,
+    -10
+   ],
+   "z": [
+    0,
+    4
+   ],
+   "wall": "StoneGrey",
+   "patches": [
+    "StoneGreyDark"
+   ],
+   "corners": {
+    "width": 0.7,
+    "material": "StonePale"
+   },
+   "openings": [
+    {
+     "on": "-x",
+     "at": {
+      "count": 4,
+      "gap": 3.4
+     },
+     "z": 1.3,
+     "size": [
+      1.2,
+      1.8
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.3,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "on": "-y",
+     "at": [
+      -1.5,
+      1.3
+     ],
+     "z": 1.3,
+     "size": [
+      1.2,
+      1.8
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePale",
+     "frame_width": 0.3,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "note": "sacristy roof",
+   "roof": "shed",
+   "over": [
+    -26.9,
+    -20.3,
+    -25.1,
+    -10
+   ],
+   "z": 4,
+   "height": 1.9,
+   "high": "+x",
+   "overhang": 0.3,
+   "material": "RoofCopper"
+  }
+ ]
+}

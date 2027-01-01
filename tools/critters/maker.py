@@ -77,8 +77,10 @@ class Claude:
         self.lines.put(None)
 
     def ask(self, text, picture, until):
+        """picture: a file, several of them, or none"""
         content = [{"type": "text", "text": text}]
-        if picture: content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(picture.read_bytes()).decode()}})
+        for p in picture if isinstance(picture, list) else [picture] if picture else []:
+            content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg" if p.suffix == ".jpg" else "image/png", "data": base64.b64encode(p.read_bytes()).decode()}})
         self.log.write(f"\n==== To the agent{' (with pictures)' if picture else ''}\n{text}\n"); self.log.flush()
         try:
             self.process.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"); self.process.stdin.flush()

@@ -1,0 +1,84 @@
+[
+ {
+  "file": "01.jpg",
+  "title": "Santo Niño Church of Tacloban.jpg",
+  "about": "Santo Niño Church of Tacloban before it was destroyed by Typhoon Haiyan.",
+  "by": "JinJian",
+  "taken": "2008-06-29",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Santo_Ni%C3%B1o_Church_of_Tacloban.jpg",
+  "from": [
+   53,
+   37
+  ],
+  "chosen": true
+ },
+ {
+  "file": "02.jpg",
+  "title": "Sto. Niño Church of Tacloban.jpg",
+  "about": "The renovated Sto. Niño Parish Church of Tacloban after it was destroyed by Typhoon Haiyan.",
+  "by": "JinJian",
+  "taken": "2016-08-23",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Sto._Ni%C3%B1o_Church_of_Tacloban.jpg",
+  "from": [
+   47,
+   54
+  ],
+  "chosen": true
+ },
+ {
+  "file": "03.jpg",
+  "title": "Santo Nino Church Tacloban (002) 2023-11-19.jpg",
+  "about": "The Archdiocesan Shrine of Santo Niño in Tacloban, Leyte.",
+  "by": "LMP 2001",
+  "taken": "2023-11-19",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Santo_Nino_Church_Tacloban_(002)_2023-11-19.jpg",
+  "from": [
+   3,
+   59
+  ],
+  "chosen": true
+ },
+ {
+  "file": "04.jpg",
+  "title": "The church tower..jpg",
+  "about": "Sto. Nino Church Bell tower.",
+  "by": "Ustadz",
+  "taken": "2012-04-24",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:The_church_tower..jpg",
+  "chosen": false
+ },
+ {
+  "file": "05.jpg",
+  "title": "Phils Tacloban City Sto Nino Parish.JPG",
+  "about": "This is a photo of a cultural heritage property in the Philippines with ID",
+  "by": "Ryme26",
+  "taken": "2010-12-10",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Phils_Tacloban_City_Sto_Nino_Parish.JPG",
+  "chosen": true
+ },
+ {
+  "file": "06.jpg",
+  "title": "Church of Tacloban, Leyte.jpg",
+  "about": "Church of Tacloban, Leyte",
+  "by": "Joelaldor",
+  "taken": "2012-11-01",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Church_of_Tacloban,_Leyte.jpg",
+  "chosen": true
+ },
+ {
+  "file": "07.jpg",
+  "title": "Santo Nino Church Tacloban (001) 2023-11-19.jpg",
+  "about": "The Archdiocesan Shrine of Santo Niño in Tacloban, Leyte.",
+  "by": "LMP 2001",
+  "taken": "2023-11-19",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Santo_Nino_Church_Tacloban_(001)_2023-11-19.jpg",
+  "chosen": true
+ }
+]

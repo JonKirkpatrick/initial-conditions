@@ -48,6 +48,25 @@ python3 tools/critters/test.py                                       # whether t
 
 `GUIDE.md` is what the agent gets to read. `trial/` has the recipes of a first trial, in which ten agents made one each. What the last agent was told and answered is in `build/critters/agent.log`.
 
+## Landmarks from recipes: `landmarks/`
+
+A trial: an agent models a real building from its footprint and photos. Nothing of it is in the game yet.
+
+```sh
+python3 tools/landmarks/describe.py bin/StJohns.region way/39248805 Basilica                  # its footprint, from a region that lists its landmarks
+python3 tools/landmarks/photos.py build/landmarks/Basilica/landmark.json                      # photos from Wikimedia Commons, and where they were taken
+python3 tools/landmarks/maker.py build/landmarks/Basilica                                     # has Claude Code write the recipe, until it passes
+make play NAME=landmarks ARGS="Basilica"                                                      # pictures in the game, where it really stands
+python3 tools/landmarks/landmark.py recipe.json build/landmarks/Basilica                      # builds and checks any recipe
+python3 tools/landmarks/test.py                                                               # whether the checks notice what goes wrong, without an agent
+```
+
+The agent has no tools and never goes online: `photos.py` fetches the photos, and the agent only sees them. `GUIDE.md` is what it gets to read, and `examples/Chapel` shows every kind of shape.
+
+Every colour comes from `bin/building_materials.json`, and recipes can't add any. The materials aren't in `materials.json`, because each entry there takes up two layers of the terrain's textures. Models with the same material name share one place in the game's table, so the whole library takes 95 of 2048, however many landmarks there are.
+
+`trial/` has the recipes of three landmarks, made on 2027-01-01, each by an agent of its own, in 3 to 5 minutes. `photos.json` names the photographers and licences; the photos themselves stay in `build/`.
+
 ## A trial ecosystem: `ecosim/`
 
 Critters on a hex grid that live by rules such as "eats anything red that is smaller than me". Nothing of it is in the game. There is nothing to look at, only numbers.

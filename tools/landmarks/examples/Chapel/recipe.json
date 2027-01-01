@@ -1,0 +1,30 @@
+{
+ "name": "Chapel",
+ "front": "+y",
+ "note": "An invented chapel that shows every kind of shape once",
+ "shapes": [
+  { "note": "nave", "box": [-6, 6, -15, 11], "z": [0, 8], "wall": "StoneGrey", "patches": ["StoneGreyDark", "StoneGreyLight"],
+    "corners": { "width": 0.9, "material": "StonePale" },
+    "bands": [ { "z": 0, "height": 0.7, "out": 0.15, "material": "StonePaleDark" } ],
+    "openings": [ { "on": ["+x", "-x"], "at": { "count": 5, "gap": 4.6 }, "z": 2.4, "size": [1.5, 3.8], "shape": "pointed", "pane": "GlassStained", "frame": "StonePale", "frame_width": 0.3, "bars": [1, 2], "sill": true } ] },
+  { "note": "nave roof", "roof": "gable", "over": [-6, 6, -15, 11], "z": 8, "height": 5.5, "ridge": "y", "overhang": 0.5, "material": "RoofSlate", "gable": "StoneGrey" },
+  { "note": "buttresses", "profile": [[6, 0], [7.2, 0], [7.2, 3.5], [6.1, 6.5], [6, 6.5]], "along": "x", "between": [-13.1, -12.3], "wall": "StonePale", "also": [[0, 4.6], [0, 9.2], [0, 13.8], [0, 18.4]], "mirror": { "x": 0 } },
+  { "note": "round end", "round": [0, -15], "rings": [[0, 4.5], [6.5, 4.5], [6.5, 4.9], [9.6, 0]], "sides": 16, "wall": "StoneGrey" },
+  { "note": "tower", "box": [-2.6, 2.6, 9.8, 15], "z": [0, 17], "wall": "StoneGrey", "patches": ["StoneGreyDark", "StoneGreyLight"],
+    "corners": { "width": 0.8, "material": "StonePale" },
+    "bands": [ { "z": 10.2, "height": 0.4, "out": 0.3, "material": "StonePale" }, { "z": 16.4, "height": 0.7, "out": 0.4, "material": "StonePale" } ],
+    "openings": [
+     { "note": "door", "on": "+y", "at": 0, "z": 0.9, "size": [1.9, 3.2], "shape": "pointed", "pane": "PaintRedDark", "frame": "StonePale", "frame_width": 0.35, "bars": [1, 0], "bar": "StonePaleDark" },
+     { "note": "clock", "on": "+y", "at": 0, "z": 7.6, "size": [1.9, 1.9], "shape": "circle", "pane": "PaintWhite", "frame": "StonePale", "clock": true },
+     { "note": "belfry", "on": ["+x", "-x", "+y", "-y"], "at": [-0.85, 0.85], "z": 11.9, "size": [0.95, 3.2], "shape": "round", "pane": "GlassBlack", "frame": "StonePale", "bars": [0, 6], "bar": "StoneGreyLight" } ] },
+  { "note": "spire", "roof": "pyramid", "over": [-2.6, 2.6, 9.8, 15], "z": 17, "height": 9, "overhang": 0.2, "material": "RoofCopper" },
+  { "note": "cross on the spire", "cross": [0, 12.4, 25.8], "height": 2, "facing": "+y", "wall": "MetalGold" },
+  { "note": "steps", "steps": [-2, 2, 15, 16.5], "z": [0, 0.9], "down": "+y", "count": 4, "wall": "StonePaleDark", "top": "StonePale" },
+  { "note": "porch columns", "columns": [[-1.6, 15.5], [1.6, 15.5]], "count": 2, "radius": 0.22, "z": [0.8, 4.7], "wall": "StonePale", "trim": "StonePale" },
+  { "note": "porch roof", "roof": "shed", "over": [-1.9, 1.9, 15, 15.9], "z": 4.7, "height": 1, "high": "-y", "overhang": 0.2, "material": "RoofCopper" },
+  { "note": "vestry with many sides", "outline": [[6, -14], [9.5, -14], [10.5, -12], [9.5, -10], [6, -10]], "z": [0, 3.2], "wall": "PlasterWhite", "top": "RoofFlat",
+    "openings": [ { "on": [1, 2], "at": 0, "z": 1.1, "size": [1, 1.3], "pane": "GlassDark", "frame": "PaintWhite", "bars": [1, 1] } ] },
+  { "note": "flagpole", "beam": [[5, 14, 0], [5, 14, 9]], "thick": 0.16, "wall": "PaintWhite" },
+  { "note": "statue", "statue": [-5, 14, 0], "height": 2.4, "facing": "+y", "wall": "StoneWhite" }
+ ]
+}

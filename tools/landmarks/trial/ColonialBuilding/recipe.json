@@ -1,0 +1,1273 @@
+{
+ "name": "ColonialBuilding",
+ "front": "-y",
+ "note": "Colonial Building, St. John's, as restored, with lantern and low wide steps",
+ "shapes": [
+  {
+   "note": "main block",
+   "outline": [
+    [
+     -12.5,
+     1.3
+    ],
+    [
+     -12.5,
+     -14.8
+    ],
+    [
+     12.5,
+     -14.8
+    ],
+    [
+     12.5,
+     0.5
+    ],
+    [
+     -9.5,
+     0.5
+    ],
+    [
+     -9.5,
+     1.3
+    ]
+   ],
+   "z": [
+    0,
+    10.4
+   ],
+   "wall": "StoneBrownLight",
+   "top": "RoofFlat",
+   "patches": [
+    "StoneBrown"
+   ],
+   "corners": {
+    "width": 0.9,
+    "material": "StoneBrownLight",
+    "out": 0.12
+   },
+   "bands": [
+    {
+     "z": 2.3,
+     "height": 0.25,
+     "out": 0.18,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 5.1,
+     "height": 0.2,
+     "out": 0.08,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 9.3,
+     "height": 0.2,
+     "out": 0.2,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 10.0,
+     "height": 0.38,
+     "out": 0.4,
+     "material": "StonePaleDark"
+    }
+   ],
+   "openings": [
+    {
+     "note": "front, lower",
+     "on": 1,
+     "at": [
+      -8.85,
+      -4.3,
+      4.3,
+      8.85
+     ],
+     "z": 2.75,
+     "size": [
+      0.95,
+      1.95
+     ],
+     "pane": "GlassDark",
+     "frame": "RoofRedDark",
+     "frame_width": 0.1,
+     "out": 0.06,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark"
+    },
+    {
+     "note": "front, upper",
+     "on": 1,
+     "at": [
+      -8.85,
+      8.85
+     ],
+     "z": 6.3,
+     "size": [
+      0.95,
+      1.95
+     ],
+     "pane": "GlassDark",
+     "frame": "RoofRedDark",
+     "frame_width": 0.1,
+     "out": 0.06,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark"
+    },
+    {
+     "note": "sides, lower",
+     "on": [
+      0,
+      2
+     ],
+     "at": [
+      -2.6,
+      2.6
+     ],
+     "z": 2.75,
+     "size": [
+      0.95,
+      1.95
+     ],
+     "pane": "GlassDark",
+     "frame": "RoofRedDark",
+     "frame_width": 0.1,
+     "out": 0.06,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark"
+    },
+    {
+     "note": "sides, upper",
+     "on": [
+      0,
+      2
+     ],
+     "at": [
+      -2.6,
+      2.6
+     ],
+     "z": 6.3,
+     "size": [
+      0.95,
+      1.95
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePaleDark",
+     "frame_width": 0.2,
+     "out": 0.1,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark",
+     "sill": true
+    },
+    {
+     "note": "sides, basement",
+     "on": [
+      0,
+      2
+     ],
+     "at": [
+      -2.6,
+      2.6
+     ],
+     "z": 0.7,
+     "size": [
+      0.95,
+      1.2
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePaleDark",
+     "frame_width": 0.15,
+     "out": 0.08,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark"
+    }
+   ]
+  },
+  {
+   "note": "rear wing",
+   "box": [
+    -10.1,
+    7.8,
+    0,
+    14.8
+   ],
+   "z": [
+    0,
+    10.4
+   ],
+   "wall": "StoneBrownLight",
+   "top": "RoofFlat",
+   "patches": [
+    "StoneBrown"
+   ],
+   "corners": {
+    "width": 0.9,
+    "material": "StoneBrownLight",
+    "out": 0.12
+   },
+   "bands": [
+    {
+     "z": 2.3,
+     "height": 0.25,
+     "out": 0.18,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 9.3,
+     "height": 0.2,
+     "out": 0.2,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 10.0,
+     "height": 0.38,
+     "out": 0.4,
+     "material": "StonePaleDark"
+    }
+   ],
+   "openings": [
+    {
+     "note": "tall chamber windows",
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -2,
+      3.2
+     ],
+     "z": 4.7,
+     "size": [
+      1.2,
+      3.2
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePaleDark",
+     "frame_width": 0.22,
+     "out": 0.1,
+     "bars": [
+      1,
+      3
+     ],
+     "bar": "RoofRedDark",
+     "sill": true
+    },
+    {
+     "on": "+y",
+     "at": [
+      -5,
+      0,
+      5
+     ],
+     "z": 4.7,
+     "size": [
+      1.2,
+      3.2
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePaleDark",
+     "frame_width": 0.22,
+     "out": 0.1,
+     "bars": [
+      1,
+      3
+     ],
+     "bar": "RoofRedDark",
+     "sill": true
+    },
+    {
+     "note": "basement",
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -2,
+      3.2
+     ],
+     "z": 0.7,
+     "size": [
+      0.95,
+      1.2
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePaleDark",
+     "frame_width": 0.15,
+     "out": 0.08,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark"
+    },
+    {
+     "on": "+y",
+     "at": [
+      -5,
+      0,
+      5
+     ],
+     "z": 0.7,
+     "size": [
+      0.95,
+      1.2
+     ],
+     "pane": "GlassDark",
+     "frame": "StonePaleDark",
+     "frame_width": 0.15,
+     "out": 0.08,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "RoofRedDark"
+    }
+   ]
+  },
+  {
+   "note": "main roof, front slope",
+   "roof": "hip",
+   "over": [
+    -12.5,
+    12.5,
+    -14.8,
+    -4.8
+   ],
+   "z": 10.4,
+   "height": 3.6,
+   "ridge": "x",
+   "overhang": 0.5,
+   "material": "RoofShingle"
+  },
+  {
+   "note": "main roof, back slope, a little lower so that nothing flickers",
+   "roof": "hip",
+   "over": [
+    -12.5,
+    12.5,
+    -8.9,
+    1.1
+   ],
+   "z": 10.34,
+   "height": 3.6,
+   "ridge": "x",
+   "overhang": 0.47,
+   "material": "RoofShingle"
+  },
+  {
+   "note": "main roof, side slopes, lower again",
+   "roof": "hip",
+   "over": [
+    -12.5,
+    -2.5,
+    -14.8,
+    1.1
+   ],
+   "z": 10.28,
+   "height": 3.6,
+   "ridge": "y",
+   "overhang": 0.44,
+   "material": "RoofShingle",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "flat middle of the roof",
+   "box": [
+    -7.6,
+    7.6,
+    -9.9,
+    -3.8
+   ],
+   "z": [
+    10.2,
+    14.12
+   ],
+   "wall": "RoofShingle",
+   "top": "RoofShingle"
+  },
+  {
+   "note": "rear wing roof",
+   "roof": "hip",
+   "over": [
+    -10.1,
+    7.8,
+    -13.5,
+    14.8
+   ],
+   "z": 10.4,
+   "height": 3.4,
+   "ridge": "y",
+   "overhang": 0.45,
+   "material": "RoofShingle"
+  },
+  {
+   "note": "lantern",
+   "box": [
+    -1.4,
+    1.4,
+    -8.4,
+    -5.6
+   ],
+   "z": [
+    14,
+    17.4
+   ],
+   "wall": "PaintGreyDark",
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": [
+      -0.62,
+      0.62
+     ],
+     "z": 15.3,
+     "size": [
+      0.95,
+      1.75
+     ],
+     "pane": "GlassLight",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.08,
+     "out": 0.05,
+     "bars": [
+      1,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "lantern roof",
+   "roof": "pyramid",
+   "over": [
+    -1.4,
+    1.4,
+    -8.4,
+    -5.6
+   ],
+   "z": 17.4,
+   "height": 0.4,
+   "overhang": 0.25,
+   "material": "RoofShingle"
+  },
+  {
+   "note": "chimneys",
+   "box": [
+    -8.85,
+    -7.55,
+    -8.6,
+    -7.4
+   ],
+   "z": [
+    11.5,
+    16
+   ],
+   "wall": "StoneTanDark",
+   "mirror": {
+    "x": 0
+   },
+   "bands": [
+    {
+     "z": 15.55,
+     "height": 0.25,
+     "out": 0.12,
+     "material": "StonePaleDark"
+    }
+   ]
+  },
+  {
+   "note": "chimney pots",
+   "round": [
+    -8.6,
+    -8
+   ],
+   "rings": [
+    [
+     15.9,
+     0.18
+    ],
+    [
+     16.65,
+     0.15
+    ]
+   ],
+   "sides": 8,
+   "wall": "PlasterTerracotta",
+   "also": [
+    [
+     0.4,
+     0
+    ],
+    [
+     0.8,
+     0
+    ]
+   ],
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "small pots on the roof",
+   "round": [
+    -3.1,
+    -9
+   ],
+   "rings": [
+    [
+     14,
+     0.18
+    ],
+    [
+     14.8,
+     0.15
+    ]
+   ],
+   "sides": 8,
+   "wall": "PlasterTerracotta",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "hoods over the upper front windows",
+   "box": [
+    -9.6,
+    -8.1,
+    -15.1,
+    -14.7
+   ],
+   "z": [
+    8.55,
+    8.85
+   ],
+   "wall": "StonePaleDark",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "panels under the upper front windows",
+   "box": [
+    -9.45,
+    -8.25,
+    -14.95,
+    -14.7
+   ],
+   "z": [
+    5.45,
+    6.15
+   ],
+   "wall": "StoneBrownLight",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "door surround",
+   "box": [
+    -1.1,
+    1.1,
+    -15.08,
+    -14.7
+   ],
+   "z": [
+    1.6,
+    5.07
+   ],
+   "wall": "StoneBrownLight",
+   "openings": [
+    {
+     "note": "main door",
+     "on": "-y",
+     "at": 0,
+     "z": 1.82,
+     "size": [
+      1.35,
+      2.9
+     ],
+     "pane": "RoofRedDark",
+     "frame": "StoneBrown",
+     "frame_width": 0.12,
+     "out": 0.06,
+     "bars": [
+      1,
+      3
+     ],
+     "bar": "RoofRedDark"
+    }
+   ]
+  },
+  {
+   "note": "pilasters behind the columns",
+   "box": [
+    -5.5,
+    -4.95,
+    -15.15,
+    -14.7
+   ],
+   "z": [
+    1.6,
+    8.9
+   ],
+   "wall": "StoneBrownLight",
+   "also": [
+    [
+     2.15,
+     0
+    ]
+   ],
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "porch floor",
+   "box": [
+    -6,
+    6,
+    -18.8,
+    -14.7
+   ],
+   "z": [
+    0,
+    1.8
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 8",
+   "box": [
+    -6.2,
+    6.2,
+    -19.1,
+    -14.7
+   ],
+   "z": [
+    0,
+    1.6
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 7",
+   "box": [
+    -6.4,
+    6.4,
+    -19.4,
+    -14.7
+   ],
+   "z": [
+    0,
+    1.4
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 6",
+   "box": [
+    -6.6,
+    6.6,
+    -19.7,
+    -14.7
+   ],
+   "z": [
+    0,
+    1.2
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 5",
+   "box": [
+    -6.8,
+    6.8,
+    -20,
+    -14.7
+   ],
+   "z": [
+    0,
+    1.0
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 4",
+   "box": [
+    -7,
+    7,
+    -20.3,
+    -14.7
+   ],
+   "z": [
+    0,
+    0.8
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 3",
+   "box": [
+    -7.2,
+    7.2,
+    -20.6,
+    -14.7
+   ],
+   "z": [
+    0,
+    0.6
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 2",
+   "box": [
+    -7.4,
+    7.4,
+    -20.9,
+    -14.7
+   ],
+   "z": [
+    0,
+    0.4
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "step 1",
+   "box": [
+    -7.6,
+    7.6,
+    -21.2,
+    -14.7
+   ],
+   "z": [
+    0,
+    0.2
+   ],
+   "wall": "StoneGrey",
+   "top": "StoneGreyLight"
+  },
+  {
+   "note": "column pedestals",
+   "box": [
+    -5.6,
+    -4.66,
+    -18.68,
+    -17.68
+   ],
+   "z": [
+    1.7,
+    2.6
+   ],
+   "wall": "StoneBrownLight",
+   "also": [
+    [
+     2.05,
+     0
+    ],
+    [
+     4.1,
+     0
+    ],
+    [
+     6.16,
+     0
+    ],
+    [
+     8.21,
+     0
+    ],
+    [
+     10.26,
+     0
+    ]
+   ]
+  },
+  {
+   "note": "six columns",
+   "columns": [
+    [
+     -5.13,
+     -18.15
+    ],
+    [
+     5.13,
+     -18.15
+    ]
+   ],
+   "count": 6,
+   "radius": 0.36,
+   "z": [
+    2.55,
+    8.85
+   ],
+   "sides": 12,
+   "wall": "StoneBrownLight",
+   "trim": "StoneBrownLight"
+  },
+  {
+   "note": "scrolls of the Ionic capitals",
+   "box": [
+    -5.68,
+    -4.58,
+    -18.54,
+    -17.76
+   ],
+   "z": [
+    8.4,
+    8.72
+   ],
+   "wall": "StonePaleDark",
+   "also": [
+    [
+     2.05,
+     0
+    ],
+    [
+     4.1,
+     0
+    ],
+    [
+     6.16,
+     0
+    ],
+    [
+     8.21,
+     0
+    ],
+    [
+     10.26,
+     0
+    ]
+   ]
+  },
+  {
+   "note": "entablature",
+   "box": [
+    -5.75,
+    5.75,
+    -18.6,
+    -14.6
+   ],
+   "z": [
+    8.8,
+    10.4
+   ],
+   "wall": "StoneBrownLight",
+   "bands": [
+    {
+     "z": 9.33,
+     "height": 0.14,
+     "out": 0.1,
+     "material": "StonePaleDark"
+    },
+    {
+     "z": 10.03,
+     "height": 0.33,
+     "out": 0.35,
+     "material": "StonePaleDark"
+    }
+   ]
+  },
+  {
+   "note": "portico roof, ends behind the pediment",
+   "roof": "gable",
+   "over": [
+    -5.75,
+    5.75,
+    -18.15,
+    -10.2
+   ],
+   "z": 10.4,
+   "height": 2.7,
+   "ridge": "y",
+   "overhang": 0.35,
+   "material": "RoofShingle",
+   "gable": "StoneBrownLight"
+  },
+  {
+   "note": "face of the pediment",
+   "profile": [
+    [
+     -5.8,
+     10.32
+    ],
+    [
+     5.8,
+     10.32
+    ],
+    [
+     0,
+     13.02
+    ]
+   ],
+   "along": "x",
+   "between": [
+    -18.68,
+    -18.3
+   ],
+   "wall": "StoneBrownLight"
+  },
+  {
+   "note": "sloping cornice of the pediment",
+   "profile": [
+    [
+     -6.3,
+     10.3
+    ],
+    [
+     -5.4,
+     10.3
+    ],
+    [
+     0,
+     12.8
+    ],
+    [
+     5.4,
+     10.3
+    ],
+    [
+     6.3,
+     10.3
+    ],
+    [
+     0,
+     13.28
+    ]
+   ],
+   "along": "x",
+   "between": [
+    -19.07,
+    -18.4
+   ],
+   "wall": "StonePaleDark"
+  },
+  {
+   "note": "royal arms, lion and unicorn with raised heads",
+   "profile": [
+    [
+     -1.5,
+     10.3
+    ],
+    [
+     -0.3,
+     10.3
+    ],
+    [
+     -0.3,
+     10.75
+    ],
+    [
+     -0.6,
+     10.95
+    ],
+    [
+     -0.68,
+     11.3
+    ],
+    [
+     -0.95,
+     11.42
+    ],
+    [
+     -1.2,
+     11.25
+    ],
+    [
+     -1.22,
+     10.95
+    ],
+    [
+     -1.45,
+     10.75
+    ]
+   ],
+   "along": "x",
+   "between": [
+    -18.85,
+    -18.55
+   ],
+   "wall": "StonePaleDark",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "royal arms, oval shield",
+   "profile": [
+    [
+     -0.2,
+     10.42
+    ],
+    [
+     0.2,
+     10.42
+    ],
+    [
+     0.42,
+     10.65
+    ],
+    [
+     0.5,
+     10.97
+    ],
+    [
+     0.42,
+     11.29
+    ],
+    [
+     0.2,
+     11.52
+    ],
+    [
+     -0.2,
+     11.52
+    ],
+    [
+     -0.42,
+     11.29
+    ],
+    [
+     -0.5,
+     10.97
+    ],
+    [
+     -0.42,
+     10.65
+    ]
+   ],
+   "along": "x",
+   "between": [
+    -19.02,
+    -18.55
+   ],
+   "wall": "StonePale"
+  },
+  {
+   "note": "royal arms, crown",
+   "profile": [
+    [
+     -0.2,
+     11.45
+    ],
+    [
+     0.2,
+     11.45
+    ],
+    [
+     0.3,
+     11.72
+    ],
+    [
+     0.15,
+     11.88
+    ],
+    [
+     -0.15,
+     11.88
+    ],
+    [
+     -0.3,
+     11.72
+    ]
+   ],
+   "along": "x",
+   "between": [
+    -18.93,
+    -18.55
+   ],
+   "wall": "StonePaleDark"
+  },
+  {
+   "note": "middle handrails",
+   "beam": [
+    [
+     -0.95,
+     -18.7,
+     2.7
+    ],
+    [
+     -0.95,
+     -21.1,
+     1.1
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "their upper posts",
+   "beam": [
+    [
+     -0.95,
+     -18.7,
+     1.7
+    ],
+    [
+     -0.95,
+     -18.7,
+     2.72
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "their middle posts",
+   "beam": [
+    [
+     -0.95,
+     -19.9,
+     0.9
+    ],
+    [
+     -0.95,
+     -19.9,
+     1.9
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "their lower posts",
+   "beam": [
+    [
+     -0.95,
+     -21.1,
+     0.1
+    ],
+    [
+     -0.95,
+     -21.1,
+     1.12
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "outer handrails",
+   "beam": [
+    [
+     -5.9,
+     -18.7,
+     2.7
+    ],
+    [
+     -7.5,
+     -21.1,
+     1.1
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "their upper posts",
+   "beam": [
+    [
+     -5.9,
+     -18.7,
+     1.7
+    ],
+    [
+     -5.9,
+     -18.7,
+     2.72
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "their middle posts",
+   "beam": [
+    [
+     -6.7,
+     -19.9,
+     0.9
+    ],
+    [
+     -6.7,
+     -19.9,
+     1.9
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  },
+  {
+   "note": "their lower posts",
+   "beam": [
+    [
+     -7.5,
+     -21.1,
+     0.1
+    ],
+    [
+     -7.5,
+     -21.1,
+     1.12
+    ]
+   ],
+   "thick": 0.07,
+   "wall": "MetalIron",
+   "mirror": {
+    "x": 0
+   }
+  }
+ ]
+}

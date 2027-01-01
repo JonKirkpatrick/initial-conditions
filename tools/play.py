@@ -5,6 +5,7 @@
     make play NAME=photos ARGS="01 13" SIZE=4K    staged pictures; without ARGS, all of them
     make play NAME=character ARGS=Yaro            what one character looks like as it moves and drives, and what it costs
     make play NAME=film                           the shots of the demo film, for tools/film.py; ARGS="fire boat" for some
+    make play NAME=landmarks ARGS="Basilica"        landmarks that tools/landmarks made, where they really stand. All of one region
     make play NAME=same ARGS=before                 the same frames every time, for tools/compare.py
 
 They use the real level, bin/open_world.txt, and the helpers of tests/engine/Harness.h. Pictures go
@@ -12,6 +13,7 @@ to build/tests/tools/pictures. The folder is inside build/tests because the test
 file they find in build, except those in there.
 """
 
+import json
 import os
 import re
 import shutil
@@ -78,16 +80,46 @@ def film_scene():
     return path
 
 
-SCENES = {"photos": photo_scene, "film": film_scene, "firelight": photo_scene, "character": photo_scene, "same": same_scene}
+SCENES = {"photos": photo_scene, "film": film_scene, "firelight": photo_scene, "character": photo_scene, "landmarks": photo_scene, "same": same_scene}
 
 
 def level(name):
     """The real level without the choice of a character, at a time with good light."""
     text = (ROOT / "bin" / "open_world.txt").read_text()
-    leave_out = "Character|Animals|Walker|Buggy|Watercraft|Biplane" if name in ("photos", "film") else "Character"
+    leave_out = "Character|Animals|Walker|Buggy|Watercraft|Biplane" if name in ("photos", "film", "landmarks") else "Character"
     text = re.sub(rf"^(?:{leave_out}) .*\n?", "", text, flags=re.M)
     text = re.sub(r"^DateTimePlace .*", "DateTimePlace 2026 8 4 15", text, flags=re.M)
     return text.rstrip("\n") + "\nWeather fixed\n"
+
+
+def place_landmarks(names):
+    """Puts them into the level in place of props of the same name. Returns where they are, for landmarks.cpp."""
+    import region
+    made, where = ROOT / "build/landmarks", []
+    abouts = [json.loads((made / n / "landmark.json").read_text()) for n in names]
+    inside = lambda o, a: o[0] > a["latitude"] > o[2] and o[1] < a["longitude"] < o[3]
+    for path in [ROOT / "bin/StJohns.region", *sorted((ROOT / "bin/locations").glob("*.region"))]:
+        info = json.loads(region.Region(path).read("INFO"))
+        if all(inside(info["outline"], a) for a in abouts): break
+    else: sys.exit("No region here has all of these")
+    (north, west, south, east), land = info["outline"], info["land"]
+    size = [1024 * (land["tileBoundsLowerRight"][k] - land["tileBoundsUpperLeft"][k] + 1) for k in ("col", "row")]
+    props = json.loads((ROOT / "bin/props.json").read_text()) if path.name == "StJohns.region" else {}
+    assets = (ROOT / "bin/assets.txt").read_text()
+    for n, a in zip(names, abouts):
+        x, z = (a["longitude"] - west) / (east - west) * size[0], (north - a["latitude"]) / (north - south) * size[1]
+        front = {"+x": 0, "+y": 90, "-x": 180, "-y": 270}[json.loads((made / n / "best.json").read_text())["front"]]
+        props.pop(n, None); props["Made" + n] = [{"x": round(x, 1), "z": round(z, 1), "yaw": a["turned"]}]
+        assets += f"\nModel Made{n} {made / n / 'best.glb'}"
+        where.append(f"{n},{x:.1f},{z:.1f},{a['turned'] + front},{max(max(p[i] for p in a['footprint']) for i in (0, 1)) * 2:.0f}")
+    for file, text in (("props.json", json.dumps(props)), ("assets.txt", assets)):
+        (RUN / file).unlink(); (RUN / file).write_text(text)
+    if path.name != "StJohns.region":  # Only the land: bridges and fences are those of St. John's
+        text = re.sub(r"^(Fences|Bridges) .*\n?", "", (RUN / "open_world.txt").read_text(), flags=re.M)
+        text = re.sub(r"^Terrain .*", f"Terrain {path}", text, flags=re.M)
+        x, z = where[0].split(",")[1:3]
+        (RUN / "open_world.txt").write_text(re.sub(r"^(Player(?: \S+){4}) .*", rf"\1 {float(x) + 60:.0f} {float(z):.0f}", text, flags=re.M))
+    return where
 
 
 def main():
@@ -99,6 +131,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     tests.prepare_run_folder()
     (RUN / "open_world.txt").write_text(level(name))
+    if name == "landmarks": arguments = place_landmarks(arguments)
 
     flags = [f for f in tests.CXX_FLAGS if not f.startswith("-O")] + ["-O1", "-w", "-fno-access-control",
              *tests.INCLUDES, "-Isrc/scenes", "-Itests/engine"]

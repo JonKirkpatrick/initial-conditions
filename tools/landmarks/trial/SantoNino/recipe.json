@@ -1,0 +1,1591 @@
+{
+ "name": "SantoNino",
+ "front": "+y",
+ "note": "White state after the renovation, with side towers as in 2023",
+ "shapes": [
+  {
+   "note": "main tower, base",
+   "box": [
+    -2.9,
+    3.9,
+    17.8,
+    24.6
+   ],
+   "z": [
+    0,
+    17
+   ],
+   "wall": "PlasterWhite",
+   "corners": {
+    "width": 1.1,
+    "material": "PlasterWhite",
+    "out": 0.15
+   },
+   "bands": [
+    {
+     "z": 16.7,
+     "height": 0.4,
+     "out": 0.3,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "note": "door",
+     "on": "+y",
+     "at": 0,
+     "z": 0.1,
+     "size": [
+      2.8,
+      3.8
+     ],
+     "shape": "round",
+     "pane": "WoodDark",
+     "frame": "StonePale",
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "Wood"
+    },
+    {
+     "note": "large round window",
+     "on": "+y",
+     "at": 0,
+     "z": 8.6,
+     "size": [
+      2.7,
+      2.7
+     ],
+     "shape": "circle",
+     "pane": "GlassDark",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    },
+    {
+     "note": "pair of tall windows",
+     "on": [
+      "+y",
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -0.65,
+      0.65
+     ],
+     "z": 13.4,
+     "size": [
+      0.9,
+      2.4
+     ],
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.1
+    }
+   ]
+  },
+  {
+   "note": "main tower, second storey",
+   "box": [
+    -2.6,
+    3.6,
+    18.1,
+    24.3
+   ],
+   "z": [
+    16.5,
+    21.5
+   ],
+   "wall": "PlasterWhite",
+   "corners": {
+    "width": 0.8,
+    "material": "PlasterWhite",
+    "out": 0.1
+   },
+   "bands": [
+    {
+     "z": 21.2,
+     "height": 0.35,
+     "out": 0.25,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": 0,
+     "z": 17.8,
+     "size": [
+      1.5,
+      2.7
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.15,
+     "bars": [
+      2,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "main tower, third storey",
+   "box": [
+    -2.35,
+    3.35,
+    18.35,
+    24.05
+   ],
+   "z": [
+    21,
+    26
+   ],
+   "wall": "PlasterWhite",
+   "corners": {
+    "width": 0.75,
+    "material": "PlasterWhite",
+    "out": 0.1
+   },
+   "bands": [
+    {
+     "z": 25.7,
+     "height": 0.35,
+     "out": 0.25,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": 0,
+     "z": 22.4,
+     "size": [
+      1.4,
+      2.5
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.15,
+     "bars": [
+      2,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "main tower, top storey",
+   "box": [
+    -2.1,
+    3.1,
+    18.6,
+    23.8
+   ],
+   "z": [
+    25.5,
+    31
+   ],
+   "wall": "PlasterWhite",
+   "corners": {
+    "width": 0.7,
+    "material": "PlasterWhite",
+    "out": 0.1
+   },
+   "bands": [
+    {
+     "z": 29.7,
+     "height": 0.25,
+     "out": 0.2,
+     "material": "StoneWhite"
+    },
+    {
+     "z": 30.55,
+     "height": 0.3,
+     "out": 0.2,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": 0,
+     "z": 26.9,
+     "size": [
+      1.3,
+      2.3
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.15,
+     "bars": [
+      2,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "main tower roof",
+   "roof": "pyramid",
+   "over": [
+    -2.1,
+    3.1,
+    18.6,
+    23.8
+   ],
+   "z": 31,
+   "height": 3,
+   "overhang": 0.25,
+   "material": "RoofWhite"
+  },
+  {
+   "note": "main tower cross",
+   "cross": [
+    0.5,
+    21.2,
+    33.6
+   ],
+   "height": 2.4,
+   "facing": "+y",
+   "wall": "PaintGrey"
+  },
+  {
+   "note": "front block behind the facade",
+   "box": [
+    -15.1,
+    16.1,
+    19.3,
+    24
+   ],
+   "z": [
+    0,
+    12.4
+   ],
+   "wall": "PlasterWhite",
+   "top": "RoofWhite",
+   "bands": [
+    {
+     "z": 11.2,
+     "height": 0.2,
+     "out": 0.15,
+     "material": "StoneWhite"
+    },
+    {
+     "z": 12.1,
+     "height": 0.35,
+     "out": 0.25,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": "+y",
+     "at": [
+      -13.1,
+      13.1
+     ],
+     "z": 9.2,
+     "size": [
+      1.4,
+      1.4
+     ],
+     "shape": "circle",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "curved gable, high middle",
+   "profile": [
+    [
+     -6,
+     12.2
+    ],
+    [
+     7,
+     12.2
+    ],
+    [
+     7,
+     16.4
+    ],
+    [
+     -6,
+     16.4
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.1,
+    23.9
+   ],
+   "wall": "PlasterWhite",
+   "top": "StoneWhite",
+   "openings": [
+    {
+     "note": "small round windows",
+     "on": "+y",
+     "at": [
+      -4.8,
+      4.8
+     ],
+     "z": 14,
+     "size": [
+      1.1,
+      1.1
+     ],
+     "shape": "circle",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.12
+    },
+    {
+     "note": "small balustrades",
+     "on": "+y",
+     "at": [
+      -4.8,
+      4.8
+     ],
+     "z": 12.75,
+     "size": [
+      1.8,
+      0.6
+     ],
+     "pane": "PaintGreyDark",
+     "frame": "StoneWhite",
+     "frame_width": 0.12,
+     "bars": [
+      5,
+      0
+     ],
+     "bar": "PlasterWhite"
+    }
+   ]
+  },
+  {
+   "note": "curve of the gable 1",
+   "profile": [
+    [
+     7,
+     12.2
+    ],
+    [
+     7.2,
+     12.2
+    ],
+    [
+     7.2,
+     15.5
+    ],
+    [
+     7,
+     16.4
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.1,
+    23.9
+   ],
+   "wall": "PlasterWhite",
+   "top": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "curve of the gable 2",
+   "profile": [
+    [
+     7.2,
+     12.2
+    ],
+    [
+     7.7,
+     12.2
+    ],
+    [
+     7.7,
+     14.6
+    ],
+    [
+     7.2,
+     15.5
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.1,
+    23.9
+   ],
+   "wall": "PlasterWhite",
+   "top": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "curve of the gable 3",
+   "profile": [
+    [
+     7.7,
+     12.2
+    ],
+    [
+     8.5,
+     12.2
+    ],
+    [
+     8.5,
+     13.9
+    ],
+    [
+     7.7,
+     14.6
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.1,
+    23.9
+   ],
+   "wall": "PlasterWhite",
+   "top": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "curve of the gable 4",
+   "profile": [
+    [
+     8.5,
+     12.2
+    ],
+    [
+     9.5,
+     12.2
+    ],
+    [
+     9.5,
+     13.5
+    ],
+    [
+     8.5,
+     13.9
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.1,
+    23.9
+   ],
+   "wall": "PlasterWhite",
+   "top": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "curve of the gable 5",
+   "profile": [
+    [
+     9.5,
+     12.2
+    ],
+    [
+     10.7,
+     12.2
+    ],
+    [
+     10.7,
+     13.4
+    ],
+    [
+     9.5,
+     13.5
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.1,
+    23.9
+   ],
+   "wall": "PlasterWhite",
+   "top": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "angel pedestals",
+   "box": [
+    5.6,
+    6.6,
+    23,
+    24.05
+   ],
+   "z": [
+    16,
+    17.2
+   ],
+   "wall": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "angels",
+   "statue": [
+    6.1,
+    23.5,
+    17.15
+   ],
+   "height": 2.3,
+   "facing": "+y",
+   "wall": "StonePaleLight",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "angel wing, outer",
+   "beam": [
+    [
+     6.15,
+     23.35,
+     18.4
+    ],
+    [
+     7,
+     23.25,
+     19.5
+    ]
+   ],
+   "thick": 0.24,
+   "wall": "StonePaleLight",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "angel wing, inner",
+   "beam": [
+    [
+     6.05,
+     23.35,
+     18.4
+    ],
+    [
+     5.2,
+     23.25,
+     19.5
+    ]
+   ],
+   "thick": 0.24,
+   "wall": "StonePaleLight",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "side towers, lower storey",
+   "box": [
+    11.2,
+    15.4,
+    19.4,
+    23.4
+   ],
+   "z": [
+    12,
+    16.6
+   ],
+   "wall": "PlasterWhite",
+   "bands": [
+    {
+     "z": 16.3,
+     "height": 0.3,
+     "out": 0.2,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": 0,
+     "z": 13.3,
+     "size": [
+      1.6,
+      2.5
+     ],
+     "shape": "round",
+     "pane": "GlassBronze",
+     "frame": "PlasterWhite",
+     "frame_width": 0.15,
+     "bars": [
+      2,
+      3
+     ],
+     "bar": "PaintBlack"
+    }
+   ],
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "side towers, upper storey",
+   "box": [
+    11.4,
+    15.2,
+    19.6,
+    23.2
+   ],
+   "z": [
+    16.2,
+    21.5
+   ],
+   "wall": "PlasterWhite",
+   "bands": [
+    {
+     "z": 20.4,
+     "height": 0.2,
+     "out": 0.15,
+     "material": "StoneWhite"
+    },
+    {
+     "z": 21.05,
+     "height": 0.3,
+     "out": 0.2,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x",
+      "+y",
+      "-y"
+     ],
+     "at": 0,
+     "z": 17.5,
+     "size": [
+      1.5,
+      2.4
+     ],
+     "shape": "round",
+     "pane": "GlassBronze",
+     "frame": "PlasterWhite",
+     "frame_width": 0.15,
+     "bars": [
+      2,
+      3
+     ],
+     "bar": "PaintBlack"
+    }
+   ],
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "side tower roofs",
+   "roof": "pyramid",
+   "over": [
+    11.4,
+    15.2,
+    19.6,
+    23.2
+   ],
+   "z": 21.5,
+   "height": 2.2,
+   "overhang": 0.25,
+   "material": "RoofWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "side tower crosses",
+   "cross": [
+    13.3,
+    21.4,
+    23.3
+   ],
+   "height": 1.8,
+   "facing": "+y",
+   "wall": "PaintGrey",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "balusters before the side towers",
+   "columns": [
+    [
+     11.3,
+     23.8
+    ],
+    [
+     15.8,
+     23.8
+    ]
+   ],
+   "count": 9,
+   "radius": 0.1,
+   "z": [
+    12.3,
+    13
+   ],
+   "wall": "PlasterWhite",
+   "sides": 6,
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "balustrade rail",
+   "box": [
+    11,
+    16.1,
+    23.65,
+    23.95
+   ],
+   "z": [
+    12.9,
+    13.1
+   ],
+   "wall": "StoneWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "consoles of the saints",
+   "box": [
+    4.5,
+    5.9,
+    23.8,
+    25
+   ],
+   "z": [
+    8.3,
+    8.6
+   ],
+   "wall": "StoneWhite",
+   "also": [
+    [
+     2.7,
+     0
+    ],
+    [
+     5.4,
+     0
+    ]
+   ],
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "consoles, lower part",
+   "box": [
+    4.85,
+    5.55,
+    23.8,
+    24.7
+   ],
+   "z": [
+    7.7,
+    8.4
+   ],
+   "wall": "PlasterWhite",
+   "also": [
+    [
+     2.7,
+     0
+    ],
+    [
+     5.4,
+     0
+    ]
+   ],
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "six saints",
+   "statue": [
+    5.2,
+    24.5,
+    8.55
+   ],
+   "height": 2.2,
+   "facing": "+y",
+   "wall": "StonePaleLight",
+   "also": [
+    [
+     2.7,
+     0
+    ],
+    [
+     5.4,
+     0
+    ]
+   ],
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "stepped blocks beside the porch",
+   "outline": [
+    [
+     8.3,
+     22
+    ],
+    [
+     16.6,
+     22
+    ],
+    [
+     16.6,
+     25.2
+    ],
+    [
+     12.4,
+     25.2
+    ],
+    [
+     12.4,
+     26.2
+    ],
+    [
+     8.3,
+     26.2
+    ]
+   ],
+   "z": [
+    0,
+    6.5
+   ],
+   "wall": "PlasterWhite",
+   "top": "RoofWhite",
+   "bands": [
+    {
+     "z": 6.1,
+     "height": 0.45,
+     "out": 0.25,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": 2,
+     "at": 0,
+     "z": 0.1,
+     "size": [
+      2.9,
+      3.9
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.35,
+     "out": 0.5,
+     "bars": [
+      2,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ],
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch vault, wall",
+   "profile": [
+    [
+     3.5,
+     0
+    ],
+    [
+     3.9,
+     0
+    ],
+    [
+     3.9,
+     2.7
+    ],
+    [
+     3.5,
+     2.7
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.9,
+    30.8
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch vault 1",
+   "profile": [
+    [
+     3.5,
+     2.7
+    ],
+    [
+     3.9,
+     2.7
+    ],
+    [
+     3.64,
+     4
+    ],
+    [
+     3.27,
+     3.85
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.9,
+    30.8
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch vault 2",
+   "profile": [
+    [
+     3.27,
+     3.85
+    ],
+    [
+     3.64,
+     4
+    ],
+    [
+     2.9,
+     5.1
+    ],
+    [
+     2.62,
+     4.82
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.9,
+    30.8
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch vault 3",
+   "profile": [
+    [
+     2.62,
+     4.82
+    ],
+    [
+     2.9,
+     5.1
+    ],
+    [
+     1.8,
+     5.84
+    ],
+    [
+     1.65,
+     5.47
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.9,
+    30.8
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch vault 4",
+   "profile": [
+    [
+     1.65,
+     5.47
+    ],
+    [
+     1.8,
+     5.84
+    ],
+    [
+     0.5,
+     6.1
+    ],
+    [
+     0.5,
+     5.7
+    ]
+   ],
+   "along": "x",
+   "between": [
+    23.9,
+    30.8
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch front ring, wall",
+   "profile": [
+    [
+     3.6,
+     0
+    ],
+    [
+     4.2,
+     0
+    ],
+    [
+     4.2,
+     2.7
+    ],
+    [
+     3.6,
+     2.7
+    ]
+   ],
+   "along": "x",
+   "between": [
+    30.5,
+    31.2
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch front ring 1",
+   "profile": [
+    [
+     3.6,
+     2.7
+    ],
+    [
+     4.2,
+     2.7
+    ],
+    [
+     3.92,
+     4.12
+    ],
+    [
+     3.37,
+     3.89
+    ]
+   ],
+   "along": "x",
+   "between": [
+    30.5,
+    31.2
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch front ring 2",
+   "profile": [
+    [
+     3.37,
+     3.89
+    ],
+    [
+     3.92,
+     4.12
+    ],
+    [
+     3.12,
+     5.32
+    ],
+    [
+     2.69,
+     4.89
+    ]
+   ],
+   "along": "x",
+   "between": [
+    30.5,
+    31.2
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch front ring 3",
+   "profile": [
+    [
+     2.69,
+     4.89
+    ],
+    [
+     3.12,
+     5.32
+    ],
+    [
+     1.92,
+     6.12
+    ],
+    [
+     1.69,
+     5.57
+    ]
+   ],
+   "along": "x",
+   "between": [
+    30.5,
+    31.2
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "porch front ring 4",
+   "profile": [
+    [
+     1.69,
+     5.57
+    ],
+    [
+     1.92,
+     6.12
+    ],
+    [
+     0.5,
+     6.4
+    ],
+    [
+     0.5,
+     5.8
+    ]
+   ],
+   "along": "x",
+   "between": [
+    30.5,
+    31.2
+   ],
+   "wall": "PlasterWhite",
+   "mirror": {
+    "x": 0.5
+   }
+  },
+  {
+   "note": "nave",
+   "box": [
+    -12.5,
+    13.5,
+    -10,
+    20
+   ],
+   "z": [
+    0,
+    9.5
+   ],
+   "wall": "PlasterWhite",
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": {
+      "count": 5,
+      "gap": 4.5,
+      "middle": 2.4
+     },
+     "z": 6.3,
+     "size": [
+      1.8,
+      1.8
+     ],
+     "shape": "circle",
+     "pane": "GlassTeal",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "nave roof",
+   "roof": "gable",
+   "over": [
+    -12.5,
+    13.5,
+    -10,
+    20.5
+   ],
+   "z": 9.5,
+   "height": 3.8,
+   "ridge": "y",
+   "overhang": 0.4,
+   "material": "RoofWhite",
+   "gable": "PlasterWhite"
+  },
+  {
+   "note": "transept",
+   "box": [
+    -16.1,
+    17,
+    -17,
+    -4.7
+   ],
+   "z": [
+    0,
+    9.5
+   ],
+   "wall": "PlasterWhite",
+   "openings": [
+    {
+     "on": "+y",
+     "at": [
+      -14.5,
+      14.5
+     ],
+     "z": 6.3,
+     "size": [
+      1.7,
+      1.7
+     ],
+     "shape": "circle",
+     "pane": "GlassTeal",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    },
+    {
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -3,
+      3
+     ],
+     "z": 6.3,
+     "size": [
+      1.8,
+      1.8
+     ],
+     "shape": "circle",
+     "pane": "GlassTeal",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    },
+    {
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -3,
+      3
+     ],
+     "z": 1.2,
+     "size": [
+      1.5,
+      2.4
+     ],
+     "shape": "round",
+     "pane": "GlassDark",
+     "frame": "StoneWhite",
+     "bars": [
+      1,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "transept roof",
+   "roof": "gable",
+   "over": [
+    -16.1,
+    17,
+    -17,
+    -4.7
+   ],
+   "z": 9.5,
+   "height": 5,
+   "ridge": "x",
+   "overhang": 0.3,
+   "material": "RoofWhite",
+   "gable": "PlasterWhite"
+  },
+  {
+   "note": "choir",
+   "box": [
+    -8.5,
+    7.5,
+    -26.1,
+    -12
+   ],
+   "z": [
+    0,
+    8.5
+   ],
+   "wall": "PlasterWhite",
+   "openings": [
+    {
+     "on": [
+      "+x",
+      "-x"
+     ],
+     "at": [
+      -4.6,
+      -1
+     ],
+     "z": 5.4,
+     "size": [
+      1.7,
+      1.7
+     ],
+     "shape": "circle",
+     "pane": "GlassTeal",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    },
+    {
+     "on": "-y",
+     "at": [
+      -4.5,
+      0,
+      4.5
+     ],
+     "z": 5.4,
+     "size": [
+      1.7,
+      1.7
+     ],
+     "shape": "circle",
+     "pane": "GlassTeal",
+     "frame": "PaintGreyDark",
+     "frame_width": 0.15,
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ]
+  },
+  {
+   "note": "choir roof",
+   "roof": "hip",
+   "over": [
+    -8.5,
+    7.5,
+    -26.1,
+    -12
+   ],
+   "z": 8.5,
+   "height": 3.6,
+   "ridge": "y",
+   "overhang": 0.4,
+   "material": "RoofWhite"
+  },
+  {
+   "note": "low side wings with arches",
+   "outline": [
+    [
+     13,
+     -5
+    ],
+    [
+     19.8,
+     -4.7
+    ],
+    [
+     22.4,
+     -0.9
+    ],
+    [
+     29.2,
+     -0.9
+    ],
+    [
+     29.2,
+     23.85
+    ],
+    [
+     13,
+     23.85
+    ]
+   ],
+   "z": [
+    0,
+    4.6
+   ],
+   "wall": "PlasterWhite",
+   "top": "RoofWhite",
+   "bands": [
+    {
+     "z": 4.3,
+     "height": 0.45,
+     "out": 0.3,
+     "material": "StoneWhite"
+    }
+   ],
+   "openings": [
+    {
+     "on": 4,
+     "at": [
+      -4.9,
+      -1.1,
+      2.7
+     ],
+     "z": 0.1,
+     "size": [
+      2.3,
+      3.2
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "PlasterWhite",
+     "frame_width": 0.3,
+     "out": 0.4,
+     "bars": [
+      2,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    },
+    {
+     "on": 3,
+     "at": {
+      "count": 5,
+      "gap": 4.7
+     },
+     "z": 0.1,
+     "size": [
+      2.8,
+      3.3
+     ],
+     "shape": "round",
+     "pane": "GlassBlack",
+     "frame": "StoneWhite",
+     "frame_width": 0.25,
+     "bars": [
+      2,
+      2
+     ],
+     "bar": "PaintGreyDark"
+    },
+    {
+     "on": 2,
+     "at": 0,
+     "z": 1,
+     "size": [
+      1.6,
+      2
+     ],
+     "pane": "GlassDark",
+     "frame": "StoneWhite",
+     "bars": [
+      1,
+      1
+     ],
+     "bar": "PaintGreyDark"
+    }
+   ],
+   "mirror": {
+    "x": 0
+   }
+  }
+ ]
+}
