@@ -904,7 +904,7 @@ void Scene_IC_Camp::loadLevel(const std::string& filename)
         const auto& manifest = m_terrainStreamer->getManifest();
         m_latitude  = manifest.worldOriginLatLon.x;
         m_longitude = manifest.worldOriginLatLon.y;
-        ribbons = readRibbons(ribbonsOf(path));
+        ribbons = readRibbons(manifest.ribbons());
     };
 
     // A region holds its own level and land

@@ -50,10 +50,10 @@ public:
     using TileCoord = WorldCoordinates::Square::TileCoord;
 
     /**
-     * @brief Construct a streamer from a terrain manifest, allocate CPU/GPU
+     * @brief Construct a streamer from a region file, allocate CPU/GPU
      *        storage, and start the background loading thread.
-     * @param manifestPath Path to the terrain manifest JSON file to load.
-     * @throws std::runtime_error if the manifest cannot be loaded/parsed.
+     * @param manifestPath Path to the region file to load.
+     * @throws std::runtime_error if it cannot be read.
      */
     explicit TerrainStreamer(const std::filesystem::path& manifestPath);
 

@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-/// Where one goes, as the terrain's manifest gives it. Those that end in the same place meet there.
+/// Where one goes, as the region lists it. Those that end in the same place meet there.
 struct RibbonLine {
     struct Point {
         glm::vec3 at;   ///< World position of the middle of its top.
@@ -162,5 +162,5 @@ private:
     std::vector<int>           m_inCell; ///< Pieces, and junctions after the last of them, cell by cell.
 };
 
-/// The ribbons in the JSON of a terrain manifest, see ribbonsOf(). Empty if there are none.
+/// The ribbons in the JSON of a terrain manifest, see TerrainManifest::ribbons(). Empty if there are none.
 std::vector<RibbonLine> readRibbons(const std::string& json);

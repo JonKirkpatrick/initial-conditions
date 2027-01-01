@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <format>
-#include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -19,38 +17,20 @@ namespace {
 constexpr std::size_t SIDE = WorldCoordinates::Square::kTileResolution + WorldCoordinates::Square::kApronTexels;
 constexpr std::size_t MOST_INFO = 1 << 20, MOST_RIBBONS = 1 << 28; // Bytes
 
-std::string readWhole(const fs::path& path)
-{
-    std::ifstream file(path, std::ios::binary);
-    if (!file.is_open()) throw std::runtime_error("Failed to open terrain manifest file: " + path.string());
-    return { std::istreambuf_iterator<char>(file), {} };
-}
-
 } // namespace
 
-const TerrainChannel TerrainChannel::HEIGHT{ "height", "tile", "HGHT", SIDE * SIDE * sizeof(float), RegionPacking::Numbers };
-const TerrainChannel TerrainChannel::ROADS{ "roads", "road", "ROAD", 2u * Roads::SIDE * Roads::SIDE, RegionPacking::Deflated };
-const TerrainChannel TerrainChannel::WATER{ "water", "water", "WATR", SIDE * SIDE * sizeof(float), RegionPacking::Deflated };
-const TerrainChannel TerrainChannel::COVER{ "cover", "cover", "COVR", SIDE * SIDE, RegionPacking::Deflated };
-const std::array<const TerrainChannel*, 4> TerrainChannel::ALL{ &HEIGHT, &ROADS, &WATER, &COVER };
+const TerrainChannel TerrainChannel::HEIGHT{ "height", "HGHT", SIDE * SIDE * sizeof(float) };
+const TerrainChannel TerrainChannel::ROADS{ "roads", "ROAD", 2u * Roads::SIDE * Roads::SIDE };
+const TerrainChannel TerrainChannel::WATER{ "water", "WATR", SIDE * SIDE * sizeof(float) };
+const TerrainChannel TerrainChannel::COVER{ "cover", "COVR", SIDE * SIDE };
 
 TerrainManifest TerrainManifest::loadFromFile(const fs::path& path)
 {
     TerrainManifest manifest;
     try
     {
-        json data;
-        if (RegionFile::isOne(path))
-        {
-            manifest.region = std::make_shared<const RegionFile>(path);
-            data = json::parse(manifest.region->readText({ "INFO" }, MOST_INFO)).at("land");
-        }
-        else
-        {
-            data = json::parse(readWhole(path));
-            manifest.schemaVersion = data.at("schemaVersion").get<int>();
-            manifest.tileDirectory = path.parent_path() / data.at("tileDirectory").get<std::string>(); // As seen from the manifest
-        }
+        manifest.region = std::make_shared<const RegionFile>(path);
+        const json data = json::parse(manifest.region->readText({ "INFO" }, MOST_INFO)).at("land");
         manifest.name = data.at("name").get<std::string>();
 
         const auto origin = data.at("worldOriginLatLon").get<std::array<double, 2>>();
@@ -76,23 +56,13 @@ bool TerrainManifest::hasChannel(const std::string& channelName) const { return 
 std::vector<std::uint8_t> TerrainManifest::readTile(const TerrainChannel& channel, TileCoord tile) const
 {
     if (!hasChannel(channel.name)) return {};
-    if (region)
+    try
     {
-        try
-        {
-            auto bytes = region->read({ channel.part, tile.row, tile.col }, channel.bytes);
-            if (bytes && bytes->size() == channel.bytes) return std::move(*bytes);
-        }
-        catch (const std::exception& error) { std::cerr << error.what() << std::endl; }
-        return {};
+        auto bytes = region->read({ channel.part, tile.row, tile.col }, channel.bytes);
+        if (bytes && bytes->size() == channel.bytes) return std::move(*bytes);
     }
-    const fs::path  path = tileDirectory / std::format("{}_{}_{}.bin", channel.prefix, tile.row, tile.col);
-    std::error_code error;
-    if (fs::file_size(path, error) != channel.bytes || error) return {};
-    std::vector<std::uint8_t> bytes(channel.bytes);
-    std::ifstream file(path, std::ios::binary);
-    if (!file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) return {};
-    return bytes;
+    catch (const std::exception& error) { std::cerr << error.what() << std::endl; }
+    return {};
 }
 
 std::vector<float> TerrainManifest::readHeights(const TerrainChannel& channel, TileCoord tile) const
@@ -109,14 +79,9 @@ std::vector<float> TerrainManifest::readHeights(const TerrainChannel& channel, T
     return heights;
 }
 
-std::string ribbonsOf(const fs::path& path)
+std::string TerrainManifest::ribbons() const
 {
-    try
-    {
-        if (!RegionFile::isOne(path)) return readWhole(path);
-        const RegionFile region(path);
-        return region.has({ "RIBN" }) ? region.readText({ "RIBN" }, MOST_RIBBONS) : std::string();
-    }
+    try { return region->has({ "RIBN" }) ? region->readText({ "RIBN" }, MOST_RIBBONS) : std::string(); }
     catch (const std::exception& error) { std::cerr << error.what() << std::endl; }
     return {};
 }

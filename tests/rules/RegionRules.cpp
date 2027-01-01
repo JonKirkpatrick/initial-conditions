@@ -50,7 +50,7 @@ int main(int, char** arguments)
 {
     const fs::path here = fs::temp_directory_path() / ("regions_for_a_test_" + to_string(getpid()));
     fs::remove_all(here);
-    fs::create_directories(here / "land/tiles");
+    fs::create_directories(here);
     cerr.rdbuf(nullptr); // Much of this is about what goes wrong
 
     // Parts
@@ -128,11 +128,9 @@ int main(int, char** arguments)
     printf("  of 3000 damaged files %d could be read, and %d were refused\n", read, refused);
     ck("no damage does more than that", read + refused == 3000 && refused > 2000);
 
-    // Land in both ways that the game can read it
+    // Land
     const string bounds = R"("name":"Hills","worldOriginLatLon":[64.2,-22.1],"tileBoundsUpperLeft":{"row":4,"col":0},"tileBoundsLowerRight":{"row":4,"col":1},"channels":["height","water"])";
     const string ribbons = R"("ribbons":[{"paved":true,"points":[[1,2,3,4,0],[9,2,3,4,0]]}])";
-    ofstream(here / "land/land_manifest.json") << R"({"schemaVersion":2,"tileDirectory":"./tiles",)" << bounds << "," << ribbons << "}";
-    put(here / "land/tiles/tile_4_0.bin", hills), put(here / "land/tiles/tile_4_1.bin", hills), put(here / "land/tiles/water_4_1.bin", hills);
     const fs::path packed = here / "Hills.region";
     const string   title = "Hills and \u00de\u00f3r";
     Bytes seen(4 + 3 * 2 * 1, 9);
@@ -145,14 +143,11 @@ int main(int, char** arguments)
         out.add({ { "HGHT", 4, 0 }, hills, RegionPacking::Numbers }), out.add({ { "HGHT", 4, 1 }, hills, RegionPacking::Numbers }), out.add({ { "WATR", 4, 1 }, hills });
         out.finish();
     }
-    const TerrainManifest land = TerrainManifest::loadFromFile(packed), folder = TerrainManifest::loadFromFile(here / "land/land_manifest.json");
-    const auto isRight = [&](const TerrainManifest& one)
-    {
-        return one.name == "Hills" && one.tileBoundsLowerRight.row == 4 && one.readTile(TerrainChannel::HEIGHT, { 4, 1 }) == hills && one.readTile(TerrainChannel::WATER, { 4, 1 }) == hills
-            && one.readTile(TerrainChannel::WATER, { 4, 0 }).empty() && one.readTile(TerrainChannel::COVER, { 4, 0 }).empty() && one.readHeights(TerrainChannel::HEIGHT, { 9, 9 }).empty();
-    };
-    ck("land is the same in a region and in a folder", isRight(land) && isRight(folder));
-    ck("and so are its roads", ribbonsOf(packed).contains("[1,2,3,4,0]") && ribbonsOf(here / "land/land_manifest.json").contains("[1,2,3,4,0]"));
+    const TerrainManifest land = TerrainManifest::loadFromFile(packed);
+    ck("the game finds its tiles, and knows which are missing", land.name == "Hills" && land.tileBoundsLowerRight.row == 4 && land.readTile(TerrainChannel::HEIGHT, { 4, 1 }) == hills
+           && land.readTile(TerrainChannel::WATER, { 4, 1 }) == hills && land.readTile(TerrainChannel::WATER, { 4, 0 }).empty() && land.readTile(TerrainChannel::COVER, { 4, 0 }).empty()
+           && land.readHeights(TerrainChannel::HEIGHT, { 9, 9 }).empty());
+    ck("and its roads", land.ribbons().contains("[1,2,3,4,0]"));
     const RegionInfo known = RegionInfo::of(*land.region);
     ck("a region knows what it is", known.title == title && known.name == "Hills" && known.rows == 1 && known.cols == 2 && known.author.empty() && known.credits == vector<string>{ "Somebody" });
     const RegionPicture picture = RegionPicture::of(*land.region);

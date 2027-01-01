@@ -1,4 +1,4 @@
-Terrain ./stjohns_manifest.json
+Terrain ./StJohns.region
 Props ./props.json
 Plants ./plants.json
 PlantSeed 1497

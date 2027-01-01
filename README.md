@@ -48,7 +48,7 @@ website/        Docusaurus documentation site
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
-| | `RegionFile`, `RegionInfo`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, and reading tiles from it or from a folder |
+| | `RegionFile`, `RegionInfo`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, and reading its tiles |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
@@ -225,17 +225,17 @@ On macOS the controller is read through Apple's GameController framework. One th
 
 ## The map
 
-The map in the corner is flat, with what lies ahead at the top. `src/renderer/Minimap.cpp` draws it: the land in the colours of what covers it, from the `cover_` tiles, and the roads from their ribbons, by their width. `bin/minimap.json` holds its two sizes, its scale, and its colours by day and by night. Sizes are for a screen 1080 pixels high, and grow with it. The night's colours come when it is dark enough for the headlamp to switch itself on, whatever the headlamp is set to.
+The map in the corner is flat, with what lies ahead at the top. `src/renderer/Minimap.cpp` draws it: the land in the colours of what covers it, from the `COVR` tiles, and the roads from their ribbons, by their width. `bin/minimap.json` holds its two sizes, its scale, and its colours by day and by night. Sizes are for a screen 1080 pixels high, and grow with it. The night's colours come when it is dark enough for the headlamp to switch itself on, whatever the headlamp is set to.
 
 ## Terrain tiles
 
-The tiles in `bin/tiles` and `bin/stjohns_manifest.json` are made by [Landfall](https://github.com/JonKirkpatrick/landfall), from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
+All land is in [region files](docs/region-format.md), cut into tiles of 1024 m. [Landfall](https://github.com/JonKirkpatrick/landfall) makes them: `bin/StJohns.region` comes from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
 
-The `road_` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. The roads one sees and drives on are ribbons, which the manifest lists: see [Roads](#roads). They hide what the tiles show, which is a metre narrower on each side. Plants go by both.
+The `ROAD` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. The roads one sees and drives on are ribbons, which the region lists: see [Roads](#roads). They hide what the tiles show, which is a metre narrower on each side. Plants go by both.
 
-The `water_` tiles hold the height of lakes and rivers, a little further than their banks, so that the shore is wherever the land comes through. `InlandPatches` draws them, with the same shader as the sea. Lakes lie flat, and rivers run down along their slope at up to 2.5 m/s and carry whatever floats in them. `Land::stillWaterAt` gives the height of whichever water there is at a place, so everything that swims, floats, drinks or keeps its feet dry should ask that, and not take the sea's.
+The `WATR` tiles hold the height of lakes and rivers, a little further than their banks, so that the shore is wherever the land comes through. `InlandPatches` draws them, with the same shader as the sea. Lakes lie flat, and rivers run down along their slope at up to 2.5 m/s and carry whatever floats in them. `Land::stillWaterAt` gives the height of whichever water there is at a place, so everything that swims, floats, drinks or keeps its feet dry should ask that, and not take the sea's.
 
-The `cover_` tiles say what covers the land: woods, marshes, fields, towns and so on. `bin/cover.json` says what each does:
+The `COVR` tiles say what covers the land: woods, marshes, fields, towns and so on. `bin/cover.json` says what each does:
 
 | Setting | Meaning |
 |---|---|
@@ -275,20 +275,20 @@ python3 tools/region.py set-info bin/locations/Kenora.region author "A name"
 
 Landfall writes the region file, and the game adds the level to it. A region that comes straight from `landfall build` can be put into the folder as well: the game then makes up a level each time one starts there. `bin/new_location.txt` is the pattern for new levels.
 
-Tiles from before there were region files become one with `uv run landfall convert`, see [Landfall](https://github.com/JonKirkpatrick/landfall). `bin/locations.json` lists the locations that come with the game. St. John's is still a manifest and a folder of tiles: the game reads both.
+Tiles from before there were region files become one with `uv run landfall convert`, see [Landfall](https://github.com/JonKirkpatrick/landfall). `bin/locations.json` lists the locations that come with the game. Theirs have a level of their own, such as `bin/open_world.txt`, which names the region under `Terrain`.
 
 `src/environment/Locations.cpp` keeps the list and finds a place to start: gentle, dry ground off the roads and by the water, near the middle of the region. Every location has the plants and animals of Newfoundland for now, and no props.
 
 ### Roads
 
-Roads are meant to look like toys: thick, smooth ribbons with round edges, that run into each other without a kink. They are simpler than the real ones, and all follow the same rules. The manifest lists them under `ribbons`: whether each is paved, and points as x, height, z, half the width, and how much it rises per metre to its right. Those that end in the same place meet there.
+Roads are meant to look like toys: thick, smooth ribbons with round edges, that run into each other without a kink. They are simpler than the real ones, and all follow the same rules. The region lists them: whether each is paved, and points as x, height, z, half the width, and how much it rises per metre to its right. Those that end in the same place meet there.
 
 - `src/environment/RoadRibbon.cpp` gives them their shape, without any model, and says how high their top and their underside are at a place.
 - `src/scenes/Ribbons.cpp` builds them in chunks of 512 m, once the land there has loaded, and holds their colours.
 - A bridge is a road like any other. Wherever the ground falls away below a road, it gets a belly, legs and railings by itself.
 - Where roads meet, the junction is a surface of its own, which blends the heights of all of them.
 
-Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py`. Change a rule, and build the region again. For St. John's, put the new `StJohns.region` into `bin/`, and name it instead of the manifest in `open_world.txt` and `locations.json`.
+Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py`. Change a rule, and build the region again. For St. John's, copy the new `StJohns.region` into `bin/`.
 
 ## Adding a prop
 
@@ -503,9 +503,9 @@ The site is deployed to GitHub Pages by `.github/workflows/deploy-docs.yml` on p
 
 - [Dear ImGui](https://github.com/ocornut/imgui) (in `src/thirdparty/imgui`)
 - Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. The `.tif` in `terrain_generation` is unmodified: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
-- Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. What the tiles and their manifest hold from it is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and Landfall is how it was made
+- Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. What the regions hold from it is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and Landfall is how it was made
 - Depth of the sea: NOAA National Centers for Environmental Information, whose mosaic includes the [GEBCO](https://www.gebco.net) grid
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by default. The map data in `bin/tiles`, `bin/stjohns_manifest.json` and `terrain_generation` stay under the terms of their sources, named above.
+No license has been chosen yet, so all rights are reserved by default. The map data in `bin/StJohns.region` and `terrain_generation` stay under the terms of their sources, named above.
