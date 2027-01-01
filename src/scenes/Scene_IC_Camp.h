@@ -40,6 +40,7 @@
 #include "scenes/OnFoot.h"
 #include "scenes/Characters.h"
 #include "scenes/Overlay.h"
+#include "scenes/MadeLandmarks.h"
 #include "scenes/PlacedProps.h"
 #include "scenes/Ribbons.h"
 #include "scenes/PlayedCharacter.h"
@@ -223,6 +224,7 @@ protected:
     std::string            m_fencesPath; ///< Fence file named by the level, or empty.
 
     std::unique_ptr<PlacedProps> m_placedProps;
+    std::unique_ptr<MadeLandmarks> m_madeLandmarks; ///< Those that the player's agent has made.
     std::unique_ptr<Ribbons>     m_ribbons;
     std::unique_ptr<Gates>       m_gates;
     std::unique_ptr<Characters>  m_characters;

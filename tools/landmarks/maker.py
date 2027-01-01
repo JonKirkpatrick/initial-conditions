@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
-"""Has an agent make a landmark from photos and the real footprint.
+"""Has an agent make a landmark from photos and the real footprint. The game starts this from its map of landmarks.
 
     python3 tools/landmarks/maker.py build/landmarks/Basilica
+    python3 tools/landmarks/maker.py --region bin/StJohns.region --landmark way/39248805 --keep bin/landmarks --settings bin/landmark_maker.json
 
-The folder has landmark.json (describe.py) and photos (photos.py). The agent is the one that makes critters: Claude Code, the
+The first way takes a folder with landmark.json (describe.py) and photos (photos.py). The second does all of that itself, works in
+build/landmarks, and puts what passes into a folder of --keep that is named after the landmark, such as way-39248805. It stops as
+soon as whoever holds its input is gone. The agent is the one that makes critters: Claude Code, the
 player's own, without any tools. It sees the photos, answers with a recipe, and then sees what landmark.py says and pictures
 of the model. Each recipe is kept as attempt-1.json and so on, with its pictures. best.json is the last one that passed.
 
-Says one line of JSON at a time, like tools/critters/maker.py.
+Says one line of JSON at a time, like tools/critters/maker.py:
+{"is": "photos" | "choosing" | "thinking" | "checking" | "checked" | "kept" | "done" | "failed" | "missing", ...}
 """
-import json, re, shutil, subprocess, sys, time
+import argparse, json, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "critters"))
 import maker as critters
+import describe, photos as commons
 from maker import Claude, Trouble, plain, recipe_in, say
 
-SETTINGS = {"command": "", "model": "", "rounds": 8, "polish": 3, "minutes": 40, "photos": 8}
+SETTINGS = {"command": "", "model": "", "rounds": 8, "polish": 3, "minutes": 40, "photos": 8, "photos_in": ""}  # photos_in: a folder with photos.json and photos, to take instead of looking online
+KEPT = {"best.glb": "model.glb", "best.json": "recipe.json", "best.png": "pictures.png", "landmark.json": "landmark.json", "photos.json": "photos.json", "view_1.png": "picture.png"}
 
 def task():
     library = json.loads((HERE.parent.parent / "bin/building_materials.json").read_text())
@@ -58,11 +64,25 @@ def caption(p):
     where = f"taken from x = {p['from'][0]}, y = {p['from'][1]}" if "from" in p else "nobody knows from where"
     return f"- Photo {int(p['file'][:2])}: {where}{', on ' + p['taken'] if p.get('taken') else ''}. {json.dumps(plain(p['title'] + '. ' + p['about'], 160), ensure_ascii=False)}"
 
-def make(folder, settings):
+def keeper(folder, place):
+    """Puts the model where the game finds it, never half of it. The one from before this run stays as .<name>.before"""
+    was_there = place.exists()
+    def keep():
+        nonlocal was_there
+        fresh, before = place.parent / f".{place.name}.new", place.parent / f".{place.name}.before"
+        shutil.rmtree(fresh, ignore_errors=True); fresh.mkdir(parents=True)
+        for file, name in KEPT.items(): shutil.copy(folder / file, fresh / name)
+        if was_there: shutil.rmtree(before, ignore_errors=True); place.rename(before); was_there = False
+        else: shutil.rmtree(place, ignore_errors=True)
+        fresh.rename(place); say(**{"is": "kept", "folder": str(place)})
+    return keep
+
+def make(folder, settings, keep=lambda: None):
     about = json.loads((folder / "landmark.json").read_text()); photos = json.loads((folder / "photos.json").read_text())
-    if not photos: raise Trouble("There are no photos of it.")
-    for old in folder.glob("attempt-*"): old.unlink()
+    if not photos: raise Trouble("Wikimedia Commons has no photos of it.")
+    for old in [*folder.glob("attempt-*"), *folder.glob("best.*")]: old.unlink()
     until = time.monotonic() + 60 * settings["minutes"]; critters.OUT = folder; agent = Claude(settings, task())
+    ready = 0
     try:
         facts = json.dumps({k: about[k] for k in ("name", "title", "tags", "footprint")}, ensure_ascii=False)
         x, y = ([p[i] for p in about["footprint"]] for i in (0, 1))
@@ -75,9 +95,9 @@ def make(folder, settings):
         for p in photos: p["chosen"] = p in chosen
         (folder / "photos.json").write_text(json.dumps(photos, indent=1, ensure_ascii=False))
         text, picture = "Here they are, larger, in this order:\n\n" + "\n".join(map(caption, chosen)) + "\n\nStudy them, and make the recipe.", [folder / "photos" / p["file"] for p in chosen]
-        ready, polished = 0, 0
+        polished = 0
         for number in range(1, settings["rounds"] + 1):
-            say(**{"is": "thinking", "round": number, "polishing": ready > 0})
+            say(**{"is": "thinking", "round": number, "polishing": ready > 0, "mending": number > 1 and not ready})
             answer = agent.ask(text, picture, until); picture = None; recipe, words = recipe_in(answer)
             if ready and (recipe is None or re.search(r"^\W*DONE\W*$", answer, re.M)): break
             if recipe is None: text = "There was no recipe in your answer. Answer with the whole recipe in a ```json block."; continue
@@ -91,17 +111,46 @@ def make(folder, settings):
             say(**{"is": "checked", "round": number, "report": report})
             seen = " The pictures show how it looks now." if picture else ""
             if done.returncode: text = f"{report}\n\nPut this right, and send the whole recipe again.{seen}"; continue
-            polished += ready > 0; ready += 1; shutil.copy(path, folder / "best.json"); shutil.copy(folder / "model.glb", folder / "best.glb"); shutil.copy(folder / "pictures.png", folder / "best.png")
+            polished += ready > 0; ready += 1; shutil.copy(path, folder / "best.json"); shutil.copy(folder / "model.glb", folder / "best.glb"); shutil.copy(folder / "pictures.png", folder / "best.png"); keep()
             if polished >= settings["polish"]: break
             text = (f"{report}\n\nThese are pictures of it. Compare them closely with the photos, as someone who lives there would. Go through: the proportions of the large masses, the heights compared to one another, the kind and slope of every roof, "
                     "the number and shape of windows, the entrance, the colours, and whether anything important is missing or anything looks odd. Name the three worst differences. Then put them right and send the whole recipe again. Only if nothing important is left, answer DONE.")
-        if not ready: raise Trouble("It did not pass the checks.")
-        say(**{"is": "done", "passed": ready})
+        if not ready: raise Trouble("It did not come out right this time. Try again.")
+    except Trouble as e:
+        if not ready: raise Trouble(str(e).replace(", perhaps with a simpler wish", ""))
+        say(**{"is": "stopped early", "why": str(e)})  # There is one that passed
     finally: agent.close()
+    say(**{"is": "done", "passed": ready})
 
-if __name__ == "__main__":
-    if len(sys.argv) != 2: sys.exit(__doc__)
-    place = Path(sys.argv[1]).resolve(); start = time.monotonic()
-    try: make(place, SETTINGS)
-    except Trouble as e: say(**{"is": "failed", "why": str(e)}); sys.exit(1)
+def gather(a, settings):
+    """A folder to work in, with all that is known about a landmark of a region"""
+    try: about = describe.describe(a.region, a.landmark)
+    except describe.Unusable as e: raise Trouble(str(e))
+    if not re.fullmatch(r"(node|way|relation)/\d{1,20}", about["osm"]): raise Trouble("That is no landmark.")
+    folder = HERE.parent.parent / "build/landmarks" / about["osm"].replace("/", "-")
+    shutil.rmtree(folder / "photos", ignore_errors=True); folder.mkdir(parents=True, exist_ok=True)
+    (folder / "landmark.json").write_text(json.dumps(about, indent=1, ensure_ascii=False))
+    say(**{"is": "photos"})
+    if own := settings["photos_in"]: shutil.copytree(Path(own) / "photos", folder / "photos"); shutil.copy(Path(own) / "photos.json", folder / "photos.json")
+    else:
+        try: commons.collect(folder / "landmark.json")
+        except commons.Unavailable as e: raise Trouble(f"The photos could not be downloaded: {e}")
+    return folder
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument("folder", nargs="?")
+    for name in ("region", "landmark", "keep", "settings"): a.add_argument("--" + name)
+    a, settings, start = a.parse_args(), dict(SETTINGS), time.monotonic()
+    if bool(a.folder) == bool(a.region and a.landmark and a.keep): sys.exit(__doc__)
+    try:
+        if a.settings: settings |= json.loads(Path(a.settings).read_text())
+        if lacks := critters.missing(settings, compiles=False): return say(**{"is": "missing", "what": lacks})
+        if a.folder: return make(Path(a.folder).resolve(), settings)
+        sys.stdin.readline(); threading.Thread(target=critters.stop_with_the_game, daemon=True).start()
+        folder = gather(a, settings)
+        make(folder, settings, keeper(folder, Path(a.keep).resolve() / folder.name))
+    except Trouble as e: say(**{"is": "failed", "why": str(e)})
+    except Exception as e: say(**{"is": "failed", "why": f"Something went wrong in the maker: {type(e).__name__}: {plain(str(e))}"})
     finally: say(**{"is": "ended", "minutes": round((time.monotonic() - start) / 60, 1)})
+
+if __name__ == "__main__": main()

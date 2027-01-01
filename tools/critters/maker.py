@@ -84,11 +84,11 @@ class Claude:
         self.log.write(f"\n==== To the agent{' (with pictures)' if picture else ''}\n{text}\n"); self.log.flush()
         try:
             self.process.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"); self.process.stdin.flush()
-        except OSError: raise Trouble("Claude Code stopped by itself. build/critters/agent.log may say why.")
+        except OSError: raise Trouble(f"Claude Code stopped by itself. {os.path.relpath(OUT / 'agent.log', ROOT)} may say why.")
         while True:
             try: line = self.lines.get(timeout=max(until - time.monotonic(), .01))
             except queue.Empty: raise Trouble("It took too long, so I stopped. Try again, perhaps with a simpler wish.")
-            if line is None: raise Trouble("Claude Code stopped by itself. build/critters/agent.log may say why.")
+            if line is None: raise Trouble(f"Claude Code stopped by itself. {os.path.relpath(OUT / 'agent.log', ROOT)} may say why.")
             try: event = json.loads(line)
             except ValueError: continue
             if not isinstance(event, dict) or event.get("type") != "result": continue
@@ -191,8 +191,8 @@ def make(settings, wish, before, taken):
         say(**{"is": "done", "says": ""})
     finally: agent.close()
 
-def missing(settings):
-    """What the player still has to set up: what it is, and what to do about it"""
+def missing(settings, compiles=True):
+    """What the player still has to set up: what it is, and what to do about it. compiles: whether the checks need a compiler"""
     sys.path.insert(0, str(HERE)); import critter
     found = []
     claude = Claude.command(settings)
@@ -200,7 +200,7 @@ def missing(settings):
     elif not Claude.is_signed_in(claude): found.append({"what": "Signing in to Claude Code", "how": f"Run this in a terminal and sign in: \"{claude}\""})
     if critter.blender() is None: found.append({"what": "Blender", "how": "Install it from blender.org. It works unseen, and you will never have to open it."})
     compiler = next((c for c in ("g++", "clang++", "c++") if shutil.which(c)), None)
-    if not (compiler and shutil.which("make")): found.append({"what": "A C++ compiler and make", "how": "They check how it walks. Install them as for building the game, see README.md."})
+    if compiles and not (compiler and shutil.which("make")): found.append({"what": "A C++ compiler and make", "how": "They check how it walks. Install them as for building the game, see README.md."})
     try: import PIL
     except ImportError: found.append({"what": "Pillow, for the pictures", "how": f"Run this in a terminal: {sys.executable} -m pip install pillow"})
     return found

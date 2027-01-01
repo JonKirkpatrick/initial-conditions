@@ -13,6 +13,9 @@
 
 class RegionFile;
 
+/** @brief Whether this is an id of OpenStreetMap, such as way/39248805. */
+bool isLandmarkId(const std::string& id);
+
 /// Something well known in a region.
 struct Landmark
 {

@@ -5,6 +5,7 @@
  * The argument is the folder of the repository, for tools/region.py, which reads and writes the same files.
  */
 
+#include "environment/LandmarkShelf.h"
 #include "environment/Landmarks.h"
 #include "environment/RegionFile.h"
 #include "environment/RegionInfo.h"
@@ -213,6 +214,18 @@ int main(int, char** arguments)
     ck("the game knows which have a model", loadLandmarkModels((here / "models.json").string()) == map<string, string>{ { "way/12", "Church" } });
     ck("and a list that can't be read has none", loadLandmarkModels((here / "broken.json").string()).empty() && loadLandmarkModels((here / "none.json").string()).empty());
     ck("its own list is fine", loadLandmarkModels(string(arguments[1]) + "/bin/landmarks.json").size() == 5);
+
+    // The shelf with those that were made
+    LandmarkShelf shelf(here / "shelf");
+    const auto made = [&](const char* name, const string& what) { fs::create_directories(here / "shelf" / name); put(here / "shelf" / name / "model.glb", text(what)); };
+    ck("a shelf that isn't there is empty", shelf.all().empty() && !shelf.hasBefore("way/12") && !shelf.putAway("way/12"));
+    made("way-12", "one"), made("way-x", "odd"), made(".way-13.new", "half"), fs::create_directories(here / "shelf/way-14");
+    ck("it knows what is whole", shelf.all().size() == 1 && shelf.all().begin()->first == "way/12");
+    ck("one can be put away", shelf.putAway("way/12") && shelf.all().empty() && shelf.hasBefore("way/12"));
+    ck("and brought back", shelf.bringBack("way/12") && shelf.all().size() == 1 && !shelf.hasBefore("way/12"));
+    shelf.putAway("way/12"), made("way-12", "two");
+    ck("or change places with the one that came after", shelf.bringBack("way/12") && whole(here / "shelf/way-12/model.glb") == text("one") && shelf.bringBack("way/12") && whole(here / "shelf/way-12/model.glb") == text("two"));
+    ck("nothing else can be named", !shelf.putAway("../a") && !shelf.bringBack("way/../../a") && !shelf.hasBefore(""));
 
     // What does harm
     Bytes endless = hills;

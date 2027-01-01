@@ -48,7 +48,8 @@ website/        Docusaurus documentation site
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
 | | `RegionFile`, `RegionInfo`, `Landmarks`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, its landmarks, and reading its tiles |
-| | `Scene_Landmarks` | Outside the camp: the map of a region with its landmarks |
+| | `Scene_Landmarks`, `LandmarkBuilder` | Outside the camp: the map of a region with its landmarks, and having the agent make one |
+| | `MadeLandmarks`, `LandmarkShelf` | Standing those in the world, and the folder that they are in |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -290,7 +291,13 @@ Tiles from before there were region files become one with `landfall convert`, se
 
 **Landmarks** in the menu shows a region on a map, with the well-known buildings, bridges and monuments that OpenStreetMap has there. Drag the map to move it and use the wheel to come closer. Click a landmark, on the map or in the list, to read about it. On a controller the left stick moves the map, the triggers zoom, the cross steps through the list, and B goes back.
 
-Green ones have a model, red ones don't yet, and of grey ones only the place is known, not the outline. `bin/landmarks.json` says which have a model: the id in OpenStreetMap, and the name of the model. An id stays the same when a region is made again.
+Green ones have a model, red ones don't yet, and grey ones can't be made yet: bridges, very large buildings, and those of which the map has no outline.
+
+**Make it**, or X on a controller, has your own Claude Code model the chosen one. Our program looks for photos in Wikimedia Commons, which learns which landmark it is, and shows them to the agent. The agent has no tools and can't go online: it answers with a recipe, and the game checks and builds that. It takes about five minutes, uses your Claude plan, and goes on while you play, until you leave the game. Besides Claude Code it needs Blender, Python 3 and Pillow, and says so if one is missing. It stands in the world the next time you start or resume a game there.
+
+Those that are made are in `bin/landmarks`, which Git ignores, each in a folder named after its id in OpenStreetMap, such as `way-39248805`. An id stays the same when a region is made again, so its landmarks come back with it. **Put it away** takes one out of the world, and **Bring it back** returns it. **Make it again** keeps the one before. `photos.json` in each folder names the photographers. `bin/landmark_maker.json` has the settings: which agent and model, and how many rounds and minutes it may take. `photos_in` is for the tests.
+
+`bin/landmarks.json` lists those that come with the game: the id, and the name of the model. The tools behind it are described in [tools/README.md](tools/README.md).
 
 Landfall lists the landmarks since version 0.3.0. A region from before that has none until it is made again: delete it under New Game, then add it once more. What has been changed in its level is lost then, unless you take the level out first and put it back, see [Locations](#locations).
 

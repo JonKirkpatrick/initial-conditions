@@ -368,6 +368,7 @@ void Scene_IC_Camp::onEnter()
     m_game.setMouseCaptured(!m_select); // It points at the characters while choosing one
     m_cursorMode = false;
     if (m_studio) m_studio->close();
+    m_madeLandmarks->refresh(); // Some may have been made meanwhile
 
     m_game.window().setActive(true); 
     
@@ -450,6 +451,7 @@ void Scene_IC_Camp::initLevelState()
     spawnPlayer();
     spawnCamera();
     m_placedProps->loadProps(m_propsPath, m_fencesPath, m_plantKinds);
+    m_madeLandmarks = std::make_unique<MadeLandmarks>(*m_placedProps, *m_terrainStreamer->getManifest().region);
     placeWaitingProps();
     if (m_startsAsCharacter) becomeCharacter(m_played->kind());
     if (m_select) m_curtain = 1.0f; // Until the land has loaded
@@ -488,6 +490,7 @@ void Scene_IC_Camp::cleanUpGraphicsResources()
     }
 
     m_firesAndFireflies.reset();
+    m_madeLandmarks.reset();
     m_placedProps.reset();
     m_ribbons.reset();
     m_figures.reset();

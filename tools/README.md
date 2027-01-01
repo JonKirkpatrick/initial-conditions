@@ -50,13 +50,14 @@ python3 tools/critters/test.py                                       # whether t
 
 ## Landmarks from recipes: `landmarks/`
 
-A trial: an agent models a real building from its footprint and photos. Nothing of it is in the game yet.
+An agent models a real building from its footprint and photos. In the game, **Landmarks** in the menu does all of this with one button. By hand:
 
 ```sh
 python3 tools/landmarks/describe.py bin/StJohns.region way/39248805 Basilica                  # its footprint, from a region that lists its landmarks
 python3 tools/landmarks/photos.py build/landmarks/Basilica/landmark.json                      # photos from Wikimedia Commons, and where they were taken
 python3 tools/landmarks/maker.py build/landmarks/Basilica                                     # has Claude Code write the recipe, until it passes
 make play NAME=landmarks ARGS="Basilica"                                                      # pictures in the game, where it really stands
+python3 tools/landmarks/maker.py --region bin/StJohns.region --landmark way/39248805 --keep bin/landmarks   # all of that in one, as the game does it. Stops when its input ends
 python3 tools/landmarks/landmark.py recipe.json build/landmarks/Basilica                      # builds and checks any recipe
 python3 tools/landmarks/test.py                                                               # whether the checks notice what goes wrong, without an agent
 ```

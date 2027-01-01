@@ -9,6 +9,7 @@
 #include "environment/Locations.h"
 #include "environment/RoadRibbon.h"
 #include "renderer/RegionMap.h"
+#include "scenes/LandmarkBuilder.h"
 #include "scenes/Scene.h"
 
 #include <SFML/Graphics.hpp>
@@ -17,19 +18,21 @@
 #include <functional>
 #include <future>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 /**
- * @brief Drag the map, zoom in, and click a landmark, or pick it from the list, to read about it.
+ * @brief Drag the map, zoom in, and click a landmark, or pick it from the list, to read about it and to have it made.
  *
  * The land is painted in the background. Until then the small picture in the region's file stands in for it.
  */
 class Scene_Landmarks : public Scene
 {
 public:
-    Scene_Landmarks(GameEngine& game, const Location& location);
+    /** @param builder Shared with the menu, as it goes on when this is gone. */
+    Scene_Landmarks(GameEngine& game, const Location& location, std::shared_ptr<LandmarkBuilder> builder);
     ~Scene_Landmarks() override;
 
     void update() override;
@@ -50,7 +53,8 @@ private:
 
     void onEnd() override {}
     void load(const Location& location);
-    bool isMade(const Landmark& landmark) const { return m_models.contains(landmark.id); }
+    bool isMade(const Landmark& landmark) const { return m_models.contains(landmark.id) || m_made.contains(landmark.id); }
+    sf::Color colourOf(const Landmark& landmark) const;
 
     /// @name The map
     /// @{
@@ -71,8 +75,24 @@ private:
     void drawPanel();
     void drawList(float height);
     void drawFacts();
+    void drawMaking(const Landmark& landmark); ///< The button, or how it is coming along.
+    void drawPicture(const Landmark& landmark);
     /// @}
 
+    /// @name Making them
+    /// @{
+    bool canMake(const Landmark& landmark) const;
+    void make();                                   ///< The selected one.
+    void lookAtShelf();                            ///< Which have been made.
+    /// @}
+
+    std::shared_ptr<LandmarkBuilder> m_builder;
+    std::map<std::string, std::filesystem::path> m_made; ///< By the player's agent: ids and folders.
+    std::optional<sf::Texture> m_picture;    ///< Of the model of one landmark.
+    std::string                m_pictured;   ///< Which one, or empty.
+    bool                       m_hasBefore = false; ///< Whether there is an earlier model of that one.
+
+    std::string              m_region;       ///< Its file.
     std::string              m_title;
     std::string              m_missing;  ///< Why there is no map, or empty.
     std::vector<std::string> m_credits;

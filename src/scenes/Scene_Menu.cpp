@@ -91,7 +91,7 @@ void Scene_Menu::showLandmarks()
     m_locations.load();
     m_items.clear();
     for (const Location& location : m_locations.all())
-        m_items.push_back({ location.title, [this, location] { m_game.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(m_game, location), false, true); } });
+        m_items.push_back({ location.title, [this, location] { m_game.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(m_game, location, m_landmarkBuilder), false, true); } });
     m_items.push_back({ "Back", [this] { goBack(); } });
     select(0);
 }
@@ -243,6 +243,8 @@ void Scene_Menu::onEnter()
 void Scene_Menu::update()
 {
     m_entityManager.update();
+
+    m_landmarkBuilder->update();
 
     // A location that is made meanwhile joins the list as soon as it is there
     const bool wasBusy = m_builder->isBusy();
@@ -476,6 +478,11 @@ void Scene_Menu::sRender()
     if (m_builder->isBusy()) note("Building " + m_builder->region().title + "  " + m_builder->took(), bottom);
     else if (!finished.empty() && m_locations.isTaken(finished)) note(m_builder->region().title + " is ready", bottom);
     else if (finished.empty() && !m_builder->trouble().empty()) note("The last location was not built. See Add a Location", bottom);
+
+    const LandmarkBuilder& landmark = *m_landmarkBuilder;
+    if (landmark.isBusy()) note("Making " + landmark.name() + "  " + landmark.took(), bottom - 32.f);
+    else if (landmark.isKept()) note(landmark.name() + " is made", bottom - 32.f);
+    else if (!landmark.trouble().empty() || !landmark.missing().empty()) note("The last landmark was not made. See Landmarks", bottom - 32.f);
 
     renderer.end();
 }

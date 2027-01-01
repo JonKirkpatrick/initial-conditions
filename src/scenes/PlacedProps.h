@@ -36,6 +36,7 @@ public:
         std::vector<ModelInstance>  placed;  ///< Copies standing on the terrain.
         std::vector<PropPlacement>  waiting; ///< Copies whose terrain has not loaded yet, so their height is unknown.
         float                       bends = 0.0f; ///< See PlantKind.
+        std::vector<std::uint32_t>  solid;   ///< Shapes of the placed copies in the collision world. Not of bridges, which stay.
     };
 
     /** @brief A gate that was just hung. */
@@ -62,6 +63,12 @@ public:
      * @param fencesPath Fence file, or empty.
      */
     void loadProps(const std::string& propsPath, const std::string& fencesPath, const PlantKinds& plantKinds);
+
+    /// @name Single props that come and go while the game runs
+    /// @{
+    void put(const std::string& model, const PropPlacement& place); ///< It waits for its land as well.
+    void take(const std::string& model);                            ///< All copies of that model.
+    /// @}
 
     /** @brief Stands waiting props on the ground once the terrain under them has loaded. Returns the gates among them. */
     std::vector<Hung> placeWaitingProps();

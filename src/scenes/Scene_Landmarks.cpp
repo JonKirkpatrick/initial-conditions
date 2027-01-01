@@ -18,7 +18,7 @@
 
 namespace {
 
-const sf::Color MADE(46, 110, 72), MISSING(184, 67, 31), PLACE(104, 112, 122);
+const sf::Color MADE(46, 110, 72), MISSING(184, 67, 31), PLACE(104, 112, 122), MAKING(226, 160, 28);
 constexpr float PIN = 7.0f; // Pixels of a screen 1080 high: its radius
 
 sf::Vector2f toSfml(glm::dvec2 v) { return sf::Vector2f(sf::Vector2<double>(v.x, v.y)); }
@@ -68,8 +68,10 @@ bool isWithin(glm::vec2 point, const Landmark& landmark)
 
 } // namespace
 
-Scene_Landmarks::Scene_Landmarks(GameEngine& game, const Location& location)
+Scene_Landmarks::Scene_Landmarks(GameEngine& game, const Location& location, std::shared_ptr<LandmarkBuilder> builder)
     : Scene(game)
+    , m_builder(std::move(builder))
+    , m_region(location.land)
     , m_title(location.title)
     , m_models(loadLandmarkModels("landmarks.json"))
     , m_map(loadMapLook("./minimap.json").day)
@@ -80,12 +82,14 @@ Scene_Landmarks::Scene_Landmarks(GameEngine& game, const Location& location)
     registerAction(sf::Keyboard::Scancode::Down, InputAction::Down);
     registerAction(PadButton::Menu, InputAction::Quit);
     registerAction(PadButton::B, InputAction::Quit);
+    registerAction(PadButton::X, InputAction::Action);
     registerAction(PadButton::PadUp, InputAction::Up);
     registerAction(PadButton::PadDown, InputAction::Down);
 
     try { load(location); }
     catch (const std::exception& error) { m_missing = error.what(); }
     filter();
+    lookAtShelf();
 }
 
 Scene_Landmarks::~Scene_Landmarks() { m_isStopped = true; } // The future waits for the rest
@@ -148,6 +152,9 @@ void Scene_Landmarks::update()
         m_map.setRoads(painted.roads);
     }
 
+    const bool wasBusy = m_builder->isBusy();
+    if (m_builder->update() || wasBusy != m_builder->isBusy()) lookAtShelf();
+
     m_view.size = mapSize();
     m_view.unit = static_cast<double>(height()) / 1080.0;
     if (std::exchange(m_isNew, false)) m_view.showAll();
@@ -176,6 +183,7 @@ void Scene_Landmarks::sDoAction(const Action& action)
     if (action.type() != "START") return;
 
     if (action.name() == InputAction::Quit) m_next = [this] { m_game.changeScene("MENU", nullptr, true, false); };
+    else if (action.name() == InputAction::Action && m_selected && !isMade(m_landmarks[*m_selected])) make();
     else if (action.name() == InputAction::Up)   step(-1);
     else if (action.name() == InputAction::Down) step(1);
     else if (action.name() == InputAction::MouseWheelScroll) m_view.zoom(std::exp(action.scrollDelta() * 0.22), m_mouse);
@@ -278,7 +286,7 @@ void Scene_Landmarks::drawPanel()
         ImGui::TextDisabled("%zu landmarks, %td of them made", m_landmarks.size(), made);
         ImGui::SetNextItemWidth(-1.0f);
         if (ImGui::InputTextWithHint("##Search", "Find one", &m_search)) filter();
-        drawList(std::round(static_cast<float>(height()) * 0.42f));
+        drawList(std::round(static_cast<float>(height()) * (m_selected && m_made.contains(m_landmarks[*m_selected].id) ? 0.26f : 0.42f))); // Room for its picture
         drawFacts();
     }
     ImGui::Spacing();
@@ -307,7 +315,7 @@ void Scene_Landmarks::drawList(float height)
         if (ImGui::Selectable("##One", m_selected == index, 0, { 0.0f, line })) select(index, true);
         if (m_isToScroll && m_selected == index) ImGui::SetScrollHereY(), m_isToScroll = false;
         ImGui::PopID();
-        const sf::Color colour = isMade(landmark) ? MADE : landmark.isClosed ? MISSING : PLACE;
+        const sf::Color colour = colourOf(landmark);
         ImDrawList*     draw   = ImGui::GetWindowDrawList();
         draw->AddCircleFilled({ at.x + line * 0.5f, at.y + line * 0.5f }, dot * 1.4f, IM_COL32_WHITE);
         draw->AddCircleFilled({ at.x + line * 0.5f, at.y + line * 0.5f }, dot, IM_COL32(colour.r, colour.g, colour.b, 255));
@@ -333,8 +341,9 @@ void Scene_Landmarks::drawFacts()
             ImGui::TextUnformatted(words);
         };
         legend(MADE, "It has a model");
+        if (m_builder->isBusy()) legend(MAKING, "Your agent is making it");
         legend(MISSING, "Nobody has made it yet");
-        legend(PLACE, "Only its place is known");
+        legend(PLACE, "It can't be made yet");
         return;
     }
     const Landmark& landmark = m_landmarks[*m_selected];
@@ -360,9 +369,94 @@ void Scene_Landmarks::drawFacts()
             ImGui::TextUnformatted(std::format("{}: {}{}", label, value, isBare ? " m" : "").c_str());
         }
 
-    if (isMade(landmark)) ImGui::TextDisabled("%s", "It has a model.");
-    else if (landmark.isClosed) ImGui::TextDisabled("%s", "Nobody has made it yet.");
-    else ImGui::TextDisabled("%s", "Nobody has made it yet, and the map doesn't have its outline.");
+    drawMaking(landmark);
+}
+
+void Scene_Landmarks::drawMaking(const Landmark& landmark)
+{
+    LandmarkBuilder& builder = *m_builder;
+    const bool isLast = builder.id() == landmark.id, isOwn = m_made.contains(landmark.id);
+    drawPicture(landmark);
+    if (isLast && builder.isBusy())
+    {
+        const int dots = static_cast<int>(ImGui::GetTime() * 2.0) % 4;
+        ImGui::TextUnformatted((builder.progress() + std::string(dots, '.')).c_str());
+        ImGui::TextDisabled("%s. You can leave, and play meanwhile.", builder.took().c_str());
+        if (ImGui::Button("Stop")) builder.stop(), lookAtShelf();
+        return;
+    }
+    if (isLast && !builder.missing().empty())
+    {
+        ImGui::TextUnformatted("This computer still needs:");
+        for (const LandmarkBuilder::Missing& one : builder.missing())
+        {
+            ImGui::Bullet();
+            ImGui::TextUnformatted((one.what + ". " + one.how).c_str());
+        }
+    }
+    else if (isLast && !builder.trouble().empty()) ImGui::TextUnformatted(builder.trouble().c_str());
+
+    if (m_models.contains(landmark.id)) return ImGui::TextDisabled("%s", "Its model comes with the game.");
+    if (const std::string why = LandmarkBuilder::whyNot(landmark); !why.empty()) return ImGui::TextDisabled("%s", why.c_str());
+    if (builder.isBusy()) return ImGui::TextDisabled("Busy with %s. One at a time.", builder.name().c_str());
+
+    if (isOwn) ImGui::TextDisabled("%s", "Your agent made it. It stands in the world.");
+    else ImGui::TextDisabled("%s", "Your Claude Code can model it from photos in Wikimedia Commons. That takes about five minutes.");
+    if (ImGui::Button(isOwn ? "Make it again" : "Make it")) make();
+    if (isOwn)
+    {
+        ImGui::SameLine();
+        if (ImGui::Button("Put it away")) builder.shelf().putAway(landmark.id), lookAtShelf();
+    }
+    if (m_hasBefore)
+    {
+        if (isOwn) ImGui::SameLine();
+        if (ImGui::Button(isOwn ? "The one before" : "Bring it back")) builder.shelf().bringBack(landmark.id), lookAtShelf();
+    }
+}
+
+void Scene_Landmarks::drawPicture(const Landmark& landmark)
+{
+    if (m_pictured != landmark.id)
+    {
+        m_pictured  = landmark.id;
+        m_hasBefore = m_builder->shelf().hasBefore(landmark.id);
+        m_picture.reset();
+        std::error_code error;
+        if (const auto made = m_made.find(landmark.id); made != m_made.end() && std::filesystem::exists(made->second / "picture.png", error))
+            if (sf::Image image; image.loadFromFile(made->second / "picture.png")) m_picture.emplace(image);
+        if (m_picture) m_picture->setSmooth(true);
+    }
+    if (!m_picture) return;
+    const sf::Vector2f size(m_picture->getSize());
+    const float        wide = ImGui::GetContentRegionAvail().x * 0.8f; // So that the rest still fits below
+    ImGui::Image(static_cast<ImTextureID>(m_picture->getNativeHandle()), { wide, wide * size.y / size.x });
+}
+
+// -------------------------------------------------------------------------
+// Making them
+// -------------------------------------------------------------------------
+
+sf::Color Scene_Landmarks::colourOf(const Landmark& landmark) const
+{
+    if (m_builder->isBusy() && m_builder->id() == landmark.id) return MAKING;
+    return isMade(landmark) ? MADE : LandmarkBuilder::whyNot(landmark).empty() ? MISSING : PLACE;
+}
+
+bool Scene_Landmarks::canMake(const Landmark& landmark) const
+{
+    return !m_builder->isBusy() && !m_models.contains(landmark.id) && LandmarkBuilder::whyNot(landmark).empty();
+}
+
+void Scene_Landmarks::make()
+{
+    if (m_selected && canMake(m_landmarks[*m_selected])) m_builder->start(m_region, m_landmarks[*m_selected]);
+}
+
+void Scene_Landmarks::lookAtShelf()
+{
+    m_made = m_builder->shelf().all();
+    m_pictured.clear();
 }
 
 // -------------------------------------------------------------------------
@@ -381,7 +475,7 @@ void Scene_Landmarks::drawShapes(Renderer2D& renderer)
         const glm::dvec2 middle = m_view.toScreen(landmark.at);
         if (landmark.shape.empty() || reach < LEAST * unit || glm::any(glm::greaterThan(glm::abs(middle - m_view.size / 2.0), m_view.size / 2.0 + reach))) continue;
 
-        const sf::Color colour = isMade(landmark) ? MADE : MISSING;
+        const sf::Color colour = colourOf(landmark);
         const float     thick  = (isChosen ? 3.5f : 2.0f) * unit;
         const std::size_t sides = landmark.isClosed ? landmark.shape.size() : landmark.shape.size() - 1;
         for (std::size_t k = 0; k < sides; ++k)
@@ -412,7 +506,7 @@ void Scene_Landmarks::drawPins(Renderer2D& renderer)
         sf::CircleShape shape(radius, 24);
         shape.setOrigin({ radius, radius });
         shape.setPosition(toSfml(at));
-        shape.setFillColor(isMade(landmark) ? MADE : landmark.isClosed ? MISSING : PLACE);
+        shape.setFillColor(colourOf(landmark));
         shape.setOutlineColor(sf::Color::White);
         shape.setOutlineThickness(2.0f * unit * grow);
         renderer.draw(shape);

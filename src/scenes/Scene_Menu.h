@@ -9,6 +9,7 @@
 #pragma once
 
 #include "environment/Locations.h"
+#include "scenes/LandmarkBuilder.h"
 #include "scenes/LocationBuilder.h"
 #include "scenes/Scene.h"
 #include "ecs/EntityManager.hpp"
@@ -44,6 +45,7 @@ protected:
     std::string                 m_lastLevel;        ///< Of the location that was started last.
     Locations                   m_locations;
     std::shared_ptr<LocationBuilder> m_builder = std::make_shared<LocationBuilder>(m_locations);
+    std::shared_ptr<LandmarkBuilder> m_landmarkBuilder = std::make_shared<LandmarkBuilder>();
     std::shared_ptr<Scene>      m_map;              ///< Where a new location is picked, once it has been open.
     sf::Texture                 m_menuBackground;   ///< Background texture displayed behind menu items.
     size_t                      m_selectedMenuIndex = 0;   ///< Index of the currently highlighted/selected menu item.

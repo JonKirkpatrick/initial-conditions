@@ -112,6 +112,8 @@ std::vector<Landmark> landmarksOf(const RegionFile& region)
     return landmarks;
 }
 
+bool isLandmarkId(const std::string& id) { return isId(id); }
+
 std::map<std::string, std::string> loadLandmarkModels(const std::string& path)
 {
     std::map<std::string, std::string> models;

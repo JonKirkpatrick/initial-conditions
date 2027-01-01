@@ -70,10 +70,32 @@ void PlacedProps::loadProps(const std::string& propsPath, const std::string& fen
 
         total += placements.size();
         const auto kind = plantKinds.find(name);
-        m_propGroups.push_back({ model, std::make_unique<ModelBatch>(*model), {}, std::move(placements),
-                                 kind != plantKinds.end() ? kind->second.bends : 0.0f });
+        m_propGroups.push_back({ .model = model, .batch = std::make_unique<ModelBatch>(*model), .waiting = std::move(placements),
+                                 .bends = kind != plantKinds.end() ? kind->second.bends : 0.0f });
     }
     std::cout << "Loaded " << total << " props" << std::endl;
+}
+
+void PlacedProps::put(const std::string& name, const PropPlacement& place)
+{
+    const Model* model = Assets::Instance().getModel(name);
+    if (model == nullptr) return;
+    auto group = std::ranges::find(m_propGroups, model, &PropGroup::model);
+    if (group == m_propGroups.end())
+        group = m_propGroups.insert(group, PropGroup{ .model = model, .batch = std::make_unique<ModelBatch>(*model) });
+    group->waiting.push_back(place);
+}
+
+void PlacedProps::take(const std::string& name)
+{
+    const Model* model = Assets::Instance().getModel(name);
+    const auto   group = std::ranges::find(m_propGroups, model, &PropGroup::model);
+    if (model == nullptr || group == m_propGroups.end()) return;
+    for (const std::uint32_t shape : group->solid) m_collision.removeProp(shape);
+    group->solid.clear();
+    group->waiting.clear();
+    group->placed.clear();
+    group->batch->setInstances(group->placed); // The group stays, as others know it by its index
 }
 
 void PlacedProps::draw() const
@@ -152,6 +174,7 @@ std::vector<PlacedProps::Hung> PlacedProps::placeWaitingProps()
             std::vector<std::uint32_t> shapes;
             for (const ModelCollider& shape : group.model->colliders())
                 shapes.push_back(m_collision.addProp(shape, group.placed.back()));
+            group.solid.insert(group.solid.end(), shapes.begin(), shapes.end());
 
             if (p.footing == PropPlacement::Footing::Hinged)
             {
@@ -206,7 +229,7 @@ void PlacedProps::addBridge(const BridgeLine& line)
         const Model* model = Assets::Instance().getModel(piece.model);
         auto group = std::ranges::find(m_propGroups, model, &PropGroup::model);
         if (group == m_propGroups.end())
-            group = m_propGroups.insert(group, PropGroup{ model, std::make_unique<ModelBatch>(*model), {}, {}, 0.0f });
+            group = m_propGroups.insert(group, PropGroup{ .model = model, .batch = std::make_unique<ModelBatch>(*model) });
         group->placed.push_back(piece.place);
         for (const ModelCollider& shape : model->colliders()) m_collision.addProp(shape, piece.place);
         if (std::ranges::find(changed, &*group) == changed.end()) changed.push_back(&*group);

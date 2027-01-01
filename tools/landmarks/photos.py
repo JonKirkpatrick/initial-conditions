@@ -49,10 +49,10 @@ def find(about):
         if p["title"] not in seen and not INSIDE.search(p["title"]): seen.add(p["title"]); good.append(p)
     return good[:1] + sorted(good[1:], key=lambda p: not p.get("coordinates"))[:MOST - 1], source  # Those that say where they were taken come first
 
-def main():
-    path = Path(sys.argv[1]); about = json.loads(path.read_text()); folder = path.parent / "photos"; folder.mkdir(exist_ok=True)
-    try: pages, source = find(about)
-    except Unavailable as e: sys.exit(f"FAILED: {e}")
+def collect(path):
+    """The photos for a landmark.json, and where they come from"""
+    about = json.loads(path.read_text()); folder = path.parent / "photos"; folder.mkdir(exist_ok=True)
+    pages, source = find(about)
     plain = lambda t: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", t or ""))).strip()[:200]
     a, kept = math.radians(-about["turned"]), []
     for p in pages:
@@ -66,6 +66,12 @@ def main():
             if math.hypot(x, y) < 1500: entry["from"] = [round(x * math.cos(a) - y * math.sin(a)), round(x * math.sin(a) + y * math.cos(a))]  # In the axes of the footprint
         kept.append(entry)
     (path.parent / "photos.json").write_text(json.dumps(kept, indent=1, ensure_ascii=False))
-    print(f"{about['title']}: {len(kept)} photos, {sum('from' in k for k in kept)} say where they were taken. From {', '.join(source) or 'nowhere'}")
+    return kept, source
+
+def main():
+    path = Path(sys.argv[1])
+    try: kept, source = collect(path)
+    except Unavailable as e: sys.exit(f"FAILED: {e}")
+    print(f"{json.loads(path.read_text())['title']}: {len(kept)} photos, {sum('from' in k for k in kept)} say where they were taken. From {', '.join(source) or 'nowhere'}")
 
 if __name__ == "__main__": main()

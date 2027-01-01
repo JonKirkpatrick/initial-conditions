@@ -14,6 +14,9 @@
 # Locations that the player has made with Landfall
 /bin/locations/
 
+# Landmarks that the player's agent has made
+/bin/landmarks/
+
 # The copy of Landfall that the game has downloaded
 /bin/landfall/
 /bin/landfall.new/

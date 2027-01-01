@@ -193,6 +193,9 @@ public:
      */
     const Model* getModel(const std::string& name) const;
 
+    /** @brief Loads one that isn't in assets.txt, such as a landmark that the player's agent has made. */
+    void learnModel(const std::string& name, const std::string& path) { addModel(name, path); }
+
     /**
      * @brief Adds an animal while the game runs, or replaces the model, the colours and the eyes of the one with that name.
      *
