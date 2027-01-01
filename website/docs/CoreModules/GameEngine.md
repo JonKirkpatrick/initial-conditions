@@ -95,7 +95,7 @@ Input event processing occurs during `GameEngine::sUserInput()` at the start of 
 1. **GUI Interception**: Events are forwarded to `ImGuiLayer::processEvent`. Mouse events are filtered out if `ImGuiLayer::wantsMouse` returns `true`, which means the cursor is over the debug overlay.
 
 
-2. **Keyboard Processing**: Key presses increment global counters (`m_totalKeyPresses`, `m_lastKeyPressed`). Pressed and released keys lookup corresponding scancodes in `m_actionMap` and dispatch `Action(actionName, "START")` or `Action(actionName, "END")` to the active scene.
+2. **Keyboard Processing**: Pressed and released keys lookup corresponding scancodes in `m_actionMap` and dispatch `Action(actionName, "START")` or `Action(actionName, "END")` to the active scene.
 
 
 3. **Mouse & Look Delta Capture**: When `m_mouseCaptured` is enabled (mouse-look mode), cursor motion compares the new position against the window center, dispatches a relative delta action (`InputAction::MouseMove`, `"LOOK"`, `delta`), and resets the cursor to the center. If uncaptured, standard positional movement actions are dispatched.
@@ -111,7 +111,7 @@ Input event processing occurs during `GameEngine::sUserInput()` at the start of 
 
 Scene stack transitions are managed by `GameEngine::changeScene`:
 
-* **Scene Memory Tracking**: Keeps track of active, previous (`m_previousScene`), and historical (`m_oneBeforeThat`) scenes using a `SceneMap` container.
+* **Scene Memory Tracking**: Keeps the active scene and those that wait in the background in a `SceneMap` container.
 
 
 * **Input Flushing (`flushInput`)**: Whenever a scene transition occurs, `GameEngine::flushInput()` sends `"END"` action notifications for all registered keyboard actions. This prevents stale "key held" states from persisting when switching contexts (e.g., transitioning from active gameplay into a menu).

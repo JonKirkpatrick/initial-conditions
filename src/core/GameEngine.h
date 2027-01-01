@@ -39,8 +39,6 @@ protected:
     std::unique_ptr<Renderer2D> m_renderer2D;   ///< Shader-based renderer for menus and the HUD.
     std::unique_ptr<ImGuiLayer> m_imgui;        ///< Debug overlay.
     std::string             m_currentScene;     ///< Key identifier for the currently active scene.
-    std::string             m_previousScene = "MENU"; ///< Key identifier for the immediately preceding scene.
-    std::string             m_oneBeforeThat;    ///< Key identifier for the scene two transitions prior.
     SceneMap                m_sceneMap;         ///< Registry storing all loaded scene instances by name.
     Bindings                m_bindings;         ///< What keys and buttons do in the game.
     OptionsMenu             m_options{ m_bindings }; ///< Over the current scene, which waits meanwhile.
@@ -56,8 +54,6 @@ protected:
     std::chrono::steady_clock::duration   m_framePeriod{}; ///< Shortest time from frame to frame, or 0 for no limit.
     std::chrono::steady_clock::time_point m_nextFrame;     ///< When the next frame may start.
     sf::Clock               m_elapsedTime;      ///< Total runtime clock since initialization.
-    size_t                  m_totalKeyPresses = 0; ///< Lifetime counter of physical key presses.
-    sf::Keyboard::Scancode  m_lastKeyPressed = sf::Keyboard::Scancode::Unknown; ///< Most recently pressed key scancode.
            
     /**
      * @brief Initializes engine subsystems and loads configuration options from disk.
@@ -125,18 +121,6 @@ public:
     /** @brief Gives up a scene that waits in the background. The one that is open stays. */
     void endScene(const std::string& sceneName);
 
-    /**
-     * @brief Gets the name of the previous scene.
-     * @return String identifier of the previous scene.
-     */
-    std::string getPreviousScene() const;
-
-    /**
-     * @brief Gets the name of the scene active prior to the previous scene.
-     * @return String identifier of the target historical scene.
-     */
-    std::string getOneBeforeThat() const;
-
     /// @}
 
     /// @name Lifecycle & Execution Control
@@ -173,18 +157,6 @@ public:
      * @brief Clears pending input action queues and resets press state accumulators.
      */
     void flushInput();
-
-    /**
-     * @brief Retrieves total physical key press count since program start.
-     * @return Lifetime key press count.
-     */
-    size_t getTotalKeyPresses() const;
-
-    /**
-     * @brief Gets the scancode of the most recently pressed key.
-     * @return `sf::Keyboard::Scancode` of last pressed key.
-     */
-    sf::Keyboard::Scancode getLastKeyPressed() const;
 
     /// @}
 

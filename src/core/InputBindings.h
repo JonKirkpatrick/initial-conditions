@@ -16,9 +16,6 @@ namespace InputAction
     /** @brief Action triggered on primary/left mouse button press (`"LEFT_CLICK"`). */
     inline constexpr std::string_view LeftClick         = "LEFT_CLICK";
 
-    /** @brief Action triggered on middle mouse button/wheel press (`"MIDDLE_CLICK"`). */
-    inline constexpr std::string_view MiddleClick       = "MIDDLE_CLICK";
-
     /** @brief Action triggered on secondary/right mouse button press (`"RIGHT_CLICK"`). */
     inline constexpr std::string_view RightClick        = "RIGHT_CLICK";
 
@@ -70,14 +67,8 @@ namespace InputAction
     /// @name Camera Control Actions
     /// @{
 
-    /** @brief Action to pan camera yaw to the left (`"CAMERA_YAW_LEFT"`). */
-    inline constexpr std::string_view CameraYawLeft     = "CAMERA_YAW_LEFT";
-
     /** @brief Action to pan camera yaw to the right (`"CAMERA_YAW_RIGHT"`). */
     inline constexpr std::string_view CameraYawRight    = "CAMERA_YAW_RIGHT";
-
-    /** @brief Action to tilt camera pitch upward (`"CAMERA_PITCH_UP"`). */
-    inline constexpr std::string_view CameraPitchUp     = "CAMERA_PITCH_UP";
 
     /** @brief Action to bring the camera closer by one step (`"CAMERA_CLOSER"`). */
     inline constexpr std::string_view CameraCloser      = "CAMERA_CLOSER";
@@ -90,9 +81,6 @@ namespace InputAction
 
     /** @brief Action to move the camera further away by one step (`"CAMERA_FURTHER"`). */
     inline constexpr std::string_view CameraFurther     = "CAMERA_FURTHER";
-
-    /** @brief Action to tilt camera pitch downward (`"CAMERA_PITCH_DOWN"`). */
-    inline constexpr std::string_view CameraPitchDown   = "CAMERA_PITCH_DOWN";
 
     /// @}
 
@@ -107,9 +95,6 @@ namespace InputAction
 
     /** @brief Vertical upward movement action (`"MOVE_UP"`). */
     inline constexpr std::string_view MoveUp            = "MOVE_UP";
-
-    /** @brief Vertical downward movement action (`"MOVE_DOWN"`). */
-    inline constexpr std::string_view MoveDown          = "MOVE_DOWN";
 
     /** @brief Lateral left movement action (`"MOVE_LEFT"`). */
     inline constexpr std::string_view MoveLeft          = "MOVE_LEFT";
@@ -168,9 +153,6 @@ namespace InputAction
 
     /// @name Debug & Overlay Actions
     /// @{
-
-    /** @brief Action to trigger frame capture mode (`"TOGGLE_CAPTURE"`). */
-    inline constexpr std::string_view ToggleCapture     = "TOGGLE_CAPTURE";
 
     /** @brief Action to save a picture of the screen, stamped with the position (`"TAKE_PHOTO"`). */
     inline constexpr std::string_view TakePhoto         = "TAKE_PHOTO";

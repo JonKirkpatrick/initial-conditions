@@ -6,11 +6,6 @@ Scene::Scene(GameEngine& gameEngine)
 {
 }
 
-void Scene::setPaused(bool paused)
-{
-    m_paused = paused;
-}
-           
 size_t Scene::width() const
 {
     return m_game.window().getSize().x;
@@ -19,16 +14,6 @@ size_t Scene::width() const
 size_t Scene::height() const
 {
     return m_game.window().getSize().y;
-}
-
-size_t Scene::currentFrame() const
-{
-    return m_currentFrame;
-}
-
-bool Scene::hasEnded() const
-{
-    return m_hasEnded;
 }
 
 std::string_view Scene::actionFor(const Input& input) const

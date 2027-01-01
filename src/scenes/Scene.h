@@ -31,19 +31,10 @@ protected:
     GameEngine&     m_game;           ///< Reference to the host `GameEngine` driving execution.
     EntityManager   m_entityManager;  ///< Primary entity manager housing scene entities and components.
     std::map<Input, std::string> m_actions; ///< What keys and buttons do in this scene.
-    bool            m_paused = false; ///< Pause state flag; halts frame logic updates when `true`.
-    bool            m_hasEnded = false; ///< Termination flag indicating the scene should be popped or transitioned.
-    size_t          m_currentFrame = 0; ///< Cumulative count of simulated frames elapsed in this scene.
 
     /** @brief Pure virtual method invoked when the scene is requested to end/terminate. */
     virtual void onEnd() = 0;
 
-    /**
-     * @brief Toggles or sets the scene pause state.
-     * @param paused `true` to suspend scene frame updates, `false` to resume.
-     */
-    void setPaused(bool paused);
-           
 public:
            
     /**
@@ -126,15 +117,4 @@ public:
      */
     size_t height() const;
 
-    /**
-     * @brief Gets cumulative count of simulated frames elapsed in scene lifetime.
-     * @return Current frame counter value.
-     */
-    size_t currentFrame() const;
-           
-    /**
-     * @brief Checks whether the scene has requested termination.
-     * @return `true` if scene has ended, `false` otherwise.
-     */
-    bool hasEnded() const;
 };

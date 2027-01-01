@@ -110,7 +110,6 @@ GLProgram   Clouds          shaders/sky.vert shaders/clouds.frag
 GLProgram   SkyMap          shaders/sky.vert shaders/skyMap.frag
 GLProgram   CloudShadow     shaders/sky.vert shaders/cloudShadow.frag
 GLProgram   Terrain         shaders/terrain.vert shaders/terrain.frag
-GLProgram   PaperTerrain    shaders/terrain.vert shaders/paperTerrain.frag
 GLProgram   TerrainShadow   shaders/terrainShadow.vert shaders/terrainShadow.frag
 GLProgram   AnimalEye       shaders/animalEye.vert shaders/animalEye.frag
 GLProgram   Mesh            shaders/mesh.vert shaders/mesh.frag

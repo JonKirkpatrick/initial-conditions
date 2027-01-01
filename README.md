@@ -9,7 +9,7 @@ This is a work in progress. The renderer targets OpenGL 4.1, the newest version 
 - **Entity-component system.** Structure-of-arrays storage with sparse-dense packing, generational handles, and deferred spawn/destroy queues. Components of one type sit in contiguous arrays for cache locality.
 - **Terrain streaming.** `TerrainStreamer` keeps a window of tiles around the camera, loads them on a background thread, and uploads them to GL texture arrays through pixel buffer objects so the render loop doesn't stall.
 - **Real elevation data.** The tiles show the St. John's area, from the Copernicus elevation model, with a bed for the sea, lakes and rivers.
-- **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shader_manifest.json`.
+- **Rendering.** About 40 GLSL shaders: terrain, ocean, SSAO, shadows, atmosphere, and clouds that drift with the wind. Materials and shaders are described in `bin/materials.json` and `bin/shaders/shader_locations.json`.
 - **Astronomy.** The sky is driven by a date, time and place (set in `bin/open_world.txt`, along with how cloudy it is at first). The wind and the clouds then change by themselves every few minutes, and the waves and the surf with them. `Weather fixed` in the same file stops that, and the Weather tab of the F12 overlay can call up any kind.
 - **UI and audio.** Dear ImGui overlays, a map like the screen in a car, and SFML audio. Surf is timed to the waves that break on the shore nearest to you; `tools/make_sea_sounds.py` makes its sounds, and recordings can take their place. A campfire crackles, from `tools/make_fire_sound.py`.
 
@@ -29,7 +29,6 @@ bin/            runtime assets (shaders, textures, sounds, config)
 tests/          checks that play the real game in a hidden window
 art/            Blender files of the models
 tools/          scripts that make models and sounds, and take pictures of the game
-terrain_generation/  DEM to tile conversion (Python)
 website/        Docusaurus documentation site
 ```
 
@@ -247,8 +246,6 @@ The `COVR` tiles say what covers the land: woods, marshes, fields, towns and so 
 | `bare` | Share of gravel instead of grass. |
 
 Where OpenStreetMap knows nothing, which is most of the land south of the town, the cover is `unknown`, and the seed alone decides where woods are.
-
-`terrain_generation/generate_tileset.py` made the tiles before that. It knows no seabed, so don't put its tiles in the game.
 
 ### Locations
 
@@ -510,11 +507,11 @@ The site is deployed to GitHub Pages by `.github/workflows/deploy-docs.yml` on p
 ## Credits
 
 - [Dear ImGui](https://github.com/ocornut/imgui) (in `src/thirdparty/imgui`)
-- Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. The `.tif` in `terrain_generation` is unmodified: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+- Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. What the regions hold from it is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and Landfall is how it was made
 - The map of the world under Add a Location, `bin/world.json`: [Natural Earth](https://www.naturalearthdata.com), in the public domain
 - Depth of the sea: NOAA National Centers for Environmental Information, whose mosaic includes the [GEBCO](https://www.gebco.net) grid
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by default. The map data in `bin/StJohns.region` and `terrain_generation` stay under the terms of their sources, named above.
+No license has been chosen yet, so all rights are reserved by default. The map data in `bin/StJohns.region` stays under the terms of its sources, named above.

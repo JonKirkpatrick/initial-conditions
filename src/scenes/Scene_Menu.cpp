@@ -217,7 +217,6 @@ void Scene_Menu::activateSelectedMenuItem()
 
 void Scene_Menu::onExit()
 {
-    auto& track = Assets::Instance().getMusic("MusicTitle");
     AudioManager::Instance().music.stopAll();
 }
 
@@ -469,6 +468,5 @@ void Scene_Menu::sRender()
 
 void Scene_Menu::onEnd()
 {
-    m_hasEnded = true;
     m_game.quit();
 }

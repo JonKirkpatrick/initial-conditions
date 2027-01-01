@@ -7,9 +7,8 @@ thread as the camera moves, without ever stalling the render loop.
 ## What problem it solves
 
 A terrain dataset is too large to keep entirely in memory or on the GPU, so
-it's split into tiles on disk (a heightfield file and, optionally, a road
-signed-distance-field file per tile, named `tile_<row>_<col>.bin` /
-`road_<row>_<col>.bin`). At any given moment, only the tiles near the camera
+it's split into tiles, all in one region file (a heightfield and, optionally,
+roads, water and land cover per tile). At any given moment, only the tiles near the camera
 matter for rendering. `TerrainStreamer`'s job is to:
 
 1. Keep a fixed-size grid of tiles resident in CPU memory, centered on the
@@ -124,7 +123,7 @@ a later frame.
   wasted work, and a slot can briefly flicker invalid an extra frame as a
   stale (now-superseded) result is applied and then immediately
   overwritten.
-- **Missing tile files are not an error.** If a `tile_<row>_<col>.bin` or
-  `road_<row>_<col>.bin` file doesn't exist on disk, `loadTileFromDisk`
+- **Missing tiles are not an error.** If the region file doesn't hold a tile
+  or its roads, `loadTileFromDisk`
   fills in a default (flat height, no road) instead of failing, which is
   useful for sparse or partially-generated datasets.

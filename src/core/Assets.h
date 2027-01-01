@@ -21,63 +21,12 @@
 #include <memory>
 
 /**
- * @brief Configuration data for individual animation rows within a spritesheet.
- */
-struct RowConfigData {
-    bool advanceRow;            ///< Whether frame indexing advances vertically to the next row.
-    size_t xOffset;             ///< Horizontal pixel offset where the row starts.
-    size_t frameWidth;          ///< Width of each individual animation frame in pixels.
-    size_t frameHeight;         ///< Height of each individual animation frame in pixels.
-    std::string action;         ///< Action name associated with this row (e.g., "WALK", "ATTACK").
-    size_t frameCount;          ///< Total number of frames in this row configuration.
-    std::vector<size_t> frames;  ///< Array of specific frame indices used by the animation.
-    std::vector<size_t> offsets; ///< Frame offset metadata for precise sub-pixel positioning.
-};
-
-/**
- * @brief Describes a full spritesheet layout and its associated texture.
- */
-struct SpriteSheetDescriptor {
-    std::string textureName;                 ///< Identifier of the underlying texture asset.
-    std::vector<RowConfigData> rowConfigs;   ///< Configuration entries for each animation row.
-};
-
-/**
  * @brief Pair of texture paths representing diffuse and normal maps for terrain assets.
  */
 struct TerrainTexturePaths
 {
     std::string diffuse; ///< File path to the diffuse texture map.
     std::string normal;  ///< File path to the normal texture map.
-};
-
-/**
- * @brief Monolithic CPU/GPU floating-point heightfield buffer.
- * 
- * Holds heightmap elevation data in a flat CPU array for fast height queries 
- * and mirrors it to an OpenGL single-channel floating-point texture (`GL_R32F`)
- * for GPU sampling.
- * 
- * @note Serves as a temporary shim prior to tiled sampler2DArray implementation.
- */
-struct HeightArray
-{
-    int width = 0;             ///< Width of the heightfield grid.
-    int height = 0;            ///< Height of the heightfield grid.
-    std::vector<float> data;   ///< Row-major float height storage (size == width * height).
-    GLuint textureId = 0;      ///< OpenGL `GL_TEXTURE_2D` texture handle (`GL_R32F`).
-
-    /**
-     * @brief Samples the elevation at specific grid coordinates.
-     * @param x Column index in range [0, width - 1].
-     * @param y Row index in range [0, height - 1].
-     * @return The height scalar value at specified coordinate.
-     */
-    float sample(int x, int y) const
-    {
-        assert(x >= 0 && x < width && y >= 0 && y < height);
-        return data[static_cast<size_t>(y) * width + x];
-    }
 };
 
 /**
@@ -90,12 +39,10 @@ struct HeightArray
 class Assets
 {
     std::map<std::string, sf::Texture>                  m_textureMap;          ///< Map of loaded 2D textures keyed by name.
-    std::map<std::string, HeightArray>                  m_heightArrayMap;      ///< Map of loaded CPU/GPU heightfields.
     std::map<std::string, sf::Font>                     m_fontMap;             ///< Map of loaded UI fonts.
     std::map<std::string, sf::SoundBuffer>              m_soundBufferMap;      ///< Map of loaded audio buffers.
     std::map<std::string, sf::Sound>                    m_soundMap;            ///< Map of active sound emitters.
     std::map<std::string, std::unique_ptr<sf::Music>>   m_musicMap;            ///< Map of streaming music tracks.
-    std::map<std::string, std::unique_ptr<sf::Shader>>  m_shaderMap;           ///< Map of SFML high-level shaders.
     std::map<std::string, GLuint>                       m_glProgramMap;        ///< Map of compiled OpenGL program object handles.
     std::vector<TerrainTexturePaths>                    m_terrainTexturePaths; ///< File path registry for terrain texture arrays.
     GLuint                                              m_terrainDiffuseArray = 0; ///< GL handle for terrain diffuse 2D texture array.
@@ -109,13 +56,11 @@ class Assets
     std::vector<SpeciesData>                            m_speciesRegistry;     ///< Master array of defined species data.
 
     void addTexture(const std::string& textureName, const std::string& path, bool smooth = false);
-    void addHeightArray(const std::string& heightArrayName, const std::string& path);
     void buildTerrainTextureArrays();
     void releaseTerrainTextures();
     void addFont(const std::string& fontName, const std::string& path);
     void addSound(const std::string& soundName, const std::string& path);
     void addMusic(const std::string& musicName, const std::string& path);
-    void addShader(const std::string& shaderName, const std::string& path);
     void addGLProgram(const std::string& name, const std::string& vertPath, const std::string& fragPath);
     void addModel(const std::string& name, const std::string& path);
     int  addMaterial(const std::string& name, const MaterialData& data);
@@ -148,16 +93,6 @@ public:
      * @return `true` if file read succeeded, `false` otherwise.
      */
     bool readRawHalfFile(const std::filesystem::path& path, int& width, int& height, std::vector<uint16_t>& pixels);
-
-    /**
-     * @brief Reads a 32-bit float binary raster file into host memory.
-     * @param path File path to the raw binary file.
-     * @param[out] width Received pixel grid width.
-     * @param[out] height Received pixel grid height.
-     * @param[out] values Destination buffer for 32-bit floating point values.
-     * @return `true` if file read succeeded, `false` otherwise.
-     */
-    bool readRawFloatFile(const std::filesystem::path& path, int& width, int& height, std::vector<float>& values);
 
     /**
      * @brief Gets the thread-safe global instance of the Assets manager.
@@ -207,13 +142,6 @@ public:
     const sf::Texture& getTexture(const std::string& textureName) const;
 
     /**
-     * @brief Retrieves a HeightArray by name.
-     * @param heightArrayName Registered heightfield identifier.
-     * @return Const reference to `HeightArray`.
-     */
-    const HeightArray& getHeightArray(const std::string& heightArrayName) const;
-
-    /**
      * @brief Retrieves a font by name.
      * @param fontName Registered font identifier.
      * @return Const reference to `sf::Font`.
@@ -236,13 +164,6 @@ public:
      * @return Reference to `sf::Music`.
      */
     sf::Music& getMusic(const std::string& musicName);
-
-    /**
-     * @brief Retrieves an SFML shader wrapper by name.
-     * @param shaderName Registered shader identifier.
-     * @return Reference to `sf::Shader`.
-     */
-    sf::Shader& getShader(const std::string& shaderName);
 
     /**
      * @brief Loads 6 cube face textures from a folder and registers a GL Cubemap texture handle.
@@ -307,12 +228,6 @@ public:
      * @return `GLuint` handle to `GL_TEXTURE_2D_ARRAY`.
      */
     GLuint getTerrainNormalArray()  const { return m_terrainNormalArray;  }
-
-    /**
-     * @brief Accesses the internal texture map container.
-     * @return Const reference to map of loaded textures.
-     */
-    const std::map<std::string, sf::Texture>& getTextures() const;
 
     /**
      * @brief Queries the numeric identifier for a registered species name.

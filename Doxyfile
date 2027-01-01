@@ -1001,7 +1001,6 @@ RECURSIVE              = YES
 
 EXCLUDE                = src/thirdparty \
                          website \
-                         terrain_generation \
                          build \
                          bin \
                          .vscode \

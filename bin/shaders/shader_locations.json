@@ -104,26 +104,6 @@
             { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainCoverArray",   "glsl": "u_terrainCoverArray" },
             { "cppNamespace":   "Terrain",      "cppSymbol": "CoverLooks",          "glsl": "u_coverLooks" }
         ],
-        "PaperTerrain": 
-        [
-            { "glsl":           "a_patchVertex", "location": 0 },
-            { "glsl":           "a_patch",      "location": 1 },
-            { "glsl":           "a_morphRange", "location": 2 },
-
-            { "glsl":           "outAlbedo",    "location": 0 },
-            { "glsl":           "outNormal",    "location": 1 },
-            { "glsl":           "outIndices",   "location": 2 },
-            { "glsl":           "outRetro",     "location": 3 },
-
-            { "cppNamespace":   "Terrain",      "cppSymbol": "CursorMode",          "glsl": "u_cursorMode" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "HexSize",             "glsl": "u_hexSize" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "HoveredHex",          "glsl": "u_hoveredHex" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "GridColour",          "glsl": "u_gridColour" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "SeaLevel",            "glsl": "u_seaLevel" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainDiffuseArray", "glsl": "u_terrainDiffuseArray" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "TerrainNormalArray",  "glsl": "u_terrainNormalArray" },
-            { "cppNamespace":   "Terrain",      "cppSymbol": "DrawHexGrid",         "glsl": "u_drawHexGrid" }
-        ],
         "TerrainShadow": 
         [
             { "glsl":           "a_patchVertex", "location": 0 },

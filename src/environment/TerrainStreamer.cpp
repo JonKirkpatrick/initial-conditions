@@ -198,11 +198,6 @@ void TerrainStreamer::checkBoundaryCrossing(const sf::Vector2f& cameraWorldPos)
         return;
     }
 
-    auto isInWindow = [](TileCoord coord, TileCoord center) {
-        return std::abs(coord.row - center.row) <= kHalfWindow &&
-               std::abs(coord.col - center.col) <= kHalfWindow;
-    };
-
     m_centerTileCoord = newCenter;
 
     for (int row = newCenter.row - kHalfWindow; row <= newCenter.row + kHalfWindow; ++row)

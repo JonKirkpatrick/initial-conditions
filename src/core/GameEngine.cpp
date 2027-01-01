@@ -127,29 +127,9 @@ void GameEngine::init(const std::string & path)
     changeScene("MENU", std::make_shared<Scene_Menu>(*this));
 }
 
-size_t GameEngine::getTotalKeyPresses() const
-{
-    return m_totalKeyPresses;
-}
-
-sf::Keyboard::Scancode GameEngine::getLastKeyPressed() const
-{
-    return m_lastKeyPressed;
-}
-
 std::shared_ptr<Scene> GameEngine::currentScene()
 {
     return m_sceneMap[m_currentScene];
-}
-
-std::string GameEngine::getPreviousScene() const
-{
-    return m_previousScene;
-}
-
-std::string GameEngine::getOneBeforeThat() const
-{
-    return m_oneBeforeThat;
 }
 
 bool GameEngine::isRunning()
@@ -187,9 +167,6 @@ void GameEngine::sUserInput()
            
         if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
         {
-            m_totalKeyPresses++;
-            m_lastKeyPressed = keyPressed->scancode;
-
             if (m_options.isOpen() || !currentScene()->isTyping()) handle(keyPressed->scancode, true);
         }
 
@@ -330,8 +307,6 @@ void GameEngine::changeScene(const std::string& sceneName,
 {
     if (scene) // passed in a scene pointer
     {
-        m_oneBeforeThat = m_previousScene;
-        m_previousScene = m_currentScene;
         if (forceNewScene && m_sceneMap.find(sceneName) != m_sceneMap.end())
         {
             if (m_currentScene == sceneName)
