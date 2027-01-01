@@ -18,8 +18,9 @@ namespace {
 
 constexpr std::size_t MOST_INFO = 1 << 20, MOST_LEVEL = 1 << 16; // Bytes
 
-/// Text from a file for the screen: one line, and not too long.
-std::string tidy(std::string text)
+} // namespace
+
+std::string tidyText(std::string text)
 {
     constexpr std::size_t LONGEST = 120; // Bytes
     std::erase_if(text, [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7F; });
@@ -32,22 +33,20 @@ std::string tidy(std::string text)
     return text;
 }
 
-} // namespace
-
 RegionInfo RegionInfo::of(const RegionFile& region)
 {
     try
     {
         const json data = json::parse(region.readText({ "INFO" }, MOST_INFO));
         RegionInfo info;
-        info.id      = tidy(data.at("id").get<std::string>());
-        info.title   = tidy(data.at("title").get<std::string>());
-        info.author  = tidy(data.value("author", ""));
-        info.made    = tidy(data.value("made", ""));
+        info.id      = tidyText(data.at("id").get<std::string>());
+        info.title   = tidyText(data.at("title").get<std::string>());
+        info.author  = tidyText(data.value("author", ""));
+        info.made    = tidyText(data.value("made", ""));
         info.outline = data.at("outline").get<std::array<double, 4>>();
         info.credits = data.value("credits", std::vector<std::string>{});
         const json& land = data.at("land");
-        info.name = tidy(land.at("name").get<std::string>());
+        info.name = tidyText(land.at("name").get<std::string>());
         const auto along = [&](const char* way) { return land.at("tileBoundsLowerRight").at(way).get<int>() - land.at("tileBoundsUpperLeft").at(way).get<int>() + 1; };
         info.rows = along("row"), info.cols = along("col");
 
@@ -144,7 +143,7 @@ std::string safeLevel(const std::string& level)
         }
         if (!isGood)
         {
-            if (words[0] != "Terrain") std::cerr << "Left out of the level of a region: " << tidy(line) << std::endl;
+            if (words[0] != "Terrain") std::cerr << "Left out of the level of a region: " << tidyText(line) << std::endl;
             continue;
         }
         ++kept;

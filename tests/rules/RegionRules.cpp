@@ -5,6 +5,7 @@
  * The argument is the folder of the repository, for tools/region.py, which reads and writes the same files.
  */
 
+#include "environment/Landmarks.h"
 #include "environment/RegionFile.h"
 #include "environment/RegionInfo.h"
 #include "environment/TerrainManifest.h"
@@ -153,6 +154,34 @@ int main(int, char** arguments)
     const RegionPicture picture = RegionPicture::of(*land.region);
     ck("and has a picture", picture.width == 2 && picture.height == 1 && picture.pixels == Bytes(6, 9));
     ck("it need not have a level", !levelOf(*land.region));
+
+    // Landmarks
+    ck("it need not have landmarks", landmarksOf(*land.region).empty());
+    const auto listing = [&](const string& list)
+    {
+        RegionFile::replace(packed, { { { "LMRK" }, text(list) } });
+        return landmarksOf(RegionFile(packed));
+    };
+    const string church = R"({"id":"way/12","name":"St. Mary","kind":"building","at":[1500,700.5],"latLon":[64.19,-22.05],"turned":30,"wikidata":"Q1","tags":{"height":"31"},"outline":[[-20,-10],[20,-10],[20,10],[-20,10]]})";
+    const string light  = R"({"id":"node/3","name":"Ljós\n","english":"Light","kind":"lighthouse","at":[10,20],"turned":0})";
+    const string bridge = R"({"id":"relation/4","name":"Bridge","kind":"something new","at":[900,20],"turned":-5,"line":[[-50,0],[50,0]]})";
+    const vector<Landmark> marks = listing("{\"landmarks\":[" + church + "," + light + "," + bridge + "]}");
+    ck("it says what its landmarks are, in their order", marks.size() == 3 && marks[0].name == "St. Mary" && marks[0].kind == Landmark::Kind::Building && marks[0].wikidata == "Q1" && marks[0].isClosed && marks[0].shape.size() == 4
+           && marks[1].name == "Ljós" && marks[1].english == "Light" && marks[1].kind == Landmark::Kind::Lighthouse && marks[1].shape.empty() && marks[1].wikidata.empty()
+           && marks[2].kind == Landmark::Kind::Other && !marks[2].isClosed && marks[2].shape.size() == 2);
+    const glm::vec2 end = marks[0].inWorld({ 20.0f, 0.0f });
+    ck("turned to the left, its east end lies further north", abs(end.x - (1500.0f + 17.32f)) < 0.01f && abs(end.y - (700.5f - 10.0f)) < 0.01f);
+    const auto isLeftOut = [&](const string& from, const string& to)
+    {
+        string other = church;
+        other.replace(other.find(from), from.size(), to);
+        return listing("{\"landmarks\":[" + other + "," + light + "]}").size() == 1;
+    };
+    ck("one that makes no sense is left out, and the others stay", isLeftOut("way/12", "../../etc") && isLeftOut("way/12", "way/") && isLeftOut("St. Mary", "") && isLeftOut("1500", "2500") && isLeftOut("1500", "-1") && isLeftOut("1500", "1e99")
+           && isLeftOut(":30", ":1e9") && isLeftOut("[-20,-10]", "[-20]") && isLeftOut("[-20,-10]", "[-2e5,0]") && isLeftOut("[[-20,-10],[20,-10],", "[") && isLeftOut("\"building\"", "7") && isLeftOut("way/12", "node/3") && !isLeftOut("Q1", "x"));
+    string many;
+    for (int i = 0; i < 3000; i++) many += (i ? "," : "") + string(R"({"id":"way/)") + to_string(i) + R"(","name":"A","kind":"building","at":[1,1]})";
+    ck("nor can there be endless ones, or none at all", listing("{\"landmarks\":[" + many + "]}").size() == 2000 && listing("{\"landmarks\":7}").empty() && listing("[").empty() && listing("{}").empty() && listing("").empty());
 
     // What does harm
     Bytes endless = hills;

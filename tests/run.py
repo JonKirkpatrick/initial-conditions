@@ -55,7 +55,7 @@ TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "Wea
           "RibbonShape": "RoadRibbon.cpp",
           "CampfireRules": "Campfire.cpp", "FireflyRules": "Fireflies.cpp",
           "LocationRules": "Locations.cpp WorldMap.cpp RegionFile.cpp RegionInfo.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp",
-          "RegionRules": "RegionFile.cpp RegionInfo.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp"}  # The others are about BallPhysics.cpp
+          "RegionRules": "RegionFile.cpp RegionInfo.cpp Landmarks.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp"}  # The others are about BallPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "Animals": [[]],

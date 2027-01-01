@@ -2,7 +2,7 @@
 
 A `.region` file holds one place to play in: its land, roads and level, and what there is to know about it. It is one file, so it can be passed on as it is. The game reads single tiles out of it while it is played, and never unpacks it to the disk.
 
-[Landfall](https://github.com/JonKirkpatrick/landfall-app) makes these files, in `src/landfall/terrain/regionfile.py` and `tileset.py`. The game reads them in `src/environment/RegionFile.cpp`, `TerrainManifest.cpp` and `RegionInfo.cpp`, and adds the level. `tools/region.py` reads and changes them with nothing but Python, and is the shortest thing to read next to this page.
+[Landfall](https://github.com/JonKirkpatrick/landfall-app) makes these files, in `src/landfall/terrain/regionfile.py` and `tileset.py`. The game reads them in `src/environment/RegionFile.cpp`, `TerrainManifest.cpp`, `RegionInfo.cpp` and `Landmarks.cpp`, and adds the level. `tools/region.py` reads and changes them with nothing but Python, and is the shortest thing to read next to this page.
 
 All numbers are little-endian. Checksums are CRC-32 as in zlib.
 
@@ -60,6 +60,7 @@ Nothing is lost by any of them. The second makes heights about half as large as 
 | `INFO` | What it is, as JSON. See below | 1 |
 | `LEVL` | The level, like `bin/open_world.txt` but without `Terrain`. Landfall leaves it out, and the game makes one up if it is missing | 1 |
 | `RIBN` | The roads: `{"ribbons": [...]}`, each with `paved` and `points`: x, height, z, half the width, and how much it rises per metre to its right. Left out if there are none | 1 |
+| `LMRK` | The landmarks: `{"landmarks": [...]}`, the most important first. See below. Left out if there are none, or Landfall was older than 0.3 | 1 |
 | `PICT` | A picture from above, north up: width and height with two bytes each, then red, green and blue of every pixel | 1 |
 | `HGHT` | Height of a tile: 257×257 floats, in metres | 2 |
 | `ROAD` | How far its roads are: 513×513×2 bytes | 1 |
@@ -80,6 +81,21 @@ Landfall's README says what the values in the tiles mean. Older land has the sam
 | `credits` | Whose data it is made of. **These have to stay with the region wherever it goes** |
 | `land` | `name`, `worldOriginLatLon`, `tileBoundsUpperLeft`, `tileBoundsLowerRight`, `channels`, `madeBy` |
 
+Each landmark in `LMRK`:
+
+| Name | What |
+|---|---|
+| `id` | What it is in OpenStreetMap, such as `way/39248805`. Stays the same when the region is made again |
+| `name`, `english` | Its name there, and the English one if that is another. Only `name` is always there |
+| `kind` | `building`, `bridge`, `lighthouse`, `monument`, `castle`, `tower`, `artwork` or `other`. There may be more some day |
+| `at` | x and z of its middle, in metres from the first tile, like the roads |
+| `latLon` | The same in degrees |
+| `turned` | Degrees counterclockwise, from -45 to 45. That is how far its shape has to be turned to lie as it does |
+| `outline` | Points around it as x and y, in metres from its middle, counterclockwise. Before it is turned, x is east and y is north, and most of its walls run along them. Yards inside it are not told apart |
+| `line` | The same along it, for a bridge that nobody has drawn an outline of. What is only a point on the map has neither |
+| `wikidata` | Its page there, such as `Q4867384`. Left out if it has none |
+| `tags` | What else OpenStreetMap says that helps to build it, such as `height` and `building:material`, in its words |
+
 ## Writing
 
 - **A new file** is written under another name, read again in full, and only then given its own name.
@@ -91,4 +107,5 @@ Regions are made to be shared, so the game trusts nothing in them.
 
 - Every size and place is checked against the file and against what the part may be at most, before anything is read. Damaged parts are refused.
 - Tiles with heights that are no number count as missing. So do roads that leave the world.
+- Landmarks that lie outside the region, or whose id is anything but one of OpenStreetMap's, are left out. So are all after the first 2000. Their names and tags are words of strangers: an agent that reads them must have no tools.
 - A level may only say where one starts and which animals, vehicles, plants and weather there are, within limits. `safeLevel()` has the list. Files it may name only if they lie right in `bin/`, so a region can't reach anywhere else. `Critters` is left out, because it lets an agent work on this computer.

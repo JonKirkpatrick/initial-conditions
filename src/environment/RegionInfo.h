@@ -13,6 +13,9 @@
 #include <string>
 #include <vector>
 
+/** @brief Text from a file for the screen: one line, and not too long. */
+std::string tidyText(std::string text);
+
 /// What a region is, without its land.
 struct RegionInfo
 {

@@ -5,6 +5,7 @@
     python3 tools/region.py check bin/locations/Kenora.region              whether every part is whole
     python3 tools/region.py get-level bin/locations/Kenora.region kenora.txt
     python3 tools/region.py set-level bin/locations/Kenora.region kenora.txt
+    python3 tools/region.py landmarks bin/locations/Kenora.region          what it lists, the most important first
     python3 tools/region.py get bin/locations/Kenora.region HGHT 7 7 tile.bin    any part, unpacked
     python3 tools/region.py set-info bin/locations/Kenora.region author "A name"  or title
 
@@ -99,7 +100,11 @@ def main():
                 counts[kind] += 1
             for kind, size in sizes.most_common():
                 print(f"  {kind}  {counts[kind]:5} parts  {size / 1e6:8.2f} MB")
-            print("\n" + region.read("LEVL").decode())
+            if ("LEVL", 0, 0) in region.parts:
+                print("\n" + region.read("LEVL").decode())
+        elif command == "landmarks" and not more:
+            for mark in json.loads(region.read("LMRK"))["landmarks"]:
+                print(f"{mark['id']:20} {mark['kind']:10} {mark['at'][0]:8.0f} {mark['at'][1]:8.0f}  {mark['name']}")
         elif command == "check" and not more:
             for key in region.parts:
                 region.read(*key)

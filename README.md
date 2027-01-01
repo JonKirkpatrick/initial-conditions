@@ -47,7 +47,7 @@ website/        Docusaurus documentation site
 | | `PlayedCharacter`, `OnFoot` | The player as a character, and in first person: walking, swimming, diving |
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
-| | `RegionFile`, `RegionInfo`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, and reading its tiles |
+| | `RegionFile`, `RegionInfo`, `Landmarks`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, its landmarks, and reading its tiles |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
