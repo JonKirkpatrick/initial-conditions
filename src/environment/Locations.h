@@ -50,6 +50,7 @@ struct Location
     std::string name;  ///< As in Region.
     std::string title;
     std::string level; ///< The file that Scene_IC_Camp loads: a level, or a region file.
+    std::string land;  ///< Its region file.
     int         rows = 0, cols = 0;
     std::array<double, 4> outline{}; ///< As in Region.
     std::string   id;        ///< Of a region file. Empty for those of the game.

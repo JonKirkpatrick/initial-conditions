@@ -5,6 +5,7 @@
 #include "scenes/Scene_IC_Camp.h"
 #include "thirdparty/imgui/imgui.h"
 #include "thirdparty/imgui/imgui_stdlib.h"
+#include "ui/MapText.h"
 #include "ui/PanelStyle.h"
 #include "ui/Renderer2D.h"
 #include "ui/Theme.h"
@@ -425,18 +426,7 @@ void Scene_NewLocation::paintLand()
 
 void Scene_NewLocation::write(Renderer2D& renderer, const std::string& words, sf::Vector2f place, float height, sf::Color colour)
 {
-    sf::Text text(Assets::Instance().getFont("Good"), sf::String::fromUtf8(words.begin(), words.end()),
-                  static_cast<unsigned>(std::round(height * static_cast<float>(m_view.unit))));
-    place = { std::round(place.x), std::round(place.y) };
-    text.setFillColor(sf::Color(255, 255, 255, 110));
-    for (const sf::Vector2f offset : { sf::Vector2f(-1, 0), sf::Vector2f(1, 0), sf::Vector2f(0, -1), sf::Vector2f(0, 1) })
-    {
-        text.setPosition(place + offset * std::max(static_cast<float>(m_view.unit), 1.0f));
-        renderer.draw(text);
-    }
-    text.setPosition(place);
-    text.setFillColor(colour);
-    renderer.draw(text);
+    MapText::write(renderer, words, place, height, static_cast<float>(m_view.unit), colour);
 }
 
 void Scene_NewLocation::drawGrid(Renderer2D& renderer)

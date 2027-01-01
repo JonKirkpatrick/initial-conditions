@@ -1,0 +1,99 @@
+/**
+ * @file Scene_Landmarks.h
+ * @brief A map of one region with its landmarks: which there are, where they are, and which of them have a model.
+ */
+
+#pragma once
+
+#include "environment/Landmarks.h"
+#include "environment/Locations.h"
+#include "environment/RoadRibbon.h"
+#include "renderer/RegionMap.h"
+#include "scenes/Scene.h"
+
+#include <SFML/Graphics.hpp>
+#include <atomic>
+#include <cstddef>
+#include <functional>
+#include <future>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+/**
+ * @brief Drag the map, zoom in, and click a landmark, or pick it from the list, to read about it.
+ *
+ * The land is painted in the background. Until then the small picture in the region's file stands in for it.
+ */
+class Scene_Landmarks : public Scene
+{
+public:
+    Scene_Landmarks(GameEngine& game, const Location& location);
+    ~Scene_Landmarks() override;
+
+    void update() override;
+    void sRender() override;
+    void sDoAction(const Action& action) override;
+    void sPad(const PadState& pad) override { m_pad = pad; }
+    bool isTyping() const override;
+    void onEnter() override;
+    void onExit() override;
+
+private:
+    /// What is made in the background.
+    struct Painted
+    {
+        LandPicture             land;
+        std::vector<RibbonLine> roads;
+    };
+
+    void onEnd() override {}
+    void load(const Location& location);
+    bool isMade(const Landmark& landmark) const { return m_models.contains(landmark.id); }
+
+    /// @name The map
+    /// @{
+    glm::dvec2 mapSize() const; ///< In pixels, beside the panel.
+    float panelWidth() const;
+    void movePad(float dt);
+    void drawShapes(Renderer2D& renderer);
+    void drawPins(Renderer2D& renderer);
+    void drawScale(Renderer2D& renderer);
+    std::optional<std::size_t> landmarkAt(glm::dvec2 pixel) const;
+    /// @}
+
+    /// @name The list
+    /// @{
+    void filter();                                 ///< Lists those that have the letters in their names.
+    void select(std::size_t index, bool isShown);  ///< @param isShown Whether the map goes there.
+    void step(int by);                             ///< To another one in the list.
+    void drawPanel();
+    void drawList(float height);
+    void drawFacts();
+    /// @}
+
+    std::string              m_title;
+    std::string              m_missing;  ///< Why there is no map, or empty.
+    std::vector<std::string> m_credits;
+    std::vector<Landmark>    m_landmarks;
+    std::map<std::string, std::string> m_models; ///< Of the game, by the id of the landmark.
+    RegionMap                m_map;
+    RegionView               m_view;
+    bool                     m_isNew = true;     ///< The view has not been set yet.
+
+    std::atomic<bool>        m_isStopped = false;
+    std::atomic<float>       m_done = 0.0f;
+    std::future<Painted>     m_painting;
+
+    std::optional<std::size_t> m_selected, m_hovered; ///< Among the landmarks.
+    std::vector<std::size_t>   m_listed;
+    std::string                m_search;
+    bool                       m_isToScroll = false;  ///< The list has to show the selected one.
+
+    bool       m_isPressed = false, m_isDragged = false;
+    glm::dvec2 m_pressedAt{ 0.0 }, m_dragFrom{ 0.0 }, m_mouse{ 0.0 };
+    PadState   m_pad;
+    float      m_lastTime = 0.0f;
+    std::function<void()> m_next; ///< To another scene, once this frame has been drawn.
+};

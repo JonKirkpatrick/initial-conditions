@@ -5,11 +5,11 @@
 
 #pragma once
 
+#include "renderer/MapRoads.h"
 #include "ui/MapLook.h"
 
 #include <GL/glew.h>
 #include <SFML/System/Vector2.hpp>
-#include <array>
 #include <glm/glm.hpp>
 #include <vector>
 
@@ -45,7 +45,7 @@ public:
     Minimap& operator=(const Minimap&) = delete;
 
     /** @brief The roads that it shows. */
-    void setRoads(const std::vector<RibbonLine>& roads);
+    void setRoads(const std::vector<RibbonLine>& roads) { m_roads.set(roads); }
 
     /**
      * @brief Draws it again.
@@ -67,24 +67,11 @@ private:
         sf::Vector2u size{ 0, 0 };
     };
 
-    /// The kinds of roads, those that lie on top last.
-    enum Kind : std::size_t { Path, Street, Main, Highway, KINDS };
-
-    /// One road among the vertices.
-    struct Piece
-    {
-        GLint     first;
-        GLsizei   count;
-        glm::vec2 centre;
-        float     reach; ///< Metres from there that all of it lies within.
-    };
-
     static void resize(Target& target, sf::Vector2u size);
     static void remove(Target& target);
     void resizeAll(sf::Vector2u map);
 
     void drawLand(const View& view, TerrainStreamer& terrain, GLuint fullscreenVAO) const;
-    void drawRoads(const View& view) const;
     void drawMarks(const View& view, Renderer2D& renderer) const;
     void drawFrame(GLuint fullscreenVAO) const;
 
@@ -99,10 +86,9 @@ private:
     float     m_margin = 0.0f;
     glm::vec2 m_anchor{ 0.0f }; ///< Where the player is, in pixels from the top left.
 
-    GLuint m_landProgram, m_roadProgram, m_screenProgram;
+    GLuint m_landProgram, m_screenProgram;
     GLuint m_smoothFramebuffer = 0, m_smoothBuffer = 0; ///< With several samples for each pixel.
     Target m_map, m_screen;
 
-    GLuint                                 m_roadVAO = 0, m_roadVBO = 0;
-    std::array<std::vector<Piece>, KINDS>  m_roads;
+    MapRoads m_roads;
 };

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -15,7 +16,7 @@ using json = nlohmann::json;
 
 namespace {
 
-constexpr std::size_t MOST_BYTES = 1 << 24, MOST_LANDMARKS = 2000, MOST_POINTS = 5000;
+constexpr std::size_t MOST_BYTES = 1 << 24, MOST_LANDMARKS = 2000, MOST_POINTS = 5000, MOST_TAGS = 40;
 constexpr float       TILE = 1024.0f, FURTHEST = 20000.0f; // Metres. The second is how far a shape may reach from its middle
 
 bool isNumber(std::string_view text)
@@ -69,6 +70,9 @@ Landmark landmarkOf(const json& data, glm::vec2 size)
         if (!points.is_array() || points.size() < (landmark.isClosed ? 3u : 2u) || points.size() > MOST_POINTS) throw std::runtime_error("its shape is none");
         for (const json& point : points) landmark.shape.push_back(pointOf(point, FURTHEST));
     }
+    if (const auto tags = data.find("tags"); tags != data.end() && tags->is_object())
+        for (const auto& [key, value] : tags->items())
+            if (value.is_string() && landmark.tags.size() < MOST_TAGS) landmark.tags.emplace(tidyText(key), tidyText(value.get<std::string>()));
     return landmark;
 }
 
@@ -106,4 +110,20 @@ std::vector<Landmark> landmarksOf(const RegionFile& region)
     }
     catch (const std::exception& error) { std::cerr << region.path().string() << ": " << error.what() << std::endl; }
     return landmarks;
+}
+
+std::map<std::string, std::string> loadLandmarkModels(const std::string& path)
+{
+    std::map<std::string, std::string> models;
+    std::ifstream file(path);
+    const json list = json::parse(file, nullptr, false);
+    if (!list.is_object())
+    {
+        std::cerr << path << " must hold an object with ids and models" << std::endl;
+        return models;
+    }
+    for (const auto& [id, model] : list.items())
+        if (isId(id) && model.is_string()) models.emplace(id, model.get<std::string>());
+        else std::cerr << path << ": skipped " << id << std::endl;
+    return models;
 }

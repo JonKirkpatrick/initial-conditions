@@ -104,9 +104,9 @@ void Locations::load()
     {
         try
         {
-            Location one{ .name = entry.at("name"), .title = entry.at("title"), .level = entry.at("level"),
+            Location one{ .name = entry.at("name"), .title = entry.at("title"), .level = entry.at("level"), .land = entry.at("terrain"),
                           .rows = entry.value("rows", 0), .cols = entry.value("cols", 0), .outline = entry.value("outline", std::array<double, 4>{}) };
-            if (!fs::exists(one.level, error) || !fs::exists(entry.at("terrain").get<std::string>(), error))
+            if (!fs::exists(one.level, error) || !fs::exists(one.land, error))
                 std::cerr << m_shipped.string() << ": the files of " << one.title << " are gone" << std::endl;
             else m_all.push_back(std::move(one));
         }
@@ -133,7 +133,7 @@ void Locations::load()
                 std::cerr << path.string() << ": the same region is there twice" << std::endl;
                 continue;
             }
-            regions.push_back({ .name = info.name, .title = info.title, .level = path.generic_string(), .rows = info.rows, .cols = info.cols,
+            regions.push_back({ .name = info.name, .title = info.title, .level = path.generic_string(), .land = path.generic_string(), .rows = info.rows, .cols = info.cols,
                                 .outline = info.outline, .id = info.id, .bytes = land.region->bytes() });
         }
         catch (const std::exception& trouble) { std::cerr << trouble.what() << std::endl; }

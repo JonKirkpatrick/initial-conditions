@@ -1,6 +1,7 @@
 #include <GL/glew.h>
 #include "scenes/Scene_Menu.h"
 #include "scenes/Scene_IC_Camp.h"
+#include "scenes/Scene_Landmarks.h"
 #include "scenes/Scene_NewLocation.h"
 #include "core/Assets.h"
 #include "core/GameEngine.h"
@@ -62,6 +63,7 @@ void Scene_Menu::showMain()
         { "New Game",       [this] { showLocations(); } },
         { "Resume Game",    [this] { m_game.changeScene("CAMP", nullptr, false, false); } },
         { "Add a Location", [this] { openMap(); } },
+        { "Landmarks",      [this] { showLandmarks(); } },
         { "Make a Critter", [this] { startGame("critter_world.txt"); } },
         { "Options",        [this] { m_game.openOptions(); } },
     };
@@ -81,6 +83,17 @@ void Scene_Menu::showLocations()
     // The one that was played last
     const auto last = std::ranges::find(m_locations.all(), m_lastLevel, &Location::level);
     select(last == m_locations.all().end() ? 0 : static_cast<size_t>(last - m_locations.all().begin()));
+}
+
+void Scene_Menu::showLandmarks()
+{
+    m_page = Page::Landmarks;
+    m_locations.load();
+    m_items.clear();
+    for (const Location& location : m_locations.all())
+        m_items.push_back({ location.title, [this, location] { m_game.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(m_game, location), false, true); } });
+    m_items.push_back({ "Back", [this] { goBack(); } });
+    select(0);
 }
 
 void Scene_Menu::showRegions()
@@ -441,6 +454,7 @@ void Scene_Menu::sRender()
     if (m_firstShown > 0) note("...", FIRST_ROW - 24.f);
     if (shownEnd < m_items.size()) note("...", FIRST_ROW + (shownEnd - m_firstShown) * ROW - 8.f);
     if (m_page == Page::Delete) note("Which one should go?", FIRST_ROW - 48.f, 28);
+    if (m_page == Page::Landmarks) note("Landmarks of which location?", FIRST_ROW - 48.f, 28);
     if (isSure)
     {
         constexpr double SIDE = Region::TILE / 1000.0; // Kilometres

@@ -9,6 +9,7 @@
 #include "environment/RegionFile.h"
 #include "environment/RegionInfo.h"
 #include "environment/TerrainManifest.h"
+#include "ui/LandPicture.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include <iostream>
 #include <limits>
 #include <random>
+#include <set>
 #include <unistd.h>
 using namespace std;
 namespace fs = std::filesystem;
@@ -155,6 +157,23 @@ int main(int, char** arguments)
     ck("and has a picture", picture.width == 2 && picture.height == 1 && picture.pixels == Bytes(6, 9));
     ck("it need not have a level", !levelOf(*land.region));
 
+    // The picture of it on a map. The first tile has no water, and that of the second reaches up to the ground
+    MapColours colours;
+    colours.cover.fill({ 0.5f, 0.6f, 0.4f, 1.0f });
+    colours.parts[MapColours::Water] = { 0.2f, 0.4f, 1.0f, 1.0f };
+    atomic<float> done = 0.0f;
+    atomic<bool>  isStopped = false;
+    const LandPicture painted = paintLand(land, colours, 128, done, isStopped);
+    const auto pixel = [&](int x, int y) { const uint8_t* p = &painted.pixels[4 * (y * painted.width + x)]; return glm::ivec4(p[0], p[1], p[2], p[3]); };
+    ck("it can be painted, as large as asked for", painted.width == 128 && painted.height == 64 && painted.metresPerPixel == 16.0f && painted.pixels.size() == 4 * 128 * 64 && done == 1.0f);
+    ck("with land in the west and water in the east", pixel(63, 30).g > pixel(63, 30).b && pixel(64, 30) == glm::ivec4(51, 102, 255, 255) && pixel(127, 63) == pixel(64, 30));
+    set<int> shades;
+    for (int y = 0; y < 64; y++) shades.insert(pixel(30, y).g);
+    ck("and light on its hills", shades.size() > 3 && *shades.begin() >= 110 && *shades.rbegin() <= 172);
+    ck("a large picture is no finer than the land is", paintLand(land, colours, 9999, done, isStopped).width == 512);
+    isStopped = true;
+    ck("and it can be given up", paintLand(land, colours, 128, done, isStopped).pixels.empty());
+
     // Landmarks
     ck("it need not have landmarks", landmarksOf(*land.region).empty());
     const auto listing = [&](const string& list)
@@ -166,7 +185,7 @@ int main(int, char** arguments)
     const string light  = R"({"id":"node/3","name":"Ljós\n","english":"Light","kind":"lighthouse","at":[10,20],"turned":0})";
     const string bridge = R"({"id":"relation/4","name":"Bridge","kind":"something new","at":[900,20],"turned":-5,"line":[[-50,0],[50,0]]})";
     const vector<Landmark> marks = listing("{\"landmarks\":[" + church + "," + light + "," + bridge + "]}");
-    ck("it says what its landmarks are, in their order", marks.size() == 3 && marks[0].name == "St. Mary" && marks[0].kind == Landmark::Kind::Building && marks[0].wikidata == "Q1" && marks[0].isClosed && marks[0].shape.size() == 4
+    ck("it says what its landmarks are, in their order", marks.size() == 3 && marks[0].name == "St. Mary" && marks[0].kind == Landmark::Kind::Building && marks[0].wikidata == "Q1" && marks[0].isClosed && marks[0].shape.size() == 4 && marks[0].tags == map<string, string>{ { "height", "31" } }
            && marks[1].name == "Ljós" && marks[1].english == "Light" && marks[1].kind == Landmark::Kind::Lighthouse && marks[1].shape.empty() && marks[1].wikidata.empty()
            && marks[2].kind == Landmark::Kind::Other && !marks[2].isClosed && marks[2].shape.size() == 2);
     const glm::vec2 end = marks[0].inWorld({ 20.0f, 0.0f });
@@ -182,6 +201,18 @@ int main(int, char** arguments)
     string many;
     for (int i = 0; i < 3000; i++) many += (i ? "," : "") + string(R"({"id":"way/)") + to_string(i) + R"(","name":"A","kind":"building","at":[1,1]})";
     ck("nor can there be endless ones, or none at all", listing("{\"landmarks\":[" + many + "]}").size() == 2000 && listing("{\"landmarks\":7}").empty() && listing("[").empty() && listing("{}").empty() && listing("").empty());
+
+    string tags;
+    for (int i = 0; i < 300; i++) tags += (i ? ",\"" : "\"") + to_string(i) + "\":\"x\"";
+    string tagged = church;
+    tagged.replace(tagged.find(R"("height":"31")"), 13, R"("odd":7,)" + tags);
+    const auto many_tags = listing("{\"landmarks\":[" + tagged + "]}");
+    ck("nor endless facts about one", many_tags.size() == 1 && many_tags[0].tags.size() == 40 && !many_tags[0].tags.contains("odd"));
+    put(here / "models.json", text(R"({"way/12":"Church","nonsense":"X","way/13":7})"));
+    put(here / "broken.json", text("{"));
+    ck("the game knows which have a model", loadLandmarkModels((here / "models.json").string()) == map<string, string>{ { "way/12", "Church" } });
+    ck("and a list that can't be read has none", loadLandmarkModels((here / "broken.json").string()).empty() && loadLandmarkModels((here / "none.json").string()).empty());
+    ck("its own list is fine", loadLandmarkModels(string(arguments[1]) + "/bin/landmarks.json").size() == 5);
 
     // What does harm
     Bytes endless = hills;

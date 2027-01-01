@@ -48,6 +48,7 @@ website/        Docusaurus documentation site
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
 | | `RegionFile`, `RegionInfo`, `Landmarks`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, its landmarks, and reading its tiles |
+| | `Scene_Landmarks` | Outside the camp: the map of a region with its landmarks |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -57,6 +58,7 @@ website/        Docusaurus documentation site
 | | `GBuffer`, `ShadowMaps`, `AmbientOcclusion`, `LightingPass` | Light and shadow |
 | | `Glows` | Flames, sparks and fireflies |
 | | `Minimap` | The map in the corner, and its lit frame |
+| | `RegionMap`, `MapRoads` | Outside the camp: a whole region as a map, and the roads on both maps. `LandPicture`, in `src/ui`, paints the land |
 
 ## Building
 
@@ -283,6 +285,14 @@ Landfall writes the region file, and the game adds the level to it. A region tha
 Tiles from before there were region files become one with `landfall convert`, see [Landfall](https://github.com/JonKirkpatrick/landfall-app). `bin/locations.json` lists the locations that come with the game. Theirs have a level of their own, such as `bin/open_world.txt`, which names the region under `Terrain`.
 
 `src/environment/Locations.cpp` keeps the list and finds a place to start: gentle, dry ground off the roads and by the water, near the middle of the region. Every location has the plants and animals of Newfoundland for now, and no props.
+
+### Landmarks
+
+**Landmarks** in the menu shows a region on a map, with the well-known buildings, bridges and monuments that OpenStreetMap has there. Drag the map to move it and use the wheel to come closer. Click a landmark, on the map or in the list, to read about it. On a controller the left stick moves the map, the triggers zoom, the cross steps through the list, and B goes back.
+
+Green ones have a model, red ones don't yet, and of grey ones only the place is known, not the outline. `bin/landmarks.json` says which have a model: the id in OpenStreetMap, and the name of the model. An id stays the same when a region is made again.
+
+Landfall lists the landmarks since version 0.3.0. A region from before that has none until it is made again: delete it under New Game, then add it once more. What has been changed in its level is lost then, unless you take the level out first and put it back, see [Locations](#locations).
 
 ### Roads
 

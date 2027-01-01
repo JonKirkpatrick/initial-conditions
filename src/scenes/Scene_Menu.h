@@ -36,7 +36,7 @@ protected:
     };
     std::vector<Item>           m_items;            ///< The main menu, or the locations for a new game.
     size_t                      m_firstShown = 0;   ///< Of the items, if there are more than fit.
-    enum class Page { Main, NewGame, Delete, Sure };
+    enum class Page { Main, NewGame, Landmarks, Delete, Sure };
     Page                        m_page = Page::Main; ///< What the items are.
     std::optional<Location>     m_doomed;           ///< The region that may be deleted, on the last page.
     std::optional<sf::Texture>  m_portrait;         ///< A picture of it.
@@ -83,6 +83,7 @@ protected:
     /// @{
     void showMain();
     void showLocations();
+    void showLandmarks();            ///< Whose landmarks to look at.
     void showRegions();              ///< To delete one.
     void showSure(const Location& region);
     void goBack();                   ///< To the page before.

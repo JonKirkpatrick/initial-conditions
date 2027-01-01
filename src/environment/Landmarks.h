@@ -7,6 +7,7 @@
 
 #include <glm/glm.hpp>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,8 @@ struct Landmark
     std::vector<glm::vec2> shape; ///< In metres from its middle, before it is turned: x to the east, y to the north. Empty if only its place is known.
     bool        isClosed = false; ///< Whether the shape goes around it, or along it, as for some bridges.
 
+    std::map<std::string, std::string> tags; ///< What else OpenStreetMap says, in its words, such as height. Only a few, and short.
+
     /** @brief A point of its shape in the world, as X and Z. */
     glm::vec2 inWorld(glm::vec2 point) const;
 };
@@ -37,3 +40,10 @@ struct Landmark
  * The file may come from anyone: whatever makes no sense or lies outside the region is left out.
  */
 std::vector<Landmark> landmarksOf(const RegionFile& region);
+
+/**
+ * @brief Which landmarks have a model in the game: ids, and the names of their models. Comes from landmarks.json.
+ *
+ * Entries that can't be used are reported and skipped.
+ */
+std::map<std::string, std::string> loadLandmarkModels(const std::string& path);
