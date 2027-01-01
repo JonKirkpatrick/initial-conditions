@@ -4,6 +4,7 @@
     make play NAME=views                          pictures and speed at a few places
     make play NAME=photos ARGS="01 13" SIZE=4K    staged pictures; without ARGS, all of them
     make play NAME=character ARGS=Yaro            what one character looks like as it moves and drives, and what it costs
+    make play NAME=film                           the shots of the demo film, for tools/film.py; ARGS="fire boat" for some
     make play NAME=same ARGS=before                 the same frames every time, for tools/compare.py
 
 They use the real level, bin/open_world.txt, and the helpers of tests/engine/Harness.h. Pictures go
@@ -63,13 +64,27 @@ def same_scene():
     return path
 
 
-SCENES = {"photos": photo_scene, "firelight": photo_scene, "character": photo_scene, "same": same_scene}
+def film_scene():
+    """The one for photos, where every frame takes as long, some are not drawn, and friends can stand around."""
+    path = photo_scene()
+    source = path.read_text()
+    source = replace(source, "    float currentTime = m_game.getElapsedClock().getElapsedTime().asSeconds();\n",
+                     "    float currentTime = m_lastFrameTime + 1.0f / 60.0f;\n")
+    source = replace(source, "void Scene_IC_Camp::sRender() \n{\n", "void Scene_IC_Camp::sRender() \n{\n    if (filmSkip) return;\n")
+    source = replace(source, "    const auto inside = m_ride->hiddenDriver()",
+                     "    for (const auto& friendly : filmFriends) members.push_back(friendly);\n    const auto inside = m_ride->hiddenDriver()")
+    path.write_text('#include "scenes/Figures.h"\n#include <vector>\nextern bool filmSkip;\nextern std::vector<Figures::Member> filmFriends;\n'
+                    + source)
+    return path
+
+
+SCENES = {"photos": photo_scene, "film": film_scene, "firelight": photo_scene, "character": photo_scene, "same": same_scene}
 
 
 def level(name):
     """The real level without the choice of a character, at a time with good light."""
     text = (ROOT / "bin" / "open_world.txt").read_text()
-    leave_out = "Character|Animals|Walker|Buggy|Watercraft|Biplane" if name == "photos" else "Character"
+    leave_out = "Character|Animals|Walker|Buggy|Watercraft|Biplane" if name in ("photos", "film") else "Character"
     text = re.sub(rf"^(?:{leave_out}) .*\n?", "", text, flags=re.M)
     text = re.sub(r"^DateTimePlace .*", "DateTimePlace 2026 8 4 15", text, flags=re.M)
     return text.rstrip("\n") + "\nWeather fixed\n"
@@ -114,6 +129,19 @@ def main():
         with tests.ThreadPoolExecutor(4) as pool:
             code = max(map(abs, pool.map(play, [(folder, part) for part in parts for folder in folders])))
         print("It failed, see build/tests/tools/same_*.log" if code else "It ran to the end")
+    elif name == "film":  # One after the other, as vehicles stay where an earlier shot left them
+        (OUT / "clips").mkdir(exist_ok=True)
+        shots = arguments or re.findall(r'shots\.push_back\(\{"(\w+)"', (ROOT / "tools/play/film_shots.inc").read_text())
+        code = 0
+        for shot in shots:
+            with open(OUT / f"film_{shot}.log", "w") as log:
+                try:
+                    failed = subprocess.run([OUT / name, shot], cwd=RUN, stdout=log, stderr=log, timeout=3 * TIMEOUT).returncode
+                except subprocess.TimeoutExpired:
+                    failed = 1
+            print(f"{shot}: it failed, see build/tests/tools/film_{shot}.log" if failed else shot, flush=True)
+            code |= failed != 0
+        print("Clips are in build/tests/tools/clips. Cut them with python3 tools/film.py")
     else:
         try:
             code = subprocess.run([OUT / name, *arguments], cwd=RUN, timeout=TIMEOUT).returncode

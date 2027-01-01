@@ -91,6 +91,16 @@ make play NAME=same ARGS=before               # the same frames every time, in a
 
 `photos` takes the scenes in `play/shots.inc` whose names start with one of the `ARGS`, or all of them. `SIZE` is `4K` or `QHD`, or 1280×720 if left out. Vehicles stay where an earlier scene left them, so take scenes with vehicles one at a time.
 
+`film` films the shots in `play/film_shots.inc`, all of them or those named in `ARGS`, and `film.py` cuts them into the demo film:
+
+```sh
+make play NAME=film ARGS="fire boat" SIZE=small PREVIEW=4   # only four small pictures of each, to try things out
+make play NAME=film                                         # the clips, in 1080p. SIZE=4K or QHD for larger ones
+python3 tools/film.py                                       # build/tests/tools/clips/demo.mp4
+```
+
+It needs `ffmpeg`, and Pillow for the titles. Time in the game doesn't depend on how long a frame takes to draw, so it also works without a graphics card, with `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a` in front: 1080p took about an hour on 4 cores with four shots at a time, and `play.py` films one after the other. The cuts follow the beat of the music, so new music needs new numbers at the top of `film.py`. The friends at the campfire are there only for the film: the game doesn't draw those nobody plays yet.
+
 `same` shows whether moving code around changed the game. It walks, swims, rides and flies through a script in which every frame takes 1/60 s, and writes down where everything is. Run it before and after, and compare. Not a pixel or digit may differ:
 
 ```sh
@@ -102,7 +112,7 @@ It turns off multisampling, with which the graphics card draws even the same fra
 
 The pictures go to `build/tests/tools/pictures`. `contact_sheet.py` puts a folder of them on one sheet.
 
-To add a program, put a `.cpp` file in `play/`.
+To add a program, put a `.cpp` file in `play/`. `play/staging.inc` has what `photos` and `film` share.
 
 ## Others
 
