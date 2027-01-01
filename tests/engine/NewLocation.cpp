@@ -2,7 +2,7 @@
  * @file NewLocation.cpp
  * @brief Picking a region on the map of the world, building it, finding it under New Game, and starting there.
  *
- * With a stand-in for Landfall that downloads nothing. The argument is the folder of the repository.
+ * With a stand-in for Landfall, which the game "downloads" from a folder first. The argument is the folder of the repository.
  */
 
 #include "Harness.h"
@@ -19,13 +19,25 @@ int main(int, char** arguments)
     const fs::path root = arguments[1], mine = fs::absolute("new_location");
     fs::remove_all(mine);
     fs::create_directories(mine / "bin");
-    fs::create_directories(mine / "landfall/landfall/web");
-    fs::create_symlink(root / "tests/helpers/fake_uv.py", mine / "bin/uv");
-    std::ofstream(mine / "landfall/landfall/web/world.json")
+    std::ofstream(mine / "world.json")
         << R"({"steps":100,"land":[[[-2500,6300,1200,0,0,350,-1200,0],[-2000,6450,100,0,0,50,-100,0]]],"lakes":[],"places":[["Reykjavík","Iceland",64.15,-21.95,3],["London","United Kingdom",51.5,-0.12,0]]})";
-    std::ofstream(mine / "landfall.json") << "{\"folder\": \"" << (mine / "landfall").string() << "\"}";
-    std::ofstream(mine / "landfall/landfall/regionfile.py") << "# Says that it is new enough\n";
-    setenv("PATH", ((mine / "bin").string() + ":" + getenv("PATH")).c_str(), 1);
+    std::ofstream(mine / "landfall.json") << "{\"program\": \"" << (mine / "bin/landfall").string() << "\", \"download\": \"file://" << (mine / "shelf").string()
+                                          << "\", \"map\": \"" << (mine / "world.json").string() << "\"}";
+
+    // What can be downloaded: packed like the real one, for this system
+    const auto offer = [&](const std::string& format, bool isDamaged = false)
+    {
+        const fs::path program = LandfallApp::programIn(mine / "pack");
+        fs::remove_all(mine / "pack"), fs::remove_all(mine / "shelf");
+        fs::create_directories(program.parent_path()), fs::create_directories(mine / "shelf");
+        fs::copy_file(root / "tests/helpers/fake_landfall.py", program);
+        fs::permissions(program, fs::perms::owner_all);
+        std::ofstream(program.parent_path() / "format") << format;
+        const std::string name = LandfallApp::archive(), top = program.lexically_relative(mine / "pack").begin()->string();
+        const std::string pack = name.ends_with(".zip") ? "ditto -c -k --keepParent '" + (mine / "pack" / top).string() + "' " + name : "tar -cJf " + name + " -C '" + (mine / "pack").string() + "' " + top;
+        const std::string sum  = "$(command -v sha256sum || echo shasum -a 256) " + name + " > " + name + ".sha256";
+        ck("  (packed)", system(("cd '" + (mine / "shelf").string() + "' && " + pack + " && " + sum + (isDamaged ? " && echo x >> " + name : "")).c_str()) == 0);
+    };
 
     TestGame g;
     const auto until = [&](auto ready, float most)
@@ -44,6 +56,10 @@ int main(int, char** arguments)
     ck("in the menu again", menu != nullptr && menu->m_page == Scene_Menu::Page::Main);
     menu->m_locations.m_folder = mine / "locations";
     menu->m_builder = std::make_shared<LocationBuilder>(menu->m_locations, (mine / "landfall.json").string());
+    LandfallApp& landfall = menu->m_builder->landfall();
+    landfall.m_own = mine / "landfall", landfall.m_new = mine / "landfall.new";
+    landfall.m_places.resize(1); // Whatever is installed on this computer stays out of it
+    ck("nobody looks for Landfall before it is needed", landfall.state() == LandfallApp::State::Unknown);
     g.snap("location_menu");
 
     g.act(InputAction::Play);
@@ -57,8 +73,47 @@ int main(int, char** arguments)
     auto map = std::dynamic_pointer_cast<Scene_NewLocation>(g.currentScene());
     ck("the third item opens the map", map != nullptr);
     if (!map) return 1;
-    ck("nothing is missing", map->m_missing.empty());
+    ck("the map is there without Landfall", map->m_missing.empty());
+    const auto settled = [&] { return landfall.state() == LandfallApp::State::Missing || landfall.isReady(); };
+    ck("which is missing", until(settled, 10) && !landfall.isReady() && landfall.trouble().empty());
+    g.run(2);
     g.snap("location_world");
+
+    // Getting Landfall
+    const auto get = [&] { landfall.fetch(); return until(settled, 30); };
+    ck("without the internet, the player reads so", get() && !landfall.isReady() && landfall.trouble().contains("online"));
+    offer("1", true);
+    ck("a damaged download is refused", get() && !landfall.isReady() && landfall.trouble().contains("damaged"));
+    g.run(2);
+    g.snap("location_damaged");
+    offer("2");
+    ck("and so is one for a newer game", get() && !landfall.isReady() && landfall.trouble().contains("newer"));
+    ck("nothing is left of either", !fs::exists(landfall.m_own) && !fs::exists(landfall.m_new));
+    offer("1");
+    landfall.fetch();
+    g.run(1);
+    g.snap("location_getting");
+    landfall.stop();
+    ck("it can be stopped", landfall.state() == LandfallApp::State::Missing && !fs::exists(landfall.m_new));
+    ck("and then it arrives", get() && landfall.isReady() && landfall.isOwn() && landfall.version() == "9.8.7" && landfall.trouble().empty() && !fs::exists(landfall.m_new));
+    g.run(2);
+    g.snap("location_ready");
+    offer("2");
+    ck("one that doesn't fit never replaces one that does", get() && landfall.isReady() && landfall.trouble().contains("newer") && fs::exists(landfall.program()));
+    offer("1");
+    ck("and a good one does", get() && landfall.isReady() && landfall.trouble().empty());
+    landfall.m_state = LandfallApp::State::Unknown;
+    landfall.look();
+    ck("the next time, the game finds it", until(settled, 10) && landfall.isOwn());
+    fs::copy_file(landfall.program(), mine / "bin/landfall");
+    landfall.m_state = LandfallApp::State::Unknown;
+    landfall.look();
+    ck("the one in the settings goes first", until(settled, 10) && landfall.isReady() && landfall.program() == mine / "bin/landfall");
+    std::ofstream(mine / "bin/format") << "7";
+    landfall.m_state = LandfallApp::State::Unknown;
+    landfall.look();
+    ck("unless it doesn't fit", until(settled, 10) && landfall.isOwn() && landfall.trouble().empty());
+    fs::remove(mine / "bin/landfall");
     const auto before = map->m_view.toMap({ 300, 300 });
     drag({ 300, 300 }, { 400, 350 });
     ck("dragging moves the map along with the mouse", glm::distance(map->m_view.toMap({ 400, 350 }), before) < 1e-6 && !map->m_region);

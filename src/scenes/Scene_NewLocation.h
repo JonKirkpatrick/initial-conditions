@@ -66,13 +66,14 @@ private:
     /// @name The panel
     /// @{
     void drawPanel();
+    void drawLandfall();                         ///< While it is not there, or being downloaded.
     void drawSearch();
     void drawChoice();
     void drawWork();
     /// @}
 
     std::shared_ptr<LocationBuilder> m_builder;
-    std::string       m_missing;             ///< What this computer lacks.
+    std::string       m_missing;             ///< Why there is no map, or empty.
     WorldMap          m_world;
     MapView           m_view;
     std::optional<MapView>    m_painted;     ///< The view that the picture of the land shows.

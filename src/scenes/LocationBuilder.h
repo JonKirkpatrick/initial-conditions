@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/ChildProgram.h"
+#include "core/LandfallApp.h"
 #include "environment/Locations.h"
 
 #include <atomic>
@@ -22,15 +23,15 @@
 class LocationBuilder
 {
 public:
-    /** @param settings Says where Landfall is: landfall.json. */
+    /** @param settings Says where Landfall and the map of the world are: landfall.json. */
     explicit LocationBuilder(Locations& locations, const std::string& settings = "landfall.json");
     ~LocationBuilder() { stop(); }
 
-    /** @brief What this computer lacks, in words for the player. Empty if all is there. */
-    std::string missing() const;
+    /** @brief The program that does the work. */
+    LandfallApp& landfall() { return m_landfall; }
 
-    /** @brief The map of the world that belongs to Landfall. */
-    std::filesystem::path worldMap() const { return m_landfall / "landfall" / "web" / "world.json"; }
+    /** @brief The map of the world to pick a region on. */
+    const std::filesystem::path& worldMap() const { return m_worldMap; }
 
     /** @brief Starts, unless it is busy. Otherwise trouble() says why not. */
     bool start(const Region& region);
@@ -55,7 +56,8 @@ private:
     void tidyUp(); ///< Removes what was only needed until it is done. The cache makes it again quickly.
 
     Locations&               m_locations;
-    std::filesystem::path    m_landfall;  ///< Its folder.
+    LandfallApp              m_landfall;
+    std::filesystem::path    m_worldMap = "world.json";
     ChildProgram             m_program;
     Region                   m_region;
     std::vector<std::string> m_lines;

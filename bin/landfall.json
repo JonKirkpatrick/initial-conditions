@@ -1,3 +1,5 @@
 {
-    "folder": "../../landfall"
+    "program": "../../landfall-app/.venv/bin/landfall",
+    "download": "https://github.com/JonKirkpatrick/landfall-app/releases/latest/download",
+    "map": "world.json"
 }

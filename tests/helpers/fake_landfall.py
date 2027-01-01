@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Stands in for uv and Landfall in tests/engine/NewLocation.cpp: makes a small round island, without downloading anything.
+"""Stands in for Landfall in tests/engine/NewLocation.cpp: makes a small round island, without downloading anything.
 
-It takes the same arguments, and leaves a region file behind, packed as simply as the format allows. A region called Trouble fails, as when a service is busy.
+It takes the same arguments, says the same about itself, and leaves a region file behind, packed as simply as the format allows. A region called Trouble fails, as when a service is busy.
 """
 
 import json
@@ -16,6 +16,14 @@ from pathlib import Path
 
 SIDE, TEXEL = 257, 4.0
 
+if sys.argv[1] == "version":
+    # A file beside it says which regions it claims to write
+    beside = Path(sys.argv[0]).resolve().parent / "format"
+    print("landfall 9.8.7")
+    print("region format " + (beside.read_text().strip() if beside.exists() else "1"))
+    sys.exit()
+
+sys.stdout.reconfigure(line_buffering=True)
 words = sys.argv[sys.argv.index("build") + 1:]
 recipe = tomllib.loads(Path(words[0]).read_text(encoding="utf-8"))
 out = Path(words[words.index("--out") + 1])

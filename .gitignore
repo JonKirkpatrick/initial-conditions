@@ -14,6 +14,10 @@
 # Locations that the player has made with Landfall
 /bin/locations/
 
+# The copy of Landfall that the game has downloaded
+/bin/landfall/
+/bin/landfall.new/
+
 # Compiler intermediates
 /build/
 /src/*.o

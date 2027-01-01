@@ -31,7 +31,7 @@ struct MapView
     void show(glm::dvec2 place, double degreesHigh);
 };
 
-/// Read from the world.json that comes with Landfall, which is made from Natural Earth.
+/// Read from bin/world.json, which is made from Natural Earth and is the same as in Landfall.
 class WorldMap
 {
 public:

@@ -56,6 +56,7 @@ class RegionFile
 {
 public:
     static constexpr std::string_view EXTENSION = ".region";
+    static constexpr std::uint32_t    VERSION   = 1; ///< Of the format. Landfall has to write the same one.
 
     /** @throws std::runtime_error if it is not a region that this game can read. */
     explicit RegionFile(const std::filesystem::path& path);

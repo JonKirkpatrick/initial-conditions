@@ -1,47 +1,18 @@
 #include "scenes/LocationBuilder.h"
 
-#include <cstdlib>
 #include <format>
 #include <fstream>
-#include <iostream>
 #include <nlohmann/json.hpp>
-#include <sstream>
-#include <unistd.h>
 
 namespace fs = std::filesystem;
 
-namespace {
-
-bool isInPath(const std::string& program)
-{
-    const char* path = std::getenv("PATH");
-    std::istringstream folders(path != nullptr ? path : "");
-    for (std::string folder; std::getline(folders, folder, ':');)
-        if (!folder.empty() && access((folder + "/" + program).c_str(), X_OK) == 0) return true;
-    return false;
-}
-
-} // namespace
-
 LocationBuilder::LocationBuilder(Locations& locations, const std::string& settings)
     : m_locations(locations)
+    , m_landfall(settings)
 {
     std::ifstream file(settings);
     const nlohmann::json json = nlohmann::json::parse(file, nullptr, false);
-    std::string folder = "../../landfall";
-    if (json.is_object() && json.contains("folder") && json["folder"].is_string()) folder = json["folder"];
-    else std::cerr << settings << " does not say in which folder Landfall is" << std::endl;
-    m_landfall = fs::absolute(folder).lexically_normal();
-}
-
-std::string LocationBuilder::missing() const
-{
-    std::error_code error;
-    if (!fs::exists(worldMap(), error))
-        return "Landfall makes the land, and it is not at " + m_landfall.string() + ". Get it from github.com/JonKirkpatrick/landfall, or say in landfall.json where it is.";
-    if (!fs::exists(m_landfall / "landfall" / "regionfile.py", error)) return "The Landfall at " + m_landfall.string() + " is too old for this game. Update it there with git pull.";
-    if (!isInPath("uv")) return "Landfall needs uv to run. Get it from docs.astral.sh/uv, and then start the game again.";
-    return {};
+    if (json.is_object() && json.contains("map") && json["map"].is_string()) m_worldMap = json["map"].get<std::string>();
 }
 
 bool LocationBuilder::start(const Region& region)
@@ -52,8 +23,7 @@ bool LocationBuilder::start(const Region& region)
     m_progress.clear();
     m_finished.clear();
     m_isWritten = false;
-    m_trouble   = missing();
-    if (m_trouble.empty()) m_trouble = region.problem();
+    m_trouble   = m_landfall.isReady() ? region.problem() : "Landfall is not there yet.";
     if (m_trouble.empty() && m_locations.isTaken(region.name)) m_trouble = "There is already a location called " + region.title + ".";
     if (!m_trouble.empty()) return false;
 
@@ -73,8 +43,7 @@ bool LocationBuilder::start(const Region& region)
     }
 
     // The shell only joins what goes wrong to the rest of what it says. The words after its name stay words
-    if (!m_program.start({ "sh", "-c", "exec \"$@\" 2>&1", "sh", "env", "PYTHONUNBUFFERED=1", "uv", "run", "--quiet", "--project", m_landfall.string(),
-                           "landfall", "build", recipe.string(), "--cache", cache.string(), "--out", folder.string() }))
+    if (!m_program.start({ "sh", "-c", "exec \"$@\" 2>&1", "sh", m_landfall.program().string(), "build", recipe.string(), "--cache", cache.string(), "--out", folder.string() }))
     {
         m_trouble = "Landfall could not be started.";
         return false;
@@ -100,6 +69,7 @@ void LocationBuilder::stop()
 
 void LocationBuilder::update()
 {
+    m_landfall.update();
     if (!isBusy()) return;
     if (m_settling.valid())
     {
