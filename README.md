@@ -50,6 +50,7 @@ website/        Docusaurus documentation site
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
 | | `RegionFile`, `RegionInfo`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, and reading its tiles |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
+| `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
@@ -229,7 +230,7 @@ The map in the corner is flat, with what lies ahead at the top. `src/renderer/Mi
 
 ## Terrain tiles
 
-All land is in [region files](docs/region-format.md), cut into tiles of 1024 m. [Landfall](https://github.com/JonKirkpatrick/landfall) makes them: `bin/StJohns.region` comes from `regions/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
+All land is in [region files](docs/region-format.md), cut into tiles of 1024 m. [Landfall](https://github.com/JonKirkpatrick/landfall-app) makes them: `bin/StJohns.region` comes from `recipes/stjohns.toml` there. Heights are in metres above the real sea, which is at 0 m in the game too.
 
 The `ROAD` tiles say how far it is to the edge of the nearest road, and whether that road is paved. `src/environment/Roads.h` reads them, `bin/shaders/common/roads.glsl` draws them, and plants keep off them. The roads one sees and drives on are ribbons, which the region lists: see [Roads](#roads). They hide what the tiles show, which is a metre narrower on each side. Plants go by both.
 
@@ -251,9 +252,16 @@ Where OpenStreetMap knows nothing, which is most of the land south of the town, 
 
 ### Locations
 
-**New Game** lists the places a game can start in. St. John's comes with the game. **Add a Location** in the menu makes more: it shows a map of the world, where you draw a region, name it and build it. Landfall does the building in the background, and downloads what it needs. Update it along with the game: an older one doesn't write region files. You can play meanwhile, but leaving the game stops it. On a controller the left stick moves the map, the triggers zoom, A puts a region in the middle, the cross changes its size, and X builds it.
+**New Game** lists the places a game can start in. St. John's comes with the game. **Add a Location** in the menu makes more: it shows a map of the world, where you draw a region, name it and build it. Landfall does the building in the background, and downloads what it needs. You can play meanwhile, but leaving the game stops it. On a controller the left stick moves the map, the triggers zoom, A puts a region in the middle, the cross changes its size, and X builds it.
 
-This needs Landfall in the folder that `bin/landfall.json` names, next to this repository unless you change it, and [uv](https://docs.astral.sh/uv/) to run it.
+[Landfall](https://github.com/JonKirkpatrick/landfall-app) is a program of its own, and gets its updates apart from the game. The game uses the first of these that writes the version of region files it knows:
+
+1. `program` in `bin/landfall.json`. As it is, that is a `landfall-app` next to this repository, for those who work on both
+2. The game's own copy, in `bin/landfall`, which Git ignores
+3. On a Mac, Landfall among the applications
+4. `landfall` in the `PATH`
+
+If there is none, **Add a Location** offers to download the newest release from GitHub, for Linux on x86-64 and both kinds of Mac. The game checks what it got, tries it out, and only then puts it into `bin/landfall`. **Get the newest**, at the bottom of that page, replaces this copy; one that you installed yourself is yours to update. To remove it, delete the folder. Nothing is downloaded unless the player asks for it.
 
 Every location is a single file in `bin/locations`, such as `Kenora.region`, with its land, its roads, its level and the credits for its data. To share one, pass on that file. To add one that somebody else has made, put it in that folder, and New Game lists it. [docs/region-format.md](docs/region-format.md) describes the format. Git ignores the folder. Besides the regions it holds:
 
@@ -275,7 +283,7 @@ python3 tools/region.py set-info bin/locations/Kenora.region author "A name"
 
 Landfall writes the region file, and the game adds the level to it. A region that comes straight from `landfall build` can be put into the folder as well: the game then makes up a level each time one starts there. `bin/new_location.txt` is the pattern for new levels.
 
-Tiles from before there were region files become one with `uv run landfall convert`, see [Landfall](https://github.com/JonKirkpatrick/landfall). `bin/locations.json` lists the locations that come with the game. Theirs have a level of their own, such as `bin/open_world.txt`, which names the region under `Terrain`.
+Tiles from before there were region files become one with `landfall convert`, see [Landfall](https://github.com/JonKirkpatrick/landfall-app). `bin/locations.json` lists the locations that come with the game. Theirs have a level of their own, such as `bin/open_world.txt`, which names the region under `Terrain`.
 
 `src/environment/Locations.cpp` keeps the list and finds a place to start: gentle, dry ground off the roads and by the water, near the middle of the region. Every location has the plants and animals of Newfoundland for now, and no props.
 
@@ -288,7 +296,7 @@ Roads are meant to look like toys: thick, smooth ribbons with round edges, that 
 - A bridge is a road like any other. Wherever the ground falls away below a road, it gets a belly, legs and railings by itself.
 - Where roads meet, the junction is a surface of its own, which blends the heights of all of them.
 
-Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py`. Change a rule, and build the region again. For St. John's, copy the new `StJohns.region` into `bin/`.
+Never change one place by hand. The rules that decide which roads there are, how wide they are and where they run are in Landfall, in `network.py`, `ribbons.py` and `roads.py` under `src/landfall/terrain`. Change a rule, and build the region again. For St. John's, copy the new `StJohns.region` into `bin/`.
 
 ## Adding a prop
 
@@ -504,6 +512,7 @@ The site is deployed to GitHub Pages by `.github/workflows/deploy-docs.yml` on p
 - [Dear ImGui](https://github.com/ocornut/imgui) (in `src/thirdparty/imgui`)
 - Elevation data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. The `.tif` in `terrain_generation` is unmodified: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
 - Lakes, rivers, roads and buildings: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. What the regions hold from it is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and Landfall is how it was made
+- The map of the world under Add a Location, `bin/world.json`: [Natural Earth](https://www.naturalearthdata.com), in the public domain
 - Depth of the sea: NOAA National Centers for Environmental Information, whose mosaic includes the [GEBCO](https://www.gebco.net) grid
 
 ## License

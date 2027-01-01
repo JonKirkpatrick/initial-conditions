@@ -2,7 +2,7 @@
 
 A `.region` file holds one place to play in: its land, roads and level, and what there is to know about it. It is one file, so it can be passed on as it is. The game reads single tiles out of it while it is played, and never unpacks it to the disk.
 
-[Landfall](https://github.com/JonKirkpatrick/landfall) makes these files, in `landfall/regionfile.py` and `tileset.py`. The game reads them in `src/environment/RegionFile.cpp`, `TerrainManifest.cpp` and `RegionInfo.cpp`, and adds the level. `tools/region.py` reads and changes them with nothing but Python, and is the shortest thing to read next to this page.
+[Landfall](https://github.com/JonKirkpatrick/landfall-app) makes these files, in `src/landfall/terrain/regionfile.py` and `tileset.py`. The game reads them in `src/environment/RegionFile.cpp`, `TerrainManifest.cpp` and `RegionInfo.cpp`, and adds the level. `tools/region.py` reads and changes them with nothing but Python, and is the shortest thing to read next to this page.
 
 All numbers are little-endian. Checksums are CRC-32 as in zlib.
 

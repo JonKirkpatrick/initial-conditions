@@ -22,7 +22,7 @@ using Bytes = std::vector<std::uint8_t>;
 
 // As PNG does it: the first byte is no letter, and the line ends are ruined by whatever takes the file for text
 constexpr std::array<std::uint8_t, 8> SIGNATURE{ 0x89, 'R', 'G', 'N', '\r', '\n', 0x1A, '\n' };
-constexpr std::uint32_t VERSION = 1;
+constexpr std::uint32_t VERSION = RegionFile::VERSION;
 
 constexpr std::uint64_t SLOTS = 16, SLOT = 32, BEGINNING = SLOTS + 2 * SLOT; // Bytes
 constexpr std::size_t   ENTRY = 40;

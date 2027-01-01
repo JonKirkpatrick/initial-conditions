@@ -32,7 +32,6 @@ std::string coordinates(glm::dvec2 place)
 Scene_NewLocation::Scene_NewLocation(GameEngine& game, std::shared_ptr<LocationBuilder> builder)
     : Scene(game)
     , m_builder(std::move(builder))
-    , m_missing(m_builder->missing())
 {
     registerAction(sf::Mouse::Button::Left, InputAction::LeftClick);
     registerAction(sf::Keyboard::Scancode::Escape, InputAction::Quit);
@@ -45,7 +44,7 @@ Scene_NewLocation::Scene_NewLocation(GameEngine& game, std::shared_ptr<LocationB
     registerAction(PadButton::PadLeft, InputAction::MoveLeft);
     registerAction(PadButton::PadRight, InputAction::MoveRight);
 
-    if (m_missing.empty() && !m_world.load(m_builder->worldMap())) m_missing = "Landfall's map of the world can't be read.";
+    if (!m_world.load(m_builder->worldMap())) m_missing = "The map of the world can't be read: " + m_builder->worldMap().string();
     m_view.size  = mapSize();
     m_view.unit  = static_cast<double>(height()) / 1080.0;
     m_view.scale = 0.0; // As much of the world as fits
@@ -55,6 +54,7 @@ Scene_NewLocation::Scene_NewLocation(GameEngine& game, std::shared_ptr<LocationB
 void Scene_NewLocation::onEnter()
 {
     AudioManager::Instance().music.playExclusive(Assets::Instance().getMusic("MusicTitle"));
+    m_builder->landfall().look();
     m_lastTime = 0.0f;
     m_drag     = Drag::None;
 }
@@ -210,7 +210,7 @@ void Scene_NewLocation::changed()
 
 void Scene_NewLocation::build()
 {
-    if (!m_region || m_builder->isBusy() || !m_missing.empty()) return;
+    if (!m_region || m_builder->isBusy() || !m_missing.empty() || !m_builder->landfall().isReady()) return;
     m_region->name = Locations::nameFor(m_region->title);
     m_builder->start(*m_region);
 }
@@ -238,6 +238,7 @@ void Scene_NewLocation::drawPanel()
     if (!m_missing.empty()) ImGui::TextUnformatted(m_missing.c_str());
     else
     {
+        drawLandfall();
         drawSearch();
         ImGui::Spacing();
         drawChoice();
@@ -248,6 +249,16 @@ void Scene_NewLocation::drawPanel()
 
     ImGui::Spacing();
     ImGui::SetWindowFontScale(0.62f);
+    LandfallApp& landfall = m_builder->landfall();
+    if (landfall.isReady())
+    {
+        ImGui::TextDisabled("Landfall %s", landfall.version().c_str());
+        if (landfall.isOwn() && !m_builder->isBusy())
+        {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Get the newest")) landfall.fetch();
+        }
+    }
     ImGui::TextDisabled("%s", "Map: Natural Earth. Height: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, "
                               "provided under COPERNICUS by the European Union and ESA; all rights reserved. Depth of the sea: NOAA. "
                               "Roads, water and what covers the land: © OpenStreetMap contributors, under the Open Database License.");
@@ -255,6 +266,41 @@ void Scene_NewLocation::drawPanel()
     ImGui::PopTextWrapPos();
     ImGui::End();
     ImGui::PopStyleVar();
+}
+
+void Scene_NewLocation::drawLandfall()
+{
+    LandfallApp& landfall = m_builder->landfall();
+    const ImVec4 highlight = PanelStyle::toImGui(Theme::color("major-title"));
+    switch (landfall.state())
+    {
+    case LandfallApp::State::Unknown:
+    case LandfallApp::State::Ready:
+        if (landfall.trouble().empty()) return; // A newer one could not be had
+        ImGui::TextUnformatted(landfall.trouble().c_str());
+        break;
+    case LandfallApp::State::Looking:
+        ImGui::TextDisabled("Looking for Landfall");
+        break;
+    case LandfallApp::State::Missing:
+        if (!landfall.trouble().empty()) ImGui::TextUnformatted(landfall.trouble().c_str());
+        if (!LandfallApp::canFetch())
+        {
+            ImGui::TextUnformatted("Landfall makes the land, and there is none ready for this kind of computer. See github.com/JonKirkpatrick/landfall-app.");
+            break;
+        }
+        ImGui::TextUnformatted("The land is made by Landfall, a free program of its own. The game can download it from GitHub: about 100 MB, and 400 MB once it is unpacked.");
+        if (ImGui::Button("Get Landfall", { -1.0f, 0.0f })) landfall.fetch();
+        break;
+    case LandfallApp::State::Fetching:
+        ImGui::TextColored(highlight, "Getting Landfall");
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", landfall.progress().c_str());
+        ImGui::TextDisabled("%s", "You can pick a region meanwhile.");
+        if (ImGui::Button("Stop##Landfall")) landfall.stop();
+        break;
+    }
+    ImGui::Separator();
 }
 
 void Scene_NewLocation::drawSearch()
@@ -315,7 +361,7 @@ void Scene_NewLocation::drawChoice()
     std::string problem = m_region->problem();
     if (problem.empty() && m_builder->locations().isTaken(m_region->name)) problem = "There is already a location with this name.";
     if (!problem.empty()) ImGui::TextUnformatted(problem.c_str());
-    ImGui::BeginDisabled(!problem.empty() || m_builder->isBusy());
+    ImGui::BeginDisabled(!problem.empty() || m_builder->isBusy() || !m_builder->landfall().isReady());
     if (ImGui::Button("Build it", { -1.0f, 0.0f })) build();
     ImGui::EndDisabled();
 }
