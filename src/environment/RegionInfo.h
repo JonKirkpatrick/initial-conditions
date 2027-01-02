@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-/** @brief Text from a file for the screen: one line, and not too long. */
-std::string tidyText(std::string text);
+/** @brief Text from a file for the screen: one line, and of at most so many bytes. */
+std::string tidyText(std::string text, std::size_t longest = 120);
 
 /// What a region is, without its land.
 struct RegionInfo

@@ -20,13 +20,12 @@ constexpr std::size_t MOST_INFO = 1 << 20, MOST_LEVEL = 1 << 16; // Bytes
 
 } // namespace
 
-std::string tidyText(std::string text)
+std::string tidyText(std::string text, std::size_t longest)
 {
-    constexpr std::size_t LONGEST = 120; // Bytes
     std::erase_if(text, [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7F; });
-    if (text.size() > LONGEST)
+    if (text.size() > longest)
     {
-        std::size_t end = LONGEST; // Not in the middle of a letter
+        std::size_t end = longest; // Not in the middle of a letter
         while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end;
         text.resize(end);
     }

@@ -31,7 +31,8 @@ bool isWikidata(const std::string& text)
     return text.size() > 1 && text.size() < 14 && text[0] == 'Q' && std::ranges::all_of(text.substr(1), [](char c) { return c >= '0' && c <= '9'; });
 }
 
-std::string words(const json& data, const char* name) { return tidyText(data.value(name, "")); }
+/// As long as tools/assets.py there allows: 400 letters of up to 4 bytes.
+std::string words(const json& data, const char* name) { return tidyText(data.value(name, ""), 1600); }
 
 SharedAsset assetOf(const json& data)
 {
@@ -50,7 +51,7 @@ SharedAsset assetOf(const json& data)
     if (asset.title.find_first_not_of(' ') == std::string::npos || asset.version < 1) throw std::runtime_error("it has no title or version");
     if (const auto also = data.find("also"); also != data.end())
         for (const json& one : *also)
-            if (asset.names.size() < MOST_NAMES) asset.names.push_back(tidyText(one.at("name").get<std::string>()));
+            if (asset.names.size() < MOST_NAMES) asset.names.push_back(words(one, "name"));
     for (const json& tag : data.at("tags"))
         if (asset.tags.size() < MOST_NAMES) asset.tags.push_back(tidyText(tag.get<std::string>()));
     const json& size = data.at("size");

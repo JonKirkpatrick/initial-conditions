@@ -68,6 +68,12 @@ int main()
     one.wikidata.clear();
     ck("but not if it has neither", c.find(one) == nullptr);
 
+    json wordy = entry("4", "Wordy");
+    wordy["description"] = string(400, 'x');
+    ck("a long description is all there", listOf({ wordy }).all()[0].description.size() == 400);
+    wordy["description"] = string(5000, 'x');
+    ck("but not one without end", listOf({ wordy }).all()[0].description.size() == 1600);
+
     // What makes no sense
     const auto without = [&](const char* what, const function<void(json&)>& spoil)
     {
