@@ -93,6 +93,7 @@ ENGINE = {
     "NewLocation": [[str(ROOT)]],
     "LandmarkMap": [[]],
     "MakeLandmark": [[str(ROOT)]],
+    "MakeMany": [[str(ROOT)]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["balls"], ["drive"], ["under"]],
     "RoadCrossing": [["walk"], ["over"], ["under"], ["balls"]],
 }

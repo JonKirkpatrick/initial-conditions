@@ -48,7 +48,7 @@ website/        Docusaurus documentation site
 | | `FiresAndFireflies` | Campfires and fireflies: their light, their looks and their sound |
 | | `CritterStudio` | The panel where the player describes a critter, and bringing it into the world |
 | | `RegionFile`, `RegionInfo`, `Landmarks`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, its landmarks, and reading its tiles |
-| | `Scene_Landmarks`, `LandmarkBuilder` | Outside the camp: the map of a region with its landmarks, and having the agent make one |
+| | `Scene_Landmarks`, `LandmarkBuilder`, `LandmarkQueue` | Outside the camp: the map of a region with its landmarks, and having the agent make one, or many |
 | | `MadeLandmarks`, `LandmarkShelf` | Standing those in the world, and the folder that they are in |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
@@ -296,6 +296,10 @@ Green ones have a model, red ones don't yet, and grey ones can't be made yet: br
 **Make it**, or X on a controller, has your own Claude Code model the chosen one. Our program looks for photos in Wikimedia Commons, which learns which landmark it is, and shows them to the agent. The agent has no tools and can't go online: it answers with a recipe, and the game checks and builds that. It takes about five minutes, uses your Claude plan, and goes on while you play, until you leave the game. Besides Claude Code it needs Blender, Python 3 and Pillow, and says so if one is missing. It stands in the world the next time you start or resume a game there.
 
 Those that are made are in `bin/landmarks`, which Git ignores, each in a folder named after its id in OpenStreetMap, such as `way-39248805`. An id stays the same when a region is made again, so its landmarks come back with it. **Put it away** takes one out of the world, and **Bring it back** returns it. **Make it again** keeps the one before. `photos.json` in each folder names the photographers. `bin/landmark_maker.json` has the settings: which agent and model, and how many rounds and minutes it may take. `photos_in` is for the tests.
+
+**Make many**, Tab, or Y on a controller, turns the panel to a page for working through a whole region. **Look for photos** finds photos of every landmark that can be made and has the agent check them, which uses little of your plan. Then each one says what its photos show. Those with good photos, or with one good view, are ticked and turn purple on the map. Untick what you don't want: with the mouse, or with A on a controller. Point at the photos to see them larger. Choose how many to make, and the page says how long that takes and what it uses before anything starts. They are made one at a time, the most important first, while you play. If your plan's allowance runs out, it waits and goes on by itself. If you stop it or leave the game, what is made stays, and the next time it goes on from there. X does what the button does.
+
+`tools/landmarks/batch.py` does the work, and can be used without the game, see [tools/README.md](tools/README.md#all-landmarks-of-a-region-batchpy).
 
 `bin/landmarks.json` lists those that come with the game: the id, and the name of the model. The tools behind it are described in [tools/README.md](tools/README.md).
 

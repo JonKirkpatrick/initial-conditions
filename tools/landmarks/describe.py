@@ -18,12 +18,19 @@ class Unusable(Exception): pass
 def tidy(text): return " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())[:LONGEST]
 def is_number(v, far): return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) <= far
 
-def describe(file, wanted, name=None):
-    """What landmark.json holds. The region may come from anyone, so nothing in it is taken as it is"""
+def listed(file):
+    """All landmarks of a region, the most important first"""
     region = Region(file)
     if ("LMRK", 0, 0) not in region.parts: raise Unusable(f"{file} lists no landmarks. Make it again with Landfall 0.3 or newer")
-    mark = next((m for m in json.loads(region.read("LMRK"))["landmarks"] if wanted in (m.get("id"), m.get("name"), m.get("wikidata"))), None)
+    return json.loads(region.read("LMRK"))["landmarks"]
+
+def describe(file, wanted, name=None):
+    mark = next((m for m in listed(file) if wanted in (m.get("id"), m.get("name"), m.get("wikidata"))), None)
     if not mark: raise Unusable(f"{file} lists no {wanted}")
+    return describe_one(mark, name)
+
+def describe_one(mark, name=None):
+    """What landmark.json holds. The region may come from anyone, so nothing in it is taken as it is"""
     title, outline, at, tags = tidy(mark["name"]), mark.get("outline"), mark.get("latLon"), mark.get("tags")
     if not outline: raise Unusable(f"Nobody has drawn the outline of {title}")
     if not isinstance(outline, list) or not 3 <= len(outline) <= MOST_CORNERS or not all(isinstance(p, list) and len(p) == 2 and all(is_number(v, 1e5) for v in p) for p in outline): raise Unusable(f"The outline of {title} makes no sense")

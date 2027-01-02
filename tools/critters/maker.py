@@ -25,6 +25,8 @@ MOST_WISH = 600  # Letters
 
 class Trouble(Exception):
     """Something the player should read"""
+class Stopped(Trouble):
+    """The agent itself stopped, for example because the plan's allowance is used up. What it worked on may be fine"""
 
 def say(**what): print(json.dumps(what), flush=True)
 def plain(text, most=220):
@@ -70,6 +72,7 @@ class Claude:
         self.log = open(OUT / "agent.log", "w")
         self.process = subprocess.Popen(command, cwd=self.folder.name, env=Claude.environment(), text=True, encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log)
         self.lines = queue.Queue()
+        self.spent = {"written": 0, "new": 0, "reread": 0, "dollars": 0.0}  # Tokens, and what they would cost at the prices of the API
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
@@ -84,18 +87,23 @@ class Claude:
         self.log.write(f"\n==== To the agent{' (with pictures)' if picture else ''}\n{text}\n"); self.log.flush()
         try:
             self.process.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"); self.process.stdin.flush()
-        except OSError: raise Trouble(f"Claude Code stopped by itself. {os.path.relpath(OUT / 'agent.log', ROOT)} may say why.")
+        except OSError: raise Stopped(f"Claude Code stopped by itself. {os.path.relpath(OUT / 'agent.log', ROOT)} may say why.")
         while True:
             try: line = self.lines.get(timeout=max(until - time.monotonic(), .01))
             except queue.Empty: raise Trouble("It took too long, so I stopped. Try again, perhaps with a simpler wish.")
-            if line is None: raise Trouble(f"Claude Code stopped by itself. {os.path.relpath(OUT / 'agent.log', ROOT)} may say why.")
+            if line is None: raise Stopped(f"Claude Code stopped by itself. {os.path.relpath(OUT / 'agent.log', ROOT)} may say why.")
             try: event = json.loads(line)
             except ValueError: continue
             if not isinstance(event, dict) or event.get("type") != "result": continue
-            answer = str(event.get("result") or "")
+            answer = str(event.get("result") or ""); self.count(event)
             self.log.write(f"\n==== From the agent\n{answer}\n"); self.log.flush()
-            if event.get("is_error") or event.get("subtype") != "success": raise Trouble(f"Claude Code says: {plain(answer) or event.get('subtype')}")
+            if event.get("is_error") or event.get("subtype") != "success": raise Stopped(f"Claude Code says: {plain(answer) or event.get('subtype')}")
             return answer
+
+    def count(self, event):
+        used = event.get("usage") if isinstance(event.get("usage"), dict) else {}
+        for name, of in (("written", "output_tokens"), ("new", "input_tokens"), ("new", "cache_creation_input_tokens"), ("reread", "cache_read_input_tokens")): self.spent[name] += used.get(of) or 0
+        self.spent["dollars"] = event.get("total_cost_usd") or self.spent["dollars"]  # This one already counts from the beginning
 
     def close(self):
         self.process.terminate()

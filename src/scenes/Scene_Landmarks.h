@@ -10,6 +10,7 @@
 #include "environment/RoadRibbon.h"
 #include "renderer/RegionMap.h"
 #include "scenes/LandmarkBuilder.h"
+#include "scenes/LandmarkQueue.h"
 #include "scenes/Scene.h"
 
 #include <SFML/Graphics.hpp>
@@ -26,13 +27,15 @@
 /**
  * @brief Drag the map, zoom in, and click a landmark, or pick it from the list, to read about it and to have it made.
  *
+ * A second page of the panel is for making many: which have good photos, which of those to make, and what that would use.
+ *
  * The land is painted in the background. Until then the small picture in the region's file stands in for it.
  */
 class Scene_Landmarks : public Scene
 {
 public:
-    /** @param builder Shared with the menu, as it goes on when this is gone. */
-    Scene_Landmarks(GameEngine& game, const Location& location, std::shared_ptr<LandmarkBuilder> builder);
+    /** @param builder,queue Shared with the menu, as they go on when this is gone. */
+    Scene_Landmarks(GameEngine& game, const Location& location, std::shared_ptr<LandmarkBuilder> builder, std::shared_ptr<LandmarkQueue> queue);
     ~Scene_Landmarks() override;
 
     void update() override;
@@ -79,6 +82,18 @@ private:
     void drawPicture(const Landmark& landmark);
     /// @}
 
+    /// @name Making many
+    /// @{
+    void turnPage();                               ///< Between one at a time and many.
+    const LandmarkQueue::Known* known(const Landmark& landmark) const; ///< Nothing if it is made, or nobody knows yet.
+    std::vector<std::string> ticked() const;       ///< Ids of those to make, the most important first.
+    void toggle(std::size_t index);                ///< Whether that one is to be made.
+    void goOn();                                   ///< What the button does: looks for photos, asks whether one is sure, or makes them.
+    void drawVerdict(const Landmark& landmark);
+    void drawMany();
+    void drawWork();                               ///< How it is coming along.
+    /// @}
+
     /// @name Making them
     /// @{
     bool canMake(const Landmark& landmark) const;
@@ -87,6 +102,10 @@ private:
     /// @}
 
     std::shared_ptr<LandmarkBuilder> m_builder;
+    std::shared_ptr<LandmarkQueue>   m_queue;
+    bool                             m_isMany = false; ///< Which page it is.
+    bool                             m_isSure = false; ///< It asks whether one is sure.
+    int                              m_most = 5;       ///< How many to make.
     std::map<std::string, std::filesystem::path> m_made; ///< By the player's agent: ids and folders.
     std::optional<sf::Texture> m_picture;    ///< Of the model of one landmark.
     std::string                m_pictured;   ///< Which one, or empty.

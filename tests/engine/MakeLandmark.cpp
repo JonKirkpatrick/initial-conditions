@@ -82,7 +82,7 @@ int main(int, char** arguments)
     town.title = "Town", town.land = region;
     const auto open = [&]
     {
-        auto map = std::make_shared<Scene_Landmarks>(g, town, menu->m_landmarkBuilder);
+        auto map = std::make_shared<Scene_Landmarks>(g, town, menu->m_landmarkBuilder, menu->m_landmarkQueue);
         g.changeScene("LANDMARKS", map, false, true);
         g.run(2);
         return map;

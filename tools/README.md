@@ -60,7 +60,22 @@ make play NAME=landmarks ARGS="Basilica"                                        
 python3 tools/landmarks/maker.py --region bin/StJohns.region --landmark way/39248805 --keep bin/landmarks   # all of that in one, as the game does it. Stops when its input ends
 python3 tools/landmarks/landmark.py recipe.json build/landmarks/Basilica                      # builds and checks any recipe
 python3 tools/landmarks/test.py                                                               # whether the checks notice what goes wrong, without an agent
+python3 tools/landmarks/test_batch.py                                                         # whether a whole region is worked through as it should, with a stand-in for the agent
 ```
+
+### All landmarks of a region: `batch.py`
+
+```sh
+python3 tools/landmarks/batch.py find bin/StJohns.region                  # looks for photos of each, and has the agent check them
+python3 tools/landmarks/batch.py skip bin/StJohns.region "The Glacier"    # leaves some out. take brings them back, or has failed ones tried again
+python3 tools/landmarks/batch.py build bin/StJohns.region --most 5        # makes them one at a time, the most important first
+```
+
+In the game, **Make many** on the map of landmarks does the same. Both know what the other has done.
+
+It works for any region that lists its landmarks, such as those in `bin/locations`. `find` first leaves out what can't be made: bridges, what has no outline, and places that aren't buildings. Then it downloads the photos, and the agent says whether they are good enough: `good` has two sides or more, `fair` one clear view, and `poor` isn't made. It ends with what the rest would use, and a page with all photos, `build/landmarks/lists/<region>.html`, where boxes can be unticked.
+
+`build` says what it is about to use, and asks. Everything can be stopped with Ctrl+C and goes on from there the next time. It also stops when the plan's allowance is used up, or waits for more with `--wait`. What each one really used is in its `spent.json`, and once there are three of those, the estimates go by them. One landmark took about 230,000 tokens on 2027-01-01, 39,000 of them written, which is $1.25 at the prices of the API.
 
 The agent has no tools and never goes online: `photos.py` fetches the photos, and the agent only sees them. `GUIDE.md` is what it gets to read, and `examples/Chapel` shows every kind of shape.
 
