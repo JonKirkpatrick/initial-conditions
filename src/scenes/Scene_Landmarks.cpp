@@ -200,7 +200,7 @@ void Scene_Landmarks::sDoAction(const Action& action)
     if (action.name() == InputAction::LeftClick && action.type() == "END")
     {
         // A click is a press that hasn't moved the map
-        if (m_isPressed && !m_isDragged)
+        if (m_isPressed && !m_isDragged && !m_form.isOpen())
         {
             if (const auto found = landmarkAt(m_pressedAt)) select(*found, false);
             else m_selected.reset();
@@ -208,6 +208,11 @@ void Scene_Landmarks::sDoAction(const Action& action)
         m_isPressed = m_isDragged = false;
     }
     if (action.type() != "START") return;
+    if (m_form.isOpen() && action.name() != InputAction::MouseWheelScroll && action.name() != InputAction::LeftClick && action.name() != InputAction::MouseMove)
+    {
+        if (action.name() == InputAction::Quit) m_form.close();
+        return; // Only the map goes on
+    }
 
     if (action.name() == InputAction::Quit) m_next = [this] { m_game.changeScene("MENU", nullptr, true, false); };
     else if (action.name() == InputAction::SwitchView) turnPage();
@@ -314,7 +319,8 @@ void Scene_Landmarks::drawPanel()
                                              | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(PanelStyle::toImGui(Theme::color("major-title")), "%s", m_title.c_str());
-    if (!m_missing.empty()) ImGui::TextUnformatted(m_missing.c_str());
+    if (m_form.isOpen()) m_form.draw();
+    else if (!m_missing.empty()) ImGui::TextUnformatted(m_missing.c_str());
     else if (m_landmarks.empty())
         ImGui::TextUnformatted("This region lists no landmarks. Either the map knows none here, or an older Landfall made the region. To make it again, delete it under New Game and add it once more.");
     else
@@ -460,13 +466,14 @@ void Scene_Landmarks::drawMaking(const Landmark& landmark)
     if (isOwn)
     {
         ImGui::SameLine();
-        if (ImGui::Button("Put it away")) builder.shelf().putAway(landmark.id), lookAtShelf();
+        if (ImGui::Button("Put it away")) return builder.shelf().putAway(landmark.id), lookAtShelf();
     }
     if (m_hasBefore)
     {
         if (isOwn) ImGui::SameLine();
-        if (ImGui::Button(isOwn ? "The one before" : "Bring it back")) builder.shelf().bringBack(landmark.id), lookAtShelf();
+        if (ImGui::Button(isOwn ? "The one before" : "Bring it back")) return builder.shelf().bringBack(landmark.id), lookAtShelf();
     }
+    if (isOwn && m_form.canShare() && builder.shelf().sharedVersion(landmark.id) == 0 && ImGui::Button("Share it with everyone")) share(landmark);
 }
 
 void Scene_Landmarks::drawPicture(const Landmark& landmark)
@@ -538,6 +545,15 @@ void Scene_Landmarks::drawShared(const Landmark& landmark, const SharedAsset& as
     ImGui::TextUnformatted(std::format("{} has shared one. Your agent needn't make it.", asset.maker).c_str());
     if (const std::string why = m_library->whyNot(asset); !why.empty()) ImGui::TextUnformatted(why.c_str());
     if (ImGui::Button("Get it")) m_library->keep(asset, landmark.id);
+}
+
+void Scene_Landmarks::share(const Landmark& landmark)
+{
+    // Where others of this region are, if somebody has shared one
+    std::string where = m_title;
+    for (const Landmark& other : m_landmarks)
+        if (const SharedAsset* asset = m_library->catalogue().find(other)) { where = asset->where; break; }
+    m_form.open(landmark, m_made.at(landmark.id), where, m_library->catalogue());
 }
 
 void Scene_Landmarks::takeAll()

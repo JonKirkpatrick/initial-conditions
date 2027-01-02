@@ -52,6 +52,7 @@ public:
     const std::vector<SharedAsset>& all() const { return m_all; }
     const std::string& filesAt() const { return m_filesAt; } ///< Address that the paths begin from. Ends with a slash.
     std::vector<std::string> tags() const;                   ///< All that are in use, in the order of the alphabet.
+    const std::map<std::string, std::string>& kinds() const { return m_kinds; } ///< All tags that one may use, and what each means.
 
     /**
      * @brief Places in all() of those that have every word somewhere, the best first. All of them if there are no words.
@@ -68,6 +69,7 @@ private:
     std::vector<SharedAsset> m_all;
     std::unordered_map<std::string, std::size_t> m_byId, m_byPage; ///< The second by Wikidata.
     std::string              m_filesAt;
+    std::map<std::string, std::string> m_kinds;
 };
 
 /** @brief Small letters without accents, for comparing. */

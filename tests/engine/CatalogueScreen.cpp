@@ -139,6 +139,38 @@ int main(int, char** arguments)
     g.run(2), g.snap("catalogue_map_made");
     map->turnPage(), g.run(3), g.snap("catalogue_map_many");
 
+    // Sharing one of the player's own
+    map->turnPage();
+    const fs::path own = mine / "shelf/way-990000009";
+    fs::create_directories(own);
+    fs::copy_file("models/cabot_tower.glb", own / "model.glb");
+    std::ofstream(own / "recipe.json") << "{\"parts\":[]}", std::ofstream(own / "landmark.json") << "{\"osm\":\"way/990000009\"}";
+    std::ofstream(own / "photos.json") << R"([{"title":"A.jpg","by":"Ann","licence":"CC0","chosen":true}])";
+    map->lookAtShelf(), map->select(3, true), g.run(3), g.snap("catalogue_share_button");
+    std::vector<std::string> opened;
+    std::string copied;
+    ShareForm& form = map->m_form;
+    form.m_open = [&](const std::string& address) { opened.push_back(address); };
+    form.m_copy = [&](const std::string& text) { copied = text; }; // The clipboard is the player's
+    map->share(map->m_landmarks[3]);
+    g.run(3), g.snap("catalogue_share_empty");
+    ck("the form knows its name and where others are", form.isOpen() && form.m_words.title == "Nobody's House" && form.m_words.where == "St. John's, Newfoundland");
+    g.act(InputAction::Down);
+    ck("the list stays as it is meanwhile", map->m_selected == 3u);
+    form.m_words.description = "A white house by the harbour with a red door, where nobody has ever been seen to live", form.m_words.tags = { "home", "historic" }, form.m_isAgreed = true;
+    g.run(3), g.snap("catalogue_share_filled");
+    form.send(), g.run(3), g.snap("catalogue_share_sent");
+    ck("then the page is opened with everything in it", opened.size() == 1 && opened[0].starts_with("https://github.com/") && opened[0].contains("landmark%0A") && opened[0].size() < LONGEST_LINK && form.m_isSent);
+    std::string much;
+    for (unsigned i = 0, x = 1; i < 9000; ++i) much += static_cast<char>('a' + (x = x * 1103515245 + 12345) / 65536 % 26);
+    std::ofstream(own / "recipe.json") << "{\"note\":\"" << much << "\"}";
+    form.send(), g.run(3), g.snap("catalogue_share_copied");
+    ck("a large one is copied instead", form.m_isCopied && opened.size() == 2 && opened[1].size() < 500 && copied == form.m_letter);
+    g.act(InputAction::Quit);
+    g.run(2);
+    ck("back leads to the list first", !form.isOpen() && g.currentScene() == map);
+    shared.shelf().putAway("way/990000009");
+
     // In the world
     g.camp = std::make_shared<Scene_IC_Camp>(g, region);
     g.changeScene("CAMP", g.camp, false, true);

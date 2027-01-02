@@ -51,6 +51,7 @@ website/        Docusaurus documentation site
 | | `Scene_Landmarks`, `LandmarkBuilder`, `LandmarkQueue` | Outside the camp: the map of a region with its landmarks, and having the agent make one, or many |
 | | `MadeLandmarks`, `LandmarkShelf` | Standing those in the world, and the folder that they are in |
 | | `Scene_Catalogue`, `SharedLibrary`, `Catalogue`, `ModelPreview` | Outside the camp: landmarks that players share, downloading them, the list of them, and looking at one model by itself |
+| | `ShareForm`, `LandmarkLetter`, `Browser` | Outside the camp: proposing a landmark for that list, packing it into a link, and opening the player's browser |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -310,7 +311,9 @@ Those that are made are in `bin/landmarks`, which Git ignores, each in a folder 
 
 The map under **Landmarks** knows the catalogue too. What is shared is blue there, and **Get it** or X takes it without your agent. The page for making many leaves those out, and gets them all with one button. A landmark that your agent has made is not lost when you get one from the catalogue: **The one before** or **Bring it back** returns it.
 
-The game looks for the newest catalogue when you open either of these, and keeps it in `bin/catalogue`, which Git ignores and which can be deleted at any time. So it also works without the internet, with what was there before. Each file is compared with what the catalogue says of it. `bin/catalogue.json` says where it comes from: `download` is the newest release of [initial-conditions-assets](https://github.com/JonKirkpatrick/initial-conditions-assets), which describes how to propose a landmark. `folder` is a copy of that repository on this computer, for those who work on it. If it is there, it is used instead. Run `python3 tools/assets.py index` in it after a change.
+To share one that your agent has made, select it under **Landmarks** and press **Share it with everyone**. Say what it is, pick its kinds, and agree to the licence, CC BY-SA 4.0. Your browser then opens a page of GitHub with everything filled in, and you press **Create** there. You need an account on GitHub, but the game never asks for it. About one in eight is too large for a link: the game copies it, and you paste it into that page. GitHub then builds and checks it, and answers on the same page. Once it is approved, everyone can get it. Only the recipe, the place and the credits of the photos are sent, and no addresses of photographers.
+
+The game looks for the newest catalogue when you open either of these, and keeps it in `bin/catalogue`, which Git ignores and which can be deleted at any time. So it also works without the internet, with what was there before. Each file is compared with what the catalogue says of it. `bin/catalogue.json` says where it comes from: `share` is the page for proposing one, and `download` is the newest release of [initial-conditions-assets](https://github.com/JonKirkpatrick/initial-conditions-assets), which describes how to propose a landmark. `folder` is a copy of that repository on this computer, for those who work on it. If it is there, it is used instead. Run `python3 tools/assets.py index` in it after a change.
 
 Landfall lists the landmarks since version 0.3.0. A region from before that has none until it is made again: delete it under New Game, then add it once more. What has been changed in its level is lost then, unless you take the level out first and put it back, see [Locations](#locations).
 
