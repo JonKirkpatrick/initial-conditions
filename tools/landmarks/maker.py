@@ -72,9 +72,10 @@ def keeper(folder, place):
         fresh, before = place.parent / f".{place.name}.new", place.parent / f".{place.name}.before"
         shutil.rmtree(fresh, ignore_errors=True); fresh.mkdir(parents=True)
         for file, name in KEPT.items(): shutil.copy(folder / file, fresh / name)
-        if was_there: shutil.rmtree(before, ignore_errors=True); place.rename(before); was_there = False
+        own_before = (place / "asset.json").exists() and (before / "model.glb").exists() and not (before / "asset.json").exists()  # Never lost for one from the catalogue
+        if was_there and not own_before: shutil.rmtree(before, ignore_errors=True); place.rename(before)
         else: shutil.rmtree(place, ignore_errors=True)
-        fresh.rename(place); say(**{"is": "kept", "folder": str(place)})
+        was_there = False; fresh.rename(place); say(**{"is": "kept", "folder": str(place)})
     return keep
 
 def make(folder, settings, keep=lambda: None, chosen=None):

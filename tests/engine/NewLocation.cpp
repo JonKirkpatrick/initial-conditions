@@ -65,7 +65,7 @@ int main(int, char** arguments)
     g.act(InputAction::Play);
     ck("New Game lists St. John's, and a way back", menu->m_items.size() == 2 && menu->m_items[0].label == "St. John's");
     g.act(InputAction::Back);
-    ck("and back leads to the main menu", menu->m_page == Scene_Menu::Page::Main && menu->m_items.size() == 6);
+    ck("and back leads to the main menu", menu->m_page == Scene_Menu::Page::Main && menu->m_items.size() == 7);
 
     // The map
     g.act(InputAction::Down), g.act(InputAction::Down), g.act(InputAction::Play);

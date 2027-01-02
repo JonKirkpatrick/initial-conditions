@@ -50,6 +50,7 @@ website/        Docusaurus documentation site
 | | `RegionFile`, `RegionInfo`, `Landmarks`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, its landmarks, and reading its tiles |
 | | `Scene_Landmarks`, `LandmarkBuilder`, `LandmarkQueue` | Outside the camp: the map of a region with its landmarks, and having the agent make one, or many |
 | | `MadeLandmarks`, `LandmarkShelf` | Standing those in the world, and the folder that they are in |
+| | `Scene_Catalogue`, `SharedLibrary`, `Catalogue`, `ModelPreview` | Outside the camp: landmarks that players share, downloading them, the list of them, and looking at one model by itself |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
@@ -302,6 +303,14 @@ Those that are made are in `bin/landmarks`, which Git ignores, each in a folder 
 `tools/landmarks/batch.py` does the work, and can be used without the game, see [tools/README.md](tools/README.md#all-landmarks-of-a-region-batchpy).
 
 `bin/landmarks.json` lists those that come with the game: the id, and the name of the model. The tools behind it are described in [tools/README.md](tools/README.md).
+
+#### The catalogue
+
+**Catalogue** in the menu shows the landmarks that players have shared. Search by name, place or style, pick a kind, or tick **Only in my locations**. Click one to read about it, and once more to see its model: drag to turn it, and use the wheel to come closer. **Get it** puts it among your landmarks, and it stands in every region that has that building the next time you start or resume a game there. On a controller the cross moves through the list, A shows the model, X gets it, the right stick turns it, and B goes back.
+
+The map under **Landmarks** knows the catalogue too. What is shared is blue there, and **Get it** or X takes it without your agent. The page for making many leaves those out, and gets them all with one button. A landmark that your agent has made is not lost when you get one from the catalogue: **The one before** or **Bring it back** returns it.
+
+The game looks for the newest catalogue when you open either of these, and keeps it in `bin/catalogue`, which Git ignores and which can be deleted at any time. So it also works without the internet, with what was there before. Each file is compared with what the catalogue says of it. `bin/catalogue.json` says where it comes from: `download` is the newest release of [initial-conditions-assets](https://github.com/JonKirkpatrick/initial-conditions-assets), which describes how to propose a landmark. `folder` is a copy of that repository on this computer, for those who work on it. If it is there, it is used instead. Run `python3 tools/assets.py index` in it after a change.
 
 Landfall lists the landmarks since version 0.3.0. A region from before that has none until it is made again: delete it under New Game, then add it once more. What has been changed in its level is lost then, unless you take the level out first and put it back, see [Locations](#locations).
 

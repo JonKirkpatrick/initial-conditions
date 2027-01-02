@@ -1,6 +1,7 @@
 #include <GL/glew.h>
 #include "scenes/Scene_Menu.h"
 #include "scenes/Scene_IC_Camp.h"
+#include "scenes/Scene_Catalogue.h"
 #include "scenes/Scene_Landmarks.h"
 #include "scenes/Scene_NewLocation.h"
 #include "core/Assets.h"
@@ -64,6 +65,7 @@ void Scene_Menu::showMain()
         { "Resume Game",    [this] { m_game.changeScene("CAMP", nullptr, false, false); } },
         { "Add a Location", [this] { openMap(); } },
         { "Landmarks",      [this] { showLandmarks(); } },
+        { "Catalogue",      [this] { openCatalogue(); } },
         { "Make a Critter", [this] { startGame("critter_world.txt"); } },
         { "Options",        [this] { m_game.openOptions(); } },
     };
@@ -91,7 +93,7 @@ void Scene_Menu::showLandmarks()
     m_locations.load();
     m_items.clear();
     for (const Location& location : m_locations.all())
-        m_items.push_back({ location.title, [this, location] { m_game.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(m_game, location, m_landmarkBuilder, m_landmarkQueue), false, true); } });
+        m_items.push_back({ location.title, [this, location] { m_game.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(m_game, location, m_landmarkBuilder, m_landmarkQueue, m_library), false, true); } });
     m_items.push_back({ "Back", [this] { goBack(); } });
     select(0);
 }
@@ -172,6 +174,12 @@ void Scene_Menu::openMap()
     m_game.changeScene("NEW_LOCATION", m_map);
 }
 
+void Scene_Menu::openCatalogue()
+{
+    m_locations.load();
+    m_game.changeScene("CATALOGUE", std::make_shared<Scene_Catalogue>(m_game, m_library, m_locations.all()), false, true);
+}
+
 void Scene_Menu::select(size_t index)
 {
     m_selectedMenuIndex = index;
@@ -246,6 +254,7 @@ void Scene_Menu::update()
 
     m_landmarkBuilder->update();
     m_landmarkQueue->update();
+    m_library->update();
 
     // A location that is made meanwhile joins the list as soon as it is there
     const bool wasBusy = m_builder->isBusy();

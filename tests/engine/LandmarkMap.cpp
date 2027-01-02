@@ -35,7 +35,7 @@ int main()
     {
         Location location;
         location.title = fs::path(other).stem().string(), location.land = other;
-        auto map = std::make_shared<Scene_Landmarks>(g, location, std::make_shared<LandmarkBuilder>(), std::make_shared<LandmarkQueue>());
+        auto map = std::make_shared<Scene_Landmarks>(g, location, std::make_shared<LandmarkBuilder>(), std::make_shared<LandmarkQueue>(), std::make_shared<SharedLibrary>());
         g.changeScene("LANDMARKS", map, false, true);
         until([&] { return !map->m_painting.valid(); }, 30);
         g.run(2), g.snap("landmarks_other");
@@ -162,14 +162,14 @@ int main()
     RegionFile::replace("old.region", { { { "LMRK" }, {} } });
     Location old;
     old.title = "Old", old.land = "old.region";
-    g.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(g, old, menu->m_landmarkBuilder, menu->m_landmarkQueue), false, true);
+    g.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(g, old, menu->m_landmarkBuilder, menu->m_landmarkQueue, menu->m_library), false, true);
     until([&] { return !std::static_pointer_cast<Scene_Landmarks>(g.currentScene())->m_painting.valid(); }, 60);
     g.run(2);
     g.act(InputAction::Down);
     g.snap("landmarks_none");
     ck("a region without any says so", std::static_pointer_cast<Scene_Landmarks>(g.currentScene())->m_landmarks.empty());
     old.land = "nowhere.region";
-    g.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(g, old, menu->m_landmarkBuilder, menu->m_landmarkQueue), false, true);
+    g.changeScene("LANDMARKS", std::make_shared<Scene_Landmarks>(g, old, menu->m_landmarkBuilder, menu->m_landmarkQueue, menu->m_library), false, true);
     g.run(3);
     g.act(InputAction::Down), click({500, 500});
     ck("a file that isn't there does no harm", !std::static_pointer_cast<Scene_Landmarks>(g.currentScene())->m_missing.empty());

@@ -315,6 +315,17 @@ namespace UI {
     UNIFORM_LOCATION(UI, Tex);
 }
 
+namespace Preview {
+    UNIFORM_LOCATION(Preview, ViewProj);
+    UNIFORM_LOCATION(Preview, LightViewProj);
+    UNIFORM_LOCATION(Preview, Eye);
+    UNIFORM_LOCATION(Preview, Sun);
+    UNIFORM_LOCATION(Preview, Around);
+    UNIFORM_LOCATION(Preview, Reach);
+    UNIFORM_LOCATION(Preview, Shadow);
+    UNIFORM_LOCATION(Preview, Materials);
+}
+
 namespace MiniMap {
     UNIFORM_LOCATION(MiniMap, Place);
     UNIFORM_LOCATION(MiniMap, Ahead);

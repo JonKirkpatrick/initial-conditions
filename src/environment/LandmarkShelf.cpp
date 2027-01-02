@@ -1,13 +1,16 @@
 #include "environment/LandmarkShelf.h"
 #include "environment/Landmarks.h"
 
+#include <algorithm>
+#include <fstream>
 #include <iostream>
+#include <nlohmann/json.hpp>
 
 namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* MODEL = "model.glb";
+constexpr const char *MODEL = "model.glb", *SHARED = "asset.json";
 
 std::string folderName(std::string id) ///< Ids have been checked: a word, a slash and digits
 {
@@ -40,13 +43,54 @@ bool LandmarkShelf::hasBefore(const std::string& id) const
     return isLandmarkId(id) && fs::is_regular_file(beforeOf(id) / MODEL, error);
 }
 
+int LandmarkShelf::sharedVersion(const std::string& id) const
+{
+    if (!isLandmarkId(id)) return 0;
+    std::ifstream file(placeOf(id) / SHARED);
+    if (!file) return 0;
+    const nlohmann::json data = nlohmann::json::parse(file, nullptr, false);
+    return data.is_object() && data.contains("version") && data["version"].is_number_integer() ? std::max(data["version"].get<int>(), 1) : 1;
+}
+
+void LandmarkShelf::clear(const std::string& id) const
+{
+    const fs::path place = placeOf(id), before = beforeOf(id);
+    if (!fs::exists(place)) return;
+    if (sharedVersion(id) > 0 && fs::exists(before / MODEL) && !fs::exists(before / SHARED)) fs::remove_all(place); // The player's own stays
+    else
+    {
+        fs::remove_all(before);
+        fs::rename(place, before);
+    }
+}
+
+bool LandmarkShelf::take(const std::string& id, const fs::path& folder)
+{
+    if (!isLandmarkId(id)) return false;
+    const fs::path fresh = m_folder / ("." + folderName(id) + ".new");
+    try
+    {
+        fs::remove_all(fresh); // From a game that came to a sudden end
+        fs::create_directories(m_folder);
+        fs::copy(folder, fresh, fs::copy_options::recursive);
+        clear(id);
+        fs::rename(fresh, placeOf(id));
+    }
+    catch (const fs::filesystem_error& error)
+    {
+        std::cerr << error.what() << std::endl;
+        return false;
+    }
+    return true;
+}
+
 bool LandmarkShelf::putAway(const std::string& id)
 {
     if (!isLandmarkId(id)) return false;
     try
     {
-        fs::remove_all(beforeOf(id));
-        fs::rename(placeOf(id), beforeOf(id));
+        if (!fs::exists(placeOf(id))) return false;
+        clear(id);
     }
     catch (const fs::filesystem_error& error)
     {

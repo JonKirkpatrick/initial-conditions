@@ -17,6 +17,9 @@
 # Landmarks that the player's agent has made
 /bin/landmarks/
 
+# What the game has downloaded of the catalogue of shared landmarks
+/bin/catalogue/
+
 # The copy of Landfall that the game has downloaded
 /bin/landfall/
 /bin/landfall.new/

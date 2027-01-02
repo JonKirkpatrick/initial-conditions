@@ -47,6 +47,7 @@ RULES = {
     "FireflyRules": [[str(ROOT / "bin")]],
     "LocationRules": [[]],
     "RegionRules": [[str(ROOT)]],
+    "CatalogueRules": [[]],
 }
 TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "WeatherRules": "Weather.cpp", "WalkerGait": "Walker.cpp", "HareHops": "Hare.cpp Animal.cpp",
           "QuadrupedWalk": "Quadruped.cpp Animal.cpp", "BirdFlight": "Bird.cpp Animal.cpp", "BuggyDrive": "Buggy.cpp",
@@ -55,7 +56,8 @@ TESTED = {"FigureMoves": "Figure.cpp CharacterControl.cpp BallPhysics.cpp", "Wea
           "RibbonShape": "RoadRibbon.cpp",
           "CampfireRules": "Campfire.cpp", "FireflyRules": "Fireflies.cpp",
           "LocationRules": "Locations.cpp WorldMap.cpp RegionFile.cpp RegionInfo.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp",
-          "RegionRules": "RegionFile.cpp RegionInfo.cpp Landmarks.cpp LandmarkShelf.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp ../ui/LandPicture.cpp"}  # The others are about BallPhysics.cpp
+          "RegionRules": "RegionFile.cpp RegionInfo.cpp Landmarks.cpp LandmarkShelf.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp ../ui/LandPicture.cpp",
+          "CatalogueRules": "Catalogue.cpp Landmarks.cpp LandmarkShelf.cpp RegionFile.cpp RegionInfo.cpp TerrainManifest.cpp ../core/WorldCoordinates.cpp"}  # The others are about BallPhysics.cpp
 # The first argument of most is a name for its pictures, and the second the speed of the wind
 ENGINE = {
     "Animals": [[]],
@@ -92,12 +94,13 @@ ENGINE = {
     "NewGame": [[]],
     "NewLocation": [[str(ROOT)]],
     "LandmarkMap": [[]],
+    "CatalogueScreen": [[str(ROOT)]],
     "MakeLandmark": [[str(ROOT)]],
     "MakeMany": [[str(ROOT)]],
     "BridgeCrossing": [["walk", "0"], ["walk", "1"], ["walk", "2"], ["walk", "3"], ["player"], ["balls"], ["drive"], ["under"]],
     "RoadCrossing": [["walk"], ["over"], ["under"], ["balls"]],
 }
-SANITIZED = ["Boulders", "CharacterMoves", "RegionRules"]  # Also run with checks for bad memory use
+SANITIZED = ["Boulders", "CharacterMoves", "RegionRules", "CatalogueRules"]  # Also run with checks for bad memory use
 
 CXX = shlex.split(os.environ.get("CXX", "g++"))
 CXX_FLAGS = shlex.split(os.environ.get("CXX_FLAGS", ""))
@@ -138,9 +141,10 @@ def prepare_run_folder():
     RUN.mkdir(parents=True)
     (OUT / "pictures").mkdir(exist_ok=True)
     for item in (ROOT / "bin").iterdir():
-        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json", "critters", "locations", "landmarks"):
+        if item.name not in ("open_world.txt", "bridges.json", "imgui.ini", "sfmlgame", "controls.json", "critters", "locations", "landmarks", "catalogue", "catalogue.json"):
             (RUN / item.name).symlink_to(item)
     shutil.copy(ROOT / "tests" / "open_world.txt", RUN)
+    (RUN / "catalogue.json").write_text('{"download": "file:///nowhere"}')  # The tests never go online
     shutil.copy(ROOT / "tests" / "bridges.json", RUN)  # Over water, wherever those of the game are
 
 

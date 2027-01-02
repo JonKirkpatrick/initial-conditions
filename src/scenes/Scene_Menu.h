@@ -13,6 +13,7 @@
 #include "scenes/LandmarkQueue.h"
 #include "scenes/LocationBuilder.h"
 #include "scenes/Scene.h"
+#include "scenes/SharedLibrary.h"
 #include "ecs/EntityManager.hpp"
 
 #include <memory>
@@ -48,6 +49,7 @@ protected:
     std::shared_ptr<LocationBuilder> m_builder = std::make_shared<LocationBuilder>(m_locations);
     std::shared_ptr<LandmarkBuilder> m_landmarkBuilder = std::make_shared<LandmarkBuilder>();
     std::shared_ptr<LandmarkQueue>   m_landmarkQueue   = std::make_shared<LandmarkQueue>();
+    std::shared_ptr<SharedLibrary>   m_library         = std::make_shared<SharedLibrary>();
     std::shared_ptr<Scene>      m_map;              ///< Where a new location is picked, once it has been open.
     sf::Texture                 m_menuBackground;   ///< Background texture displayed behind menu items.
     size_t                      m_selectedMenuIndex = 0;   ///< Index of the currently highlighted/selected menu item.
@@ -98,6 +100,7 @@ protected:
 
     void startGame(const std::string& level);
     void openMap();
+    void openCatalogue();
     void deleteRegion();
     bool isPlayedIn(const Location& location) const; ///< Whether the game that waits in the background is there.
 

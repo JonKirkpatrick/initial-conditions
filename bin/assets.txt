@@ -123,4 +123,5 @@ GLProgram   InlandWater     shaders/inland.vert shaders/ocean.frag
 GLProgram   SplashRing      shaders/splashRing.vert shaders/splashRing.frag
 GLProgram   SplashDrop      shaders/splashDrop.vert shaders/splashDrop.frag
 GLProgram   Glow            shaders/glow.vert shaders/glow.frag
+GLProgram   Preview         shaders/preview.vert shaders/preview.frag
 GLProgram   TerrainDepth    shaders/terrain_depth.vert shaders/terrain_depth.frag

@@ -252,6 +252,21 @@
 
             { "cppNamespace":   "SplashDrop",   "cppSymbol": "NightAmbientFloor",   "glsl": "u_nightAmbientFloor" }
         ],
+        "Preview":
+        [
+            { "glsl":           "a_position",   "location": 0 },
+            { "glsl":           "a_normal",     "location": 1 },
+            { "glsl":           "a_material",   "location": 2 },
+
+            { "cppNamespace":   "Preview", "cppSymbol": "ViewProj",      "glsl": "u_previewViewProj" },
+            { "cppNamespace":   "Preview", "cppSymbol": "LightViewProj", "glsl": "u_previewLight" },
+            { "cppNamespace":   "Preview", "cppSymbol": "Eye",           "glsl": "u_previewEye" },
+            { "cppNamespace":   "Preview", "cppSymbol": "Sun",           "glsl": "u_previewSun" },
+            { "cppNamespace":   "Preview", "cppSymbol": "Around",        "glsl": "u_previewAround" },
+            { "cppNamespace":   "Preview", "cppSymbol": "Reach",         "glsl": "u_previewReach" },
+            { "cppNamespace":   "Preview", "cppSymbol": "Shadow",        "glsl": "u_previewShadow" },
+            { "cppNamespace":   "Preview", "cppSymbol": "Materials",     "glsl": "u_materials" }
+        ],
         "Glow":
         [
             { "glsl":           "a_place",      "location": 0 },

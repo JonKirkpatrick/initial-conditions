@@ -128,14 +128,14 @@ int main(int, char** arguments)
             key(Key::Escape);
             auto menu = std::dynamic_pointer_cast<Scene_Menu>(g.currentScene());
             ck("Escape goes to the menu", menu != nullptr);
-            key(Key::S), key(Key::Down), key(Key::Down), key(Key::Down), key(Key::Down);
-            ck("S and the arrow go down", menu->m_selectedMenuIndex == 5);
+            key(Key::S), key(Key::Down), key(Key::Down), key(Key::Down), key(Key::Down), key(Key::Down);
+            ck("S and the arrow go down", menu->m_selectedMenuIndex == 6);
             key(Key::Enter);
             ck("Enter opens the options", o.isOpen() && g.currentScene() == menu);
             g.snap("options_menu");
             const std::size_t first = o.m_row;
             key(Key::Down);
-            ck("down goes down in the options, not in the menu", o.m_row == first + 1 && menu->m_selectedMenuIndex == 5);
+            ck("down goes down in the options, not in the menu", o.m_row == first + 1 && menu->m_selectedMenuIndex == 6);
             key(Key::Escape);
             ck("Escape closes only the options", !o.isOpen() && !g.m_isPaused && g.isRunning() && g.currentScene() == menu);
             tap(PadButton::Menu);

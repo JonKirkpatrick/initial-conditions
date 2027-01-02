@@ -34,7 +34,7 @@ int main(int, char** arguments)
     {
         Location place;
         place.title = fs::path(region).stem().string(), place.land = region;
-        auto map = std::make_shared<Scene_Landmarks>(g, place, menu->m_landmarkBuilder, menu->m_landmarkQueue);
+        auto map = std::make_shared<Scene_Landmarks>(g, place, menu->m_landmarkBuilder, menu->m_landmarkQueue, menu->m_library);
         g.changeScene("LANDMARKS", map, false, true);
         g.run(2);
         return map;
