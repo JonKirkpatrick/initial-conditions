@@ -200,7 +200,7 @@ void Scene_Landmarks::sDoAction(const Action& action)
     if (action.name() == InputAction::LeftClick && action.type() == "END")
     {
         // A click is a press that hasn't moved the map
-        if (m_isPressed && !m_isDragged && !m_form.isOpen())
+        if (m_isPressed && !m_isDragged)
         {
             if (const auto found = landmarkAt(m_pressedAt)) select(*found, false);
             else m_selected.reset();
@@ -208,11 +208,6 @@ void Scene_Landmarks::sDoAction(const Action& action)
         m_isPressed = m_isDragged = false;
     }
     if (action.type() != "START") return;
-    if (m_form.isOpen() && action.name() != InputAction::MouseWheelScroll && action.name() != InputAction::LeftClick && action.name() != InputAction::MouseMove)
-    {
-        if (action.name() == InputAction::Quit) m_form.close();
-        return; // Only the map goes on
-    }
 
     if (action.name() == InputAction::Quit) m_next = [this] { m_game.changeScene("MENU", nullptr, true, false); };
     else if (action.name() == InputAction::SwitchView) turnPage();
@@ -319,8 +314,7 @@ void Scene_Landmarks::drawPanel()
                                              | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(PanelStyle::toImGui(Theme::color("major-title")), "%s", m_title.c_str());
-    if (m_form.isOpen()) m_form.draw();
-    else if (!m_missing.empty()) ImGui::TextUnformatted(m_missing.c_str());
+    if (!m_missing.empty()) ImGui::TextUnformatted(m_missing.c_str());
     else if (m_landmarks.empty())
         ImGui::TextUnformatted("This region lists no landmarks. Either the map knows none here, or an older Landfall made the region. To make it again, delete it under New Game and add it once more.");
     else
@@ -397,7 +391,7 @@ void Scene_Landmarks::drawFacts()
         explain(MADE, "It has a model");
         if (m_builder->isBusy() || m_queue->isWorking()) explain(MAKING, "Your agent is at it");
         if (!ticked().empty()) explain(READY, "There are good photos of it");
-        if (std::ranges::any_of(m_landmarks, [&](const Landmark& one) { return shared(one) != nullptr; })) explain(SHARED, "Somebody has shared one");
+        if (std::ranges::any_of(m_landmarks, [&](const Landmark& one) { return shared(one) != nullptr; })) explain(SHARED, "The catalogue has one");
         explain(MISSING, "Nobody has made it yet");
         explain(PLACE, "It can't be made yet");
         return;
@@ -466,14 +460,13 @@ void Scene_Landmarks::drawMaking(const Landmark& landmark)
     if (isOwn)
     {
         ImGui::SameLine();
-        if (ImGui::Button("Put it away")) return builder.shelf().putAway(landmark.id), lookAtShelf();
+        if (ImGui::Button("Put it away")) builder.shelf().putAway(landmark.id), lookAtShelf();
     }
     if (m_hasBefore)
     {
         if (isOwn) ImGui::SameLine();
-        if (ImGui::Button(isOwn ? "The one before" : "Bring it back")) return builder.shelf().bringBack(landmark.id), lookAtShelf();
+        if (ImGui::Button(isOwn ? "The one before" : "Bring it back")) builder.shelf().bringBack(landmark.id), lookAtShelf();
     }
-    if (isOwn && m_form.canShare() && builder.shelf().sharedVersion(landmark.id) == 0 && ImGui::Button("Share it with everyone")) share(landmark);
 }
 
 void Scene_Landmarks::drawPicture(const Landmark& landmark)
@@ -534,7 +527,7 @@ void Scene_Landmarks::lookAtShelf()
 }
 
 // -------------------------------------------------------------------------
-// Those that others have shared
+// Those in the catalogue
 // -------------------------------------------------------------------------
 
 const SharedAsset* Scene_Landmarks::shared(const Landmark& landmark) const { return isMade(landmark) ? nullptr : m_library->catalogue().find(landmark); }
@@ -542,18 +535,9 @@ const SharedAsset* Scene_Landmarks::shared(const Landmark& landmark) const { ret
 void Scene_Landmarks::drawShared(const Landmark& landmark, const SharedAsset& asset)
 {
     if (m_library->isGetting(asset)) return ImGui::TextUnformatted(("On its way" + std::string(static_cast<int>(ImGui::GetTime() * 2.0) % 4, '.')).c_str());
-    ImGui::TextUnformatted(std::format("{} has shared one. Your agent needn't make it.", asset.maker).c_str());
+    ImGui::TextUnformatted("The catalogue has one. Your agent needn't make it.");
     if (const std::string why = m_library->whyNot(asset); !why.empty()) ImGui::TextUnformatted(why.c_str());
     if (ImGui::Button("Get it")) m_library->keep(asset, landmark.id);
-}
-
-void Scene_Landmarks::share(const Landmark& landmark)
-{
-    // Where others of this region are, if somebody has shared one
-    std::string where = m_title;
-    for (const Landmark& other : m_landmarks)
-        if (const SharedAsset* asset = m_library->catalogue().find(other)) { where = asset->where; break; }
-    m_form.open(landmark, m_made.at(landmark.id), where, m_library->catalogue());
 }
 
 void Scene_Landmarks::takeAll()
@@ -607,9 +591,9 @@ void Scene_Landmarks::drawMany()
 {
     if (m_selected) drawVerdict(m_landmarks[*m_selected]);
     ImGui::Separator();
-    if (m_library->waiting() > 0) ImGui::TextUnformatted(std::format("Getting those that are shared, {} to go", m_library->waiting()).c_str());
+    if (m_library->waiting() > 0) ImGui::TextUnformatted(std::format("Getting those in the catalogue, {} to go", m_library->waiting()).c_str());
     else if (const auto count = std::ranges::count_if(m_landmarks, [&](const Landmark& one) { return shared(one) != nullptr; }); count > 0)
-        if (ImGui::Button(count == 1 ? "Get the one that is shared" : std::format("Get the {} that are shared", count).c_str())) takeAll();
+        if (ImGui::Button(count == 1 ? "Get the one in the catalogue" : std::format("Get the {} in the catalogue", count).c_str())) takeAll();
     if (m_queue->isWorking()) return drawWork();
 
     if (!m_queue->missing().empty()) ImGui::TextUnformatted("This computer still needs:");
@@ -659,7 +643,7 @@ void Scene_Landmarks::drawVerdict(const Landmark& landmark)
 {
     ImGui::TextColored(PanelStyle::toImGui(Theme::color("major-title")), "%s", landmark.name.c_str());
     if (isMade(landmark)) ImGui::TextDisabled("%s", "It is made.");
-    else if (const SharedAsset* asset = shared(landmark)) ImGui::TextUnformatted(std::format("{} has shared one.", asset->maker).c_str());
+    else if (shared(landmark)) ImGui::TextUnformatted("The catalogue has one.");
     else if (const LandmarkQueue::Known* one = known(landmark))
     {
         const std::string& state = one->state;

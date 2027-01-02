@@ -1,6 +1,6 @@
 /**
  * @file Scene_Catalogue.h
- * @brief The landmarks that players share: finding one, looking at it from all sides, and getting it.
+ * @brief The landmarks in the assets repository: finding one, looking at it from all sides, and getting it.
  */
 
 #pragma once

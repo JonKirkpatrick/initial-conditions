@@ -37,6 +37,7 @@ protected:
         std::string           label;
         std::function<void()> pick;                 ///< What it does.
     };
+    bool                        m_hasTools = false; ///< Players only get what they need to play.
     std::vector<Item>           m_items;            ///< The main menu, or the locations for a new game.
     size_t                      m_firstShown = 0;   ///< Of the items, if there are more than fit.
     enum class Page { Main, NewGame, Landmarks, Delete, Sure };

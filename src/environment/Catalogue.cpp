@@ -114,10 +114,6 @@ Catalogue Catalogue::of(const std::string& text)
     catalogue.m_filesAt = data["files_at"].get<std::string>();
     if (!catalogue.m_filesAt.ends_with('/')) catalogue.m_filesAt += '/';
 
-    if (const auto tags = data.find("tags"); tags != data.end() && tags->is_object())
-        for (const auto& [tag, meaning] : tags->items())
-            if (meaning.is_string() && catalogue.m_kinds.size() < 200) catalogue.m_kinds.emplace(tidyText(tag), tidyText(meaning.get<std::string>()));
-
     int leftOut = 0;
     for (const json& one : data["assets"])
     {
@@ -133,8 +129,6 @@ Catalogue Catalogue::of(const std::string& text)
         catch (const std::exception&) { ++leftOut; }
     }
     if (leftOut > 0) std::cerr << "The catalogue: " << leftOut << " entries make no sense, and are left out" << std::endl;
-    if (catalogue.m_kinds.empty()) // An older list doesn't say
-        for (const std::string& tag : catalogue.tags()) catalogue.m_kinds.emplace(tag, "");
     return catalogue;
 }
 

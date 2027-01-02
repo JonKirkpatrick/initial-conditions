@@ -306,7 +306,7 @@ void Scene_Catalogue::drawPictures()
     ImDrawList*  draw = ImGui::GetWindowDrawList();
     const auto&  all  = m_library->catalogue().all();
     if (m_found.empty())
-        ImGui::TextDisabled("%s", m_library->isRefreshing() ? "Getting the catalogue" : all.empty() ? "The catalogue isn't here yet." : "Nobody has shared one like that yet.");
+        ImGui::TextDisabled("%s", m_library->isRefreshing() ? "Getting the catalogue" : all.empty() ? "The catalogue isn't here yet." : "There is none like that yet.");
 
     for (std::size_t i = 0; i < m_found.size(); ++i)
     {

@@ -1,6 +1,6 @@
 /**
  * @file Catalogue.h
- * @brief The list of models that players share: what there is, and how to find something in it.
+ * @brief The list of models in the assets repository: what there is, and how to find something in it.
  */
 
 #pragma once
@@ -16,7 +16,7 @@
 
 struct Landmark;
 
-/// A landmark that somebody has shared.
+/// A landmark from the assets repository.
 struct SharedAsset
 {
     struct File { std::string name; std::size_t bytes = 0; std::string sha256; };
@@ -52,7 +52,6 @@ public:
     const std::vector<SharedAsset>& all() const { return m_all; }
     const std::string& filesAt() const { return m_filesAt; } ///< Address that the paths begin from. Ends with a slash.
     std::vector<std::string> tags() const;                   ///< All that are in use, in the order of the alphabet.
-    const std::map<std::string, std::string>& kinds() const { return m_kinds; } ///< All tags that one may use, and what each means.
 
     /**
      * @brief Places in all() of those that have every word somewhere, the best first. All of them if there are no words.
@@ -69,7 +68,6 @@ private:
     std::vector<SharedAsset> m_all;
     std::unordered_map<std::string, std::size_t> m_byId, m_byPage; ///< The second by Wikidata.
     std::string              m_filesAt;
-    std::map<std::string, std::string> m_kinds;
 };
 
 /** @brief Small letters without accents, for comparing. */

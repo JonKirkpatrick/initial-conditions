@@ -1,5 +1,6 @@
 #include <GL/glew.h>
 #include "scenes/Scene_IC_Camp.h"
+#include "core/Workshop.h"
 #include "core/Assets.h"
 #include "core/GameEngine.h"
 #include "core/ToGlm.h"
@@ -60,7 +61,7 @@ Scene_IC_Camp::Scene_IC_Camp(GameEngine& game, const std::string& levelPath)
 
     // Always
     for (const Input& leave : { Input(Key::Escape), Input(PadButton::Menu) }) registerAction(leave, InputAction::Quit);
-    registerAction(Key::F12, InputAction::ShowGui);
+    if (Workshop::hasTools()) registerAction(Key::F12, InputAction::ShowGui);
 
     initSceneConfiguration();
     initGraphicsPipelines();

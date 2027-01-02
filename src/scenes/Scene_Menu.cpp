@@ -6,6 +6,7 @@
 #include "scenes/Scene_NewLocation.h"
 #include "core/Assets.h"
 #include "core/GameEngine.h"
+#include "core/Workshop.h"
 #include "environment/RegionInfo.h"
 #include "ecs/ComponentTypes.hpp"
 #include "core/Action.hpp"
@@ -51,6 +52,7 @@ void Scene_Menu::init()
     registerAction(PadButton::B,         InputAction::Back);
 
     m_title = "NOM-NOM-CO";
+    m_hasTools = Workshop::hasTools();
     showMain();
 
     m_menuBackground.loadFromFile("images/IC_Title.png");
@@ -63,12 +65,15 @@ void Scene_Menu::showMain()
     m_items = {
         { "New Game",       [this] { showLocations(); } },
         { "Resume Game",    [this] { m_game.changeScene("CAMP", nullptr, false, false); } },
-        { "Add a Location", [this] { openMap(); } },
-        { "Landmarks",      [this] { showLandmarks(); } },
-        { "Catalogue",      [this] { openCatalogue(); } },
-        { "Make a Critter", [this] { startGame("critter_world.txt"); } },
-        { "Options",        [this] { m_game.openOptions(); } },
     };
+    if (m_hasTools)
+    {
+        m_items.push_back({ "Add a Location", [this] { openMap(); } });
+        m_items.push_back({ "Landmarks",      [this] { showLandmarks(); } });
+        m_items.push_back({ "Catalogue",      [this] { openCatalogue(); } });
+        m_items.push_back({ "Make a Critter", [this] { startGame("critter_world.txt"); } });
+    }
+    m_items.push_back({ "Options", [this] { m_game.openOptions(); } });
     select(0);
 }
 
@@ -79,7 +84,7 @@ void Scene_Menu::showLocations()
     m_items.clear();
     for (const Location& location : m_locations.all())
         m_items.push_back({ location.title, [this, level = location.level] { startGame(level); } });
-    if (std::ranges::any_of(m_locations.all(), &Location::isRegion)) m_items.push_back({ "Delete a Location", [this] { showRegions(); } });
+    if (m_hasTools && std::ranges::any_of(m_locations.all(), &Location::isRegion)) m_items.push_back({ "Delete a Location", [this] { showRegions(); } });
     m_items.push_back({ "Back", [this] { goBack(); } });
 
     // The one that was played last

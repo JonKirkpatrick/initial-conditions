@@ -50,10 +50,10 @@ website/        Docusaurus documentation site
 | | `RegionFile`, `RegionInfo`, `Landmarks`, `TerrainManifest` | Outside the camp: a region in a single file, what it says about itself, its landmarks, and reading its tiles |
 | | `Scene_Landmarks`, `LandmarkBuilder`, `LandmarkQueue` | Outside the camp: the map of a region with its landmarks, and having the agent make one, or many |
 | | `MadeLandmarks`, `LandmarkShelf` | Standing those in the world, and the folder that they are in |
-| | `Scene_Catalogue`, `SharedLibrary`, `Catalogue`, `ModelPreview` | Outside the camp: landmarks that players share, downloading them, the list of them, and looking at one model by itself |
-| | `ShareForm`, `LandmarkLetter`, `Browser` | Outside the camp: proposing a landmark for that list, packing it into a link, and opening the player's browser |
+| | `Scene_Catalogue`, `SharedLibrary`, `Catalogue`, `ModelPreview` | Outside the camp: landmarks in the assets repository, downloading them, the list of them, and looking at one model by itself |
 | | `LocationBuilder`, `Scene_NewLocation` | Outside the camp: having Landfall make a new location, and the map to pick it on |
 | `src/core` | `LandfallApp` | Outside the camp: finding Landfall on this computer, and downloading it |
+| | `Workshop` | Whether this copy of the game has the tools |
 | | `CharacterSelect`, `Overlay` | Choosing a character, and the F12 window |
 | `src/ui` | `PhotoCamera` | Photos stamped with where they were taken |
 | `src/environment` | `Land` | How high the ground, the bridges and the water are at a place, and what covers it |
@@ -83,6 +83,10 @@ make clean
 macOS: the Makefile expects SFML 3, GLEW, GLM, nlohmann-json and libomp from Homebrew, under `/opt/homebrew/opt`. zlib comes with the system.
 
 The game must run from `bin/`, since it loads `assets.txt` and other files relative to it. `make run` does this for you.
+
+### The game for players
+
+Players only play. Everything that makes what is in the game is for those who work on it: Add a Location, Landmarks, Catalogue and Make a Critter in the menu, deleting a location, and the F12 window. The game only has these if `bin/workshop.json` is there and says `"tools": true`. Leave that file out of what players get. To see the game as they do, set it to `false`, without committing that.
 
 ## Testing
 
@@ -177,7 +181,7 @@ It lands on any fairly level ground: S to slow down, and then look down a little
 | H | Headlamp: on, automatic or off. The frame of the map shows which |
 | M | Large or small map |
 | F | Toggle mouse look |
-| F12 | Toggle the ImGui overlay |
+| F12 | Toggle the ImGui overlay, if the game has its tools |
 | P | Pause, and open the options |
 | Esc | To the main menu, and from there quit |
 
@@ -265,7 +269,7 @@ Where OpenStreetMap knows nothing, which is most of the land south of the town, 
 
 If there is none, **Add a Location** offers to download the newest release from GitHub, for Linux on x86-64 and both kinds of Mac. The game checks what it got, tries it out, and only then puts it into `bin/landfall`. **Get the newest**, at the bottom of that page, replaces this copy; one that you installed yourself is yours to update. To remove it, delete the folder. Nothing is downloaded unless the player asks for it.
 
-Every location is a single file in `bin/locations`, such as `Kenora.region`, with its land, its roads, its level and the credits for its data. To share one, pass on that file. To add one that somebody else has made, put it in that folder, and New Game lists it. [docs/region-format.md](docs/region-format.md) describes the format. Git ignores the folder. Besides the regions it holds:
+Every location is a single file in `bin/locations`, such as `Kenora.region`, with its land, its roads, its level and the credits for its data. Put one made on another computer in that folder, and New Game lists it. [docs/region-format.md](docs/region-format.md) describes the format. Git ignores the folder. Besides the regions it holds:
 
 | Where | What |
 |---|---|
@@ -307,13 +311,11 @@ Those that are made are in `bin/landmarks`, which Git ignores, each in a folder 
 
 #### The catalogue
 
-**Catalogue** in the menu shows the landmarks that players have shared. Search by name, place or style, pick a kind, or tick **Only in my locations**. Click one to read about it, and once more to see its model: drag to turn it, and use the wheel to come closer. **Get it** puts it among your landmarks, and it stands in every region that has that building the next time you start or resume a game there. On a controller the cross moves through the list, A shows the model, X gets it, the right stick turns it, and B goes back.
+**Catalogue** in the menu shows the landmarks that the game can download. Search by name, place or style, pick a kind, or tick **Only in my locations**. Click one to read about it, and once more to see its model: drag to turn it, and use the wheel to come closer. **Get it** puts it among your landmarks, and it stands in every region that has that building the next time you start or resume a game there. On a controller the cross moves through the list, A shows the model, X gets it, the right stick turns it, and B goes back.
 
-The map under **Landmarks** knows the catalogue too. What is shared is blue there, and **Get it** or X takes it without your agent. The page for making many leaves those out, and gets them all with one button. A landmark that your agent has made is not lost when you get one from the catalogue: **The one before** or **Bring it back** returns it.
+The map under **Landmarks** knows the catalogue too. What it has is blue there, and **Get it** or X takes it without your agent. The page for making many leaves those out, and gets them all with one button. A landmark that your agent has made is not lost when you get one from the catalogue: **The one before** or **Bring it back** returns it.
 
-To share one that your agent has made, select it under **Landmarks** and press **Share it with everyone**. Say what it is, pick its kinds, and agree to the licence, CC BY-SA 4.0. Your browser then opens a page of GitHub with everything filled in, and you press **Create** there. You need an account on GitHub, but the game never asks for it. About one in eight is too large for a link: the game copies it, and you paste it into that page. GitHub then builds and checks it, and answers on the same page. Once it is approved, everyone can get it. Only the recipe, the place and the credits of the photos are sent, and no addresses of photographers.
-
-The game looks for the newest catalogue when you open either of these, and keeps it in `bin/catalogue`, which Git ignores and which can be deleted at any time. So it also works without the internet, with what was there before. Each file is compared with what the catalogue says of it. `bin/catalogue.json` says where it comes from: `share` is the page for proposing one, and `download` is the newest release of [initial-conditions-assets](https://github.com/JonKirkpatrick/initial-conditions-assets), which describes how to propose a landmark. `folder` is a copy of that repository on this computer, for those who work on it. If it is there, it is used instead. Run `python3 tools/assets.py index` in it after a change.
+The game looks for the newest catalogue when you open either of these, and keeps it in `bin/catalogue`, which Git ignores and which can be deleted at any time. So it also works without the internet, with what was there before. Each file is compared with what the catalogue says of it. `bin/catalogue.json` says where it comes from: `download` is the newest release of [initial-conditions-assets](https://github.com/JonKirkpatrick/initial-conditions-assets), which describes how to add and publish a landmark. `folder` is a copy of that repository on this computer, for those who work on it. If it is there, it is used instead. Run `python3 tools/assets.py index` in it after a change.
 
 Landfall lists the landmarks since version 0.3.0. A region from before that has none until it is made again: delete it under New Game, then add it once more. What has been changed in its level is lost then, unless you take the level out first and put it back, see [Locations](#locations).
 

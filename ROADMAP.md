@@ -40,8 +40,9 @@ A trial of the first one, without graphics, is in `tools/ecosim`, also set aside
 
 - More props: the current focus.
 - Plants, animals and landmarks of their own for other locations. All of them have Newfoundland's for now.
-- The catalogue of shared landmarks: buildings without a place of their own that can be put anywhere, then plants and animals by species, and which of them live in a region.
-- Critters that players make: birds and other animals without four legs, props and plants made the same way, bringing kept ones into the main world, and agents other than Claude Code.
+- Everything in the game from the assets repository, one way: whole regions and levels, which can then be updated at any time. It waits for the game loop, which decides what a level holds. To settle then: what an update does to a saved game, and which version of the game it needs.
+- More in the assets repository: buildings without a place of their own that can be put anywhere, then plants and animals by species, and which of them live in a region.
+- Critters made by an agent: birds and other animals without four legs, props and plants made the same way, bringing kept ones into the main world, and agents other than Claude Code.
 - Campfires that the player can light and put out, with shadows of props and plants, and mirrored in the water. One that always burns is by the start.
 - Trees and props that fade when they come between the camera and the character.
 - A sign with the name of the Eric Harvie Bridge, and proper ends for it. It stands nowhere at the moment.

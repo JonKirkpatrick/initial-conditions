@@ -13,7 +13,6 @@
 #include "scenes/LandmarkQueue.h"
 #include "scenes/Scene.h"
 #include "scenes/SharedLibrary.h"
-#include "scenes/ShareForm.h"
 
 #include <SFML/Graphics.hpp>
 #include <atomic>
@@ -97,12 +96,11 @@ private:
     void drawWork();                               ///< How it is coming along.
     /// @}
 
-    /// @name Those that others have shared
+    /// @name Those in the catalogue
     /// @{
     const SharedAsset* shared(const Landmark& landmark) const; ///< One to have instead of making it. Null if there is none, or it is made.
     void drawShared(const Landmark& landmark, const SharedAsset& asset);
-    void share(const Landmark& landmark);          ///< The player's own, with everyone.
-    void takeAll();                                ///< Every one that is shared and not made yet.
+    void takeAll();                                ///< Every one in the catalogue that is not made yet.
     /// @}
 
     /// @name Making them
@@ -115,7 +113,6 @@ private:
     std::shared_ptr<LandmarkBuilder> m_builder;
     std::shared_ptr<LandmarkQueue>   m_queue;
     std::shared_ptr<SharedLibrary>   m_library;
-    ShareForm                        m_form;           ///< Takes the place of the list while it is open.
     bool                             m_isMany = false; ///< Which page it is.
     bool                             m_isSure = false; ///< It asks whether one is sure.
     int                              m_most = 5;       ///< How many to make.

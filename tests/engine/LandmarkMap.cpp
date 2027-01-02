@@ -59,8 +59,8 @@ int main()
     auto map = std::dynamic_pointer_cast<Scene_Landmarks>(g.currentScene());
     ck("then the map opens", map != nullptr);
     if (!map) return 1;
+    ck("with the small picture first", map->m_painting.valid() && map->m_map.m_metresPerPixel > 50); // Before any frame, as the other may be ready by then
     g.run(2);
-    ck("with the small picture first", map->m_painting.valid() && map->m_map.m_metresPerPixel > 50);
     g.snap("landmarks_first");
     ck("the land is there soon", until([&] { return !map->m_painting.valid(); }, 60) && map->m_map.m_metresPerPixel < 9);
     printf("  painted after %.1f s\n", clock.getElapsedTime().asSeconds());

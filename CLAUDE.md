@@ -34,7 +34,7 @@ make play NAME=views            # pictures and frame times at a few places, see 
 - **Never commit `bin/controls.json`** or change it: it holds the player's own controls on that computer.
 - **Start position:** the one in `bin/open_world.txt`, on the shore by the vehicles, is deliberate. Don't commit another one used for testing.
 - **Models:** `animals.blend`, `quadrupeds.blend`, `birds.blend`, `characters.blend`, `trees.blend`, `plants.blend`, `rocks.blend`, `basilica.blend`, `cabot_tower.blend`, `the_rooms.blend`, `confederation_building.blend`, `mary_browns_centre.blend` and `campfire.blend` are made by the scripts in `tools/blender`. Change the script, not the file. Delete `.blend1` backups.
-- **Landmarks:** never commit or clear `bin/landmarks/`: it holds those that the player's agent has made, or that the player has got from the catalogue.
+- **Landmarks:** never commit or clear `bin/landmarks/`: it holds those that the agent has made, or that come from the catalogue.
 - **Threads:** the game limits OpenMP to half the cores on purpose. Using all of them made frames wait.
 
 ## Facts to know
@@ -53,6 +53,7 @@ Ask before changing any of these.
 
 ### The game
 - The three playable characters are **Tomosuke** ("Tomo", the mushroom), **Yarō** (with the mohawk) and **Ojō** (the beetle). The game shows only these names, spelled with the ō.
+- Players only play: they never make or share anything. All tools are for whoever works on the game, and only there with `bin/workshop.json`. What players get comes one way, from `initial-conditions-assets`.
 - Nothing may assume that there is only one of them in the world: the others may appear as friends, or as other players.
 - Cranes and eagles live among the animals. The game has no enemy for now.
 - Characters are about 1 m tall.

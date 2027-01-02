@@ -1,10 +1,9 @@
 /**
  * @file CatalogueRules.cpp
- * @brief Reading the list of shared landmarks, which may hold anything, finding something in it, the shelf that they go to, and sharing one.
+ * @brief Reading the list of landmarks in the assets repository, which may hold anything, finding something in it, and the shelf that they go to.
  */
 
 #include "environment/Catalogue.h"
-#include "environment/LandmarkLetter.h"
 #include "environment/LandmarkShelf.h"
 #include "environment/Landmarks.h"
 #include <cstdio>
@@ -13,7 +12,6 @@
 #include <functional>
 #include <nlohmann/json.hpp>
 #include <unistd.h>
-#include <zlib.h>
 using namespace std;
 using nlohmann::json;
 namespace fs = std::filesystem;
@@ -44,23 +42,6 @@ string zipOf(const string& name, const string& content, int packing = 0, unsigne
     const auto number = [](unsigned v, int n) { string s; while (n--) s += char(v & 255), v >>= 8; return s; };
     const unsigned size = claims ? claims : unsigned(content.size());
     return number(0x04034b50, 4) + number(20, 2) + number(0, 2) + number(packing, 2) + number(0, 8) + number(size, 4) + number(size, 4) + number(unsigned(name.size()), 2) + number(0, 2) + name + content;
-}
-
-/// What is packed in a letter, as tools/share.py of initial-conditions-assets reads it.
-json unpacked(const string& letter)
-{
-    const size_t from = letter.find("```landmark\n") + 12;
-    string bytes, out(600000, 0);
-    unsigned held = 0;
-    int bits = 0;
-    for (const char c : letter.substr(from, letter.find("\n```", from) - from))
-    {
-        held = held << 6 | unsigned(string("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_").find(c));
-        if ((bits += 6) >= 8) bytes += char(held >> (bits -= 8) & 255);
-    }
-    uLongf size = out.size();
-    if (uncompress(reinterpret_cast<Bytef*>(out.data()), &size, reinterpret_cast<const Bytef*>(bytes.data()), bytes.size()) != Z_OK) return {};
-    return json::parse(out.substr(0, size));
 }
 
 int main()
@@ -145,30 +126,6 @@ int main()
     ck("also if the shared one is put away", model() == "second" && shelf.putAway(id) && shelf.all().empty() && shelf.bringBack(id) && model() == "mine");
     ck("no other names", !shelf.take("../x", first) && !shelf.take("way/1/2", first) && shelf.sharedVersion("../first") == 0);
     ck("what isn't there leaves all as it was", !shelf.take(id, place / "nowhere") && model() == "mine");
-
-    // Sharing one
-    const fs::path mine = make(place / "mine", "mine", 0);
-    const auto put = [&](const char* name, const string& text) { ofstream(mine / name) << text; };
-    put("recipe.json", R"({"zebra":1,"apple":[0.1,-2.5]})"), put("landmark.json", R"({"osm":"way/1","title":"siʔem"})");
-    put("photos.json", R"([{"title":"A.jpg","by":"Ann Lee ann@example.com","licence":"CC0","chosen":true,"page":"x"},{"title":"B.jpg","by":"Bob","licence":"CC0","chosen":false}])");
-    LandmarkWords words{ .title = "City Hall & more", .also = "siʔem", .description = "Red", .where = "Victoria", .style = "", .tags = { "civic" } };
-    const string letter = letterAbout(mine, words);
-    const json   data   = unpacked(letter);
-    ck("a letter holds all that is needed", data["format"] == 1 && data["recipe"]["apple"][1] == -2.5 && data["landmark"]["title"] == "siʔem" && data["also"] == json{ "siʔem" } && data["tags"] == json{ "civic" } && data["style"] == "");
-    ck("with the photos that were used, and nobody's address", data["photos"].size() == 1 && data["photos"][0] == json{ "A.jpg", "Ann Lee", "CC0" } && letter.find("example") == string::npos);
-    ck("and says under which licence", letter.find("CC BY-SA 4.0") != string::npos);
-    const string link = linkTo("https://github.com/a/b/issues/new", "Share City Hall & more", letter);
-    ck("a link has no odd letters", link.starts_with("https://github.com/a/b/issues/new?title=Share%20City%20Hall%20%26%20more&body=") && link.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~%?&=:/") == string::npos);
-    ck("words are checked first", words.problem().empty());
-    const auto wrong = [&](const function<void(LandmarkWords&)>& spoil) { LandmarkWords w = words; spoil(w); return !w.problem().empty(); };
-    ck("none may be missing", wrong([](auto& w) { w.title = " "; }) && wrong([](auto& w) { w.where.clear(); }) && wrong([](auto& w) { w.description.clear(); }) && wrong([](auto& w) { w.tags.clear(); }));
-    ck("nor too long, in letters", wrong([](auto& w) { w.description = string(401, 'x'); }) && wrong([](auto& w) { w.tags = vector<string>(9, "a"); }) && !wrong([](auto& w) { w.style.clear(); for (int i = 0; i < 60; ++i) w.style += "ʔ"; }));
-    put("photos.json", "[]");
-    ck("without photos it can't be shared", refuses([&] { letterAbout(mine, words); }));
-    fs::remove(mine / "recipe.json");
-    ck("nor without its recipe", refuses([&] { letterAbout(mine, words); }));
-    const Catalogue kinds = Catalogue::of(json{ { "format", 1 }, { "files_at", "https://raw.githubusercontent.com/a" }, { "assets", json::array() }, { "tags", { { "tower", "Has one" }, { "odd", 5 } } } }.dump());
-    ck("the list says which kinds there are", kinds.kinds().size() == 1 && kinds.kinds().at("tower") == "Has one" && c.kinds().size() == 3);
     fs::remove_all(place);
     printf("%d failures\n", bad);
     return bad != 0;

@@ -1,6 +1,6 @@
 /**
  * @file LandmarkShelf.h
- * @brief The folder with the landmarks that the player's agent has made, or that others have shared.
+ * @brief The folder with the landmarks that the agent has made, or that come from the catalogue.
  */
 
 #pragma once
